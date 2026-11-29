@@ -106,8 +106,14 @@ export function caseBadge(c, now = Date.now()) {
   return key === 'found' ? `${label} · ${span(now - start)} ago` : `${label} · ${span(now - start)}`;
 }
 
-/** "Medium", "Extra large": the size enum as a word, or '' when unknown. */
+/**
+ * "Medium", "Extra large": the size enum as a word, or '' when unknown. A
+ * report posted without a size holds MEDIUM as a placeholder with
+ * `details.sizeUnknown` (knownSize in app/lib/caseDetails.js): that is not
+ * a size, so it is not printed.
+ */
 export function caseSize(c) {
+  if (c?.details && typeof c.details === 'object' && c.details.sizeUnknown === true) return '';
   const v = known(c.petSize);
   return v ? sentenceCase(v.replace(/_/g, ' ')) : '';
 }
@@ -130,7 +136,11 @@ export function caseDescription(c) {
   if (text && color && species) {
     const breed = known(c.petBreed);
     const tail = breed ? `(?:\\s*-\\s*${escapeRegExp(breed)})?` : '';
-    const generated = new RegExp(`(?:found\\s+)?${escapeRegExp(color)}\\s+${escapeRegExp(species)}\\b${tail}`, 'i');
+    // The colour line the form wrote it from: the whole line, or its main colour alone once the owner has
+    // added the other colours after posting ("Brown" became "Brown, White"; the description still says "Brown Dog").
+    const main = color.split(',')[0].trim();
+    const colors = [...new Set([color, main].filter(Boolean))].map(escapeRegExp).join('|');
+    const generated = new RegExp(`(?:found\\s+)?(?:${colors})\\s+${escapeRegExp(species)}\\b${tail}`, 'i');
     text = text.replace(generated, '');
   }
   text = text.replace(/^[\s.,;:-]+|[\s,;:-]+$/g, '').trim();

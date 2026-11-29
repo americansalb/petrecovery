@@ -96,8 +96,12 @@ export function firstSentence(item) {
 
 /**
  * Which engine section fits a pet. `pet`: { petSpecies, escapeScenario,
- * petDescription, lastSeenAt }. Returns { species, scenario, period } or
+ * petDescription, indoor, lastSeenAt }. Returns { species, scenario, period } or
  * null when the engine has no section for this animal.
+ *
+ * A cat's section follows the owner's answer to "Does <name> go outside?"
+ * (`indoor`, INDOOR or OUTDOOR, asked after posting: app/lib/caseDetails.js).
+ * Reports from before that question say it in the description instead.
  */
 export function sectionFor(pet, now = Date.now()) {
   const species = String(pet?.petSpecies || '').toLowerCase();
@@ -105,7 +109,10 @@ export function sectionFor(pet, now = Date.now()) {
   if (!tree) return null;
   let scenario;
   if (species === 'dog') scenario = DOG_SCENARIO[pet?.escapeScenario] || 'unknown';
-  else if (species === 'cat') scenario = /outdoor access/i.test(pet?.petDescription || '') ? 'outdoor_cat_missing' : 'indoor_cat_escaped';
+  else if (species === 'cat') {
+    const outdoor = pet?.indoor === 'OUTDOOR' || (pet?.indoor !== 'INDOOR' && /outdoor access/i.test(pet?.petDescription || ''));
+    scenario = outdoor ? 'outdoor_cat_missing' : 'indoor_cat_escaped';
+  }
   else scenario = Object.keys(tree)[0];
   const periods = tree[scenario];
   if (!periods) return null;

@@ -28,7 +28,9 @@
  *
  * When it asks: once when the page loads, and again only on coming back
  * from the report form or the search screen, where a search is made or
- * closed. Not on every page.
+ * closed, or when a page says it has just changed the search itself
+ * (OWNER_SEARCH_CHANGED: the pet's page, on "<Pet> is home"). Not on every
+ * page.
  *
  * Layout: nothing is held open while the answer is unknown, so a browser
  * without a key never moves. The key's cookie cannot be read by script and
@@ -48,7 +50,7 @@ import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import PetStatusDot from './PetStatusDot';
 import { isImmersiveRoute } from '@/app/lib/navChrome';
-import { stripWords, mayChangeOn } from '@/app/lib/ownerStrip';
+import { stripWords, mayChangeOn, OWNER_SEARCH_CHANGED } from '@/app/lib/ownerStrip';
 
 /** The strip itself, from the words stripWords() made. 44px to tap, 16px type, one line at 375px wide. */
 export function OwnerSearchStripView({ words }) {
@@ -83,6 +85,17 @@ export default function OwnerSearchStrip() {
   const stale = useRef(true);
   // Each ask's number. An answer that arrives after a newer ask, or after signing in, is dropped.
   const asks = useRef(0);
+  // Bumped when a page says the search changed under the strip: the effect below asks again.
+  const [changed, setChanged] = useState(0);
+
+  useEffect(() => {
+    const again = () => {
+      stale.current = true;
+      setChanged((n) => n + 1);
+    };
+    window.addEventListener(OWNER_SEARCH_CHANGED, again);
+    return () => window.removeEventListener(OWNER_SEARCH_CHANGED, again);
+  }, []);
 
   useEffect(() => {
     if (status !== 'unauthenticated') {
@@ -103,7 +116,7 @@ export default function OwnerSearchStrip() {
         if (ask === asks.current) setOpen(data?.open || null);
       })
       .catch(() => {});
-  }, [status, pathname]);
+  }, [status, pathname, changed]);
 
   if (status !== 'unauthenticated' || isImmersiveRoute(pathname)) return null;
   return <OwnerSearchStripView words={stripWords(open)} />;

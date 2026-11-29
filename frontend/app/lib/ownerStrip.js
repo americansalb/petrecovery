@@ -46,3 +46,20 @@ export function mayChangeOn(path) {
   const p = String(path || '');
   return p.startsWith('/report/') || p === '/mission-control' || p.startsWith('/mission-control/');
 }
+
+/**
+ * The window event a page sends when it has just closed or changed the
+ * guest's search itself (the pet's page, "<Pet> is home"), so the strip asks
+ * again at once instead of still saying "Missing 3 hours" over the news.
+ */
+export const OWNER_SEARCH_CHANGED = 'reunitepets:owner-search-changed';
+
+/** Tell the strip the guest's search changed. Safe on the server and in tests. */
+export function ownerSearchChanged() {
+  if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
+  try {
+    window.dispatchEvent(new Event(OWNER_SEARCH_CHANGED));
+  } catch {
+    /* an old browser without the Event constructor: the next page load asks */
+  }
+}

@@ -279,6 +279,11 @@ export default function ReportLostPet() {
 
   /** Advance from `stepId` along the order, honoring review edits. */
   const advance = () => {
+    // "A different pet" from the review clears the color: it is asked before going back, not missed at Post.
+    if (returnToRef.current === 'review' && stepId === 'pet' && !latest.current.color) {
+      go('color');
+      return;
+    }
     if (returnToRef.current) {
       const back = returnToRef.current;
       returnToRef.current = null;
@@ -360,6 +365,11 @@ export default function ReportLostPet() {
       setErrorAction({ label: 'Add a phone', onClick: () => editFromReview('phone') });
       return;
     }
+    if (!color) {
+      setError(`Pick ${petName.trim() || 'your pet'}'s main color. It goes on the flyer.`);
+      setErrorAction({ label: 'Pick the color', onClick: () => editFromReview('color') });
+      return;
+    }
     setIsSubmitting(true);
     try {
       const orderedPhotos = photos.length
@@ -378,7 +388,9 @@ export default function ReportLostPet() {
           color,
           breed: breed || undefined,
           details: normalizeDetails(details),
-          lastSeenAddress: location.address,
+          // A pin moved just before Post can still be waiting for its street name: the spot itself is sent, and the
+          // pet's page says "The spot pinned on the map" for it.
+          lastSeenAddress: location.address || `${Number(location.lat).toFixed(5)}, ${Number(location.lng).toFixed(5)}`,
           center: [location.lat, location.lng],
           radiusMiles: 0.1,
           timeElapsed,

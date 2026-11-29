@@ -78,7 +78,7 @@ function Heard({ heard = [], picture, now, onReply, onPutAway }) {
 
 function useAdvice(picture, now) {
   return useMemo(
-    () => adviceFor({ petSpecies: picture.pet?.species, escapeScenario: picture.pet?.howOut, petDescription: picture.pet?.description, lastSeenAt: picture.lastSeen?.at }, now),
+    () => adviceFor({ petSpecies: picture.pet?.species, escapeScenario: picture.pet?.howOut, petDescription: picture.pet?.description, indoor: picture.pet?.indoor, lastSeenAt: picture.lastSeen?.at }, now),
     // The section changes with the day, not the minute.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [picture.pet?.species, picture.pet?.howOut, picture.pet?.description, picture.lastSeen?.at, Math.floor(now / 3600000)],
@@ -276,6 +276,7 @@ export function OwnerNow({
   counts,
   mine = null,
   done = null,
+  doneAt = null,
   onDebrief = null,
   instrument = null,
   readPlan = null,
@@ -302,11 +303,8 @@ export function OwnerNow({
   const next = useMemo(() => (plan ? nextStep(plan.kinds, plan.tasks) : null), [plan]);
   const [stepBusy, setStepBusy] = useState(false);
   const [stepProblem, setStepProblem] = useState('');
-  // When the owner said the area they were on is searched: a search is never shown without its time.
-  const [doneAt, setDoneAt] = useState(null);
-  useEffect(() => {
-    setDoneAt(done ? Date.now() : null);
-  }, [done]);
+  // `doneAt` is when the owner said the area they were on is searched, as the screen recorded it: a search is never
+  // shown without its time, and the card coming back after a sighting does not move that time.
   const g = groundNow(items, now);
   const out = (picture.looking?.helpers || 0) + (mine ? 1 : 0);
   // The middle of the circle: the ground round where the pet was lost, which is home unless it got out elsewhere.
@@ -368,6 +366,8 @@ export function OwnerNow({
                 {doneAt ? ` at ${clockTime(doneAt, picture.timeZone)}` : ''}.
               </p>
               {onDebrief && <Covered key={done} onSend={onDebrief} />}
+              {/* The person running the search is always told the plan's next step, after a search as before one. */}
+              {!desk && <NextStep step={next} onDone={writePlan ? stepDone : null} busy={stepBusy} />}
             </section>
           ) : (
             !desk && <NextStep step={next} onDone={writePlan ? stepDone : null} busy={stepBusy} />
@@ -424,9 +424,9 @@ export function OwnerNow({
 }
 
 /** The pet was seen: where, the engine's first line, and one button to get there. */
-export function OwnerSighting({ picture, name, hot, now, onGoing, onHome, problem, heard = [], onReply = null, onPutAway = null }) {
+export function OwnerSighting({ picture, name, hot, now, onGoing, onHome, problem, heard = [], onReply = null, onPutAway = null, mine = null, onSearched = null, onStop = null, busy = null }) {
   const zone = picture.timeZone;
-  const advice = adviceFor({ petSpecies: picture.pet?.species, escapeScenario: picture.pet?.howOut, petDescription: picture.pet?.description, lastSeenAt: picture.lastSeen?.at });
+  const advice = adviceFor({ petSpecies: picture.pet?.species, escapeScenario: picture.pet?.howOut, petDescription: picture.pet?.description, indoor: picture.pet?.indoor, lastSeenAt: picture.lastSeen?.at });
   const where = placeWords(hot.place);
   // The engine's first "do not": the one line an owner needs before setting off.
   const first = advice.mistakes[0]?.full;
@@ -448,6 +448,24 @@ export function OwnerSighting({ picture, name, hot, now, onGoing, onHome, proble
       <Note className="mt-2 text-center">
         {hot.ownerGoingAt ? `The person who saw ${name} was told you are coming, at ${clockTime(hot.ownerGoingAt, zone)}.` : `The person who saw ${name} is told you are coming.`}
       </Note>
+      {/* Out on an area when the news came: the area is still theirs, and saying it is searched, or stopping, closes
+          that search's record with its time. Under the way there, which comes first. */}
+      {mine && (onSearched || onStop) ? (
+        <section aria-label="Your area" className="mt-4 border-t border-[var(--mc-line)] pt-3">
+          <Eyebrow>You are searching</Eyebrow>
+          <p className="mt-0.5 text-[17px] font-bold leading-6 text-[var(--mc-ink)]">{AreaName(mine)}</p>
+          {onSearched && (
+            <Second onClick={onSearched} busy={busy === 'walked'} disabled={Boolean(busy)} className="mt-2.5">
+              I searched it
+            </Second>
+          )}
+          {onStop && (
+            <div className="mt-1 flex justify-end">
+              <QuietLink onClick={onStop}>I am stopping</QuietLink>
+            </div>
+          )}
+        </section>
+      ) : null}
       {/* Under the way there, which comes first on this card. */}
       <Heard heard={heard} picture={picture} now={now} onReply={onReply} onPutAway={onPutAway} />
       <div className="mt-1 flex items-center justify-between gap-3">

@@ -283,7 +283,9 @@ export function Main({ picture, name, owner, viewer = null, unit, items, counts,
   const thanks = Boolean(!ask && done && ground);
   // They have had enough for now: thanked, and not asked again to help.
   const closing = Boolean(!ask && !done && stopped);
-  const first = String(viewer?.firstName || '').trim().split(/\s+/)[0];
+  // The screen's stand-in for someone with no name ("A helper", app/lib/searcher.js) is not a name to thank.
+  const given = String(viewer?.firstName || '').trim();
+  const first = given && given !== 'A helper' ? given.split(/\s+/)[0] : '';
   // When the area was searched, as the record has it: a search is never shown without its time.
   const doneWhen = doneAt ? whenWords(doneAt, picture.timeZone, Math.max(now || 0, doneAt)) : '';
   // An area searched that left paw prints. One far shorter than the area takes leaves none (app/lib/trail.js), and

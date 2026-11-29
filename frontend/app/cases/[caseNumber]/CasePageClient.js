@@ -53,6 +53,7 @@ import JoinForceSheet from '@/app/components/help/JoinForceSheet';
 import { Activity, HowToHelp, OtherPets, OwnerPanel, RecoveryKitPanel, ShareSheet, SightingSheet, StickyActions } from './components';
 import FinderGuide, { IfYouSee } from './components/FinderGuide';
 import PhoneTop, { OwnerTop, OWNER_TILE } from './components/PhoneTop';
+import { ownerSearchChanged } from '@/app/lib/ownerStrip';
 
 const LastSeenMap = dynamic(() => import('./components/LastSeenMap'), {
   ssr: false,
@@ -436,6 +437,8 @@ export default function CasePageClient() {
       }
       setSheet(null);
       setAttempt((n) => n + 1);
+      // The strip under the top bar still names this search as missing: it asks again (app/lib/ownerStrip.js).
+      ownerSearchChanged();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       setHomeError(err.message);

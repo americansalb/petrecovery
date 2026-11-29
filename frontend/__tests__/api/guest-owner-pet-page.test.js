@@ -137,7 +137,8 @@ describe("the pet's page data says who the owner is, by Mission Control's rule",
     prisma.alert = { count: jest.fn().mockResolvedValue(12) };
     try {
       expect((await pageData(`rp_owner_case-1=${mine.key}`)).body.neighborsAlerted).toBe(12);
-      expect(prisma.alert.count).toHaveBeenCalledWith({ where: { caseId: 'case-1' } });
+      // Neighbors only: a match sent to the owner is an alert on the same case, and is not counted.
+      expect(prisma.alert.count).toHaveBeenCalledWith({ where: { caseId: 'case-1', userId: { not: 'guest-account' } } });
       prisma.alert.count.mockClear();
       expect((await pageData('')).body).not.toHaveProperty('neighborsAlerted');
       expect(prisma.alert.count).not.toHaveBeenCalled();

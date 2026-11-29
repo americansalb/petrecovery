@@ -11,7 +11,7 @@
  */
 
 import { parsePlace } from '@/app/lib/placeLabel';
-import { publicDetails, finderGuide } from '@/app/lib/caseDetails';
+import { publicDetails, finderGuide, knownSize } from '@/app/lib/caseDetails';
 import { casePhone } from '@/app/lib/caseLabels';
 import { zoneFor } from '@/app/lib/caseZone';
 import { NextResponse } from 'next/server';
@@ -101,6 +101,10 @@ export async function GET(request, { params }) {
         activeSearchers: true,
         // Sightings for map and timeline
         sightings: {
+          // A sighting ruled not to be this pet stays off the page, as it does on the search screen
+          // (app/lib/searchPicture.js): the phone page leads with the newest one.
+          // Said as "no state, or a different one": a plain NOT drops every row whose state is empty.
+          where: { OR: [{ witnessState: null }, { witnessState: { not: 'NOT_THE_PET' } }] },
           orderBy: { sightedAt: 'desc' },
           take: 20,
           select: {
@@ -182,7 +186,8 @@ export async function GET(request, { params }) {
     let neighborsAlerted = null;
     if (viewerIsOwner) {
       try {
-        neighborsAlerted = await prisma.alert.count({ where: { caseId: missionData.id } });
+        // Neighbors only: a match found for the pet is sent to the owner as an alert on the same case.
+        neighborsAlerted = await prisma.alert.count({ where: { caseId: missionData.id, ...(missionData.reporterId ? { userId: { not: missionData.reporterId } } : {}) } });
       } catch {
         neighborsAlerted = null;
       }
@@ -199,7 +204,8 @@ export async function GET(request, { params }) {
       petSpecies: missionData.petSpecies,
       petBreed: missionData.petBreed,
       petColor: missionData.petColor,
-      petSize: missionData.petSize,
+      // Not the MEDIUM a report posted without a size holds as a placeholder.
+      petSize: knownSize(missionData) || null,
       petPhotoUrl: normalizePhotoUrl(missionData.petPhotoUrl),
       petDescription: missionData.petDescription,
       // The questionnaire, and the lines it produces for the page

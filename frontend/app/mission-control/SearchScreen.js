@@ -826,7 +826,8 @@ function Screen({ mission }) {
     full = true;
     step = <Sent picture={picture} name={name} owner={owner} mine={mySeen} signedIn={Boolean(viewer?.signedIn)} onAgain={openSeen} onDone={() => go('main')} />;
   } else if (isOwner && hot) {
-    step = <OwnerSighting picture={picture} name={name} hot={hot} now={now} onGoing={going} onHome={() => setEndOpen(true)} problem={problem} heard={heard} onReply={answerHelper} onPutAway={gotIt} />;
+    // An owner out on an area keeps its two buttons under the news: the search of that area is still a record to close.
+    step = <OwnerSighting picture={picture} name={name} hot={hot} now={now} onGoing={going} onHome={() => setEndOpen(true)} problem={problem} heard={heard} onReply={answerHelper} onPutAway={gotIt} mine={mine} onSearched={walked} onStop={stopWalking} busy={busy} />;
   } else if (isOwner) {
     // Where the search stands, the plan's next step, the owner's own area to search, the link, and the advice.
     step = (
@@ -839,6 +840,7 @@ function Screen({ mission }) {
         counts={counts}
         mine={mine}
         done={done}
+        doneAt={doneAt}
         onDebrief={doneId ? (covered, note) => search.debrief(doneId, covered, note) : null}
         instrument={instrument}
         readPlan={search.readPlan}

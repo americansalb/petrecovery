@@ -157,12 +157,29 @@ export function knownSize(caseRow) {
   return String(caseRow.petSize);
 }
 
-/** "Brown" plus the other colours, as the report's colour line: "Brown, White, Tan". */
-export function colorWithOthers(petColor, otherColors) {
-  const main = String(petColor || '').split(',')[0].trim();
-  const rest = (Array.isArray(otherColors) ? otherColors : []).filter(
-    (c) => c && c !== 'NONE' && c.toLowerCase() !== main.toLowerCase()
-  );
+/**
+ * "Brown" plus the other colours, as the report's colour line: "Brown, White, Tan".
+ *
+ * `previous`: the answer to "Any other colors?" the line was last written
+ * from. When it is given, only the colours that answer put on the line are
+ * replaced; any other colour already there stays. A report whose line was
+ * written with several colours before the question existed (a saved pet,
+ * the older form) never shows the owner those colours, so answering must
+ * not silently drop them. Without it, the answer is the whole list.
+ */
+export function colorWithOthers(petColor, otherColors, previous = null) {
+  const parts = String(petColor || '').split(',').map((c) => c.trim()).filter(Boolean);
+  const main = parts[0] || '';
+  const answered = new Set((Array.isArray(previous) ? previous : []).map((c) => String(c).toLowerCase()));
+  const kept = Array.isArray(previous) ? parts.slice(1).filter((c) => !answered.has(c.toLowerCase())) : [];
+  const picked = (Array.isArray(otherColors) ? otherColors : []).filter((c) => c && c !== 'NONE');
+  const seen = new Set([main.toLowerCase()]);
+  const rest = [...kept, ...picked].filter((c) => {
+    const k = c.toLowerCase();
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
   return [main, ...rest].filter(Boolean).join(', ');
 }
 

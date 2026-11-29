@@ -160,3 +160,24 @@ test('a failed or refused answer draws nothing', async () => {
   global.fetch = jest.fn().mockRejectedValue(new Error('offline'));
   expect((await visit('/')).container.innerHTML).toBe('');
 });
+
+test("marking the pet home on its own page takes the strip away there and then, not on the next page load", async () => {
+  // Found in an end-to-end run, 2026-11-29: a guest tapped "Rufus is home" on Rufus's page and the strip above
+  // the news still read "Rufus's search · Missing 3 hours" until the page was loaded again.
+  const { ownerSearchChanged } = require('@/app/lib/ownerStrip');
+  answers({ open: RUFUS }, { open: null });
+  const { container } = await visit('/cases/AUS-2026-0007');
+  expect(container.textContent).toContain("Rufus's search");
+  await act(async () => {
+    ownerSearchChanged();
+  });
+  expect(global.fetch).toHaveBeenCalledTimes(2);
+  expect(container.innerHTML).toBe('');
+});
+
+test("the pet's page tells the strip when the owner marks the pet home", () => {
+  const src = require('fs').readFileSync(require('path').join(process.cwd(), 'app/cases/[caseNumber]/CasePageClient.js'), 'utf8');
+  const confirmHome = src.slice(src.indexOf('const confirmHome'), src.indexOf('const confirmHome') + 1200);
+  expect(confirmHome).toMatch(/ownerSearchChanged\(\)/);
+  expect(src).toMatch(/import \{[^}]*ownerSearchChanged[^}]*\} from '@\/app\/lib\/ownerStrip'/);
+});

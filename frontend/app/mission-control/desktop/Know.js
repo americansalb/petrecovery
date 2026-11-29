@@ -135,7 +135,7 @@ export function Advice({ picture, now }) {
   const [open, setOpen] = useState(false);
   const isOwner = Boolean(picture.viewer?.isOwner);
   const advice = useMemo(
-    () => adviceFor({ petSpecies: picture.pet?.species, escapeScenario: picture.pet?.howOut, petDescription: picture.pet?.description, lastSeenAt: picture.lastSeen?.at }, now),
+    () => adviceFor({ petSpecies: picture.pet?.species, escapeScenario: picture.pet?.howOut, petDescription: picture.pet?.description, indoor: picture.pet?.indoor, lastSeenAt: picture.lastSeen?.at }, now),
     // The section changes with the day, not the minute.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [picture.pet?.species, picture.pet?.howOut, picture.pet?.description, picture.lastSeen?.at, Math.floor(now / 3600000)]

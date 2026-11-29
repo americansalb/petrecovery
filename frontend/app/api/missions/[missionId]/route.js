@@ -458,7 +458,9 @@ export async function PATCH(request, { params }) {
       // the other colors join the main one in the report's color line. Both are on the flyer.
       if (body.details.size !== undefined && merged.size) data.petSize = merged.size;
       if (body.details.otherColors !== undefined) {
-        const line = colorWithOthers(existing.petColor, merged.otherColors);
+        // Only the colours the last answer put on the line are replaced: one written there before the question
+        // existed (a saved pet, the older form) stays.
+        const line = colorWithOthers(existing.petColor, merged.otherColors, normalizeDetails(existing.details || {}).otherColors);
         if (line) data.petColor = line;
       }
       redraw = true;

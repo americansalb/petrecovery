@@ -127,6 +127,33 @@ export async function redrawOnOpen(caseId, { now = Date.now() } = {}) {
   }
 }
 
+/**
+ * Whether any other redraw may start now: 'go', or 'busy', 'resting' or
+ * 'no-room'. The redraw after an owner's answers (redrawLater.js) asks this,
+ * so it shares the one slot with the redraw on open: one drawing at a time,
+ * a rest between two, and only with memory to spare. Filing a report draws
+ * its own kit and is not held by this.
+ */
+export function drawRoom(now = Date.now()) {
+  if (state.busy) return 'busy';
+  if (now - state.lastAt < OPEN_REDRAW_REST_MS) return 'resting';
+  if (!(rssMb() <= OPEN_REDRAW_RSS_MB)) return 'no-room';
+  return 'go';
+}
+
+/** Run `draw` holding that slot: nothing else redraws until it ends, and the rest starts when it does. */
+export async function holdingDrawSlot(draw) {
+  state.busy = true;
+  state.lastAt = Date.now();
+  try {
+    return await draw();
+  } finally {
+    state.busy = false;
+    state.lastAt = Date.now();
+    if (typeof globalThis.gc === 'function') globalThis.gc();
+  }
+}
+
 /** For tests: forget what has been looked at and when the last redraw was. */
 export function resetOpenRedraw() {
   state.busy = false;

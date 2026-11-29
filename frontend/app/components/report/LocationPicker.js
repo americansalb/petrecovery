@@ -205,6 +205,8 @@ export default function LocationPicker({
   const searchTimeoutRef = useRef(null);
   // Each typed search is numbered: an answer for an older one is not shown over a newer one.
   const searchSeqRef = useRef(0);
+  // Each spot set gets a number: a street name looked up for an older spot never replaces a newer one.
+  const placeSeqRef = useRef(0);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const onLocatedRef = useRef(onLocated);
@@ -295,6 +297,7 @@ export default function LocationPicker({
 
   const applyPosition = async (lat, lng, knownAddress) => {
     dropTyped();
+    const seq = ++placeSeqRef.current;
     if (knownAddress) {
       const cityGuess = (() => {
         const parts = knownAddress.split(',');
@@ -307,6 +310,8 @@ export default function LocationPicker({
     onChangeRef.current({ lat, lng, address: '', city: '' });
     const geo = await reverseGeocode(lat, lng);
     const spot = { lat, lng, address: geo.address, city: geo.city };
+    // A newer spot (a street picked, the pin dragged again) was set while this one was being named: it stays.
+    if (seq !== placeSeqRef.current) return null;
     onChangeRef.current(spot);
     return spot;
   };
@@ -521,8 +526,10 @@ export default function LocationPicker({
           return;
         }
         const spot = await applyPosition(latitude, longitude);
-        mapInstanceRef.current?.setView([latitude, longitude], 17);
         setIsLocating(false);
+        // Another spot was set while this one was named (a street picked): the map and the form keep that one.
+        if (!spot) return;
+        mapInstanceRef.current?.setView([latitude, longitude], 17);
         onLocatedRef.current?.(spot);
       },
       (error) => {

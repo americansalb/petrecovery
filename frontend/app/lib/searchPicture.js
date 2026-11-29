@@ -206,9 +206,11 @@ export async function searchPicture(caseParam, { searcher = null, now = Date.now
   let neighbors = null;
   let searched = null;
   if (isOwner) {
+    const notOwner = pet.reporterId ? { userId: { not: pet.reporterId } } : {};
     const [told, answered] = await Promise.all([
-      prisma.alert.count({ where: { caseId: pet.id } }),
-      prisma.alert.count({ where: { caseId: pet.id, respondedAt: { not: null } } }),
+      // Neighbors only: a match found for the pet is sent to the owner as an alert on the same case.
+      prisma.alert.count({ where: { caseId: pet.id, ...notOwner } }),
+      prisma.alert.count({ where: { caseId: pet.id, respondedAt: { not: null }, ...notOwner } }),
     ]);
     neighbors = { told, answered };
   }
@@ -267,6 +269,8 @@ export async function searchPicture(caseParam, { searcher = null, now = Date.now
       photoUrl: normalizePhotoUrl(pet.petPhotoUrl),
       description: pet.petDescription,
       howOut: pet.escapeScenario,
+      // A cat's answer to "Does <name> go outside?": INDOOR, OUTDOOR or null. The advice follows it (app/lib/adviceFor.js).
+      indoor: pet.details?.indoor === 'INDOOR' || pet.details?.indoor === 'OUTDOOR' ? pet.details.indoor : null,
       // How the owner said the pet is with people: the brief a helper reads follows it (app/lib/brief.js).
       temperament: temperamentOf(pet),
     },
