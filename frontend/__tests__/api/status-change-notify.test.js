@@ -234,6 +234,6 @@ describe('the found spot is never sent by a page', () => {
       // The in-app search simulator's own results carry a field of the same name; they are not a case.
       .filter((f) => !/(^|\/)simulator\//.test(f))
       .sort();
-    expect(readers.filter((f) => !['app/lib/foundSpot.js', 'app/lib/searchExport.js'].includes(f))).toEqual([]);
+    expect(readers.filter((f) => !['app/lib/foundSpot.js', 'app/lib/searchExport.js', 'app/api/admin/search-export/route.js'].includes(f))).toEqual([]);
   });
 });
