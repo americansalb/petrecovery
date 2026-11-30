@@ -72,7 +72,19 @@ describe("a cat's advice follows the owner's answer to \"Does it go outside?\"",
 });
 
 describe('the redraw after an owner answers waits its turn (CLAUDE.md: flyers are never redrawn all at once)', () => {
-  beforeEach(() => resetOpenRedraw());
+  // The server's memory is read, not assumed: a test worker can be over the limit on its own, so it is pinned here.
+  const MB = 1024 * 1024;
+  let memory;
+  beforeEach(() => {
+    resetOpenRedraw();
+    memory = jest.spyOn(process, 'memoryUsage').mockReturnValue({ rss: 200 * MB, heapTotal: 0, heapUsed: 0, external: 0, arrayBuffers: 0 });
+  });
+  afterEach(() => memory.mockRestore());
+
+  test('with too little memory, nothing is drawn', () => {
+    memory.mockReturnValue({ rss: 900 * MB, heapTotal: 0, heapUsed: 0, external: 0, arrayBuffers: 0 });
+    expect(drawRoom()).toBe('no-room');
+  });
 
   test('one drawing at a time, then a rest', async () => {
     expect(drawRoom()).toBe('go');

@@ -17,6 +17,7 @@ import { logEvent } from '@/lib/logging';
 import { feedPost, forcesOf, postToForces } from '@/app/lib/forceFeed';
 import { endSearch } from '@/app/lib/searchEnd';
 import { foundSpotFrom } from '@/app/lib/foundSpot';
+import { CHECK_IN_TOKEN_HEADER, readCheckInToken } from '@/app/lib/checkInToken';
 
 // Force dynamic rendering
 export const dynamic = 'force-dynamic';
@@ -35,6 +36,19 @@ export async function POST(request, { params }) {
       // Not signed in, with the owner's key to this search (app/lib/ownerKey.js): the owner is who is asking.
       const owner = await ownerByKey(request, params.missionId);
       if (owner) session = { user: { id: owner.userId, role: 'USER' } };
+    }
+    // From the "Is <Pet> still missing?" link (app/lib/checkInToken.js): the owner answering home or stopped looking,
+    // on any device. The token is for this one case, and only ends the search.
+    let byCheckIn = false;
+    if (!session?.user?.id) {
+      const held = readCheckInToken(request.headers.get(CHECK_IN_TOKEN_HEADER));
+      if (held && held.caseId === params.missionId) {
+        const pet = await prisma.case.findUnique({ where: { id: params.missionId }, select: { reporterId: true } }).catch(() => null);
+        if (pet?.reporterId) {
+          session = { user: { id: pet.reporterId, role: 'USER' } };
+          byCheckIn = true;
+        }
+      }
     }
 
     if (!session?.user?.id) {
@@ -63,6 +77,10 @@ export async function POST(request, { params }) {
         message: `Status must be one of: ${validStatuses.join(', ')}`,
         validStatuses
       }, { status: 400 });
+    }
+
+    if (byCheckIn && !['REUNITED', 'CLOSED_OTHER'].includes(status)) {
+      return NextResponse.json({ error: 'This link can only say the pet is home or the search has stopped.' }, { status: 403 });
     }
 
     // Valid resolutions from CaseResolution enum

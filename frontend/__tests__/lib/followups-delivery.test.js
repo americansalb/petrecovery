@@ -60,7 +60,7 @@ test('a phone-only report is reminded by text, an email report by email, and one
   expect(followUpChannel({ ...PHONE_ONLY, ownerPhone: 'Not provided' })).toBeNull();
 
   await runFollowups({ case: PHONE_ONLY });
-  expect(prisma.caseFollowUp.upsert.mock.calls.map((c) => c[0].create.channel)).toEqual(['sms', 'sms', 'sms']);
+  expect(prisma.caseFollowUp.upsert.mock.calls.map((c) => c[0].create.channel)).toEqual(['sms', 'sms', 'sms', 'sms', 'sms']) // days 1, 3, 7 and the check-ins on 14 and 28;
 
   await expect(runFollowups({ case: { ...PHONE_ONLY, ownerPhone: 'Not provided' } })).rejects.toMatchObject({ skip: true });
 });

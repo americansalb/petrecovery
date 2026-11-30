@@ -1,5 +1,13 @@
 /**
- * Follow-up engine - the gentle day-1/3/7 check-ins that keep a search alive.
+ * Follow-up engine - the gentle day-1/3/7 check-ins that keep a search alive,
+ * and on days 14 and 28 one question: "Is <Pet> still missing?".
+ *
+ * The question is how a search that goes quiet gets an ending. A search for a
+ * pet that came home is closed; one for a pet never found used to stop
+ * without a word (a guest's report ends after 30 days, the rest stay open),
+ * so the record only knew the searches that ended well. The answer, one tap
+ * on a signed link (app/lib/checkInToken.js, app/check-in/[token]), is kept
+ * on the follow-up row: still missing, home, or stopped looking.
  *
  * At report time the `followups` action persists three PENDING CaseFollowUp
  * rows (dueAt in the future). They are delivered by draining due rows: a
@@ -15,8 +23,14 @@ import { sendEmail, renderBrandedEmail, escapeHtml } from '@/app/lib/email';
 import { sendSms, formatPhoneNumber } from '@/app/lib/sms';
 import { isDeliverableEmail } from '@/app/lib/placeholderEmail';
 import { getEmailBaseUrl } from '@/app/lib/config';
+import { signCheckInToken } from '@/app/lib/checkInToken';
 
-export const FOLLOWUP_DAYS = [1, 3, 7];
+/** The days that ask "Is <Pet> still missing?": day 28 comes before a guest's report ends at 30. */
+export const CHECK_IN_DAYS = [14, 28];
+export const FOLLOWUP_DAYS = [1, 3, 7, ...CHECK_IN_DAYS];
+
+/** The answers to the check-in. HOME and STOPPED also end the search, through the status route. */
+export const CHECK_IN_ANSWERS = ['STILL_MISSING', 'HOME', 'STOPPED'];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -48,6 +62,19 @@ export function followUpMessage(day, c) {
   // subject/heading/preheader/smsText are plain text (heading is escaped in
   // renderBrandedEmail); bodyHtml is raw HTML, so it uses the escaped name.
   const nameHtml = escapeHtml(name);
+  if (CHECK_IN_DAYS.includes(day)) {
+    const weeks = Math.round(day / 7);
+    return {
+      checkIn: true,
+      subject: `Is ${name} still missing?`,
+      preheader: `One tap tells us where the search for ${name} stands.`,
+      heading: `Is ${name} still missing?`,
+      bodyHtml: `<p style="margin:0 0 14px;">You reported ${nameHtml} lost ${weeks} weeks ago. Tell us where things stand: still missing, home, or you have stopped looking. It takes one tap.</p>
+        <p style="margin:0 0 14px;">If ${nameHtml} is still missing, the search stays open and your page keeps working. If ${nameHtml} is home, everyone who helped is told.</p>`,
+      smsText: `Is ${name} still missing? One tap to tell us:`,
+      ctaLabel: `Answer for ${name}`,
+    };
+  }
   if (day <= 1) {
     return {
       subject: `Day one of the search for ${name}`,
@@ -83,8 +110,14 @@ export function followUpMessage(day, c) {
 /** Deliver one follow-up over its channel. Throws on hard failure (caller records it). */
 async function deliverFollowUp(fu, c) {
   const baseUrl = getEmailBaseUrl();
-  const url = `${baseUrl}/cases/${c.caseNumber}`;
   const msg = followUpMessage(fu.day, c);
+  // A check-in links to its own one-tap page; the other reminders to the pet's page.
+  let url = `${baseUrl}/cases/${c.caseNumber}`;
+  if (msg.checkIn) {
+    const token = signCheckInToken(c.id, fu.day);
+    if (!token) throw new Error('no secret to sign the check-in link');
+    url = `${baseUrl}/check-in/${token}`;
+  }
 
   // The case as it is now decides the channel, so a reminder queued as email to "Not provided" before the fix
   // goes by text. A send that did not go is a failure, recorded on the row: it used to say SUCCESS whatever happened.
@@ -102,7 +135,7 @@ async function deliverFollowUp(fu, c) {
     preheader: msg.preheader,
     heading: msg.heading,
     bodyHtml: msg.bodyHtml,
-    ctaLabel: `Open ${c.petName || 'your'} case page`,
+    ctaLabel: msg.ctaLabel || `Open ${c.petName || 'your'} case page`,
     ctaUrl: url,
     footnote: `You're getting this because you reported ${c.petName || 'a pet'} lost. It stops automatically once they're home.`,
   });
