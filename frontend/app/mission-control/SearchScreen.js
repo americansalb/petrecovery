@@ -613,14 +613,15 @@ function Screen({ mission }) {
       search.answer(hot.id, 'going', { etaMinutes: Math.max(1, Math.ceil(meters / 80)) });
     });
   }
-  async function confirmHome({ resolution, resolutionNotes }) {
+  async function confirmHome(answer) {
     setSaving(true);
     setModalError(null);
     try {
       const res = await fetch(`/api/missions/${caseId}/status`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'REUNITED', resolution, resolutionNotes }),
+        // How it ended, and when and where the pet was found if the owner said (app/lib/foundSpot.js).
+        body: JSON.stringify({ ...answer, status: 'REUNITED' }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -882,7 +883,7 @@ function Screen({ mission }) {
       {endOpen && (
         <div className="relative z-[850]">
           {/* Inside this screen's own palette, day or night, so it brings none of its own. */}
-          <MarkReunitedModal mission={{ petName: name }} onClose={() => setEndOpen(false)} onConfirm={confirmHome} isSaving={saving} error={modalError} palette="" />
+          <MarkReunitedModal mission={{ petName: name }} onClose={() => setEndOpen(false)} onConfirm={confirmHome} isSaving={saving} error={modalError} palette="" near={picture.lastSeen?.lat != null ? { lat: picture.lastSeen.lat, lng: picture.lastSeen.lng } : null} />
         </div>
       )}
     </>

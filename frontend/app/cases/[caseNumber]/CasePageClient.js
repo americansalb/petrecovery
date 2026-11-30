@@ -422,14 +422,15 @@ export default function CasePageClient() {
     setSheet('share');
   };
 
-  const confirmHome = async ({ resolution, resolutionNotes }) => {
+  const confirmHome = async (answer) => {
     setSavingHome(true);
     setHomeError(null);
     try {
       const res = await fetch(`/api/missions/${encodeURIComponent(c.id)}/status`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'REUNITED', resolution, resolutionNotes }),
+        // How it ended, and when and where the pet was found if the owner said (app/lib/foundSpot.js).
+        body: JSON.stringify({ ...answer, status: 'REUNITED' }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -695,7 +696,7 @@ export default function CasePageClient() {
         reportHref={reportSightingHref}
       />
       {sheet === 'home' && (
-        <MarkReunitedModal mission={c} onClose={closeSheet} onConfirm={confirmHome} isSaving={savingHome} error={homeError} />
+        <MarkReunitedModal mission={c} onClose={closeSheet} onConfirm={confirmHome} isSaving={savingHome} error={homeError} near={hasCoords ? { lat, lng } : null} />
       )}
       {force && (
         <JoinForceSheet

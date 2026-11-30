@@ -16,6 +16,7 @@ import prisma from '@/app/lib/prisma';
 import { logEvent } from '@/lib/logging';
 import { feedPost, forcesOf, postToForces } from '@/app/lib/forceFeed';
 import { endSearch } from '@/app/lib/searchEnd';
+import { foundSpotFrom } from '@/app/lib/foundSpot';
 
 // Force dynamic rendering
 export const dynamic = 'force-dynamic';
@@ -147,6 +148,8 @@ export async function POST(request, { params }) {
       if (resolutionNotes) {
         updateData.resolutionNotes = resolutionNotes;
       }
+      // Where and when the pet was found, if the owner said (app/lib/foundSpot.js). Asked only on "<Pet> is home".
+      if (status === 'REUNITED') Object.assign(updateData, foundSpotFrom(body, updateData.resolution));
     }
 
     // Update case and create status change note in transaction

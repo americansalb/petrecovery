@@ -811,6 +811,11 @@ model Case {
   resolutionNotes String?
   foundById       String?
   foundBy         User?           @relation("CaseFoundBy", fields: [foundById], references: [id], onDelete: SetNull)
+  // Where and when the pet was found, if the owner said on "<Pet> is home" (app/lib/foundSpot.js). Optional.
+  // No page shows the spot; the export for the search simulation reads it as a distance from where the pet got out.
+  foundLatitude  Float?
+  foundLongitude Float?
+  foundWhen      String? // TODAY, YESTERDAY, EARLIER
 
   // Timestamps
   createdAt DateTime  @default(now())

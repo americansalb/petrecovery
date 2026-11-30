@@ -187,3 +187,53 @@ describe('the search is closed, or not over', () => {
     expect(prisma.searchZoneVisit.updateMany).not.toHaveBeenCalled();
   });
 });
+
+describe('where and when the pet was found (app/lib/foundSpot.js)', () => {
+  /** The columns the route writes for one request. */
+  async function written(body) {
+    let data;
+    prisma.$transaction.mockImplementation(async (cb) => cb({
+      case: { update: jest.fn(async (arg) => { data = arg.data; return { id: 'case-pip', caseNumber: 'AUS-2026-0042', petName: 'Pip', petSpecies: 'DOG', status: 'REUNITED' }; }) },
+      caseUpdate: { create: jest.fn().mockResolvedValue({}) },
+    }));
+    const res = await post(body);
+    expect(res.status).toBe(200);
+    return data;
+  }
+
+  test('the owner who found Pip searching gives the spot and the day, and both are kept', async () => {
+    const data = await written({ status: 'REUNITED', resolution: 'FOUND_BY_OWNER', foundAt: { lat: 30.2712345678, lng: -97.7412345678 }, foundWhen: 'YESTERDAY' });
+    expect(data).toMatchObject({ resolution: 'FOUND_BY_OWNER', foundLatitude: 30.27123, foundLongitude: -97.74123, foundWhen: 'YESTERDAY' });
+  });
+
+  test('a pet that came home by itself has no spot to keep, and the day is still kept', async () => {
+    const data = await written({ status: 'REUNITED', resolution: 'CAME_HOME', foundAt: { lat: 30.27, lng: -97.74 }, foundWhen: 'TODAY' });
+    expect(data).not.toHaveProperty('foundLatitude');
+    expect(data.foundWhen).toBe('TODAY');
+  });
+
+  test('nothing said is nothing written, and a spot that is not a place does not stop the search ending', async () => {
+    const plain = await written({ status: 'REUNITED', resolution: 'REUNITED' });
+    expect(plain).not.toHaveProperty('foundLatitude');
+    expect(plain).not.toHaveProperty('foundWhen');
+    const odd = await written({ status: 'REUNITED', resolution: 'REUNITED', foundAt: { lat: 200, lng: 'east' }, foundWhen: 'LAST_WEEK' });
+    expect(odd).not.toHaveProperty('foundLatitude');
+    expect(odd).not.toHaveProperty('foundWhen');
+    expect(odd.resolution).toBe('REUNITED');
+  });
+});
+
+describe('the found spot is never sent by a page', () => {
+  const fs = require('fs');
+  const path = require('path');
+  test('no route but the owner\'s own status change and the staff export reads foundLatitude', () => {
+    const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(path.join(dir, d.name)) : [path.join(dir, d.name)]));
+    const readers = walk(path.join(process.cwd(), 'app'))
+      .filter((f) => f.endsWith('.js') && /foundLatitude/.test(fs.readFileSync(f, 'utf8')))
+      .map((f) => path.relative(process.cwd(), f))
+      // The in-app search simulator's own results carry a field of the same name; they are not a case.
+      .filter((f) => !/(^|\/)simulator\//.test(f))
+      .sort();
+    expect(readers.filter((f) => !['app/lib/foundSpot.js', 'app/lib/searchExport.js'].includes(f))).toEqual([]);
+  });
+});
