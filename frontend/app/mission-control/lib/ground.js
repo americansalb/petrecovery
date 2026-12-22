@@ -108,12 +108,20 @@ export const OWN_DECISION = 'Look at the map before you set out. Where you go an
 /**
  * What a helper is told about an area in the list they pick from: who is
  * on it now, or when it was last searched, or that it has not been. Never
- * a bare "searched": the age is what the choice is made on.
+ * a bare "searched": the age is what the choice is made on, and a last
+ * search far shorter than the area takes, or of part of it, says so (the
+ * line above the list does not count such a search, and the two must not
+ * disagree).
  */
 export function chooseState(area, now = Date.now()) {
   if (!area) return '';
   if (area.status === 'IN_PROGRESS') return area.on > 1 ? `${area.on} people are searching it now` : isSeenCircle(area) ? 'Someone is there now' : '1 person is searching it now';
-  if (area.searchCount > 0 && area.searchedAt) return `Searched ${agoShort(area.searchedAt, now)}${area.status === 'NEEDS_REVISIT' ? ', down for another look' : ''}`;
+  if (area.searchCount > 0 && area.searchedAt) {
+    const [last] = searchesOf(area);
+    const took = last && !last.marked && last.minutes != null ? Math.round(last.minutes) : null;
+    const how = took != null && isShortSearch(last, area) ? (last.minutes < 1 ? ', for under a minute' : `, for ${took} ${took === 1 ? 'minute' : 'minutes'}`) : last?.covered === 'PART' ? ', part of it' : '';
+    return `Searched ${agoShort(area.searchedAt, now)}${how}${area.status === 'NEEDS_REVISIT' ? ', down for another look' : ''}`;
+  }
   if (area.searchCount > 0) return `Searched ${timesWords(area.searchCount)}`;
   return isSeenCircle(area) ? 'Nobody has gone there yet' : 'Not searched yet';
 }

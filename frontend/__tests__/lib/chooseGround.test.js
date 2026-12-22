@@ -69,6 +69,13 @@ describe('the list a helper picks from', () => {
     expect(chooseState(area('south', searched(30)), NOW)).toBe('Searched 30 min ago');
     expect(chooseState(area('south', searched(60 * 30)), NOW)).toBe('Searched yesterday');
     expect(chooseState(area('south', searched(60 * 5, { status: 'NEEDS_REVISIT' })), NOW)).toBe('Searched 5 h ago, down for another look');
+    // "I searched it" seconds after taking a 45 minute area, or part of it covered: the row says so, because the
+    // line above the list does not count such a search and the two must not disagree.
+    const quick = (minutes, covered = null) => ({ history: [{ at: ago(1), marked: false, minutes, covered }] });
+    expect(chooseState(area('south', { ...searched(1), ...quick(0.2) }), NOW)).toBe('Searched just now, for under a minute');
+    expect(chooseState(area('south', { ...searched(1), ...quick(4) }), NOW)).toBe('Searched just now, for 4 minutes');
+    expect(chooseState(area('south', { ...searched(1), ...quick(40, 'PART') }), NOW)).toBe('Searched just now, part of it');
+    expect(chooseState(area('south', { ...searched(1), ...quick(40, 'ALL') }), NOW)).toBe('Searched just now');
     // Searched at a time nobody kept: how often, which is all that is known.
     expect(chooseState(area('south', { status: 'SEARCHED', searchCount: 2 }), NOW)).toBe('Searched twice');
     expect(chooseState(area('seen', { ring: 3 }), NOW)).toBe('Nobody has gone there yet');
