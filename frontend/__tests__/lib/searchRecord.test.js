@@ -214,7 +214,8 @@ describe('where it is shown', () => {
   const dial = read('app/mission-control/desktop/Dial.js');
 
   test('the helper is asked once, on the card that says thank you: how much, then what they could not get to', () => {
-    expect(helper).toMatch(/\{onDebrief && <Debrief key=\{done\} onSend=\{onDebrief\} paws=\{donePaws > 0 \? PAWS\.DEBRIEF : 0\} \/>\}/);
+    expect(helper).toMatch(/\{thanks && onDebrief && <Debrief key=\{done\} onSend=\{onDebrief\} paws=\{donePaws > 0 \? PAWS\.DEBRIEF : 0\} \/>\}/);
+    expect(helper.match(/<Debrief\b/g)).toHaveLength(1);
     expect(helper).toMatch(/How much of it did you cover\?/);
     expect(helper).toMatch(/\['ALL', 'All of it'\],\s+\['MOST', 'Most of it'\],\s+\['PART', 'Part of it'\],/);
     expect(helper).toMatch(/Anything you could not get to\?/);
@@ -241,10 +242,12 @@ describe('where it is shown', () => {
     const shell = read('app/mission-control/SearchScreen.js');
     expect(shell).toMatch(/strength: i\.searchCount > 0 \? searchStrength\(i, clock\) : 0,/);
     expect(shell).toMatch(/const clock = Math\.floor\(now \/ 600000\) \* 600000;/);
-    // Drawn again as the clock moves, and when the list of areas to pick from opens or closes (each area then
-    // carries its name and how long ago it was searched).
-    expect(shell).toMatch(/\[unit, items, litId, clock, choosing\]/);
-    expect(shell).toMatch(/age: choosing && i\.searchCount > 0 && i\.status !== 'IN_PROGRESS' && i\.searchedAt \? agoShort\(i\.searchedAt, clock\) : null,/);
+    // Drawn again as the clock moves, when the areas start or stop carrying their names (for someone helping who
+    // is on none, and for anyone picking), and for the moment an area this person searched comes up green.
+    expect(shell).toMatch(/\[unit, items, litId, clock, named, wonId\]/);
+    expect(shell).toMatch(/const named = board \|\| choosing;/);
+    // Under a name: how long ago it was searched, never a bare "searched" (lib/hud.js, tileNote).
+    expect(shell).toMatch(/age: named \? tileNote\(i, i\.searchedAt \? agoShort\(i\.searchedAt, clock\) : ''\) \|\| null : null,/);
     // Its key says the green fades, as the desk's does, and never a bare "searched".
     expect(shell).toMatch(/greenLeft \? \['fill', 'Searched just now'\] : null,\s+greenLeft \? \['fade', 'Fades over a day'\] : null,/);
     expect(shell).not.toMatch(/Already searched/);

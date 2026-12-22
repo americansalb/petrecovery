@@ -1139,6 +1139,10 @@ img {
 .mc-far .mc-area-name {
   display: none;
 }
+/* On a small phone the circle is small: the names stay, and the line under each is left off. */
+.mc-tight .mc-area-age {
+  display: none;
+}
 /* Around the phone's search screen the page itself is the screen's own colour. A phone browser
    shows the page's background behind its toolbar and under the clock (iOS Safari's floating bar),
    and a different colour there drew bands above and below the screen (2026-11-14). The phone
@@ -1296,6 +1300,38 @@ html:has(.mc-screen) body {
 .sarama-still .sarama-tail { animation: none; }
 .mc-sarama-says { animation: mc-pop 0.28s ease-out both; }
 .mc-paw { animation: mc-paw 0.45s ease-out both; }
+/* The game on a helper's phone (app/mission-control/components/Hud.js; founder, 2026-12-22: "it doesn't feel
+   like a video game. It feels like boring software"). What is live moves a little: the dot beside the count of
+   people out and on someone's own clock, the dots round ground someone is on, a bar that fills, and an area that
+   comes up green once when the person who searched it says so. Nothing flashes, and nothing moves on the desk. */
+@keyframes mc-live {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); }
+  60% { box-shadow: 0 0 0 6px rgba(52, 211, 153, 0); }
+}
+@keyframes mc-walk {
+  to { stroke-dashoffset: -22; }
+}
+@keyframes mc-won {
+  0% { fill: #facc15; fill-opacity: 0.6; stroke-width: 7; }
+  40% { fill: #3f9f79; fill-opacity: 0.9; }
+  100% { fill: #3f9f79; }
+}
+@keyframes mc-bar {
+  from { transform: scaleX(0); }
+  to { transform: none; }
+}
+@keyframes mc-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.mc-live { animation: mc-live 1.8s ease-out infinite; }
+path.mc-area-live { animation: mc-walk 1.6s linear infinite; }
+path.mc-area-won { animation: mc-won 1.8s ease-out 1; }
+.mc-bar { transform-origin: left center; animation: mc-bar 0.7s ease-out both; transition: width 0.6s ease-out; }
+.mc-seg { transition: background-color 0.5s ease-out; }
+.mc-rise { animation: mc-rise 0.35s ease-out both; }
 @media (prefers-reduced-motion: reduce) {
   .sarama-tail, .sarama-tail.sarama-quick, .sarama-eyes, .sarama-glow, .sarama-nod, .sarama-hop, .mc-sarama-says, .mc-paw { animation: none; }
+  .mc-live, path.mc-area-live, path.mc-area-won, .mc-bar, .mc-rise { animation: none; }
+  .mc-bar, .mc-seg { transition: none; }
 }

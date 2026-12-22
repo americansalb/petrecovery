@@ -40,10 +40,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Share2 } from 'lucide-react';
 import Sarama, { Paws, Trail, SaramaPose } from '../components/Sarama';
+import { OnGround, Stripes } from '../components/Hud';
 import Gear from '../components/Gear';
 import ReadSheet from '../components/ReadSheet';
 import { SARAMA } from '../lib/sarama';
-import { PAWS } from '@/app/lib/trail';
+import { PAWS, rankStripes } from '@/app/lib/trail';
 import { SAFETY_RULES, SAFETY_AGREEMENT, searchTraining } from '@/app/lib/safetyRules';
 import { Eyebrow, Heading, Lead, Note, Primary, Second, SeenButton, QuietLink, BottomRow, AdviceBlock, Problem, Pinned, Stamp } from '../components/kit';
 import Word, { Answer, useShown, beatOf, keepInView } from '../components/Word';
@@ -67,8 +68,9 @@ const PLAY_STORE_URL = process.env.NEXT_PUBLIC_PLAY_STORE_URL || '';
  * has been dealt with (answered, or put away with "Got it") they fold into one line that says what happened
  * last (`line`), and that line opens them again. A new word opens them by itself.
  */
-function Said({ said = [], picture, now, onSay, onShown, onPutAway = null, line = '', also = null }) {
+function Said({ said = [], picture, now, onSay, onShown, onPutAway = null, line = '', also = null, quiet = false }) {
   const end = useRef(null);
+  const fresh = useRef(true);
   const [opened, setOpened] = useState(false);
   const waiting = said.filter((word) => word.waiting);
   const open = waiting.length > 0 || opened || !line;
@@ -77,7 +79,12 @@ function Said({ said = [], picture, now, onSay, onShown, onPutAway = null, line 
   // `also` is anything else that arrives above the words and pushes them down (the street someone was asked to walk).
   const which = open ? said.map((word) => word.id).join(' ') : '';
   useEffect(() => {
-    if (which) keepInView(end.current);
+    // `quiet`: the card that says thank you is read from its top, where the debrief and the paw prints are. A word
+    // that was already there when it opened does not pull the card down past them; a new one still shows itself.
+    const opening = fresh.current;
+    fresh.current = false;
+    if (which && !(quiet && opening)) keepInView(end.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [which, also]);
   if (!said.length) return null;
   const who = said[0].from || picture.owner?.firstName || 'the people running the search';
@@ -247,7 +254,7 @@ function Ways({ ways = [], owner, className = '' }) {
  * Both used to be the card that asks people to help, as if they had not
  * (founder, on the phone: "Terrible UX over the phone wow").
  */
-export function Main({ picture, name, owner, viewer = null, unit, items, counts, minutes, done, doneAt = null, donePaws = PAWS.SEARCH, stopped = false, onDebrief = null, onStop = null, trail = null, ways = [], instrument, onWalk, onSeen, onShare, busy, problem, qr, asked = null, onCannot = null, onAskShown = null, said = [], saidLine = '', onSay = null, onShown = null, onPutAway = null, now }) {
+export function Main({ picture, name, owner, viewer = null, unit, items, counts, minutes, done, doneAt = null, donePaws = PAWS.SEARCH, rankBefore = null, stopped = false, onDebrief = null, onStop = null, trail = null, ways = [], instrument, onWalk, onSeen, onShare, busy, problem, qr, asked = null, onCannot = null, onAskShown = null, said = [], saidLine = '', onSay = null, onShown = null, onPutAway = null, now }) {
   const ground = unit === 'area';
   const thing = ground ? 'area' : unit === 'block' ? 'block' : 'street';
   const hasBoard = items.length > 0;
@@ -270,6 +277,8 @@ export function Main({ picture, name, owner, viewer = null, unit, items, counts,
   // she does not cheer it.
   const cheer = Boolean(done && ground && donePaws > 0);
   const saramaSays = cheer ? SARAMA.done(donePaws) : ask || done || stopped || trail?.mine?.paws > 0 ? null : brief.own;
+  // The search just finished took them up a rank on this pet's search: said once, on the card that says thank you.
+  const promoted = Boolean(cheer && rankBefore != null && trail?.mine?.rank && trail.mine.rank !== rankBefore);
   return (
     <>
       {!thanks && !closing && <Eyebrow>{ask ? `${asker} asked you` : lookingLine(picture.looking?.helpers || 0)}</Eyebrow>}
@@ -295,8 +304,6 @@ export function Main({ picture, name, owner, viewer = null, unit, items, counts,
                 hours, is the trail's goal under this card. */}
             {done} searched {doneWhen || 'just now'}.
           </Lead>
-          {/* The debrief: what a search is worth depends on how much of the ground was covered. */}
-          {onDebrief && <Debrief key={done} onSend={onDebrief} paws={donePaws > 0 ? PAWS.DEBRIEF : 0} />}
         </>
       ) : closing ? (
         <Lead className="mt-1.5">Send the link to neighbors. It shows them where to look and how to send a sighting.</Lead>
@@ -308,7 +315,7 @@ export function Main({ picture, name, owner, viewer = null, unit, items, counts,
         <Lead className="mt-1.5">{ground ? `Searching an area is done on a phone. Open ${name}'s search on yours to pick one.` : `Walking a ${thing} is done on a phone. Open ${name}'s search on yours to be given one.`}</Lead>
       ) : hasBoard && ground ? (
         <Lead className="mt-1.5">
-          You pick the area of ground you search.{minutes ? ` About ${minutes} minutes.` : ''}
+          You pick the area of ground you search: tap one on the map, or the button below.{minutes ? ` About ${minutes} minutes.` : ''}
         </Lead>
       ) : hasBoard ? (
         <Lead className="mt-1.5">
@@ -327,13 +334,24 @@ export function Main({ picture, name, owner, viewer = null, unit, items, counts,
         <Sarama className="mt-3" pose={cheer ? 'cheer' : saramaSays === brief.own ? 'sniff' : 'sit'} say={saramaSays} />
       )}
       {cheer && <Paws count={donePaws} className="mt-2" />}
+      {promoted && (
+        <p className="mc-rise mt-3 flex items-center gap-2.5 rounded-2xl bg-midnight-900 px-3.5 py-2.5 text-[15px] font-bold leading-5 text-white">
+          <Stripes count={rankStripes(trail.mine.paws)} size={28} />
+          <span>
+            New rank: <span className="text-flash-300">{trail.mine.rank}</span>
+          </span>
+        </p>
+      )}
       {/* The game: their own paw prints and rank, the team's, and the goal everyone shares. Not on a desk, which is
           handed no ground, and not on the short card that thanks someone who has had enough for now. */}
+      {/* The debrief: what a search is worth depends on how much of the ground was covered. Under what the search
+          left, and above the trail, so the question and its three answers are on the screen without scrolling. */}
+      {thanks && onDebrief && <Debrief key={done} onSend={onDebrief} paws={donePaws > 0 ? PAWS.DEBRIEF : 0} />}
       {ground && !desk && !closing && <Trail trail={trail} items={items} name={name} now={now} className="mt-3" />}
       {/* What else whoever runs the search has put on the list that needs no ground, each with the file the site made for it. */}
       {!desk && !ask && !closing && <Ways ways={ways} owner={owner} className="mt-3" />}
       {/* With an ask on the card too: a word written to this person is always where they can read it. */}
-      <Said said={said} line={saidLine} picture={picture} now={now} onSay={onSay} onShown={onShown} onPutAway={onPutAway} also={ask?.id || null} />
+      <Said said={said} line={saidLine} picture={picture} now={now} onSay={onSay} onShown={onShown} onPutAway={onPutAway} also={ask?.id || null} quiet={thanks} />
       {/* On a phone the buttons stay on the screen, whatever was said above them. */}
       <Pinned on={!desk}>
         <Problem className={desk ? 'mt-2' : 'pb-2'}>{problem}</Problem>
@@ -568,6 +586,26 @@ export function Training({ name, unit, instrument, busy, onGo, starting = false 
 }
 
 /**
+ * An area's small square beside its row in the list, drawn the way the map
+ * draws the area itself, so the list and the map read as one board: green
+ * as deep as its last search still counts, dots where someone is on it, an
+ * orange ring for the circle round a sighting, an empty square for ground
+ * nobody has searched, and yellow for the one that is picked.
+ */
+function Tile({ kind = 'open', strength = 0, picked = false }) {
+  const look = picked
+    ? { border: '2.5px solid #facc15', boxShadow: '0 0 0 1.5px var(--mc-ink)', background: 'color-mix(in srgb, #facc15 28%, transparent)' }
+    : kind === 'on'
+      ? { border: '2.5px dotted var(--mc-teal)' }
+      : kind === 'seen'
+        ? { border: '2px dashed var(--mc-seen)', background: 'color-mix(in srgb, var(--mc-seen) 14%, transparent)' }
+        : kind === 'searched'
+          ? { border: '1.5px solid var(--mc-done)', background: `color-mix(in srgb, var(--mc-done) ${Math.round((0.06 + 0.6 * strength) * 100)}%, transparent)` }
+          : { border: '1.5px solid var(--mc-line-strong)' };
+  return <span aria-hidden="true" className={`mt-px block h-[22px] w-[22px] shrink-0 ${kind === 'seen' && !picked ? 'rounded-full' : 'rounded-md'}`} style={look} />;
+}
+
+/**
  * The areas of the search, for someone to pick their own from (founder,
  * 2026-12-22: "show them what has not been searched and let them pick").
  * Each row is an area and when it was last searched, or that it has not
@@ -581,6 +619,11 @@ export function Training({ name, unit, instrument, busy, onGo, starting = false 
 export function Choose({ name, owner, isOwner = false, rows = [], standing = '', chosen = null, onChoose, onSearch, onBack, onSeen, busy = false, problem = '' }) {
   const picked = rows.find((row) => row.id === chosen) || null;
   const asker = isOwner ? 'You' : owner?.firstName || 'The owner';
+  // A tap on the map picks an area whose row may be out of sight under the buttons: the list moves to it.
+  const list = useRef(null);
+  useEffect(() => {
+    if (chosen) list.current?.querySelector('[aria-checked="true"]')?.scrollIntoView?.({ block: 'center' });
+  }, [chosen]);
   return (
     <>
       <div className="flex items-start justify-between gap-3">
@@ -590,10 +633,12 @@ export function Choose({ name, owner, isOwner = false, rows = [], standing = '',
         </QuietLink>
       </div>
       {standing && <Lead className="mt-1.5">{standing}</Lead>}
+      {/* Said above the list, so the buttons under it take no more of a small phone than they must. */}
+      {rows.length > 0 && !picked && <p className="mt-1.5 text-[15px] font-semibold leading-5 text-[var(--mc-soft)]">Tap an area in the list or on the map.</p>}
       {rows.length === 0 ? (
         <Note className="mt-3">There is no area to pick right now. Try again in a moment.</Note>
       ) : (
-        <div className="mt-3 flex flex-col gap-2" role="radiogroup" aria-label="Areas of the search">
+        <div ref={list} className="mt-3 flex flex-col gap-2" role="radiogroup" aria-label="Areas of the search">
           {rows.map((row) => {
             const on = row.id === chosen;
             return (
@@ -605,9 +650,7 @@ export function Choose({ name, owner, isOwner = false, rows = [], standing = '',
                 onClick={() => onChoose(row.id)}
                 className={`flex min-h-[48px] items-start gap-2.5 rounded-xl px-3 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-flash-400 ${on ? 'border-2 border-[var(--mc-ink)] bg-[var(--mc-raised)]' : 'border border-[var(--mc-line-strong)]'}`}
               >
-                <span className={`mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-2 ${on ? 'border-[var(--mc-ink)]' : 'border-[var(--mc-line-strong)]'}`} aria-hidden="true">
-                  {on && <span className="h-2 w-2 rounded-full bg-[var(--mc-ink)]" />}
-                </span>
+                <Tile kind={row.tile} strength={row.strength} picked={on} />
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-baseline justify-between gap-x-3">
                     <span className="text-[15px] font-bold leading-5 text-[var(--mc-ink)]">{row.name}</span>
@@ -630,14 +673,12 @@ export function Choose({ name, owner, isOwner = false, rows = [], standing = '',
       {/* On a phone the buttons stay on the screen, under the list. */}
       <Pinned>
         <Problem className="pb-2">{problem}</Problem>
-        {picked ? (
+        {picked && (
           <Primary onClick={() => onSearch(picked.id)} busy={busy}>
             I&apos;ll search this area
           </Primary>
-        ) : (
-          rows.length > 0 && <p className="flex min-h-[54px] items-center justify-center text-center text-[15px] font-semibold leading-5 text-[var(--mc-soft)]">Tap an area in the list or on the map.</p>
         )}
-        <SeenButton name={name} onClick={onSeen} className="mt-2.5" />
+        <SeenButton name={name} onClick={onSeen} className={picked ? 'mt-2.5' : ''} />
       </Pinned>
     </>
   );
@@ -670,6 +711,8 @@ export function Area({ picture, name, mine, instrument, gps, onSearched, onOther
   const short = !desk && !open && Boolean(onOpen);
   return (
     <>
+      {/* Their own clock, counting up while they are on it, where the site knows when they started. */}
+      {!desk && <OnGround since={mine.mineSince} className="mb-2" />}
       <Heading>Searching {areaName(mine)}</Heading>
       <Lead className="mt-1.5">
         {short ? whereShort(mine) : whereWords(mine)}

@@ -626,6 +626,105 @@ describe('a phone on a search of ground', () => {
     expect(view.getByRole('img', { name: '3 paw prints' })).toBeTruthy();
   });
 
+  // Founder, 2026-12-22: "it doesn't feel like a video game. It feels like boring software." The rules of what is
+  // shown are in __tests__/lib/searchHud.test.js; these are the real screen showing it.
+  describe('the search plays like a game for the people helping', () => {
+    const hud = (view) => view.container.querySelector('[data-hud]');
+
+    test('a helper\'s phone keeps the state of play under the top bar: how long, who is out, how much of the map is green', async () => {
+      const items = [area('north', 30.318, searchedAt(120)), area('east', 30.315, { status: 'IN_PROGRESS', on: 1 }), area('south', 30.312)];
+      useSearch.mockReturnValue(onGround(items, { trail: { paws: 3, helpers: 1, mine: null }, picture: picture({ looking: { helpers: 2 } }) }));
+      const view = render(<SearchScreen mission="AUS-1" />);
+      await settle();
+      const strip = hud(view);
+      expect(strip).toBeTruthy();
+      expect(strip.textContent).toMatch(/Missing\s*1 d 0 h/);
+      expect(strip.textContent).toMatch(/Out now\s*2/);
+      expect(strip.textContent).toMatch(/Map green\s*2 of 3/);
+      // Someone who has not joined has no prints, and is not shown a nought.
+      expect(strip.textContent).not.toMatch(/Paw prints|Scout/);
+    });
+
+    test('with their own rank and prints once they have joined', async () => {
+      const trail = { paws: 9, helpers: 2, mine: { searches: 1, debriefs: 1, paws: 4, rank: 'Scout' } };
+      useSearch.mockReturnValue(onGround([area('north', 30.318)], { trail }));
+      const view = render(<SearchScreen mission="AUS-1" />);
+      await settle();
+      expect(hud(view).textContent).toMatch(/Scout\s*4/);
+    });
+
+    test('the person whose pet it is has no strip, and neither has a search that is over', async () => {
+      const owner = { ...picture().viewer, kind: 'user', firstName: 'Avery', isOwner: true, leads: true, seesNames: true, signedIn: true };
+      useSearch.mockReturnValue(onGround([area('north', 30.318)], { picture: picture({ viewer: owner }), viewer: owner }));
+      const mine = render(<SearchScreen mission="AUS-1" />);
+      await settle();
+      expect(hud(mine)).toBeNull();
+      mine.unmount();
+      useSearch.mockReturnValue(onGround([area('north', 30.318)], { picture: picture({ open: false }) }));
+      const over = render(<SearchScreen mission="AUS-1" />);
+      await settle();
+      expect(hud(over)).toBeNull();
+    });
+
+    test('on their own area a clock counts up from when they started, and counts nothing down', async () => {
+      jest.useFakeTimers({ now: NOW });
+      try {
+        const mine = area('east', 30.315, { status: 'IN_PROGRESS', on: 1, mine: true, mineSince: at(12) });
+        useSearch.mockReturnValue(onGround([mine]));
+        const view = render(<SearchScreen mission="AUS-1" />);
+        await act(async () => { await Promise.resolve(); });
+        expect(card(view)).toMatch(/On the ground\s*12:00/);
+        await act(async () => { jest.advanceTimersByTime(3000); });
+        expect(card(view)).toMatch(/On the ground\s*12:03/);
+        expect(card(view)).not.toMatch(/left|remaining/i);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    test('a search that takes them to a rank says the new rank once, under the prints', async () => {
+      const mine = area('east', 30.315, { status: 'IN_PROGRESS', on: 1, mine: true });
+      const before = { paws: 0, helpers: 1, mine: { searches: 0, debriefs: 0, paws: 0, rank: '' } };
+      const then = { paws: 3, helpers: 1, mine: { searches: 1, debriefs: 0, paws: 3, rank: 'Scout' } };
+      const after = onGround([area('east', 30.315, searchedAt(0))], { trail: then });
+      const state = onGround([mine], { trail: before, act: jest.fn(async () => { useSearch.mockReturnValue(after); return { ok: true, paws: 3 }; }) });
+      useSearch.mockReturnValue(state);
+      const view = render(<SearchScreen mission="AUS-1" />);
+      await settle();
+      await act(async () => fireEvent.click(view.getByRole('button', { name: 'I searched it' })));
+      expect(card(view)).toMatch(/New rank: Scout/);
+      expect(hud(view).textContent).toMatch(/Scout\s*3/);
+    });
+
+    test('a search that keeps them at the rank they had says no new rank', async () => {
+      const mine = area('east', 30.315, { status: 'IN_PROGRESS', on: 1, mine: true });
+      const before = { paws: 4, helpers: 1, mine: { searches: 1, debriefs: 1, paws: 4, rank: 'Scout' } };
+      const then = { paws: 7, helpers: 1, mine: { searches: 2, debriefs: 1, paws: 7, rank: 'Scout' } };
+      const after = onGround([area('east', 30.315, searchedAt(0))], { trail: then });
+      const state = onGround([mine], { trail: before, act: jest.fn(async () => { useSearch.mockReturnValue(after); return { ok: true, paws: 3 }; }) });
+      useSearch.mockReturnValue(state);
+      const view = render(<SearchScreen mission="AUS-1" />);
+      await settle();
+      await act(async () => fireEvent.click(view.getByRole('button', { name: 'I searched it' })));
+      expect(card(view)).toMatch(/Well done\. That is 3 paw prints on this search\./);
+      expect(card(view)).not.toMatch(/New rank/);
+    });
+
+    test('the area they just searched is the one the map brings up green, and only on their phone', async () => {
+      const mine = area('east', 30.315, { status: 'IN_PROGRESS', on: 1, mine: true });
+      const done = area('east', 30.315, searchedAt(0));
+      const after = onGround([done, area('north', 30.318, searchedAt(30))]);
+      const state = onGround([mine, area('north', 30.318, searchedAt(30))], { act: jest.fn(async () => { useSearch.mockReturnValue(after); return { ok: true, paws: 3 }; }) });
+      useSearch.mockReturnValue(state);
+      const view = render(<SearchScreen mission="AUS-1" />);
+      await settle();
+      await act(async () => fireEvent.click(view.getByRole('button', { name: 'I searched it' })));
+      const drawn = (item) => made.polygons.filter((p) => p.points === item.outline).pop()?.options.className;
+      expect(drawn(done)).toBe('mc-area-won');
+      expect(drawn(after.items[1])).toBeUndefined();
+    });
+  });
+
   test('"I am stopping" is leaving: a short card thanks them, says how to share the link, and does not ask them to help', async () => {
     const trail = { paws: 7, helpers: 1, mine: { searches: 2, debriefs: 1, paws: 7, rank: 'Scout' } };
     const viewer = { ...picture().viewer, trained: true };
@@ -819,12 +918,60 @@ describe('a phone on a search of ground', () => {
       expect(state.act).not.toHaveBeenCalled();
     });
 
-    test('off the list the map answers no tap, as before', async () => {
+    // Founder, 2026-12-22: "it doesn't feel like a video game. It feels like boring software." The areas are on the
+    // first card's map, named, and a tap on one is the same as a tap on its row: it picks, and takes nothing.
+    test('from the first card a tap on an area opens the list with that area picked, and takes nothing', async () => {
       const north = area('north', 30.318);
-      useSearch.mockReturnValue(helper([north]));
+      const south = area('south', 30.312);
+      const state = helper([north, south]);
+      useSearch.mockReturnValue(state);
+      const view = render(<SearchScreen mission="AUS-1" />);
+      await settle();
+      expect(card(view)).toMatch(/Help look for Max/);
+      const onMap = made.polygons.filter((p) => p.points === south.outline).pop();
+      expect(onMap.options.interactive).toBe(true);
+      await act(async () => onMap.taps.click({}));
+      await settle();
+      expect(card(view)).toMatch(/Pick an area to search/);
+      expect(view.getByRole('radio', { name: /South side/ }).getAttribute('aria-checked')).toBe('true');
+      expect(view.getByRole('radio', { name: /North side/ }).getAttribute('aria-checked')).toBe('false');
+      // The yellow button is there because they tapped, and it is still theirs to press.
+      expect(state.act).not.toHaveBeenCalled();
+      await act(async () => fireEvent.click(view.getByRole('button', { name: "I'll search this area" })));
+      expect(state.act).toHaveBeenCalledTimes(1);
+      expect(state.act).toHaveBeenCalledWith('area', 'z-south', 'claim');
+    });
+
+    test('someone who has not agreed to the waiver is shown the tick by that tap, and nothing is claimed', async () => {
+      const newcomer = { ...picture().viewer, waiver: false, trained: false };
+      const north = area('north', 30.318);
+      const state = onGround([north], { picture: picture({ viewer: newcomer }), viewer: newcomer, act: jest.fn(async () => ({ ok: true })) });
+      useSearch.mockReturnValue(state);
+      const view = render(<SearchScreen mission="AUS-1" />);
+      await settle();
+      await act(async () => made.polygons.filter((p) => p.points === north.outline).pop().taps.click({}));
+      await settle();
+      expect(card(view)).toMatch(/Join the search/);
+      expect(state.act).not.toHaveBeenCalled();
+    });
+
+    test('the map answers no tap on someone\'s own area, or on the owner\'s phone', async () => {
+      const south = area('south', 30.312);
+      // On an area: the map is theirs to look at, and the way to another is the card's "Pick another area".
+      useSearch.mockReturnValue(helper([area('north', 30.318, { mine: true, status: 'IN_PROGRESS', on: 1 }), south]));
+      const first = render(<SearchScreen mission="AUS-1" />);
+      await settle();
+      expect(card(first)).toMatch(/Searching the north side/);
+      let onMap = made.polygons.filter((p) => p.points === south.outline).pop();
+      expect(onMap.options.interactive).toBe(false);
+      expect(onMap.taps.click).toBeUndefined();
+      first.unmount();
+      // The owner's phone: nothing there plays.
+      const owner = { ...picture().viewer, kind: 'user', isOwner: true, leads: true, seesNames: true, signedIn: true };
+      useSearch.mockReturnValue(onGround([south], { picture: picture({ viewer: owner }), viewer: owner }));
       render(<SearchScreen mission="AUS-1" />);
       await settle();
-      const onMap = made.polygons.filter((p) => p.points === north.outline).pop();
+      onMap = made.polygons.filter((p) => p.points === south.outline).pop();
       expect(onMap.options.interactive).toBe(false);
       expect(onMap.taps.click).toBeUndefined();
     });
@@ -901,8 +1048,20 @@ describe('a phone on a search of ground', () => {
       expect(dot.options.title).toMatch(/^Seen /);
       expect(dot.tooltip.textContent).toBe(dot.options.title);
     }
-    // Where the pet was lost keeps its words.
+    // While the areas carry their names, the mark of where the pet was lost has none beside it: it is the middle
+    // of them, the line at the top says when, and the key says what the mark is.
+    expect(made.markers.some((m) => /^Lost here /.test(words(m)))).toBe(false);
+    expect(made.markers.some((m) => words(m) === 'North')).toBe(true);
+  });
+
+  test('the owner\'s phone keeps the words beside where the pet was lost, and names no area until they pick one', async () => {
+    const owner = { ...picture().viewer, kind: 'user', isOwner: true, leads: true, seesNames: true, signedIn: true };
+    useSearch.mockReturnValue(onGround([area('north', 30.318)], { picture: picture({ viewer: owner }), viewer: owner, readPlan: jest.fn(async () => null), writePlan: jest.fn(async () => ({ ok: true })) }));
+    render(<SearchScreen mission="AUS-1" />);
+    await settle();
+    const words = (mark) => mark.options.icon?.html?.querySelector?.('[data-words]')?.textContent || '';
     expect(made.markers.some((m) => /^Lost here /.test(words(m)))).toBe(true);
+    expect(made.markers.some((m) => words(m) === 'North')).toBe(false);
   });
 
   test('on a phone the key is a "Key" chip: its words are there, and shown when it is pressed', async () => {

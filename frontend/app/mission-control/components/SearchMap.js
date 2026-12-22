@@ -30,8 +30,9 @@
  * strip of map, seven pairs on top of each other, and "Lost here" ran off
  * the screen).
  *
- * On a phone the map is looked at, not tapped: the card's one button does
- * the choosing. On a desk (`desk`) it is the instrument: every area of
+ * On a phone the map is looked at, and tapped for one thing: someone
+ * helping taps an area to pick it (`choose`), as a tap on its row does.
+ * Saying they will search it is still the card's one button. On a desk (`desk`) it is the instrument: every area of
  * the search is drawn, outlined heaviest where the search goes next, and
  * answers to the pointer. Pointing at one names it, clicking picks it, and
  * the list beside the map and the map point at the same area. The desk can
@@ -114,6 +115,10 @@ const SIDES_TO_TRY = {
 };
 /** Which labels are kept first when they cannot all fit: the higher, the more needed. */
 const RANK = { end: 70, lost: 60, seen: 50, you: 40, ring: 30, who: 20, area: 10 };
+// How far apart, in pixels, the furthest two names of the areas must be: for the line under each name, and
+// (on a phone) for the names themselves.
+const AGES_FROM_PX = 115;
+const NAMES_FROM_PX = 75;
 
 function putSide(words, side) {
   Object.assign(words.style, SIDE[side] || SIDE.right);
@@ -220,7 +225,7 @@ export default function SearchMap({
   // [{ id, lat, lng, label, title, hot, n }]: `n` numbers them in the order they happened. One with a `title` and no
   // `label` is a bare dot that shows its title when tapped or pointed at.
   sightings = NONE,
-  // The search's ground: [{ id, outline, ring, status, searchCount, on, mine, next, label, center, who, title, words }].
+  // The search's ground: [{ id, outline, ring, status, searchCount, on, mine, next, label, age, won, center, who, title, words }].
   // `outline` is a closed [[lat, lng], ...], `label` the short name written on it, `who` the first names of the people on it.
   areas = NONE,
   streets = NONE, // [{ id, path, status, mine, who, keptFor, title, words, next }]: `next` is given out next, `keptFor` names who it is kept for
@@ -236,7 +241,8 @@ export default function SearchMap({
   desk = false, // every street drawn, and the map answers to the pointer
   creditBottom = 0, // how far above the map's bottom edge its credit sits: what the screen lays over that edge
   selected = null, // id of the street or square that is picked
-  choose = false, // a phone on which someone is picking their own area: a tap on an area picks it (onSelect)
+  choose = false, // a phone on which someone helping can pick their own area: a tap on an area picks it (onSelect)
+  play = false, // the phone of someone helping: ground someone is on moves, and an area they just searched comes up green
   hovered = null, // id pointed at from the list beside the map
   onSelect = null, // (id | null) => void
   onHover = null, // (id | null) => void
@@ -281,14 +287,22 @@ export default function SearchMap({
 
   // How far apart the names of the areas are on the ground, in metres: the widest gap between two of them.
   const nameSpan = useRef(0);
+  const deskNow = useRef(desk);
+  deskNow.current = desk;
   // Whether the areas' names have room. Zoomed far out the whole circle is a few pixels across, and five names on
-  // one spot read as a smudge: below about a hundred and forty pixels between them they are left off.
+  // one spot read as a smudge: below about a hundred and fifteen pixels between the furthest two they are left off.
+  // (A phone that shows someone the areas to pick from has the circle some 200 pixels across.) A small phone
+  // has the circle about 150 across: there the names stay and the line under each ("2 h ago") is left off, and
+  // the names go only under seventy-five.
   const crowd = () => {
     const { map } = state.current;
     const el = holder.current;
     if (!map || !el) return;
     const metersPerPixel = (156543.03392 * Math.cos((map.getCenter().lat * Math.PI) / 180)) / 2 ** map.getZoom();
-    el.classList.toggle('mc-far', nameSpan.current > 0 && nameSpan.current / metersPerPixel < 140);
+    const across = nameSpan.current > 0 ? nameSpan.current / metersPerPixel : Infinity;
+    const phone = !deskNow.current;
+    el.classList.toggle('mc-far', across < (phone ? NAMES_FROM_PX : AGES_FROM_PX));
+    el.classList.toggle('mc-tight', phone && across < AGES_FROM_PX);
   };
 
   // The ground under everything: the street map, or the view from above with the roads named over it.
@@ -436,9 +450,12 @@ export default function SearchMap({
               ? { color: seenLine, weight: 2.5, dashArray: '6 6' }
               : desk
                 ? { color: look.ink, opacity: area.next || again ? 1 : 0.55, weight: area.next ? (desk ? 2.5 : 4) : again ? (desk ? 1.75 : 2.5) : desk ? 1 : 1.75, ...(again ? { dashArray: '3 6' } : {}) }
-                : { color: dark ? 'rgba(203,213,225,0.55)' : 'rgba(51,65,85,0.5)', weight: 1.5 };
+                : { color: dark ? 'rgba(203,213,225,0.6)' : 'rgba(15,23,42,0.6)', weight: choose ? 2 : 1.5 };
         if (lit) L.polygon(area.outline, { color: casing, weight: desk ? 4.5 : 8, opacity: 0.9, fill: false, lineJoin: 'round', interactive: false }).addTo(layers);
-        const shape = L.polygon(area.outline, { lineJoin: 'round', ...fill, ...edge, interactive: desk || choose }).addTo(layers);
+        // What moves, on a phone only: the dots round ground someone is on walk along its edge, and an area this
+        // person has just searched comes up green once (app/globals.css). The desk's map holds still.
+        const moves = !play || desk ? '' : area.won ? 'mc-area-won' : busy && !lit ? 'mc-area-live' : '';
+        const shape = L.polygon(area.outline, { lineJoin: 'round', ...fill, ...edge, ...(moves ? { className: moves } : {}), interactive: desk || choose }).addTo(layers);
         if (desk) answer(shape, area);
         // A helper picking their own area: a tap on it picks it, as a tap on its row does. No words follow a finger.
         else if (choose)
@@ -453,7 +470,8 @@ export default function SearchMap({
           if (area.label && !sightingCircle) L.marker(at, { icon: tagged(L, { text: area.label, tone: lit ? 'flash' : 'bare', theme, side: area.ring === 0 ? 'below' : 'center', cls: 'mc-area-name', rank: RANK.area }), interactive: false, keyboard: false, zIndexOffset: 100 }).addTo(layers);
           // Who is on it, for the people who may know: first names, under the area's own.
           if (area.who && !lit) L.marker(at, { icon: tagged(L, { text: area.who, tone: 'on', theme, side: sightingCircle ? 'below' : 'under', cls: 'mc-area-name', rank: RANK.who }), interactive: false, keyboard: false, zIndexOffset: 150 }).addTo(layers);
-          // When it was last searched, under its name: the age is what the search is run on.
+          // Under its name: when it was last searched (the age is what the search is run on), and on a phone where
+          // someone picks their own area, that it has not been, or how many people are on it.
           else if (area.age && !sightingCircle && area.ring !== 0) L.marker(at, { icon: tagged(L, { text: area.age, tone: 'bare', theme, side: 'under', cls: 'mc-area-name mc-area-age' }), interactive: false, keyboard: false, zIndexOffset: 90 }).addTo(layers);
         }
       }

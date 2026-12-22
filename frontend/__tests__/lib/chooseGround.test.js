@@ -96,7 +96,10 @@ describe('the list a helper picks from', () => {
 
   test('no row is marked as the one to take: a row has nothing that picks it', () => {
     for (const row of areasToChoose([area('north'), area('south')], { now: NOW })) {
-      expect(Object.keys(row).sort()).toEqual(['first', 'id', 'minutes', 'name', 'searched', 'state', 'where']);
+      // `tile` and `strength` say how the row's square is drawn, the way the map draws the area: what has happened
+      // on it, never which one to take.
+      expect(Object.keys(row).sort()).toEqual(['first', 'id', 'minutes', 'name', 'searched', 'state', 'strength', 'tile', 'where']);
+      expect(row.tile).toBe('open');
     }
   });
 });
@@ -109,8 +112,15 @@ describe('the screen takes ground only for an area the person picked', () => {
   test('with no area picked, asking for ground opens the list and claims nothing', () => {
     expect(take).toMatch(/async function takeStreet\(exceptId = null, chosen = null\) \{\s*if \(busy \|\| desk\) return \{ error: '' \};\s*if \(ground && !chosen\) return openChoose\(\);/);
     const open = shell.slice(shell.indexOf('function openChoose() {'), shell.indexOf('const pickOnMap'));
-    expect(open).toMatch(/setChosenId\(null\);\s*go\('choose'\);/);
+    // Nothing is picked when the list opens, unless this person tapped an area on the map to get here: then that
+    // one is, as if they had tapped its row. It is theirs alone to set (tapArea), and a tap takes nothing.
+    expect(open).toMatch(/const from = wanted\.current;\s*wanted\.current = null;/);
+    expect(open).toMatch(/setChosenId\(from && items\.some\(\(i\) => i\.id === from && !i\.mine && !i\.full\) \? from : null\);\s*go\('choose'\);/);
     expect(open).not.toMatch(/search\.act|claim/);
+    expect(shell.match(/wanted\.current = [^n]/g)).toEqual(['wanted.current = i']);
+    const tap = shell.slice(shell.indexOf('function tapArea(id) {'), shell.indexOf('const passed = useRef'));
+    expect(tap).toMatch(/wanted\.current = id;\s*saidYes\.current = false;/);
+    expect(tap).not.toMatch(/search\.act|claim|takeStreet/);
   });
 
   test('every way to an area names the one area: the list\'s pick, the owner\'s ask the person said yes to, the owner\'s own middle', () => {
@@ -136,7 +146,10 @@ describe('the screen takes ground only for an area the person picked', () => {
     expect(card).toMatch(/<Heading>Pick an area to search<\/Heading>/);
     expect(card).toMatch(/role="radiogroup"/);
     expect(card).toMatch(/aria-checked=\{on\}/);
-    expect(card).toMatch(/\{picked \? \(\s*<Primary onClick=\{\(\) => onSearch\(picked\.id\)\} busy=\{busy\}>\s*I&apos;ll search this area\s*<\/Primary>/);
+    expect(card).toMatch(/\{picked && \(\s*<Primary onClick=\{\(\) => onSearch\(picked\.id\)\} busy=\{busy\}>\s*I&apos;ll search this area\s*<\/Primary>/);
+    // Until then the card says how to pick, above the list, so the buttons under it take less of a small phone.
+    expect(card).toMatch(/\{rows\.length > 0 && !picked && <p [^>]*>Tap an area in the list or on the map\.<\/p>\}/);
+    expect(card.match(/<Primary\b/g)).toHaveLength(1);
     expect(card).not.toMatch(/rows\[0\]|defaultChecked|suggest|recommend|best area/i);
   });
 

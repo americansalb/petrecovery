@@ -474,6 +474,8 @@ export function zoneForBoard(row, ctx = {}) {
     marked: isMark(row.searchedById),
     history: historyOf(row, ctx),
     mine,
+    // When the reader started on it, sent to them alone: the clock on their own card counts up from it.
+    ...(mine ? { mineSince: on.find((v) => v.searcherId === viewer)?.startedAt || null } : {}),
     ...(row.ring === RING.SEEN ? { sightingId: row.sightingId, sightingAt: sighting?.at || null, ...(going ? { going } : {}) } : {}),
   };
   if (myAsk) {

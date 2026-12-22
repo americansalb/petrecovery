@@ -189,6 +189,29 @@ the same vest and headlamp. The brand picture on the rest of the site is
 still `frontend/public/brand/sarama-480.png`. Enforced by
 `frontend/__tests__/lib/trail.test.js`.
 
+Founder, 2026-12-22: "I think my main issue right now is that it doesn't
+feel like a video game. It feels like boring software. But I want people
+to be like feeling like they're LARPing search and rescue operations, which
+they are. They're literally doing that." So the phone of someone helping
+keeps the state of play on the screen, in the site's own navy and yellow
+(the same day: "our current design was fine", and no salmon, coral or
+orange-red): a strip of readouts under the top bar
+(`frontend/app/mission-control/components/Hud.js`, its figures from
+`lib/hud.js`: how long the pet has been missing, how many people are out
+now, how many areas are green, the reader's own rank and prints); the
+areas named on the map with who is on each or how long ago it was
+searched, where a tap opens the list with that area picked (the tap never
+takes the area, the yellow button does); a clock that counts up while they
+are on their area; the area coming up green on the map when they say it is
+searched; a badge and a bar to the next rank, and "New rank" on the card
+that says thank you; a line for a moment when someone else starts or
+searches an area. None of it is on the owner's phone or on the desk. It
+changes nothing the game pays for: no clock counts down, nothing is paid
+for time, nobody is set beside anybody else and nobody is named. What
+moves, and the phone's short buzz (`lib/feel.js`), hold still for a device
+that asks for less motion. Enforced by
+`frontend/__tests__/lib/searchHud.test.js`.
+
 ### The desk is a control room
 
 Founder, 2026-11-13, on the desk: "Something about this interface feels

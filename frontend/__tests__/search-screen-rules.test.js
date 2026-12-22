@@ -364,8 +364,10 @@ describe('nothing is left wrong or stuck when a person does the ordinary thing',
     expect(map.match(/\.on\('(click|mouseover|mouseout)'/g)).toHaveLength(5);
     expect(map).toMatch(/interactive: desk \|\| choose \}\)\.addTo\(layers\);/);
     expect(map).toMatch(/if \(desk\) answer\(shape, area\);\s*else if \(choose\)\s*shape\.on\('click', \(event\) => \{[\s\S]{0,200}?select\.current\?\.\(area\.id\);/);
-    // And the shell hands the map a way to pick only while the list of areas is open.
-    expect(shell).toMatch(/choose=\{choosing\}\s*selected=\{choosing \? chosenId : null\}\s*onSelect=\{choosing \? pickOnMap : null\}/);
+    // And the shell hands the map a way to pick only to someone helping who is on no area (`board`), or to anyone
+    // while the list of areas is open. The one picked is lit only on the list.
+    expect(shell).toMatch(/choose=\{board \|\| choosing\}\s*play=\{Boolean\(hud\)\}\s*selected=\{choosing \? chosenId : null\}\s*onSelect=\{board \|\| choosing \? tapArea : null\}/);
+    expect(code(shell)).toMatch(/const board = ground && !desk && !isOwner && !mineRaw && \(view === 'main' \|\| view === 'choose'\);/);
     // On a desk a click is also how a place is chosen for a sighting (founder, 2026-11-12: "I have to type an
     // address rather than just click where I saw"). It is the same listener, so it is behind `desk` too.
     expect(map).toMatch(/if \(desk\) map\.on\('click', \(event\) => \(picking\.current \? putPin\.current\?\.\(\{ lat: event\.latlng\.lat, lng: event\.latlng\.lng \}\) : select\.current\?\.\(null\)\)\);/);
@@ -955,7 +957,12 @@ describe('a phone\'s card leaves the map room', () => {
   // 2026-11-14 ("Bad interface"): the card took up to 78% and a helper's area was a strip of map, cut off.
   test('closed, the card stops short of the map; its handle opens it, and joining opens it', () => {
     expect(code(shell)).toMatch(/const SHEET_CLOSED = 'calc\(62% \+ 0\.38 \* env\(safe-area-inset-bottom\)\)';/);
-    expect(code(shell)).toMatch(/style=\{\{ maxHeight: sheetOpen \? SHEET_OPEN : SHEET_CLOSED \}\}/);
+    // While someone helping looks at the areas to pick from, the card keeps to half: the map is what they read
+    // and tap (founder, 2026-12-22: "it doesn't feel like a video game").
+    // Half the map, and on a short phone the card's usual share up to 320 px, so the list shows under its heading.
+    expect(code(shell)).toMatch(/const SHEET_BOARD = `max\(calc\(50% \+ 0\.5 \* env\(safe-area-inset-bottom\)\), min\(\$\{SHEET_CLOSED\}, 320px\)\)`;/);
+    expect(code(shell)).toMatch(/style=\{\{ maxHeight: sheetOpen \? SHEET_OPEN : boardFit \? SHEET_BOARD : SHEET_CLOSED \}\}/);
+    expect(code(shell)).toMatch(/const boardFit = board && !lit && !chosenArea;/);
     expect(code(shell)).toMatch(/aria-expanded=\{sheetOpen\}/);
     expect(code(shell)).toMatch(/setSheetOpen\(view === 'join'\);/);
   });
