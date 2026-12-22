@@ -29,5 +29,6 @@ export const SARAMA = {
   /** To the person running the search, when nothing is waiting on a decision: what to do next. */
   next: (title) => `Next: ${title}.`,
   nobodyOut: (name) => `Nobody is searching right now. Text the link to neighbors so more people are watching for ${name}.`,
-  nextArea: (area) => `When a neighbor offers to search, they are sent to ${area} first.`,
+  /** Helpers pick their own area (founder, 2026-12-22): what the desk is told is what they see first. */
+  nextArea: (area) => `When a neighbor offers to search, ${area} is first in the list they pick from.`,
 };

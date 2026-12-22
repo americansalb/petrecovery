@@ -5,9 +5,12 @@
  * with gear) and when (now for half an hour, an hour or more, tonight, the
  * next search party), and the search hands them one job with a brief
  * (GET /api/public/missions/[caseNumber]/job, app/lib/jobs.js). Taking it
- * uses the route that owns the thing: an area of the search's ground is
- * started on the board and the search screen opens on it; a need is
- * taken; "I am going" is said to the party.
+ * uses the route that owns the thing: a need is taken; "I am going" is
+ * said to the party. Ground is not handed out: the job is "Pick an area
+ * to search" (`job.pick`), and taking it opens the search screen on the
+ * list of areas, where the person picks their own (founder, 2026-12-22).
+ * Only an area the owner asked this person to search is named here and
+ * started on the board.
  *
  * Searching an area needs the safety waiver, which the board asks for with
  * WAIVER_NOT_ACCEPTED; the waiver opens here and the claim goes through
@@ -155,6 +158,11 @@ export default function HelpIntake({ name, caseId, caseNumber, signedIn, member,
     setBusy(true);
     setError('');
     try {
+      if (j.kind === 'block' && j.pick) {
+        // No area is picked for anyone: the search screen opens on the list of them.
+        router.push(`${missionHref}&action=walk`);
+        return;
+      }
       if (j.kind === 'block') {
         const claimed = await claimBlocks(j);
         if (claimed) router.push(missionHref);
@@ -259,7 +267,7 @@ export default function HelpIntake({ name, caseId, caseNumber, signedIn, member,
       {stage === 'job' && job && (
         <div className="mt-4 rounded-2xl border-2 border-flash-400 bg-white p-4">
           <p className="text-xs font-extrabold uppercase tracking-wide text-midnight-500 max-md:text-sm">
-            Your job · {wayLabel.toLowerCase()} · about {job.minutes} min
+            Your job · {wayLabel.toLowerCase()} · {job.pick && job.minutesMost > job.minutes ? `${job.minutes} to ${job.minutesMost} min` : `about ${job.minutes} min`}
           </p>
           <p className="mt-1 text-lg font-bold leading-snug text-midnight-900">{job.title}</p>
           {job.why && <p className="mt-1 text-sm text-midnight-600">{job.why}</p>}
@@ -279,7 +287,7 @@ export default function HelpIntake({ name, caseId, caseNumber, signedIn, member,
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
             <button type="button" onClick={() => take(job)} disabled={busy} className={`${PRIMARY} sm:flex-1`}>
               {busy ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <Check className="h-5 w-5" strokeWidth={3} aria-hidden="true" />}
-              {job.kind === 'block' ? (job.unit === 'area' ? 'I will search it' : job.unit === 'street' ? 'I will walk it' : `Take it. Claim ${job.labels?.join(' and ') || 'the block'}`) : job.kind === 'party' ? 'I am going' : 'I will do it'}
+              {job.kind === 'block' ? (job.pick ? 'Show me the areas' : job.unit === 'area' ? 'I will search it' : job.unit === 'street' ? 'I will walk it' : `Take it. Claim ${job.labels?.join(' and ') || 'the block'}`) : job.kind === 'party' ? 'I am going' : 'I will do it'}
             </button>
             {picked?.alternatives?.length > 0 && (
               <button
@@ -299,7 +307,7 @@ export default function HelpIntake({ name, caseId, caseNumber, signedIn, member,
             )}
           </div>
           {job.kind === 'block' && (
-            <p className="mt-2 text-xs text-midnight-500 max-md:text-sm">{job.unit === 'area' ? 'The map opens on it.' : 'The map opens on it. Nobody else is sent there while you have it.'}</p>
+            <p className="mt-2 text-xs text-midnight-500 max-md:text-sm">{job.pick ? 'The map opens with every area on it.' : job.unit === 'area' ? 'The map opens on it.' : 'The map opens on it. Nobody else is sent there while you have it.'}</p>
           )}
         </div>
       )}

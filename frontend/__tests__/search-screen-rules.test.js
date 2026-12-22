@@ -4,7 +4,7 @@
  * fast, and it fails in CI the moment someone writes past a rule.
  *
  * No maze (founder, 2026-11-11, on the version with fourteen cards):
- *   eight cards for three people, one yellow button to a card, and a
+ *   nine cards for three people, one yellow button to a card, and a
  *   sighting never interrupts anyone. It changes the line at the top.
  *
  * Three instruments, three jobs (app/hooks/useInstrument.js):
@@ -83,13 +83,17 @@ function cardsOf(source) {
 // The GPS walk's own machinery: only the app runs it.
 const RECORDER = ['app/mission-control/hooks/useSearchLeg.js', 'app/mission-control/hooks/useSearchSession.js', 'app/mission-control/components/FieldGps.js'];
 
-describe('no maze: eight cards, and one next step on each', () => {
-  test('the screen is eight cards for three people', () => {
+describe('no maze: nine cards, and one next step on each', () => {
+  test('the screen is nine cards for three people', () => {
     // `Area` is the card of someone's ground. `Street` is the same card for a search from before it was on areas:
-    // a search shows one or the other, never both, so it is still eight cards to anyone looking at one.
+    // a search shows one or the other, never both, so it is one card to anyone looking at one.
+    // `Choose` is the ninth (founder, 2026-12-22: "show them what has not been searched and let them pick what
+    // they're going to search"): the list of areas a helper picks their own from. Nobody is given one.
     // `Training` is the second half of joining, shown once after the tick: "Before you go out" (founder,
     // 2026-11-12: "a bit of optional training on rescue ... but not say its optional").
-    expect(cardsOf(helper).map((c) => c.name)).toEqual(['Main', 'Join', 'Training', 'Area', 'Street', 'Home']);
+    expect(cardsOf(helper).map((c) => c.name)).toEqual(['Main', 'Join', 'Training', 'Choose', 'Area', 'Street', 'Home']);
+    expect(code(shell)).toMatch(/\} else if \(choosing\) \{\s*step = <Choose\b/);
+    expect(code(shell).match(/<Choose\b/g)).toHaveLength(1);
     expect(code(shell)).toMatch(/\} else if \(mine && ground\) \{\s*step = <Area\b/);
     expect(code(shell)).toMatch(/\} else if \(mine\) \{\s*step = <Street\b/);
     expect(code(shell).match(/<(Area|Street)\b/g)).toHaveLength(2);
@@ -99,10 +103,10 @@ describe('no maze: eight cards, and one next step on each', () => {
     expect(fs.readdirSync(path.join(SCREEN, 'steps')).sort()).toEqual(['Helper.js', 'Owner.js', 'Witness.js']);
   });
 
-  test('the screen moves between four views and no others', () => {
+  test('the screen moves between five views and no others', () => {
     const views = new Set([...code(shell).matchAll(/\b(?:go|setView)\('([a-zA-Z]+)'\)/g)].map((m) => m[1]));
-    expect([...views].sort()).toEqual(['join', 'main', 'seen', 'sent']);
-    expect(shell).toMatch(/useState\('main'\); \/\/ main \| join \| seen \| sent/);
+    expect([...views].sort()).toEqual(['choose', 'join', 'main', 'seen', 'sent']);
+    expect(shell).toMatch(/useState\('main'\); \/\/ main \| join \| choose \| seen \| sent/);
   });
 
   test('one yellow button to a card', () => {
@@ -242,37 +246,10 @@ describe('nothing is left wrong or stuck when a person does the ordinary thing',
     expect(code(shell)).toMatch(/if \(!list\.length \|\| \(!list\.some\(unwalked\) && ranked\.some\(unwalked\)\)\) \{\s*passed\.current = new Set\(exceptId \? \[exceptId\] : \[\]\);\s*list = ranked;/);
     // A desk holds a street only if a phone took it: it cannot be handed another.
     expect(shell).toMatch(/<Street\b.*canOther=\{!desk && candidates\.length > 0\}/);
-    // The same for an area of ground, where "nobody has searched it" is what comes before a second search.
-    expect(shell).toMatch(/<Area\b.*canOther=\{!desk && candidates\.length > 0\}/);
-    // Ground that needs a search is what the order itself calls that: never searched, or up for another look.
-    expect(code(shell)).toMatch(/const unwalked = \(i\) => \(unit === 'area' \? needsSearch\(i\) : i\.status !== 'SEARCHED'\);/);
-    expect(shell).toMatch(/import \{ rankAreas, needsSearch \} from '@\/app\/lib\/searchCircle';/);
-  });
-
-  test('"Different area" always has an area to give while there is another one, however many have been passed on', () => {
-    // The list logic of takeStreet, run: five searched areas, the person on one, pressing "Different area" over and over.
-    const { rankAreas, needsSearch } = require('@/app/lib/searchCircle');
-    const searched = (id, at) => ({ id, status: 'SEARCHED', searchCount: 1, searchedAt: at, priority: 6, on: 0, coming: 0, mine: false, full: false });
-    const areas = ['middle', 'north', 'east', 'south', 'west'].map((id, i) => searched(id, `2026-11-12T0${i + 1}:00:00Z`));
-    let passed = new Set();
-    let mine = 'middle';
-    const given = [];
-    for (let press = 0; press < 12; press += 1) {
-      const exceptId = mine;
-      passed.add(exceptId);
-      const ranked = rankAreas(areas.map((a) => ({ ...a, mine: a.id === mine }))).filter((i) => i.id !== exceptId);
-      let list = ranked.filter((i) => !passed.has(i.id));
-      if (!list.length || (!list.some(needsSearch) && ranked.some(needsSearch))) {
-        passed = new Set([exceptId]);
-        list = ranked;
-      }
-      expect(list.length).toBeGreaterThan(0);
-      mine = list[0].id;
-      given.push(mine);
-    }
-    // Every other area comes round before any comes round twice, and it never hands back the one just left.
-    expect(given.slice(0, 4).sort()).toEqual(['east', 'north', 'south', 'west']);
-    given.forEach((id, i) => expect(id).not.toBe(i === 0 ? 'middle' : given[i - 1]));
+    // This order is for a street of a search from before it was on areas. Ground is not handed out at all: see
+    // "nobody is given an area" below.
+    expect(code(shell)).toMatch(/const unwalked = \(i\) => i\.status !== 'SEARCHED';/);
+    expect(shell).toMatch(/<Street\b.*onOther=\{\(\) => takeStreet\(mineRaw\.id\)\}/);
   });
 
   test('the thanks for an area count no areas "searched so far": a search fades, and the trail under it counts what is fresh', () => {
@@ -321,14 +298,14 @@ describe('nothing is left wrong or stuck when a person does the ordinary thing',
     expect(code(shell)).toMatch(/const trained = Boolean\(viewer\?\.trained \|\| trainedHere\);/);
     const start = code(shell).slice(code(shell).indexOf('function startWalk() {'), code(shell).indexOf('async function walked('));
     expect(start).toMatch(/if \(!viewer \|\| !viewer\.waiver\) \{\s*setJoinFrom\('agree'\);\s*return go\('join'\);\s*\}/);
-    expect(start).toMatch(/if \(!trained\) \{\s*setJoinFrom\('training'\);\s*return go\('join'\);\s*\}\s*return takeStreet\(\);/);
+    expect(start).toMatch(/if \(!trained\) \{\s*setJoinFrom\('training'\);\s*return go\('join'\);\s*\}\s*return setOut\(\);/);
     // The join card opens at the training for them, and its one button counts as going through it here and now.
     expect(shell).toMatch(/<Join key=\{joinFrom\} from=\{joinFrom\} /);
-    expect(shell).toMatch(/onJoined=\{\(\) => \{ setTrainedHere\(true\); return takeStreet\(\); \}\}/);
+    expect(shell).toMatch(/onJoined=\{\(\) => \{ setTrainedHere\(true\); return setOut\(\); \}\}/);
     const helper = read('app/mission-control/steps/Helper.js');
     expect(helper).toMatch(/const \[stage, setStage\] = useState\(from === 'training' \? 'training' : 'agree'\);/);
     // "Give me a job, on foot" from the pet's page does the same.
-    expect(code(shell)).toMatch(/action === 'walk' && !desk && !viewer\?\.isOwner && !\(viewer\?\.waiver && trained\)\) \{\s*setJoinFrom\(viewer\?\.waiver \? 'training' : 'agree'\);/);
+    expect(code(shell)).toMatch(/action === 'walk' && !desk && !viewer\?\.isOwner\) \{[\s\S]{0,260}?if \(!\(viewer\?\.waiver && trained\)\) \{\s*setJoinFrom\(viewer\?\.waiver \? 'training' : 'agree'\);\s*go\('join'\);/);
     // The board never reads it.
     expect(read('app/api/mission/[missionId]/board/route.js')).not.toMatch(/trained/);
   });
@@ -353,7 +330,7 @@ describe('nothing is left wrong or stuck when a person does the ordinary thing',
     expect(`Seen ${whenWords('2026-11-10T21:40:00Z', 'America/Chicago', now)}.`).toBe('Seen on Tue at 3:40 pm.');
   });
 
-  test('every place on the desk that says what is given out next works it out as anyone else would be given it', () => {
+  test('every place on the desk that says what is first in the list works it out as anyone else would see it', () => {
     // The board sends `full` for the person reading it. The owner's own setting off does not keep the owner out, so a
     // list ranked from the owner's own view named a sighting's circle as next while everyone else was refused it.
     const people = read('app/mission-control/desktop/People.js');
@@ -379,17 +356,23 @@ describe('nothing is left wrong or stuck when a person does the ordinary thing',
     expect(code(shell)).not.toMatch(/Thank you for coming/);
   });
 
-  test('on a phone the map is looked at, not tapped: it answers to the pointer only on a desk', () => {
+  test('on a phone the map is looked at, not tapped, except to pick an area: otherwise it answers to the pointer only on a desk', () => {
     const map = code(read('app/mission-control/components/SearchMap.js'));
     expect(map).not.toMatch(/offered|bearing/);
-    // Four places listen for a pointer, and each is behind `desk`: the map itself, an area, a square, and a street.
-    expect(map.match(/\.on\('(click|mouseover|mouseout)'/g)).toHaveLength(4);
+    // Four places listen for a pointer behind `desk`: the map itself, an area, a square, and a street. The fifth is
+    // an area on a phone while someone is picking their own (`choose`): a tap picks it, as a tap on its row does.
+    expect(map.match(/\.on\('(click|mouseover|mouseout)'/g)).toHaveLength(5);
+    expect(map).toMatch(/interactive: desk \|\| choose \}\)\.addTo\(layers\);/);
+    expect(map).toMatch(/if \(desk\) answer\(shape, area\);\s*else if \(choose\)\s*shape\.on\('click', \(event\) => \{[\s\S]{0,200}?select\.current\?\.\(area\.id\);/);
+    // And the shell hands the map a way to pick only while the list of areas is open.
+    expect(shell).toMatch(/choose=\{choosing\}\s*selected=\{choosing \? chosenId : null\}\s*onSelect=\{choosing \? pickOnMap : null\}/);
     // On a desk a click is also how a place is chosen for a sighting (founder, 2026-11-12: "I have to type an
     // address rather than just click where I saw"). It is the same listener, so it is behind `desk` too.
     expect(map).toMatch(/if \(desk\) map\.on\('click', \(event\) => \(picking\.current \? putPin\.current\?\.\(\{ lat: event\.latlng\.lat, lng: event\.latlng\.lng \}\) : select\.current\?\.\(null\)\)\);/);
     expect(map).toMatch(/if \(picking\.current\) putPin\.current\?\.\(\{ lat: event\.latlng\.lat, lng: event\.latlng\.lng \}\);\s*else select\.current\?\.\(item\.id\);/);
     const answer = map.slice(map.indexOf('const answer = (shape, item) => {'), map.indexOf('for (const cell of cells)'));
-    expect(answer.match(/shape\.on\('(click|mouseover|mouseout)'/g)).toHaveLength(3);
+    // The desk's three, and the one tap that picks an area on a phone.
+    expect(answer.match(/shape\.on\('(click|mouseover|mouseout)'/g)).toHaveLength(4);
     expect(map.match(/\banswer\(/g)).toHaveLength(3);
     expect(map.match(/if \(desk\) answer\(/g)).toHaveLength(3);
     // Nothing else drawn takes a pointer: every other shape and mark says so.
@@ -407,10 +390,12 @@ describe('nothing is left wrong or stuck when a person does the ordinary thing',
     expect(taking[2]).toMatch(/^L\.marker\(\[pin\.lat, pin\.lng\], \{/);
     // The pin exists only while a place is being chosen, which only a desk's map is told.
     expect(map).toMatch(/if \(!pick \|\| !pin \|\| !Number\.isFinite\(pin\.lat\) \|\| !Number\.isFinite\(pin\.lng\)\) return;/);
-    // And the phone's map is never told it is a desk, or given anything to call.
+    // And the phone's map is never told it is a desk, or given anything to call but the pick of an area, and that
+    // only while the list of areas is open.
     const phoneMap = shell.slice(shell.indexOf('const map = ('), shell.indexOf('const mapKey'));
     expect(phoneMap).toMatch(/<SearchMap\b/);
-    expect(phoneMap).not.toMatch(/\bdesk\b|onSelect|onHover|selected=|hovered=|zoomControl/);
+    expect(phoneMap).not.toMatch(/\bdesk\b|onHover|hovered=|zoomControl/);
+    expect(phoneMap.match(/onSelect=|selected=/g)).toEqual(['selected=', 'onSelect=']);
     expect(shell.match(/<SearchMap\b/g)).toHaveLength(1);
   });
 
@@ -470,9 +455,9 @@ describe('three instruments: a browser reads its position once and never watches
     const readers = browserFiles.filter((file) => /getCurrentPosition/.test(read(file)));
     expect(readers).toEqual(['app/mission-control/hooks/useSearch.js']);
     expect(read('app/mission-control/hooks/useSearch.js').match(/getCurrentPosition/g)).toHaveLength(1);
-    // Each of the three things that read it is something the person pressed: a street, a sighting, directions.
+    // Each thing that reads it is something the person pressed: the list of areas, a street, a sighting, directions.
     const callers = [...code(shell).matchAll(/\blocate\(/g)].length;
-    expect(callers).toBe(4); // a street; a sighting and its one retry; directions
+    expect(callers).toBe(5); // the list of areas; a street; a sighting and its one retry; directions
   });
 
   test('a reading too rough to name a street never sets the pin of a sighting', () => {

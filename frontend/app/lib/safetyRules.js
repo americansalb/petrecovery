@@ -27,7 +27,7 @@ export const SAFETY_AGREEMENT = 'I am 18 or older. I have read the safety rules 
 
 /**
  * "Before you go out": the short training someone reads after they agree
- * and before their first area. It is a step everyone passes through, and
+ * and before they pick their first area. It is a step everyone passes through, and
  * the screen never calls it optional (founder, 2026-11-12: "a bit of
  * optional training on rescue ... but not say its optional"). Nothing on
  * the server refuses a search without it; finishing it is recorded on the
@@ -41,7 +41,9 @@ export const SAFETY_AGREEMENT = 'I am 18 or older. I have read the safety rules 
 export function searchTraining(name = 'the pet') {
   return [
     { title: 'Search from public ground', text: 'Sidewalks, paths and parks. Ask at the door before you look in a yard, shed or garage.' },
-    { title: 'Stay out of roads, water and rail lines', text: `Never follow ${name} into traffic. Your card names a main road, rail line or water that the map shows in your area.` },
+    // The site names no road, rail line or water in an area: it cannot list every one (founder, 2026-12-22), so the
+    // person who picked the area looks at the map themselves.
+    { title: 'Stay out of roads, water and rail lines', text: `Never follow ${name} into traffic. Look at the map of the area you pick before you go.` },
     { title: 'Phone away while you move', text: 'Stop walking, then look at the screen. Pull over first if you are driving.' },
     { title: 'Do not chase or grab', text: `A scared pet runs from strangers, often into the road. Stop, crouch, look away, and tap "I've seen ${name}". The owner is told at once.` },
     { title: 'Keep away from an animal that growls, snaps or looks sick', text: 'Send the sighting and stay back.' },

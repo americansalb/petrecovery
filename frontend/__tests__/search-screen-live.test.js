@@ -41,9 +41,16 @@ jest.mock('leaflet', () => {
     },
     tileLayer: shape,
     // What an area is drawn with, so a test can read its green.
+    // And what it listens for, so a test can tap one.
     polygon: (points, options) => {
-      made.polygons.push({ points, options });
-      return shape();
+      const drawn = { points, options, taps: {} };
+      made.polygons.push(drawn);
+      const poly = shape();
+      poly.on = (name, fn) => {
+        drawn.taps[name] = fn;
+        return poly;
+      };
+      return poly;
     },
     polyline: shape,
     rectangle: shape,
@@ -78,6 +85,7 @@ jest.mock('@/app/mission-control/hooks/useSearch', () => ({ __esModule: true, de
 import useSearch from '@/app/mission-control/hooks/useSearch';
 import SearchScreen from '@/app/mission-control/SearchScreen';
 import Messages from '@/app/mission-control/desktop/Messages';
+import { OWN_DECISION } from '@/app/mission-control/lib/ground';
 
 /**
  * Where things are, since this browser lays nothing out: a phone 844 tall, its sheet from 300 down, the buttons
@@ -482,8 +490,12 @@ describe('a phone holding an area', () => {
     const view = render(<SearchScreen mission="AUS-1" />);
     await settle();
     const card = () => view.container.querySelector('[aria-label="Your step"]').textContent;
-    expect(card()).toMatch(/Search the east side/);
+    expect(card()).toMatch(/^Searching the east side/);
     expect(card()).toMatch(/Around Elm St and Oak Ave\. About 45 minutes\./);
+    // Founder, 2026-12-22: "They need to look at the map, and they need to know to be safe after making their
+    // decision." One sentence, on the card of the area they picked, and no road, rail line or water named.
+    expect(card()).toContain(OWN_DECISION);
+    expect(card()).not.toMatch(/Take care|highway|rail line|creek|pond|main road/i);
     expect(card()).not.toContain(brief.look);
     expect(card()).not.toMatch(/150 m to 400 m east/);
     // What to do on seeing the pet is on the map meanwhile, in the brief's own words.
@@ -519,7 +531,7 @@ describe('a phone on a search of ground', () => {
   const outline = (lat) => [[lat, -97.747], [lat - 0.002, -97.747], [lat - 0.002, -97.744], [lat, -97.744], [lat, -97.747]];
   const area = (key, lat, over = {}) => ({
     id: `z-${key}`, key, ring: 1, name: `${key[0].toUpperCase()}${key.slice(1)} side`, title: `${key} side`,
-    reach: `150 m to 400 m ${key} of where Max was lost`, landmarks: [], hazards: [],
+    reach: `150 m to 400 m ${key} of where Max was lost`, landmarks: [],
     center: { lat: lat - 0.001, lng: -97.7455 }, outline: outline(lat),
     minutes: 45, priority: 6, status: 'UNSEARCHED', on: 0, coming: 0, searchCount: 0, searchedAt: null, history: [], mine: false, full: false, ...over,
   });
@@ -632,9 +644,13 @@ describe('a phone on a search of ground', () => {
     expect(view.getByRole('button', { name: 'Search again' })).toBeTruthy();
     // Not the card that asks people to help, and no second thanks from Sarama under the heading's.
     expect(text).not.toMatch(/Help look for Max|I can search an area|Thank you for your time|Sarama says|Keep the map green/);
-    // "Search again" takes ground again, through the same door as anyone.
+    // "Search again" goes through the same door as anyone: the areas to pick from, and nothing taken until they pick.
     after.act = jest.fn(async () => ({ ok: true }));
     await act(async () => fireEvent.click(view.getByRole('button', { name: 'Search again' })));
+    expect(after.act).not.toHaveBeenCalled();
+    expect(card(view)).toMatch(/^Pick an area to search/);
+    await act(async () => fireEvent.click(view.getByRole('radio', { name: /East side/ })));
+    await act(async () => fireEvent.click(view.getByRole('button', { name: "I'll search this area" })));
     expect(after.act).toHaveBeenCalledWith('area', 'z-east', 'claim');
     // Opening the link again another time is coming back: she says nothing then, rather than a greeting that sits
     // in the way of the card (founder, 2026-11-17: "saRama keeps getting in the way").
@@ -657,10 +673,12 @@ describe('a phone on a search of ground', () => {
     expect(card(view)).toMatch(/Before you go out/);
     expect(card(view)).not.toMatch(/I agree/);
     expect(state.act).not.toHaveBeenCalled();
-    // Its one button records it and gives them their ground.
-    await act(async () => fireEvent.click(view.getByRole('button', { name: 'I understand. Give me an area' })));
+    // Its one button records it and shows them the areas. It gives them none.
+    await act(async () => fireEvent.click(view.getByRole('button', { name: 'I understand. Show me the areas' })));
     expect(state.trained).toHaveBeenCalledTimes(1);
-    expect(state.act).toHaveBeenCalledWith('area', expect.any(String), 'claim');
+    expect(state.act).not.toHaveBeenCalled();
+    expect(card(view)).toMatch(/^Pick an area to search/);
+    expect(view.getAllByRole('radio').map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'false']);
   });
 
   test('"Before you go out" shows every point by its title, each one tap from what it means, and nothing is skipped', async () => {
@@ -713,15 +731,16 @@ describe('a phone on a search of ground', () => {
     expect(card(view)).toMatch(/Join the search/);
   });
 
-  test('someone who has been through it is given ground at once, and someone who has not agreed is asked to first', async () => {
+  test('someone who has been through it is shown the areas at once, and someone who has not agreed is asked to first', async () => {
     const trained = { ...picture().viewer, waiver: true, trained: true };
     let state = onGround([area('north', 30.318)], { picture: picture({ viewer: trained }), viewer: trained, act: jest.fn(async () => ({ ok: true })) });
     useSearch.mockReturnValue(state);
     let view = render(<SearchScreen mission="AUS-1" />);
     await settle();
     await act(async () => fireEvent.click(view.getByRole('button', { name: 'I can search an area' })));
-    expect(state.act).toHaveBeenCalledWith('area', 'z-north', 'claim');
+    expect(card(view)).toMatch(/^Pick an area to search/);
     expect(card(view)).not.toMatch(/Before you go out/);
+    expect(state.act).not.toHaveBeenCalled();
     view.unmount();
     const fresh = { ...picture().viewer, waiver: false, trained: false };
     state = onGround([area('north', 30.318)], { picture: picture({ viewer: fresh }), viewer: fresh, act: jest.fn(async () => ({ ok: true })) });
@@ -731,6 +750,135 @@ describe('a phone on a search of ground', () => {
     await act(async () => fireEvent.click(view.getByRole('button', { name: 'I can search an area' })));
     expect(card(view)).toMatch(/Join the search/);
     expect(state.act).not.toHaveBeenCalled();
+  });
+
+  // Founder, 2026-12-22: "Instead of assigning the area to people, we should just simply show them what has not been
+  // searched and let them pick what they're going to search. It should be their choice. ... They need to look at
+  // the map, and they need to know to be safe after making their decision."
+  describe('nobody is given an area: they pick their own', () => {
+    const trained = { ...picture().viewer, waiver: true, trained: true };
+    const helper = (items, over = {}) => onGround(items, { picture: picture({ viewer: trained }), viewer: trained, act: jest.fn(async () => ({ ok: true })), ...over });
+    const open = async (state) => {
+      useSearch.mockReturnValue(state);
+      const view = render(<SearchScreen mission="AUS-1" />);
+      await settle();
+      await act(async () => fireEvent.click(view.getByRole('button', { name: 'I can search an area' })));
+      await settle();
+      return view;
+    };
+
+    test('every area is listed with when it was last searched, none is picked, and there is no button to search until one is', async () => {
+      const state = helper([area('north', 30.318), area('south', 30.312, searchedAt(120)), area('east', 30.315, { status: 'IN_PROGRESS', on: 2 }), area('west', 30.3148, { first: true, priority: 11 })]);
+      const view = await open(state);
+      const rows = view.getAllByRole('radio');
+      expect(rows).toHaveLength(4);
+      const text = rows.map((r) => r.textContent);
+      expect(text).toEqual(expect.arrayContaining([
+        expect.stringMatching(/^North sideNot searched yet$/),
+        // A search is said with its age, never bare.
+        expect.stringMatching(/^South sideSearched 2 h ago$/),
+        expect.stringMatching(/^East side2 people are searching it now$/),
+        // The owner's steer is shown as the owner's, and the pick is still theirs.
+        expect.stringMatching(/^West sideNot searched yetAvery asked for this one first$/),
+      ]));
+      expect(rows.map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false', 'false']);
+      expect(view.queryByRole('button', { name: "I'll search this area" })).toBeNull();
+      expect(card(view)).toMatch(/Tap an area in the list or on the map\./);
+      expect(state.act).not.toHaveBeenCalled();
+      // No road, rail line or water is named, and nothing calls any ground safe.
+      expect(card(view)).not.toMatch(/Take care|highway|rail|creek|pond|main road|\bsafe\b/i);
+      // A sighting can still be sent from here.
+      expect(view.getByRole('button', { name: "I've seen Max" })).toBeTruthy();
+    });
+
+    test('a tap on a row picks it, says where it is and how long, and only "I\'ll search this area" takes it', async () => {
+      const state = helper([area('north', 30.318), area('south', 30.312, { minutes: 30 })]);
+      const view = await open(state);
+      await act(async () => fireEvent.click(view.getByRole('radio', { name: /South side/ })));
+      expect(view.getByRole('radio', { name: /South side/ }).getAttribute('aria-checked')).toBe('true');
+      expect(view.getByRole('radio', { name: /North side/ }).getAttribute('aria-checked')).toBe('false');
+      expect(view.getByRole('radio', { name: /South side/ }).textContent).toMatch(/150 m to 400 m south of where Max was lost\. About 30 minutes\./);
+      expect(state.act).not.toHaveBeenCalled();
+      // They change their mind: the other one, and still nothing is taken.
+      await act(async () => fireEvent.click(view.getByRole('radio', { name: /North side/ })));
+      expect(state.act).not.toHaveBeenCalled();
+      await act(async () => fireEvent.click(view.getByRole('button', { name: "I'll search this area" })));
+      expect(state.act).toHaveBeenCalledTimes(1);
+      expect(state.act).toHaveBeenCalledWith('area', 'z-north', 'claim');
+    });
+
+    test('a tap on an area on the map picks it, as a tap on its row does', async () => {
+      const north = area('north', 30.318);
+      const south = area('south', 30.312);
+      const state = helper([north, south]);
+      const view = await open(state);
+      const onMap = made.polygons.filter((p) => p.points === south.outline).pop();
+      expect(onMap.options.interactive).toBe(true);
+      await act(async () => onMap.taps.click({}));
+      expect(view.getByRole('radio', { name: /South side/ }).getAttribute('aria-checked')).toBe('true');
+      expect(state.act).not.toHaveBeenCalled();
+    });
+
+    test('off the list the map answers no tap, as before', async () => {
+      const north = area('north', 30.318);
+      useSearch.mockReturnValue(helper([north]));
+      render(<SearchScreen mission="AUS-1" />);
+      await settle();
+      const onMap = made.polygons.filter((p) => p.points === north.outline).pop();
+      expect(onMap.options.interactive).toBe(false);
+      expect(onMap.taps.click).toBeUndefined();
+    });
+
+    test('"Back" leaves the list with nothing taken', async () => {
+      const state = helper([area('north', 30.318)]);
+      const view = await open(state);
+      await act(async () => fireEvent.click(view.getByRole('radio', { name: /North side/ })));
+      await act(async () => fireEvent.click(view.getByRole('button', { name: 'Back' })));
+      expect(card(view)).toMatch(/Help look for Max/);
+      expect(state.act).not.toHaveBeenCalled();
+    });
+
+    test('a pick the server refuses is said on the list, where they can pick another', async () => {
+      const state = helper([area('north', 30.318), area('south', 30.312)], { act: jest.fn(async () => ({ error: 'Someone is already going there.', code: 'TAKEN' })) });
+      const view = await open(state);
+      await act(async () => fireEvent.click(view.getByRole('radio', { name: /North side/ })));
+      await act(async () => fireEvent.click(view.getByRole('button', { name: "I'll search this area" })));
+      // One try, of the one they picked: no other area is tried in its place.
+      expect(state.act).toHaveBeenCalledTimes(1);
+      expect(card(view)).toMatch(/^Pick an area to search/);
+      expect(card(view)).toMatch(/Someone is already going there\./);
+    });
+
+    test('on an area, "Pick another area" opens the list again and keeps theirs until they pick', async () => {
+      const mine = area('east', 30.315, { status: 'IN_PROGRESS', on: 1, mine: true });
+      const state = helper([mine, area('north', 30.318)]);
+      useSearch.mockReturnValue(state);
+      const view = render(<SearchScreen mission="AUS-1" />);
+      await settle();
+      expect(card(view)).toMatch(/^Searching the east side/);
+      expect(card(view)).toContain(OWN_DECISION);
+      expect(view.queryByRole('button', { name: 'Different area' })).toBeNull();
+      await act(async () => fireEvent.click(view.getByRole('button', { name: 'Pick another area' })));
+      expect(card(view)).toMatch(/^Pick an area to search/);
+      expect(state.act).not.toHaveBeenCalled();
+      await act(async () => fireEvent.click(view.getByRole('radio', { name: /North side/ })));
+      await act(async () => fireEvent.click(view.getByRole('button', { name: "I'll search this area" })));
+      expect(state.act).toHaveBeenCalledWith('area', 'z-north', 'claim');
+    });
+
+    test('what the owner asked of one person is the owner\'s ask: "Start" is their yes to that one area', async () => {
+      const asked = area('west', 30.3148, { askedOfMe: true, askedBy: 'Avery', askedNote: '', askedSeen: true });
+      const state = helper([area('north', 30.318, { priority: 10 }), asked]);
+      useSearch.mockReturnValue(state);
+      const view = render(<SearchScreen mission="AUS-1" />);
+      await settle();
+      expect(card(view)).toMatch(/Avery asked you/);
+      expect(card(view)).toMatch(/Search the west side/);
+      expect(state.act).not.toHaveBeenCalled();
+      await act(async () => fireEvent.click(view.getByRole('button', { name: 'Start' })));
+      expect(state.act).toHaveBeenCalledTimes(1);
+      expect(state.act).toHaveBeenCalledWith('area', 'z-west', 'claim');
+    });
   });
 
   // 2026-11-17, on a 375 px phone: nine labels on a strip of map, seven pairs on top of each other, and the key over

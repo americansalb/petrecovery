@@ -207,29 +207,60 @@ as the pet's page it is opened from (founder, 2026-11-17: "Light on
 phones"); the dark control room is the desk's alone. Enforced by
 `frontend/__tests__/search-colors.test.js`.
 
-### The search never sends anyone into danger without saying so
+### Nobody is given an area, and the site names no obstacle in one
 
-Founder rule, 2026-11-12: "Are we inadvertantly telling people to search in
-ponds, or dangerous neighborhoods, near the highway, distracting them from
-traffic? We need to be careful about that". An area is cut by distance and
-direction, so it can hold a highway, a rail line or a creek. The site reads
-main roads, rail lines and water from the map
-(`frontend/app/lib/searchHazards.js`) and the card that gives someone an
-area names them with what to do. That is the only caution a card carries,
-and only where the map shows something (founder, 2026-11-13: "If you put
-too many warnings you are putting the idea in people's heads. That is part
-of the reason you put it kinda tucked away in waiver no one reads"). Do not
-add a standing caution or a disclaimer to a card: how to search is said
-once in the training, and what the site is not is said in the waiver.
-Words that say where to look send people to public ground: the
-sidewalk, a path, and a yard, shed or garage only after asking at the door.
-Never write copy that sends a stranger onto private property, into water,
-onto a road or a rail line, or that asks them to look at the phone while
-moving. Never say or imply that ground is safe, and never say the map shows
-nothing in an area: the map can be wrong, and the waiver is where that is
-said (founder, 2026-11-13: "Now we are liable for having accurate info?").
-Do not rate neighbourhoods. Enforced by
-`frontend/__tests__/lib/searchHazards.test.js`.
+Founder, 2026-12-22: "Instead of assigning the area to people, we should
+just simply show them what has not been searched and let them pick what
+they're going to search. It should be their choice. Because, us telling
+them stay off roadways and shit, we can't do that, reliably. We can't tell
+them all the obstacles they need to avoid. They need to look at the map,
+and they need to know to be safe after making their decision." This
+replaces the rule of 2026-11-12 ("The search never sends anyone into danger
+without saying so"), under which the search handed the first area in its
+order to whoever asked and a card named the main roads, rail lines and
+water the map showed in it (`searchHazards.js`, deleted). A list of
+obstacles is never the whole list, so the site keeps none.
+
+A helper sees every area with who is on it or when it was last searched
+(`areasToChoose` and `chooseState` in
+`frontend/app/mission-control/lib/ground.js`, the `Choose` card in
+`steps/Helper.js`) and taps one, in the list or on the map. Nothing is
+picked for them, and the yellow button is there only after the tap. The
+screen takes ground only for an area the person picked (`takeStreet` in
+`SearchScreen.js` opens the list when none is), and the pet's page does the
+same: its job is "Pick an area to search" and opens that list
+(`frontend/app/lib/jobs.js`, `job.pick`). The list is in the order of
+`rankAreas`, and the desk says which area is "first in the list helpers
+pick from", never who is sent or given what. The one area named to a person
+is one the owner asked that person to search: it is shown as the owner's
+ask, and "Start" is their yes to it.
+
+After the pick, the area's card carries one sentence, `OWN_DECISION` in
+`ground.js`: "Look at the map before you set out. Where you go and how you
+get there is your decision, and so is your safety." That is the only
+caution a card carries (founder, 2026-11-13: "If you put too many warnings
+you are putting the idea in people's heads. That is part of the reason you
+put it kinda tucked away in waiver no one reads"). Do not add to it, do not
+name a road, a rail line or water in an area on any card or on the desk,
+do not read them from the map, and do not bring back a button that gives
+out ground. Never say or imply that ground is safe, and never say the map
+shows nothing in an area (founder, 2026-11-13: "Now we are liable for
+having accurate info?"). Do not rate neighbourhoods.
+
+Still true from 2026-11-12 ("Are we inadvertantly telling people to search
+in ponds, or dangerous neighborhoods, near the highway, distracting them
+from traffic?"): words that say where to look send people to public
+ground, the sidewalk, a path, and a yard, shed or garage only after asking
+at the door (`frontend/app/lib/brief.js`). Never write copy that sends a
+stranger onto private property, into water, onto a road or a rail line, or
+that asks them to look at the phone while moving. The rules a helper agrees
+to and the training (`frontend/app/lib/safetyRules.js`) are general and
+name no place; what the site is not is said in the waiver. The columns that
+held the old lists (`SearchGrid.hazards*`, `SearchZone.hazards`) stay in
+the schema, unread, because production applies the schema with
+`prisma db push`, which will not drop a column that holds data. Enforced by
+`frontend/__tests__/lib/chooseGround.test.js` and the "nobody is given an
+area" tests in `frontend/__tests__/search-screen-live.test.js`.
 
 ### The waiver is asked for the text as it reads today, and the training is never called optional
 

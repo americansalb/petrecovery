@@ -13,7 +13,7 @@
  * click picks it.
  *
  * The colours are the screen's own (app/globals.css): ink for ground
- * nobody has searched, heavier where it is given out next, teal for
+ * nobody has searched, heavier where it is first in the helpers' list, teal for
  * someone on it, green for searched and deeper for twice, orange for a
  * sighting, red for where the pet was lost.
  */

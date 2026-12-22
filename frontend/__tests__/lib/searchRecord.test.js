@@ -241,7 +241,10 @@ describe('where it is shown', () => {
     const shell = read('app/mission-control/SearchScreen.js');
     expect(shell).toMatch(/strength: i\.searchCount > 0 \? searchStrength\(i, clock\) : 0,/);
     expect(shell).toMatch(/const clock = Math\.floor\(now \/ 600000\) \* 600000;/);
-    expect(shell).toMatch(/\[unit, items, litId, clock\]/);
+    // Drawn again as the clock moves, and when the list of areas to pick from opens or closes (each area then
+    // carries its name and how long ago it was searched).
+    expect(shell).toMatch(/\[unit, items, litId, clock, choosing\]/);
+    expect(shell).toMatch(/age: choosing && i\.searchCount > 0 && i\.status !== 'IN_PROGRESS' && i\.searchedAt \? agoShort\(i\.searchedAt, clock\) : null,/);
     // Its key says the green fades, as the desk's does, and never a bare "searched".
     expect(shell).toMatch(/greenLeft \? \['fill', 'Searched just now'\] : null,\s+greenLeft \? \['fade', 'Fades over a day'\] : null,/);
     expect(shell).not.toMatch(/Already searched/);

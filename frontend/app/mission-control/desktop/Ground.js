@@ -22,7 +22,7 @@
  *
  * The list is in a fixed order (the circle round a sighting, the middle,
  * then clockwise from north), so a row does not jump when its state
- * changes. What is given out next is marked on its row.
+ * changes. What is first in the list helpers pick from is marked on its row.
  *
  * Names appear exactly where the board carries them, which is for the
  * owner and the Rescue Forces looking for the pet.
@@ -73,7 +73,7 @@ function wedge(area, wide) {
  * An area's mark beside its row: the circle of the search, small, with
  * this area's own part of it filled in. So a row shows where its area
  * lies before its name is read, and its colour says what its shape on the
- * map says: ink for not searched (heavier where it is given out next),
+ * map says: ink for not searched (heavier where it is first in the helpers' list),
  * teal for someone on it, green for searched and deeper green for twice.
  * An area put up for another look keeps its green inside an ink edge. The
  * circle round a sighting is an orange ring. It is a picture and never a
@@ -103,10 +103,10 @@ export function Glyph({ area, next = false, wide = false, size = 26, now = Date.
   );
 }
 
-/** What a row says of where its area is given out: asked for first, given out next, or nothing. */
+/** What a row says of where its area is in the list helpers pick from: asked for first by the owner, first in it, or nothing. */
 function turnWords(area, next) {
   if (area.first) return 'asked for first';
-  return next ? 'given out next' : '';
+  return next ? 'first in the list' : '';
 }
 
 export default function Ground({ picture, items, circle, next, now, leads, selected, hovered, onSelect, onHover, onWiden, widening = false, onSteer = null }) {
@@ -145,7 +145,7 @@ export default function Ground({ picture, items, circle, next, now, leads, selec
       <div className="px-4 pb-2 pt-3">
         <h2 className="text-[16px] font-bold leading-[22px] text-[var(--mc-ink)]">{circle ? `Within ${metersWords(circle.radius, units)} of where ${name} was lost` : `Around where ${name} was lost`}</h2>
         <p className="mt-0.5 text-[13px] font-medium leading-[18px] text-[var(--mc-muted)]">
-          {own.length} areas of ground. A helper who asks is given the one that needs it most. Several people can search one area at once.
+          {own.length} areas of ground. Each helper picks the one they search. Several people can search one area at once.
         </p>
       </div>
       {fault && (
@@ -264,7 +264,7 @@ export function AreaCard({ area, picture, circle, now, leads, busy, problem, fre
           <h2 className="text-[19px] font-extrabold leading-[25px] text-[var(--mc-ink)]">{title}</h2>
           <p className="text-[13px] font-bold leading-[19px] text-[var(--mc-muted)]">
             {areaState(area, now)}
-            {area.first ? ' · asked for first' : next ? ' · given out next' : ''}
+            {area.first ? ' · asked for first' : next ? ' · first in the list' : ''}
           </p>
         </div>
       </div>
@@ -290,7 +290,7 @@ export function AreaCard({ area, picture, circle, now, leads, busy, problem, fre
           <p className="mt-1.5 text-[13px] font-medium leading-[18px] text-[var(--mc-muted)]">A search counts for less as the hours pass, and for nothing after a day.</p>
         </div>
       )}
-      {/* The site's own brief, word for word: what whoever is given this area reads on their phone. */}
+      {/* The site's own brief, word for word: what whoever picks this area reads on their phone. */}
       <div className="mt-3 rounded-xl bg-[var(--mc-raised)] px-3 py-2.5">
         <p className="text-[13px] font-bold leading-[18px] text-[var(--mc-muted)]">What the helper is told, in the site&apos;s own words</p>
         {(sighting ? [brief.never, brief.look] : [brief.look]).filter(Boolean).map((line) => (
@@ -317,8 +317,8 @@ export function AreaCard({ area, picture, circle, now, leads, busy, problem, fre
             ))}
             {free.length === 0 && <span className="text-[14px] font-medium leading-5 text-[var(--mc-soft)]">Nobody is free right now.</span>}
           </div>
-          {next && <p className="mt-1.5 text-[13px] font-medium leading-[18px] text-[var(--mc-muted)]">Whoever asks for ground next is given {areaName(area)}.</p>}
-          {area.first && <p className="mt-1.5 text-[13px] font-medium leading-[18px] text-[var(--mc-muted)]">Helpers who offer to search are sent here before any other area, until it is searched.</p>}
+          {next && <p className="mt-1.5 text-[13px] font-medium leading-[18px] text-[var(--mc-muted)]">It is first in the list helpers pick from.</p>}
+          {area.first && <p className="mt-1.5 text-[13px] font-medium leading-[18px] text-[var(--mc-muted)]">It stays first in the list helpers pick from until it is searched.</p>}
         </div>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
@@ -327,7 +327,7 @@ export function AreaCard({ area, picture, circle, now, leads, busy, problem, fre
             <ExternalLink size={15} aria-hidden="true" /> Open in Google Maps
           </a>
         )}
-        {leads && !area.first && !taken && act('first', 'Send the next helpers here first', Flag)}
+        {leads && !area.first && !taken && act('first', 'Put it first in the list', Flag)}
         {leads && area.first && act('normal', 'Back to its place in the order', RotateCcw)}
         {leads && !searching && (area.searchCount === 0 || area.status === 'NEEDS_REVISIT') && act('walked', sighting ? 'Mark as checked' : 'Mark searched', Check)}
         {leads && !searching && area.status === 'SEARCHED' && act('again', 'Needs another look', RotateCcw)}
@@ -338,7 +338,7 @@ export function AreaCard({ area, picture, circle, now, leads, busy, problem, fre
             </button>
           ))}
       </div>
-      {!leads && <p className="mt-2 text-[13px] font-medium leading-5 text-[var(--mc-muted)]">{picture.owner?.firstName || 'The owner'} decides where helpers are sent first.</p>}
+      {!leads && <p className="mt-2 text-[13px] font-medium leading-5 text-[var(--mc-muted)]">{picture.owner?.firstName || 'The owner'} decides which area is first in the list helpers pick from.</p>}
     </section>
   );
 }

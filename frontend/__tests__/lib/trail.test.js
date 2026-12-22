@@ -219,7 +219,9 @@ describe('Sarama', () => {
     expect(read('app/mission-control/steps/Owner.js')).toMatch(/nextStep\(plan\.kinds, plan\.tasks\)/);
     expect(command).toMatch(/onTasks=\{guide\?\.next \? \(\) => setTab\('tasks'\) : null\}/);
     expect(SARAMA.nobodyOut('Max')).toBe('Nobody is searching right now. Text the link to neighbors so more people are watching for Max.');
-    expect(SARAMA.nextArea('the west side')).toBe('When a neighbor offers to search, they are sent to the west side first.');
+    // Helpers pick their own area (founder, 2026-12-22): she says what they see first, never that they are sent.
+    expect(SARAMA.nextArea('the west side')).toBe('When a neighbor offers to search, the west side is first in the list they pick from.');
+    expect(SARAMA.nextArea('the west side')).not.toMatch(/\bsent\b|\bgiven\b/);
   });
 
   test('to the person running the search she is words, not a picture, and nothing cheers', () => {

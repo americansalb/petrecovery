@@ -183,11 +183,14 @@ describe('the training', () => {
     expect(points.length).toBeLessThanOrEqual(7);
   });
 
-  test('it comes after agreeing, and its one button gives them their ground', () => {
+  test('it comes after agreeing, and its one button shows them the areas to pick from', () => {
     expect(helper).toMatch(/setStage\('training'\);/);
     expect(helper).toMatch(/if \(stage === 'training'\) return <Training /);
     expect(helper).toMatch(/<Heading>Before you go out<\/Heading>/);
-    expect(helper).toMatch(/I understand\. Give me \{ground \? 'an area'/);
+    // Nobody is given an area (founder, 2026-12-22): the button opens the list, or starts the one area the owner
+    // asked of them once they have pressed "Start" on that ask.
+    expect(helper).toMatch(/\{ground \? \(starting \? 'I understand\. Start' : 'I understand\. Show me the areas'\) : `I understand\. Give me a \$\{thing\}`\}/);
+    expect(helper).not.toMatch(/Give me an area|Give me \{ground/);
   });
 
   test('nothing the helper reads calls it optional, and there is no way round it on the screen', () => {

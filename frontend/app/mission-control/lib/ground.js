@@ -1,7 +1,7 @@
 /**
  * What the search screen says about ground: the areas of a search
  * (app/lib/searchCircle.js cuts them, app/lib/searchZones.js keeps them),
- * who is on them, how much has been searched and what is given out next.
+ * who is on them, how much has been searched and what a helper picks from.
  * Pure, so every sentence is tested (__tests__/lib/searchGround.test.js).
  *
  * A search is a circle of ground around where the pet was lost, in areas.
@@ -88,37 +88,57 @@ export function whereShort(area) {
   return marks.length ? `Around ${listWords(marks)}.` : `${area.reach}.`;
 }
 
-const WATER_WORDS = { river: 'a river', canal: 'a canal', stream: 'a stream', pond: 'a pond or lake' };
+/**
+ * What a helper reads once they have picked their area, and the one
+ * sentence on the search screen about taking care. Founder, 2026-12-22:
+ * "Instead of assigning the area to people, we should just simply show
+ * them what has not been searched and let them pick what they're going to
+ * search. It should be their choice. Because, us telling them stay off
+ * roadways and shit, we can't do that, reliably. We can't tell them all
+ * the obstacles they need to avoid. They need to look at the map, and they
+ * need to know to be safe after making their decision."
+ *
+ * So the site names no road, rail line or water in an area, on any card
+ * or to anyone: a list of obstacles is never the whole list. (Until that
+ * day a card named what OpenStreetMap showed in an area, with what to do
+ * about each.) The person who chose the area looks at the map themselves.
+ */
+export const OWN_DECISION = 'Look at the map before you set out. Where you go and how you get there is your decision, and so is your safety.';
 
 /**
- * What the map shows in an area that someone on foot should know of, in
- * sentences: its main roads, a rail line, its water (app/lib/searchHazards.js).
- * With `advice`, each says what to do about it, for the person going. The
- * list is the map's, so an empty one means the map shows none, not that
- * there is none.
- *
- * This is the only caution a card carries, and only where the map shows
- * something. Founder, 2026-11-13: "If you put too many warnings you are
- * putting the idea in people's heads. That is part of the reason you put
- * it kinda tucked away in waiver no one reads". So no card repeats a
- * general caution, and the limits (the map can be wrong, the site checks
- * no ground, no warning does not mean safe) are said in the waiver
- * (prisma/legal/liability-waiver.js, section 2) and not on a card.
+ * What a helper is told about an area in the list they pick from: who is
+ * on it now, or when it was last searched, or that it has not been. Never
+ * a bare "searched": the age is what the choice is made on.
  */
-export function hazardLines(area, { advice = true } = {}) {
-  const held = Array.isArray(area?.hazards) ? area.hazards : [];
-  const lines = [];
-  const say = (fact, what) => lines.push(advice ? `${fact} ${what}` : fact);
-  const roads = held.filter((h) => h.kind === 'road');
-  if (roads.length) {
-    const named = roads.map((h) => h.name).filter(Boolean);
-    const fact = named.length > 1 ? `${listWords(named)} are main roads in this area.` : named.length ? `${named[0]} is a main road in this area.` : 'A main road runs through this area.';
-    say(fact, 'Stay off the roadway and cross only at a crossing.');
-  }
-  if (held.some((h) => h.kind === 'rail')) say('A rail line runs through this area.', 'Stay off the tracks and outside any fence.');
-  const water = held.filter((h) => h.kind === 'water').map((h) => h.name || WATER_WORDS[h.what] || WATER_WORDS.pond);
-  if (water.length) say(`${capital(listWords(water))} ${water.length > 1 ? 'are' : 'is'} in this area.`, 'Look from the bank or a path, and stay out of the water.');
-  return lines;
+export function chooseState(area, now = Date.now()) {
+  if (!area) return '';
+  if (area.status === 'IN_PROGRESS') return area.on > 1 ? `${area.on} people are searching it now` : isSeenCircle(area) ? 'Someone is there now' : '1 person is searching it now';
+  if (area.searchCount > 0 && area.searchedAt) return `Searched ${agoShort(area.searchedAt, now)}${area.status === 'NEEDS_REVISIT' ? ', down for another look' : ''}`;
+  if (area.searchCount > 0) return `Searched ${timesWords(area.searchCount)}`;
+  return isSeenCircle(area) ? 'Nobody has gone there yet' : 'Not searched yet';
+}
+
+/**
+ * The areas a helper picks from, as rows: [{ id, name, state, where,
+ * minutes, first, searched }]. Every area they can take is listed, and
+ * none is picked for them. The order is the one ground has always been
+ * listed in (app/lib/searchCircle.js, rankAreas): what the person running
+ * the search put first, then ground nobody has searched or is on, the
+ * most urgent and the nearest first, then ground with someone on it, then
+ * ground searched longest ago. The area this person is on, and the circle
+ * round a sighting that has its one person, are not in it. `away` gives
+ * metres from the helper to an area, where the phone has said where it is.
+ */
+export function areasToChoose(areas = [], { away = () => 0, sightings = [], timeZone = null, now = Date.now() } = {}) {
+  return rankAreas(areas, away).map((area) => ({
+    id: area.id,
+    name: capital(listName(area, { sightings, timeZone, now })),
+    state: chooseState(area, now),
+    where: whereWords(area),
+    minutes: area.minutes,
+    first: Boolean(area.first),
+    searched: area.searchCount > 0,
+  }));
 }
 
 /**
@@ -276,13 +296,11 @@ export function areaFacts(area, { picture = null, circle = null, now = Date.now(
       .sort((a, b) => new Date(b.at) - new Date(a.at))[0];
     if (seen) facts.push(`${name} was seen in it ${whenWords(seen.at, zone, now)}.`);
   }
-  // What the map shows in it that someone on foot should know of, so the person asking knows before they ask.
-  facts.push(...hazardLines(area, { advice: false }));
   facts.push(areaLine(area, { timeZone: zone, now, owner: picture?.owner?.firstName || null, isOwner: Boolean(picture?.viewer?.isOwner) }));
   for (const ask of area.asked || []) {
     facts.push(`${ask.name} was asked to ${isSeenCircle(area) ? 'go' : 'search it'} at ${clockTime(ask.at, zone)}${ask.seenAt ? ' and has seen that' : ''}.`);
   }
-  if (area.first) facts.push('The next people who ask for ground are sent here first.');
+  if (area.first) facts.push('It is first in the list helpers pick from.');
   return facts;
 }
 
@@ -366,10 +384,10 @@ export function groundNow(areas = [], now = Date.now()) {
 }
 
 /**
- * The areas as the next person to ask would find them, whoever is reading:
+ * The areas as a helper opening the list would find them, whoever is reading:
  * the reader may be on an area themselves, or asked to search one, and a
  * circle round a sighting that the reader is at, or the owner has set off
- * for, is given to nobody else. (The board says `full` for the person it
+ * for, is open to nobody else. (The board says `full` for the person it
  * is sent to, and the owner's own setting off does not keep the owner out.)
  */
 export function forAnyoneElse(areas = []) {
@@ -377,8 +395,8 @@ export function forAnyoneElse(areas = []) {
 }
 
 /**
- * Why an area is the one offered to a free person, as a fact about that
- * area: nothing here speaks for the areas it was not. `everySearched` is
+ * Why an area is the one the desk offers to ask a free person about, as a
+ * fact about that area: nothing here speaks for the areas it was not. `everySearched` is
  * whether every area of the circle has been searched at least once.
  */
 export function whyThisArea(area, { name = 'the pet', timeZone, now = Date.now(), everySearched = false } = {}) {
@@ -393,23 +411,25 @@ export function whyThisArea(area, { name = 'the pet', timeZone, now = Date.now()
 }
 
 /**
- * The areas a helper who asks now is given one of: the first in the order
- * ground is given out in (app/lib/searchCircle.js, rankAreas), and all of
- * them where several are as urgent as each other and nobody is on any (a
- * phone then gives the one nearest its helper, which a desk cannot know).
+ * The areas at the top of the list a helper picks from: the first in the
+ * order ground is listed in (app/lib/searchCircle.js, rankAreas), and all
+ * of them where several are as urgent as each other and nobody is on any
+ * (a phone then lists the one nearest its helper first, which a desk
+ * cannot know). Nobody is given one: a helper picks their own area
+ * (founder, 2026-12-22), so this is what they see first, and no more.
  */
-export function givenNextAreas(areas = []) {
+export function firstListedAreas(areas = []) {
   const order = rankAreas(forAnyoneElse(areas));
   if (!order.length) return [];
   const [top] = order;
   const open = (a) => (a.status === 'UNSEARCHED' || a.status === 'NEEDS_REVISIT') && !a.on && !a.coming;
   if (!open(top)) return [areas.find((a) => a.id === top.id)];
-  // A sighting's circle is given before the side the pet was seen in, however urgent that side is: it ties with nothing.
+  // A sighting's circle is listed before the side the pet was seen in, however urgent that side is: it ties with nothing.
   const tied = new Set(order.filter((a) => open(a) && a.priority === top.priority && isSeenCircle(a) === isSeenCircle(top)).map((a) => a.id));
   return areas.filter((a) => tied.has(a.id));
 }
 
-/** "30", or "30 to 45": how long the ground that could be given takes, so the first card never contradicts the area that is. */
+/** "30", or "30 to 45": how long the ground that could be picked takes, so the first card never contradicts the area that is. */
 export function minutesRange(areas = []) {
   const all = areas.filter((a) => !a.full && !a.mine && !(a.searchCount > 0)).map((a) => a.minutes).filter(Number.isFinite);
   const from = all.length ? all : areas.map((a) => a.minutes).filter(Number.isFinite);
@@ -423,9 +443,10 @@ export function minutesRange(areas = []) {
 export function quietGround({ areas = [], people = [] } = {}) {
   const out = people.filter((p) => p.state === 'walking').length;
   const doing = out === 0 ? 'Nobody is out right now.' : out === 1 ? '1 person is out searching.' : `${out} people are out searching.`;
-  const next = givenNextAreas(areas);
+  const next = firstListedAreas(areas);
   if (!next.length) return doing;
-  return next.length === 1 ? `${doing} The next person who asks is given ${areaName(next[0])}.` : `${doing} The next person who asks is given the nearest of the ${next.length} most urgent areas.`;
+  // Helpers pick their own area. What the desk can say is what they see first.
+  return next.length === 1 ? `${doing} ${AreaName(next[0])} is first in the list helpers pick from.` : `${doing} The ${next.length} most urgent areas are first in the list helpers pick from.`;
 }
 
 /** "The middle 3 times, the south side twice, the rest once." */
@@ -445,9 +466,9 @@ export function coveredWords(areas = []) {
 }
 
 /**
- * Someone the desk can offer to send somewhere: free, and neither gone (they said "I am stopping") nor still
- * shown an area on their own phone that the site stopped counting them on (app/lib/searchTeam.js, `late`). The
- * desk can still write to either, or give them an area by hand.
+ * Someone the desk can offer to ask: free, and neither gone (they said "I am stopping") nor still shown an area
+ * on their own phone that the site stopped counting them on (app/lib/searchTeam.js, `late`). The desk can still
+ * write to either, or ask them to search an area by hand.
  */
 const sendable = (p) => p.state === 'free' && !p.stopped && !p.late;
 
@@ -479,7 +500,7 @@ function sightingCard({ picture, areas, people, name, now }) {
     if (went) said.push(`${picture.viewer?.isOwner ? 'You' : picture.owner?.firstName || 'The owner'} set off for it at ${clockTime(went, zone)}.`);
     if (asked) said.push(`${asked.name} was asked to go at ${clockTime(asked.at, zone)}${asked.seenAt ? ' and has seen that' : ''}.`);
     // With both, two people are going by the owner's own word, so the card does not say one goes.
-    facts.push(`${said.join(' ')} ${said.length > 1 ? 'Nobody else is given it.' : one}`);
+    facts.push(`${said.join(' ')} ${said.length > 1 ? 'Nobody else can pick it.' : one}`);
   } else if (ring) {
     // Someone free who joined or finished lately: a person who was here two days ago is not someone to send.
     const lately = (p) => {
@@ -499,7 +520,7 @@ function sightingCard({ picture, areas, people, name, now }) {
       primary = { words: `Ask ${pick.person.name} to go`, do: { type: 'ask', handle: pick.person.handle, areaId: ring.id } };
       more.push(show);
     } else {
-      facts.push('Nobody is free right now. The next person who asks for ground is given it.');
+      facts.push('Nobody is free right now. It is first in the list helpers pick from.');
     }
   }
   return {
@@ -546,7 +567,7 @@ export function needsForGround({ picture, areas = [], circle = null, people = []
     });
   }
 
-  // Each free person is offered different ground: the areas in the order they are given out, one each. The
+  // Each free person is offered different ground: the areas in the order they are listed, one each. The
   // circle round a sighting that has its own card above is that card's to deal with: one person is asked to go
   // there, once, and the others are offered the ground round it.
   const order = rankAreas(forAnyoneElse(areas)).filter((a) => !(seen && isSeenCircle(a) && `seen-${a.sightingId}` === seen.id));

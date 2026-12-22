@@ -236,6 +236,7 @@ export default function SearchMap({
   desk = false, // every street drawn, and the map answers to the pointer
   creditBottom = 0, // how far above the map's bottom edge its credit sits: what the screen lays over that edge
   selected = null, // id of the street or square that is picked
+  choose = false, // a phone on which someone is picking their own area: a tap on an area picks it (onSelect)
   hovered = null, // id pointed at from the list beside the map
   onSelect = null, // (id | null) => void
   onHover = null, // (id | null) => void
@@ -437,8 +438,14 @@ export default function SearchMap({
                 ? { color: look.ink, opacity: area.next || again ? 1 : 0.55, weight: area.next ? (desk ? 2.5 : 4) : again ? (desk ? 1.75 : 2.5) : desk ? 1 : 1.75, ...(again ? { dashArray: '3 6' } : {}) }
                 : { color: dark ? 'rgba(203,213,225,0.55)' : 'rgba(51,65,85,0.5)', weight: 1.5 };
         if (lit) L.polygon(area.outline, { color: casing, weight: desk ? 4.5 : 8, opacity: 0.9, fill: false, lineJoin: 'round', interactive: false }).addTo(layers);
-        const shape = L.polygon(area.outline, { lineJoin: 'round', ...fill, ...edge, interactive: desk }).addTo(layers);
+        const shape = L.polygon(area.outline, { lineJoin: 'round', ...fill, ...edge, interactive: desk || choose }).addTo(layers);
         if (desk) answer(shape, area);
+        // A helper picking their own area: a tap on it picks it, as a tap on its row does. No words follow a finger.
+        else if (choose)
+          shape.on('click', (event) => {
+            L.DomEvent.stopPropagation(event);
+            select.current?.(area.id);
+          });
         if (area.center && Number.isFinite(area.center.lat)) {
           const at = [area.center.lat, area.center.lng];
           // Its name on the ground. A sighting's circle is named by the sighting's own mark.
@@ -577,7 +584,7 @@ export default function SearchMap({
     el?.addEventListener('searchmap:ready', draw);
     return () => el?.removeEventListener('searchmap:ready', draw);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [theme, lastSeen, sightings, areas, streets, cells, me, tags, track, desk, rings, trail, spot?.lat, spot?.lng, spot?.meters]);
+  }, [theme, lastSeen, sightings, areas, streets, cells, me, tags, track, desk, choose, rings, trail, spot?.lat, spot?.lng, spot?.meters]);
 
   // The street that is picked, and the one pointed at from the list: drawn over everything else, and redrawn
   // alone, so pointing at a row does not repaint the whole search.

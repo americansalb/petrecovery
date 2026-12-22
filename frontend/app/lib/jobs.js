@@ -7,10 +7,14 @@
  * of the force (app/lib/forceNeeds.js), or the next search party
  * (app/lib/petRoom.js). Nothing is invented to keep people busy.
  *
- * The ground is the same ground the search screen gives out, in the same
- * order (app/lib/searchCircle.js, rankAreas): an area to search, not a
- * street to walk. (`rankJobs` still reads streets and squares, for rows
- * from before a search was on areas.)
+ * The ground is the search screen's ground, and nobody is given an area
+ * of it (founder, 2026-12-22: "show them what has not been searched and
+ * let them pick what they're going to search"). So the job for someone on
+ * foot or by car is "Pick an area to search", and taking it opens the
+ * search screen on the list of areas (app/mission-control, `?action=walk`).
+ * The one area named here is one the owner asked this person to search:
+ * that is the owner's ask, in the owner's name. (`rankJobs` still reads
+ * streets and squares, for rows from before a search was on areas.)
  *
  * `rankJobs` is pure and tested; `pickJob` reads the rows.
  */
@@ -18,7 +22,7 @@
 import { listNeeds } from '@/app/lib/forceNeeds';
 import { nextParty } from '@/app/lib/petRoom';
 import { openAreas } from '@/app/lib/searchZones';
-import { inWords, rankAreas } from '@/app/lib/searchCircle';
+import { inWords, rankAreas, RING } from '@/app/lib/searchCircle';
 import { distanceMeters, FIRST_PRIORITY } from '@/app/lib/searchGrid';
 import { briefFor } from '@/app/lib/brief';
 import { agoWords } from '@/app/mission-control/lib/words';
@@ -108,44 +112,76 @@ export function rankJobs({ blocks = [], needs = [], party = null, way = 'foot', 
   // otherwise squares. The priority already says "near a sighting". A
   // street is one walk and one person holds one at a time, so a job is
   // one street; squares are smaller and several fit an hour.
-  // Ground: one area of the search, the first in the order the search screen gives it out, with the nearest
-  // winning a tie where this person said where they are. Several people can search one area, so it is offered
-  // whether or not someone is on it.
+  //
+  // Ground. Nobody is given an area: the job is to pick one, on the search's own map, which shows when each was
+  // last searched. The one exception is an area the owner asked this person to search, which is named as theirs.
   const areas = blocks.filter((b) => b.unit === 'area');
   if ((way === 'foot' || way === 'car') && areas.length) {
-    const [area] = rankAreas(areas, (b) => metersAway(near, { lat: b.centerLatitude, lng: b.centerLongitude }) ?? 0);
-    if (area) {
-      const away = metersAway(near, { lat: area.centerLatitude, lng: area.centerLongitude });
-      const place = inWords(area.label);
-      const marks = (area.landmarks || []).slice(0, 2);
+    const ranked = rankAreas(areas, (b) => metersAway(near, { lat: b.centerLatitude, lng: b.centerLongitude }) ?? 0);
+    const asked = ranked.find((a) => a.askedOfMe) || null;
+    const top = ranked[0] || null;
+    if (asked) {
+      const away = metersAway(near, { lat: asked.centerLatitude, lng: asked.centerLongitude });
+      const place = inWords(asked.label);
+      const marks = (asked.landmarks || []).slice(0, 2);
       jobs.push({
         kind: 'block',
-        id: area.id,
-        cellIds: [area.id],
+        id: asked.id,
+        cellIds: [asked.id],
         unit: 'area',
-        labels: [area.label],
+        labels: [asked.label],
         title: way === 'car' ? `Drive ${place}` : `Search ${place}`,
-        minutes: area.minutes || 30,
-        // Facts about this area only: nothing here speaks for the areas it was not.
+        minutes: asked.minutes || 30,
+        // Facts about this area only.
         why: [
-          area.askedOfMe ? `${petName}'s owner asked you to search it.` : (area.priority || 0) >= FIRST_PRIORITY ? `${petName}'s owner asked for it to be searched first.` : null,
-          area.reach ? `${area.reach}${marks.length ? `, around ${marks.join(' and ')}` : ''}.` : null,
+          `${petName}'s owner asked you to search it.`,
+          asked.reach ? `${asked.reach}${marks.length ? `, around ${marks.join(' and ')}` : ''}.` : null,
           // A search is said with its age, and never as if it lasted: the ground fades (CLAUDE.md, "Searched" is a
           // record, and it fades). Where the time is not known, nothing is said about a search at all.
-          area.on > 0
-            ? `${area.on === 1 ? '1 person is' : `${area.on} people are`} searching it now, and there is room for more.`
-            : area.status === 'NEEDS_REVISIT' || area.again
-              ? area.searchedAt
-                ? `It was last searched ${agoWords(area.searchedAt, now)} and is down for another look.`
+          asked.on > 0
+            ? `${asked.on === 1 ? '1 person is' : `${asked.on} people are`} searching it now, and there is room for more.`
+            : asked.status === 'NEEDS_REVISIT' || asked.again
+              ? asked.searchedAt
+                ? `It was last searched ${agoWords(asked.searchedAt, now)} and is down for another look.`
                 : 'It is down for another look.'
-              : area.searchCount > 0
-                ? area.searchedAt
-                  ? `It has been searched ${area.searchCount === 1 ? 'once' : area.searchCount === 2 ? 'twice' : `${area.searchCount} times`}, the last time ${agoWords(area.searchedAt, now)}.`
+              : asked.searchCount > 0
+                ? asked.searchedAt
+                  ? `It has been searched ${asked.searchCount === 1 ? 'once' : asked.searchCount === 2 ? 'twice' : `${asked.searchCount} times`}, the last time ${agoWords(asked.searchedAt, now)}.`
                   : null
                 : 'Nobody has searched it.',
           away != null ? `${walkText(away)}.` : null,
         ].filter(Boolean).join(' '),
-        score: (way === 'foot' ? 400 : 200) + (area.priority || 0) * 10 - (away != null ? Math.min(away, 3000) / 100 : 0),
+        score: (way === 'foot' ? 400 : 200) + (asked.priority || 0) * 10 - (away != null ? Math.min(away, 3000) / 100 : 0),
+      });
+    } else if (top) {
+      // What is said here is how many areas nobody has searched, which does not fade. A search is said with its
+      // age, on the list this opens, and never here as if it lasted (CLAUDE.md, "Searched" is a record, and it
+      // fades): with every area searched at some time, nothing is said about searches at all.
+      // Counted over the circle's own areas, as the search screen counts them: the circle round a sighting is a
+      // place one person goes to, and is in the list with the rest.
+      const own = areas.filter((a) => a.ring !== RING.SEEN);
+      const counted = own.length ? own : areas;
+      const never = counted.filter((a) => !(a.searchCount > 0)).length;
+      const first = ranked.find((a) => (a.priority || 0) >= FIRST_PRIORITY) || null;
+      const minutes = areas.map((a) => a.minutes).filter(Number.isFinite);
+      jobs.push({
+        kind: 'block',
+        // No area is picked here: the person picks their own on the search screen.
+        pick: true,
+        id: null,
+        cellIds: [],
+        unit: 'area',
+        labels: [],
+        title: way === 'car' ? 'Pick an area to drive' : 'Pick an area to search',
+        // The shortest and the longest: which it is depends on the area they pick.
+        minutes: minutes.length ? Math.min(...minutes) : 30,
+        minutesMost: minutes.length ? Math.max(...minutes) : 30,
+        why: [
+          never === 0 ? null : never === counted.length ? (counted.length === 1 ? 'Nobody has searched yet.' : `None of the ${counted.length} areas has been searched yet.`) : `${never} of the ${counted.length} areas ${never === 1 ? 'has' : 'have'} not been searched yet.`,
+          first ? `${petName}'s owner asked for ${inWords(first.label)} to be searched first.` : null,
+          'The list shows when each area was last searched, and you pick which one.',
+        ].filter(Boolean).join(' '),
+        score: (way === 'foot' ? 400 : 200) + (top.priority || 0) * 10,
       });
     }
   } else if (way === 'foot' || way === 'car') {
@@ -194,7 +230,7 @@ export function rankJobs({ blocks = [], needs = [], party = null, way = 'foot', 
  */
 export async function pickJob({ pet, forceId, userId, member, way = 'foot', when = 'now30', near = null, now = new Date() }) {
   const [blocks, needs, party] = await Promise.all([
-    // Never a sighting's circle that has its one person: taking it would be refused, and asking again would offer it again.
+    // The areas this person could pick, without a sighting's circle that has its one person.
     way === 'foot' || way === 'car' ? openAreas(pet.id, { viewer: userId || null }) : [],
     forceId && member ? listNeeds(forceId, { userId, member, caseId: pet.id }) : [],
     forceId && member && when === 'party' ? nextParty(forceId, pet.id, { userId, member, now }) : null,

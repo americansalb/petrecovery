@@ -9,7 +9,7 @@
  */
 import {
   isSeenCircle, circleAreas, areaName, AreaName, mapLabel, timesWords, listWords, whereWords, whereShort, areaState, areaLine, areaFacts,
-  groundCoverage, groundLines, givenNextAreas, minutesRange, quietGround, coveredWords, needsForGround, groundActivity, forAnyoneElse, whyThisArea, listName,
+  groundCoverage, groundLines, firstListedAreas, minutesRange, quietGround, coveredWords, needsForGround, groundActivity, forAnyoneElse, whyThisArea, listName,
 } from '@/app/mission-control/lib/ground';
 import fs from 'fs';
 import path from 'path';
@@ -212,11 +212,11 @@ describe('the card of one area', () => {
     expect(areaFacts(area('north'), { picture: picture({ sightings: [seen] }), circle: CIRCLE, now: NOW }).join(' ')).not.toMatch(/was seen in it/);
   });
 
-  test('who was asked, and that the next people are sent there first', () => {
+  test('who was asked, and that it is first in the list helpers pick from', () => {
     const west = area('west', { first: true, asked: [{ name: 'Jo', handle: 'h-Jo', at: ago(4), seenAt: ago(3), holds: true }] });
     const facts = areaFacts(west, { picture: picture(), circle: CIRCLE, now: NOW });
     expect(facts).toContain('Jo was asked to search it at 9:56 pm and has seen that.');
-    expect(facts).toContain('The next people who ask for ground are sent here first.');
+    expect(facts).toContain('It is first in the list helpers pick from.');
   });
 });
 
@@ -270,59 +270,59 @@ describe('the ground in numbers and sentences', () => {
   });
 });
 
-describe('what is given out next', () => {
+describe('what is first in the list helpers pick from', () => {
   test('the most urgent ground nobody is on', () => {
-    expect(givenNextAreas(five()).map((a) => a.key)).toEqual(['middle']);
+    expect(firstListedAreas(five()).map((a) => a.key)).toEqual(['middle']);
   });
 
   test('all of them where several are as urgent as each other: a phone gives the nearest, which a desk cannot know', () => {
-    expect(givenNextAreas(five({ middle: searched(1, ago(10)) })).map((a) => a.key)).toEqual(['north', 'east', 'south', 'west']);
+    expect(firstListedAreas(five({ middle: searched(1, ago(10)) })).map((a) => a.key)).toEqual(['north', 'east', 'south', 'west']);
   });
 
   test('ground someone is on, or on the way to, waits behind ground nobody is on', () => {
-    expect(givenNextAreas(five({ middle: onIt(['Sarah'], ago(5)) })).map((a) => a.key)).toEqual(['north', 'east', 'south', 'west']);
-    expect(givenNextAreas(five({ middle: { coming: 1 } })).map((a) => a.key)).toEqual(['north', 'east', 'south', 'west']);
+    expect(firstListedAreas(five({ middle: onIt(['Sarah'], ago(5)) })).map((a) => a.key)).toEqual(['north', 'east', 'south', 'west']);
+    expect(firstListedAreas(five({ middle: { coming: 1 } })).map((a) => a.key)).toEqual(['north', 'east', 'south', 'west']);
   });
 
   test('with everything searched, the one searched longest ago: there is always ground to give', () => {
     const all = five({ middle: searched(2, ago(10)), north: searched(1, ago(105)), east: searched(1, ago(50)), south: searched(1, ago(40)), west: searched(1, ago(75)) });
-    expect(givenNextAreas(all).map((a) => a.key)).toEqual(['north']);
+    expect(firstListedAreas(all).map((a) => a.key)).toEqual(['north']);
   });
 
   test('never a sighting\'s circle that has its one person; first when it has nobody', () => {
-    expect(givenNextAreas([seenCircle({ full: true, ...onIt(['Dana'], ago(8)) }), ...five()]).map((a) => a.key)).toEqual(['middle']);
-    expect(givenNextAreas([seenCircle(), ...five()]).map((a) => a.key)).toEqual(['seen-s1']);
+    expect(firstListedAreas([seenCircle({ full: true, ...onIt(['Dana'], ago(8)) }), ...five()]).map((a) => a.key)).toEqual(['middle']);
+    expect(firstListedAreas([seenCircle(), ...five()]).map((a) => a.key)).toEqual(['seen-s1']);
     // The side the pet was seen in is as urgent while the sighting is fresh, and still comes after the circle.
-    expect(givenNextAreas([seenCircle(), ...five({ south: { priority: 10 } })]).map((a) => a.key)).toEqual(['seen-s1']);
-    expect(quietGround({ areas: [seenCircle(), ...five({ south: { priority: 10 } })], people: [] })).toBe('Nobody is out right now. The next person who asks is given where Max was seen.');
+    expect(firstListedAreas([seenCircle(), ...five({ south: { priority: 10 } })]).map((a) => a.key)).toEqual(['seen-s1']);
+    expect(quietGround({ areas: [seenCircle(), ...five({ south: { priority: 10 } })], people: [] })).toBe('Nobody is out right now. Where Max was seen is first in the list helpers pick from.');
   });
 
-  test('it is what anyone else would be given, whatever the reader is on', () => {
-    expect(givenNextAreas(five({ middle: { mine: true } })).map((a) => a.key)).toEqual(['middle']);
+  test('it is what anyone else would see first, whatever the reader is on', () => {
+    expect(firstListedAreas(five({ middle: { mine: true } })).map((a) => a.key)).toEqual(['middle']);
   });
 
-  test('ground the owner asked for first stays next while someone is on it, as its card says', () => {
+  test('ground the owner asked for first stays first while someone is on it, as its card says', () => {
     const first = { first: true, priority: 11, ...onIt(['Sarah'], ago(5)) };
-    expect(givenNextAreas(five({ north: first })).map((a) => a.key)).toEqual(['north']);
-    expect(quietGround({ areas: five({ north: first }), people: [person('Sarah', { state: 'walking' })] })).toBe('1 person is out searching. The next person who asks is given the north side.');
-    expect(areaFacts(area('north', first), { picture: picture(), circle: CIRCLE, now: NOW })).toContain('The next people who ask for ground are sent here first.');
+    expect(firstListedAreas(five({ north: first })).map((a) => a.key)).toEqual(['north']);
+    expect(quietGround({ areas: five({ north: first }), people: [person('Sarah', { state: 'walking' })] })).toBe('1 person is out searching. The north side is first in the list helpers pick from.');
+    expect(areaFacts(area('north', first), { picture: picture(), circle: CIRCLE, now: NOW })).toContain('It is first in the list helpers pick from.');
   });
 
   test('ground up for another look stays ahead of searched ground while someone is on it', () => {
     const all = { middle: searched(2, ago(10)), north: searched(1, ago(105)), east: searched(1, ago(50)), south: searched(1, ago(40)), west: searched(1, ago(75)) };
     // The east side was put up for another look and Sarah started it. The board says "being searched", and `again` that it still needs it.
     const areas = five({ ...all, east: { ...searched(1, ago(50)), ...onIt(['Sarah'], ago(5)), again: true } });
-    expect(givenNextAreas(areas).map((a) => a.key)).toEqual(['east']);
+    expect(firstListedAreas(areas).map((a) => a.key)).toEqual(['east']);
   });
 
-  test('a sighting\'s circle the owner set off for, or the reader is at, is given to nobody else: it is never named as next', () => {
+  test('a sighting\'s circle the owner set off for, or the reader is at, is open to nobody else: it is never named as first', () => {
     // The board sends `full` for the person reading it, and the owner's own setting off does not keep the owner out.
     const going = seenCircle({ going: { at: ago(8) }, full: false });
-    expect(givenNextAreas([going, ...five()]).map((a) => a.key)).toEqual(['middle']);
-    expect(quietGround({ areas: [going, ...five()], people: [] })).toBe('Nobody is out right now. The next person who asks is given the middle.');
+    expect(firstListedAreas([going, ...five()]).map((a) => a.key)).toEqual(['middle']);
+    expect(quietGround({ areas: [going, ...five()], people: [] })).toBe('Nobody is out right now. The middle is first in the list helpers pick from.');
     // The reader is the one there.
     const mine = seenCircle({ mine: true, full: false, status: 'IN_PROGRESS', on: 1 });
-    expect(givenNextAreas([mine, ...five()]).map((a) => a.key)).toEqual(['middle']);
+    expect(firstListedAreas([mine, ...five()]).map((a) => a.key)).toEqual(['middle']);
     expect(forAnyoneElse([going, mine, area('west', { mine: true, askedOfMe: true })]).map((a) => [a.full, a.mine, Boolean(a.askedOfMe)])).toEqual([[true, false, false], [true, false, false], [false, false, false]]);
   });
 
@@ -334,15 +334,15 @@ describe('what is given out next', () => {
     expect(free.primary).toEqual({ words: 'Ask Jo to search the middle', do: { type: 'ask', handle: 'h-Jo', areaId: 'z-middle' } });
   });
 
-  test('how long the ground that could be given takes', () => {
+  test('how long the ground that could be picked takes', () => {
     expect(minutesRange(five())).toBe('30 to 45');
     expect(minutesRange(five({ middle: searched(1, ago(10)) }))).toBe('45');
     expect(minutesRange([])).toBe('');
   });
 
   test('what the desk says when nothing is waiting', () => {
-    expect(quietGround({ areas: five(), people: [] })).toBe('Nobody is out right now. The next person who asks is given the middle.');
-    expect(quietGround({ areas: five({ middle: searched(1, ago(10)) }), people: [person('Sarah', { state: 'walking' })] })).toBe('1 person is out searching. The next person who asks is given the nearest of the 4 most urgent areas.');
+    expect(quietGround({ areas: five(), people: [] })).toBe('Nobody is out right now. The middle is first in the list helpers pick from.');
+    expect(quietGround({ areas: five({ middle: searched(1, ago(10)) }), people: [person('Sarah', { state: 'walking' })] })).toBe('1 person is out searching. The 4 most urgent areas are first in the list helpers pick from.');
     expect(quietGround({ areas: [], people: [person('Sarah', { state: 'walking' }), person('Mike', { state: 'walking' })] })).toBe('2 people are out searching.');
   });
 });
@@ -433,7 +433,7 @@ describe('"Needs you" on ground', () => {
     const jo = person('Jo', { walked: 1, lastWalkedAt: ago(20), stopped: { id: 'z-west', title: 'West side', at: ago(4) } });
     const cards = needsForGround(base({ picture: picture({ sightings: [seen] }), areas: [seenCircle(), ...five()], people: [jo] }));
     expect(cards.map((c) => c.kind)).toEqual(['sighting']);
-    expect(cards[0].body).toBe('1,000 ft south of where Max was lost. Nobody is free right now. The next person who asks for ground is given it.');
+    expect(cards[0].body).toBe('1,000 ft south of where Max was lost. Nobody is free right now. It is first in the list helpers pick from.');
     expect(JSON.stringify(cards)).not.toMatch(/Ask Jo/);
     // Someone free beside them is the one asked.
     const priya = person('Priya', { joinedAt: ago(6) });
@@ -456,7 +456,7 @@ describe('"Needs you" on ground', () => {
     const ring = seenCircle({ going: { at: ago(8) }, asked: [{ name: 'Jo', handle: 'h-Jo', at: ago(3), seenAt: ago(2), holds: true }], coming: 1, full: true });
     const [card] = needsForGround(base({ picture: picture({ sightings: [seen] }), areas: [ring, ...five()] }));
     // Two people are going, by the owner's own word: the card does not go on to say that one person goes.
-    expect(card.body).toBe('1,000 ft south of where Max was lost. You set off for it at 9:52 pm. Jo was asked to go at 9:57 pm and has seen that. Nobody else is given it.');
+    expect(card.body).toBe('1,000 ft south of where Max was lost. You set off for it at 9:52 pm. Jo was asked to go at 9:57 pm and has seen that. Nobody else can pick it.');
     expect(card.body).not.toMatch(/One person goes/);
   });
 
@@ -470,10 +470,10 @@ describe('"Needs you" on ground', () => {
     expect(asked.primary.do.type).toBe('show');
   });
 
-  test('with nobody free, the next person who asks is given it, which the card says', () => {
+  test('with nobody free, it is first in the list helpers pick from, which the card says', () => {
     const seen = { id: 's1', lat: LOST.lat - 300 / 111320, lng: LOST.lng, at: ago(12), place: 'Ramsey Ave' };
     const [card] = needsForGround(base({ picture: picture({ sightings: [seen] }), areas: [seenCircle(), ...five()] }));
-    expect(card.body).toBe('1,000 ft south of where Max was lost. Nobody is free right now. The next person who asks for ground is given it.');
+    expect(card.body).toBe('1,000 ft south of where Max was lost. Nobody is free right now. It is first in the list helpers pick from.');
   });
 
   test('a sighting more than an hour old is on the map and in the messages, not here', () => {

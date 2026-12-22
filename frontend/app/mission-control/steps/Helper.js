@@ -5,19 +5,27 @@
  *
  *   Main    what anyone with the link sees: two buttons
  *   Join    asked once: a first name and the safety tick
- *   Area    the area of ground that is theirs, and the one button that ends it
+ *   Choose  the areas of the search and what has been searched: they pick one
+ *   Area    the area they picked, and the one button that ends it
  *   Home    the pet is home: thank you
  *
  * The search is a circle of ground in areas (app/lib/searchCircle.js),
- * because a pet does not keep to streets: someone is given an area to
- * search, the yards and sheds and creek banks in it, and not a street to
- * walk. (`Street` is the card of a search from before it was on areas.)
+ * because a pet does not keep to streets: someone searches an area, the
+ * yards and sheds and creek banks in it, and not a street to walk.
+ * (`Street` is the card of a search from before it was on areas.)
  *
- * There is no step between being given an area and searching it: it is
- * theirs when they get it. Nothing interrupts a search either. A
- * sighting shows in the line at the top of every screen, and the product
- * never tells a helper to stop or not to search (founder rule,
- * 2026-11-11).
+ * Nobody is given an area. Founder, 2026-12-22: "Instead of assigning the
+ * area to people, we should just simply show them what has not been
+ * searched and let them pick what they're going to search. It should be
+ * their choice." So `Choose` lists every area with when it was last
+ * searched, picks none for them, and the one button is theirs to press.
+ * The card of the area they picked says once that where they go is their
+ * decision (lib/ground.js, OWN_DECISION), and names no road, rail line or
+ * water: the site cannot list every obstacle, so it lists none.
+ *
+ * Nothing interrupts a search. A sighting shows in the line at the top of
+ * every screen, and the product never tells a helper to stop or not to
+ * search (founder rule, 2026-11-11).
  *
  * The person running the search can ask a named helper to search one area
  * (app/lib/searchZones.js) and can send them a word. Neither is a new card:
@@ -30,7 +38,7 @@
  * that is what the desk reads as "seen".
  */
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, Share2, TriangleAlert } from 'lucide-react';
+import { ChevronDown, ChevronUp, Share2 } from 'lucide-react';
 import Sarama, { Paws, Trail, SaramaPose } from '../components/Sarama';
 import Gear from '../components/Gear';
 import ReadSheet from '../components/ReadSheet';
@@ -41,7 +49,7 @@ import { Eyebrow, Heading, Lead, Note, Primary, Second, SeenButton, QuietLink, B
 import Word, { Answer, useShown, beatOf, keepInView } from '../components/Word';
 import { lookingLine } from '../lib/words';
 import { searcherBrief } from '../lib/briefLines';
-import { areaName, isSeenCircle, whereWords, whereShort, hazardLines } from '../lib/ground';
+import { areaName, isSeenCircle, whereWords, whereShort, OWN_DECISION } from '../lib/ground';
 import { whenWords } from '../lib/insight';
 
 const APP_STORE_URL = process.env.NEXT_PUBLIC_APP_STORE_URL || '';
@@ -118,34 +126,6 @@ function ShareLink({ onShare }) {
     >
       <Share2 size={18} aria-hidden="true" /> Share
     </button>
-  );
-}
-
-/**
- * What the map shows in an area that a person on foot should know of (a
- * main road, a rail line, water), with what to do about it. Shown only
- * where the map shows something: a card with nothing to name carries no
- * caution at all. Founder, 2026-11-12: "Are we inadvertantly telling
- * people to search ... near the highway"; and 2026-11-13: "If you put too
- * many warnings you are putting the idea in people's heads", so this is
- * the one caution on the card, and the limits of the map are said in the
- * waiver. It does not tell anyone to stop searching.
- */
-function Care({ area, className = '' }) {
-  const lines = hazardLines(area);
-  if (!lines.length) return null;
-  return (
-    <div role="note" aria-label="Take care in this area" className={`rounded-xl border border-[var(--mc-line-strong)] bg-[var(--mc-raised)] px-3 py-2.5 ${className}`}>
-      <p className="flex items-center gap-1.5 text-[13px] font-extrabold leading-[18px] text-[var(--mc-ink)]">
-        <TriangleAlert size={15} aria-hidden="true" />
-        Take care in this area
-      </p>
-      {lines.map((line) => (
-        <p key={line} className="mt-1 text-[15px] font-medium leading-[21px] text-[var(--mc-ink)]">
-          {line}
-        </p>
-      ))}
-    </div>
   );
 }
 
@@ -306,8 +286,6 @@ export function Main({ picture, name, owner, viewer = null, unit, items, counts,
               <p className="mt-0.5 whitespace-pre-line break-words text-[15px] font-medium leading-[22px] text-[var(--mc-ink)]">{ask.askedNote}</p>
             </div>
           )}
-          {/* Before they say yes: what the map shows there. */}
-          {ground && <Care area={ask} className="mt-3" />}
         </>
       ) : thanks ? (
         <>
@@ -327,10 +305,10 @@ export function Main({ picture, name, owner, viewer = null, unit, items, counts,
           {done} is searched. Thank you. {counts.searched} of {counts.total} {thing}s {counts.searched === 1 ? 'is' : 'are'} searched so far.
         </Lead>
       ) : desk ? (
-        <Lead className="mt-1.5">{ground ? `Searching an area is done on a phone. Open ${name}'s search on yours to be given one.` : `Walking a ${thing} is done on a phone. Open ${name}'s search on yours to be given one.`}</Lead>
+        <Lead className="mt-1.5">{ground ? `Searching an area is done on a phone. Open ${name}'s search on yours to pick one.` : `Walking a ${thing} is done on a phone. Open ${name}'s search on yours to be given one.`}</Lead>
       ) : hasBoard && ground ? (
         <Lead className="mt-1.5">
-          You get one area of ground to search.{minutes ? ` About ${minutes} minutes.` : ''}
+          You pick the area of ground you search.{minutes ? ` About ${minutes} minutes.` : ''}
         </Lead>
       ) : hasBoard ? (
         <Lead className="mt-1.5">
@@ -400,16 +378,17 @@ export function Main({ picture, name, owner, viewer = null, unit, items, counts,
  * them". The card does not print the release itself (founder, 2026-11-13:
  * "If you put too many warnings you are putting the idea in people's
  * heads").
- * Then "Before you go out", the short training, whose one button gives
- * them their area. The screen never calls the training optional, and the
- * server refuses nobody for want of it (founder, 2026-11-12).
+ * Then "Before you go out", the short training, whose one button shows
+ * them the areas to pick from. The screen never calls the training
+ * optional, and the server refuses nobody for want of it (founder,
+ * 2026-11-12).
  *
  * Someone who has agreed and has not been through the training (they
  * reloaded on it, or agreed before it was shown) is brought in at it
  * (`from` 'training'): it follows the tick as a step everyone passes
  * through, and the tick is not asked twice.
  */
-export function Join({ picture, name, owner, viewer, unit, instrument, search, onJoined, onBack, from = 'agree' }) {
+export function Join({ picture, name, owner, viewer, unit, instrument, search, onJoined, onBack, from = 'agree', starting = false }) {
   const signedIn = Boolean(viewer?.signedIn);
   // The app records a walk for someone signed in. A browser records nothing, and neither does the app for a guest.
   const records = instrument === 'field' && signedIn;
@@ -445,7 +424,7 @@ export function Join({ picture, name, owner, viewer, unit, instrument, search, o
     const result = signedIn ? await search.acceptWaiver({ waiverVersion: waiver?.version || null }) : await search.join({ name: first, waiverVersion: waiver?.version || null });
     setBusy(false);
     if (result.error) return setProblem(result.error);
-    // Agreed. What to know before going out comes next, and its button gives them their ground.
+    // Agreed. What to know before going out comes next, and its button shows them the ground to pick from.
     setStage('training');
     return undefined;
   }
@@ -455,12 +434,11 @@ export function Join({ picture, name, owner, viewer, unit, instrument, search, o
     setBusy(true);
     // Recorded if it can be. Nobody is kept from a search by it.
     search.trained?.().catch(() => {});
-    // If no ground could be given, the first card says why and has the button to try again.
     await onJoined();
     setBusy(false);
   }
 
-  if (stage === 'training') return <Training name={name} unit={unit} instrument={instrument} busy={busy} onGo={setOff} />;
+  if (stage === 'training') return <Training name={name} unit={unit} instrument={instrument} busy={busy} onGo={setOff} starting={starting} />;
 
   return (
     <>
@@ -524,7 +502,7 @@ export function Join({ picture, name, owner, viewer, unit, instrument, search, o
 /**
  * "Before you go out": what someone reads once they have agreed, and
  * before their first ground. A card of its own, reached only from Join,
- * with the one button that gives them their area. It is never called
+ * with the one button that shows them the areas to pick from. It is never called
  * optional and has no way round it on the screen; the server refuses
  * nobody for want of it (founder, 2026-11-12: "a bit of optional training
  * on rescue ... but not say its optional").
@@ -536,7 +514,7 @@ export function Join({ picture, name, owner, viewer, unit, instrument, search, o
  * the phone"). Every point is shown; none is dropped or reworded
  * (app/lib/safetyRules.js, searchTraining). One is open at a time.
  */
-export function Training({ name, unit, instrument, busy, onGo }) {
+export function Training({ name, unit, instrument, busy, onGo, starting = false }) {
   const ground = unit === 'area';
   const thing = ground ? 'area' : unit === 'block' ? 'block' : 'street';
   const [open, setOpen] = useState(null);
@@ -581,7 +559,8 @@ export function Training({ name, unit, instrument, busy, onGo }) {
       </ol>
       <Pinned on={instrument !== 'command'}>
         <Primary onClick={onGo} busy={busy} className={instrument === 'command' ? 'mt-4' : ''}>
-          I understand. Give me {ground ? 'an area' : `a ${thing}`}
+          {/* `starting`: they pressed "Start" on the one area the owner asked of them, so that is what comes next. */}
+          {ground ? (starting ? 'I understand. Start' : 'I understand. Show me the areas') : `I understand. Give me a ${thing}`}
         </Primary>
       </Pinned>
     </>
@@ -589,10 +568,87 @@ export function Training({ name, unit, instrument, busy, onGo }) {
 }
 
 /**
- * The area of ground that is theirs: where it is, how long it takes, what
- * the site's own brief says about looking, and the one button that ends it.
- * The circle round a sighting is the same card, with the brief's line on
- * what to do on seeing the pet first.
+ * The areas of the search, for someone to pick their own from (founder,
+ * 2026-12-22: "show them what has not been searched and let them pick").
+ * Each row is an area and when it was last searched, or that it has not
+ * been; the map above shows the same in green that fades over a day. None
+ * is picked for them: the yellow button is there only once they have
+ * tapped a row or an area on the map, and it says "I'll search this area"
+ * in their own voice. `rows` are lib/ground.js's (areasToChoose), and
+ * `standing` its one sentence on how much has been searched lately. The
+ * owner searching too picks from the same list.
+ */
+export function Choose({ name, owner, isOwner = false, rows = [], standing = '', chosen = null, onChoose, onSearch, onBack, onSeen, busy = false, problem = '' }) {
+  const picked = rows.find((row) => row.id === chosen) || null;
+  const asker = isOwner ? 'You' : owner?.firstName || 'The owner';
+  return (
+    <>
+      <div className="flex items-start justify-between gap-3">
+        <Heading>Pick an area to search</Heading>
+        <QuietLink onClick={onBack} className="!min-h-[28px] shrink-0">
+          Back
+        </QuietLink>
+      </div>
+      {standing && <Lead className="mt-1.5">{standing}</Lead>}
+      {rows.length === 0 ? (
+        <Note className="mt-3">There is no area to pick right now. Try again in a moment.</Note>
+      ) : (
+        <div className="mt-3 flex flex-col gap-2" role="radiogroup" aria-label="Areas of the search">
+          {rows.map((row) => {
+            const on = row.id === chosen;
+            return (
+              <button
+                key={row.id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => onChoose(row.id)}
+                className={`flex min-h-[48px] items-start gap-2.5 rounded-xl px-3 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-flash-400 ${on ? 'border-2 border-[var(--mc-ink)] bg-[var(--mc-raised)]' : 'border border-[var(--mc-line-strong)]'}`}
+              >
+                <span className={`mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-2 ${on ? 'border-[var(--mc-ink)]' : 'border-[var(--mc-line-strong)]'}`} aria-hidden="true">
+                  {on && <span className="h-2 w-2 rounded-full bg-[var(--mc-ink)]" />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+                    <span className="text-[15px] font-bold leading-5 text-[var(--mc-ink)]">{row.name}</span>
+                    {/* What has not been searched stands out; a search is said with its age. */}
+                    <span className={`text-[14px] leading-5 ${row.searched ? 'font-medium text-[var(--mc-soft)]' : 'font-bold text-[var(--mc-ink)]'}`}>{row.state}</span>
+                  </span>
+                  {/* The owner's own ask, shown as theirs. The helper still picks. */}
+                  {row.first && <span className="block text-[13px] font-semibold leading-[18px] text-[var(--mc-soft)]">{asker} asked for this one first</span>}
+                  {on && (
+                    <span className="mt-1 block text-[14px] font-medium leading-5 text-[var(--mc-soft)]">
+                      {row.where} About {row.minutes} minutes.
+                    </span>
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {/* On a phone the buttons stay on the screen, under the list. */}
+      <Pinned>
+        <Problem className="pb-2">{problem}</Problem>
+        {picked ? (
+          <Primary onClick={() => onSearch(picked.id)} busy={busy}>
+            I&apos;ll search this area
+          </Primary>
+        ) : (
+          rows.length > 0 && <p className="flex min-h-[54px] items-center justify-center text-center text-[15px] font-semibold leading-5 text-[var(--mc-soft)]">Tap an area in the list or on the map.</p>
+        )}
+        <SeenButton name={name} onClick={onSeen} className="mt-2.5" />
+      </Pinned>
+    </>
+  );
+}
+
+/**
+ * The area of ground they picked: where it is, how long it takes, that
+ * where they go is their own decision, what the site's own brief says
+ * about looking, and the one button that ends it. The circle round a
+ * sighting is the same card, with the brief's line on what to do on
+ * seeing the pet first.
  */
 export function Area({ picture, name, mine, instrument, gps, onSearched, onOther, onStop, onSeen, busy, problem, canOther, asked = null, onAskShown = null, said = [], saidLine = '', onSay = null, onShown = null, onPutAway = null, open = true, onOpen = null, now }) {
   const brief = searcherBrief(picture);
@@ -608,14 +664,13 @@ export function Area({ picture, name, mine, instrument, gps, onSearched, onOther
   // With how to call, or not to: it follows what the owner said the pet is like (app/lib/brief.js), and the card
   // left it out until 2026-11-13.
   const advice = sighting ? [brief.never, brief.look, brief.call] : [brief.look, brief.call];
-  // On a phone, closed over the map, the card is the area, how long, and what the map shows to take care of. The
+  // On a phone, closed over the map, the card is the area, how long, and that where they go is their decision. The
   // rest is under the card's handle, and Sarama's row opens it (founder, 2026-11-14: "Text takes up 80% of
   // screen"). What to do on seeing the pet stays on the map above (SearchScreen.js, brief.neverFirst).
   const short = !desk && !open && Boolean(onOpen);
   return (
     <>
-      {!short && <Eyebrow>Your area</Eyebrow>}
-      <Heading className={short ? '' : 'mt-1'}>Search {areaName(mine)}</Heading>
+      <Heading>Searching {areaName(mine)}</Heading>
       <Lead className="mt-1.5">
         {short ? whereShort(mine) : whereWords(mine)}
         {seenWhen ? ` Seen ${seenWhen}.` : ''} About {mine.minutes} minutes.{recording ? ` ${brief.records}` : ''}
@@ -629,7 +684,10 @@ export function Area({ picture, name, mine, instrument, gps, onSearched, onOther
           </p>
         </div>
       )}
-      <Care area={mine} className="mt-3" />
+      {/* Said once they have picked, and the only sentence here about taking care (founder, 2026-12-22: "They need to
+          look at the map, and they need to know to be safe after making their decision"). No road, rail line or water
+          is named: the site cannot list every obstacle, so it lists none. */}
+      <p className="mt-2 text-[15px] font-medium leading-[21px] text-[var(--mc-ink)]">{OWN_DECISION}</p>
       <Said said={said} line={saidLine} picture={picture} now={now} onSay={onSay} onShown={onShown} onPutAway={onPutAway} also={asked?.id || null} />
       {/* Sarama says the searcher's brief, word for word: where to look, and whether to call. */}
       {short ? (
@@ -654,7 +712,7 @@ export function Area({ picture, name, mine, instrument, gps, onSearched, onOther
         <SeenButton name={name} onClick={onSeen} className="mt-2.5" />
       </Pinned>
       <div className="mt-1 flex items-center justify-between gap-3">
-        {canOther ? <QuietLink onClick={onOther}>Different area</QuietLink> : <span />}
+        {canOther ? <QuietLink onClick={onOther}>Pick another area</QuietLink> : <span />}
         <QuietLink onClick={onStop}>I am stopping</QuietLink>
       </div>
       {instrument === 'bridge' && (APP_STORE_URL || PLAY_STORE_URL) && (

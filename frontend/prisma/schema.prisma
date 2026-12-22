@@ -3441,13 +3441,11 @@ model SearchGrid {
   // Why the last fetch failed, as each map server answered it. Cleared by a fetch that works.
   streetsNote   String?
 
-  // What the map shows on this ground that someone searching should know
-  // of: main roads, rail lines and water (app/lib/searchHazards.js). Read
-  // from OpenStreetMap once per search. `hazards` is the JSON list of
-  // { kind, name, what, path }, kept so areas made later (the outer ring,
-  // the circle round a sighting) can be checked without asking again.
-  // hazardsStatus: PENDING, READY, FAILED. hazardsReach: how far from the
-  // centre the list was read for, in metres.
+  // No longer read or written (founder, 2026-12-22: the site names no
+  // road, rail line or water in an area, because it cannot name them
+  // all). Until then: the main roads, rail lines and water OpenStreetMap
+  // showed on this ground, read once per search. The columns are kept so
+  // that no migration drops data.
   hazardsStatus String?
   hazardsAt     DateTime?
   hazardsReach  Int?
@@ -3614,7 +3612,7 @@ model SearchZone {
   minutes    Int
   // JSON list of the street names that run through it, for finding it. Null until the streets are known.
   landmarks  String?
-  // JSON list of { kind, name, what }: the main roads, rail lines and water the map shows in this area. Null until known.
+  // No longer read or written (2026-12-22, see SearchGrid.hazards). Was: JSON list of { kind, name, what }.
   hazards    String?
   // The sighting a ring-3 circle is drawn round.
   sightingId String?

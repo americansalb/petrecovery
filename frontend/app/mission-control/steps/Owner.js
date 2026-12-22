@@ -19,10 +19,13 @@
  *      words, with what the site made for it (gearFor: the flyer to
  *      print, the numbers to call), and a way to say it is done.
  *   3. A way to search too: the middle of the circle, through the same
- *      claim a helper makes. The owner signs no waiver for their own pet
- *      (app/lib/searcher.js), so nothing comes between. On it, the card is
- *      that area, with what the map shows there, and "I searched it";
- *      after it, how much of it was covered.
+ *      claim a helper makes, and after it "Search another area", which
+ *      opens the list a helper picks from (steps/Helper.js, Choose): no
+ *      area is picked for the owner either. The owner signs no waiver for
+ *      their own pet (app/lib/searcher.js), so nothing comes between. On
+ *      it, the card is that area and "I searched it"; after it, how much
+ *      of it was covered. No card names a road, a rail line or water
+ *      (founder, 2026-12-22: lib/ground.js, OWN_DECISION).
  *   4. The link to share.
  *   5. Three steps from the advice engine, in its own words.
  *
@@ -42,7 +45,7 @@
  * missing.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, Navigation, Share2, TriangleAlert } from 'lucide-react';
+import { Loader2, Navigation, Share2 } from 'lucide-react';
 import { adviceFor } from '@/app/lib/adviceFor';
 import { nextStep, KEPT_KINDS } from '@/app/lib/searchPlan';
 import { RING } from '@/app/lib/searchCircle';
@@ -52,7 +55,7 @@ import Gear from '../components/Gear';
 import Word, { Answer, keepInView } from '../components/Word';
 import { SARAMA } from '../lib/sarama';
 import { clockTime, dayAndTime, placeWords, agoWords } from '../lib/words';
-import { groundNow, AreaName, whereWords, hazardLines } from '../lib/ground';
+import { groundNow, AreaName, whereWords } from '../lib/ground';
 
 /**
  * What a helper said to the people running the search, on the owner's phone card: the oldest word nobody has
@@ -158,25 +161,6 @@ function NextStep({ step, onDone, busy }) {
       {/* What the site already made for this step: the flyer to print, the numbers to call. The rest is on the pet's page. */}
       <Gear items={(step.gear || []).slice(0, 2)} className="mt-2" />
     </section>
-  );
-}
-
-/** What the map shows in the owner's area, with what to do: the one caution a card carries, and only where there is one. */
-function Care({ area }) {
-  const lines = hazardLines(area);
-  if (!lines.length) return null;
-  return (
-    <div role="note" aria-label="Take care in this area" className="mt-2 rounded-xl border border-[var(--mc-line-strong)] bg-[var(--mc-raised)] px-3 py-2.5">
-      <p className="flex items-center gap-1.5 text-[13px] font-extrabold leading-[18px] text-[var(--mc-ink)]">
-        <TriangleAlert size={15} aria-hidden="true" />
-        Take care in this area
-      </p>
-      {lines.map((line) => (
-        <p key={line} className="mt-1 text-[15px] font-medium leading-[21px] text-[var(--mc-ink)]">
-          {line}
-        </p>
-      ))}
-    </div>
   );
 }
 
@@ -313,7 +297,7 @@ export function OwnerNow({
   const middle = ground ? items.find((i) => i.ring === RING.MIDDLE) || null : null;
   const home = !AWAY.includes(picture.pet?.howOut);
   const homeWords = home ? 'Search the area around home' : `Search where ${name} was lost`;
-  // Searched lately, it is not offered again first: the next area is, as a helper is given one.
+  // Searched lately, it is not offered again first: the list of areas is, as a helper picks from it.
   const searchWords = middle && !searchedLately(middle, now) ? homeWords : 'Search another area';
   const canSearch = !desk && ground && Boolean(onSearchHome) && items.length > 0;
   // The one yellow button: "I searched it" on an area, otherwise the area to search.
@@ -359,7 +343,6 @@ export function OwnerNow({
               <p className="mt-0.5 text-[15px] font-medium leading-[21px] text-[var(--mc-soft)]">
                 {whereWords(mine)} About {mine.minutes} minutes.
               </p>
-              <Care area={mine} />
             </section>
           ) : done && ground ? (
             <section aria-label="Your search" className="mt-3">

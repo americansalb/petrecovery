@@ -424,7 +424,10 @@ export function isShortSearch(one, area) {
 }
 
 /**
- * The order ground is given out in, for someone who asks for some: the
+ * The order areas are listed in for someone picking their own (founder,
+ * 2026-12-22: nobody is given one), which is also what the desk calls
+ * "first in the list". It was the order ground was given out in, and
+ * the words below still say "given" where they mean "comes before": the
  * area they were asked to search; then ground the person running the
  * search asked for first, whoever is already on it; then ground that
  * still needs a search with nobody on it and nobody on the way, most

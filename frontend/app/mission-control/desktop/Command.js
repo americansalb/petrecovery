@@ -13,8 +13,8 @@
  *           owner signs in; then this person's own card, what the search
  *           shows, and the site's advice for this pet at this stage
  *   middle  the map: the circle of the search, area by area. Ground nobody
- *           has searched is an outline, heaviest where it is given out
- *           next; searched ground is green, deeper for a second search;
+ *           has searched is an outline, heaviest where it is first in the
+ *           list helpers pick from; searched ground is green, deeper for a second search;
  *           ground someone is on has a dashed teal edge. Pointing names an
  *           area, clicking picks it.
  *   right   the people on the search and what each is doing, the ground
@@ -24,8 +24,8 @@
  * The owner runs the search from here (`viewer.leads`: app/lib/searcher.js
  * says why it is the owner alone). They ask a named person to search an
  * area and see it asked, seen and started; they write to one person or to
- * everyone (app/lib/searchTalk.js); and they steer: send the next helpers
- * to an area first, put one down as searched for someone who searched it
+ * everyone (app/lib/searchTalk.js); and they steer: put an area first in
+ * the list helpers pick from, put one down as searched for someone who searched it
  * without the site, ask for another look, or widen the circle
  * (app/lib/searchZones.js, ZONE_STEER_ACTIONS). Everyone else sees the
  * same search and can add a sighting.
@@ -52,7 +52,7 @@ import { clockTime, dayAndTime, HOT_SIGHTING_MS } from '../lib/words';
 import { givenNext, researchFor, stateWords, streetFacts } from '../lib/insight';
 import { needsYou, quietLine } from '../lib/needs';
 import { unanswered } from '../lib/team';
-import { agoShort, areaName, areaState, givenNextAreas, mapLabel, needsForGround, quietGround, searchStrength } from '../lib/ground';
+import { agoShort, areaName, areaState, firstListedAreas, mapLabel, needsForGround, quietGround, searchStrength } from '../lib/ground';
 import { SARAMA } from '../lib/sarama';
 import { nextStep } from '@/app/lib/searchPlan';
 import { Advice, Know, Numbers } from './Know';
@@ -272,8 +272,8 @@ export default function Command({ picture, items, unit, circle = null, now, line
   const [needProblem, setNeedProblem] = useState('');
 
   const street = useMemo(() => items.find((i) => i.id === selected) || null, [items, selected]);
-  // What a helper who asks now is given one of (lib/ground.js, givenNextAreas): the map and the list both mark it.
-  const next = useMemo(() => new Set((ground ? givenNextAreas(items) : givenNext(items)).map((i) => i.id)), [items, ground]);
+  // What a helper sees first in the list they pick from (lib/ground.js, firstListedAreas): the map and the list both mark it.
+  const next = useMemo(() => new Set((ground ? firstListedAreas(items) : givenNext(items)).map((i) => i.id)), [items, ground]);
   const free = useMemo(() => people.filter((p) => p.state === 'free'), [people]);
   // A street that is no longer on the board lets go of itself.
   useEffect(() => {
@@ -451,7 +451,7 @@ export default function Command({ picture, items, unit, circle = null, now, line
     // The owner's phone reads the same next step (steps/Owner.js).
     const next = nextStep(plan.kinds, plan.tasks);
     const out = people.filter((p) => p.state === 'walking').length;
-    const first = ground ? givenNextAreas(items)[0] : null;
+    const first = ground ? firstListedAreas(items)[0] : null;
     return {
       about: plan.plan.about,
       next: next ? { lead: SARAMA.next(next.title), what: next.what, gear: next.gear || [] } : null,
@@ -516,7 +516,7 @@ export default function Command({ picture, items, unit, circle = null, now, line
   const anyKept = mapStreets.some((s) => s.keptFor);
   const key = ground
     ? [
-        ['edge', look.ink, 'Given out next'],
+        ['edge', look.ink, 'First in the list'],
         ['open', look.later, 'Not searched'],
         ['dash', look.walking, 'Being searched'],
         ['fresh', look.walked, 'Searched just now'],

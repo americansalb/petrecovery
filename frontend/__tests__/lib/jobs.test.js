@@ -157,73 +157,61 @@ describe('rankJobs: ground', () => {
     ...over,
   });
 
-  test('a job is one area of ground to search: where it is, by the streets round it, and that nobody has searched it', () => {
-    const jobs = rankJobs({ blocks: [area('north', 'North side'), area('middle', 'The middle', { priority: 8, minutes: 30, reach: 'Within 150 m of where Max was lost', landmarks: [] })], way: 'foot', when: 'now60', petName: 'Max' });
-    expect(jobs[0]).toMatchObject({ kind: 'block', unit: 'area', id: 'zone-middle', cellIds: ['zone-middle'], labels: ['The middle'], title: 'Search the middle', minutes: 30 });
-    expect(jobs[0].why).toBe('Within 150 m of where Max was lost. Nobody has searched it.');
-    const west = rankJobs({ blocks: [area('west', 'West side')], way: 'foot', petName: 'Max' });
-    expect(west[0].title).toBe('Search the west side');
-    expect(west[0].why).toBe('150 m to 400 m west of where Max was lost, around Jefferson St and Shoal Creek Blvd. Nobody has searched it.');
+  // Founder, 2026-12-22: "Instead of assigning the area to people, we should just simply show them what has not
+  // been searched and let them pick what they're going to search. It should be their choice."
+  test('nobody is given an area: the job is to pick one, and it names none', () => {
+    const blocks = [area('north', 'North side'), area('middle', 'The middle', { priority: 8, minutes: 30, reach: 'Within 150 m of where Max was lost', landmarks: [] })];
+    const jobs = rankJobs({ blocks, way: 'foot', when: 'now60', petName: 'Max' });
+    expect(jobs.filter((j) => j.kind === 'block')).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({ kind: 'block', unit: 'area', pick: true, id: null, cellIds: [], labels: [], title: 'Pick an area to search', minutes: 30, minutesMost: 45 });
+    expect(jobs[0].why).toBe('None of the 2 areas has been searched yet. The list shows when each area was last searched, and you pick which one.');
+    // No area, street or landmark of any area is in it: nothing here chooses for them.
+    expect(JSON.stringify(jobs[0])).not.toMatch(/north side|the middle|Jefferson|Shoal Creek|zone-/i);
     // Never "walk": ground is searched, and no job on ground names a street to walk.
-    expect(JSON.stringify(west)).not.toMatch(/\bWalk\b|walked/);
-  });
-
-  test('one area whatever the time given, and by car it is driven', () => {
-    const blocks = [area('west', 'West side'), area('east', 'East side')];
-    expect(rankJobs({ blocks, way: 'foot', when: 'now60' }).filter((j) => j.kind === 'block')).toHaveLength(1);
-    expect(rankJobs({ blocks, way: 'car' })[0].title).toBe('Drive the west side');
-  });
-
-  test('the reason given is the reason', () => {
-    // Two days after the searches below.
-    const now = new Date('2026-11-14T10:30:00Z').getTime();
-    const why = (over) => rankJobs({ blocks: [area('west', 'West side', { reach: '', landmarks: [], ...over })], way: 'foot', petName: 'Max', now })[0].why;
-    expect(why({ priority: 11 })).toBe("Max's owner asked for it to be searched first. Nobody has searched it.");
-    expect(why({ status: 'NEEDS_REVISIT', searchCount: 1, searchedAt: '2026-11-12T10:00:00Z' })).toBe('It was last searched 2 days ago and is down for another look.');
-    expect(why({ status: 'NEEDS_REVISIT', searchCount: 1 })).toBe('It is down for another look.');
-    expect(why({ status: 'IN_PROGRESS', on: 1 })).toBe('1 person is searching it now, and there is room for more.');
-    expect(why({ status: 'IN_PROGRESS', on: 2 })).toBe('2 people are searching it now, and there is room for more.');
-    // A fact about this area only. The page is handed one area, and cannot speak for the others.
-    // With its age, always: a search fades, and is never said as if it lasted (CLAUDE.md).
-    expect(why({ status: 'SEARCHED', searchCount: 1, searchedAt: '2026-11-12T10:00:00Z' })).toBe('It has been searched once, the last time 2 days ago.');
-    expect(why({ status: 'SEARCHED', searchCount: 2, searchedAt: '2026-11-12T10:00:00Z' })).toBe('It has been searched twice, the last time 2 days ago.');
-    expect(why({ status: 'SEARCHED', searchCount: 4, searchedAt: '2026-11-14T08:30:00Z' })).toBe('It has been searched 4 times, the last time 2 hours ago.');
-    expect(why({ status: 'SEARCHED', searchCount: 2 })).not.toMatch(/Every area|longest ago/);
-    // Asked to search it by the owner: said as that, whatever else is true of it.
-    expect(why({ askedOfMe: true, status: 'SEARCHED', searchCount: 1, searchedAt: '2026-11-12T10:00:00Z' })).toBe("Max's owner asked you to search it. It has been searched once, the last time 2 days ago.");
-    // Searched at a time nobody knows: nothing is said about the search, rather than a bare "searched".
-    expect(why({ askedOfMe: true, status: 'SEARCHED', searchCount: 1 })).toBe("Max's owner asked you to search it.");
-    expect(why({ askedOfMe: true, priority: 11 })).toBe("Max's owner asked you to search it. Nobody has searched it.");
-  });
-
-  test('ranked again for the nearest, the order keeps what the search screen orders by', () => {
-    // "Send people here first" with someone on it, a sighting's circle on a tie, and another look with someone on it.
-    const first = area('north', 'North side', { first: true, priority: 11, status: 'IN_PROGRESS', on: 1 });
-    expect(rankJobs({ blocks: [area('middle', 'The middle', { priority: 8 }), first], way: 'foot' })[0].id).toBe('zone-north');
-    const near = { lat: 30.3148, lng: -97.7459 };
-    const seen = area('seen', 'Where Max was seen', { ring: 3, priority: 10, centerLatitude: 30.3100 });
-    expect(rankJobs({ blocks: [area('south', 'South side', { priority: 10 }), seen], way: 'foot', near })[0].id).toBe('zone-seen');
-    const again = area('east', 'East side', { status: 'IN_PROGRESS', on: 1, searchCount: 1, again: true });
-    const job = rankJobs({ blocks: [area('middle', 'The middle', { status: 'SEARCHED', searchCount: 1, searchedAt: '2026-11-12T09:00:00Z', priority: 8 }), again], way: 'foot' })[0];
-    expect(job.id).toBe('zone-east');
-  });
-
-  test('the order is the search screen\'s own: ground nobody is on first, and the nearest on a tie', () => {
-    const busy = area('middle', 'The middle', { priority: 8, status: 'IN_PROGRESS', on: 1 });
-    expect(rankJobs({ blocks: [busy, area('north', 'North side')], way: 'foot' })[0].id).toBe('zone-north');
+    expect(JSON.stringify(jobs)).not.toMatch(/\bWalk\b|walked/);
+    // Wherever they are and whatever the areas are like, it is the same job.
     const near = { lat: 30.3148, lng: -97.7430 };
-    const jobs = rankJobs({ blocks: [area('west', 'West side'), area('east', 'East side', { centerLongitude: -97.7430 })], way: 'foot', near });
-    expect(jobs[0].id).toBe('zone-east');
-    expect(jobs[0].why).toMatch(/Right where you are\.$/);
-    // The area this person was asked to search comes before every other.
-    expect(rankJobs({ blocks: [area('middle', 'The middle', { priority: 10 }), area('west', 'West side', { askedOfMe: true })], way: 'foot' })[0].id).toBe('zone-west');
+    const busy = area('east', 'East side', { status: 'IN_PROGRESS', on: 1, centerLongitude: -97.7430 });
+    expect(rankJobs({ blocks: [...blocks, busy], way: 'foot', near, petName: 'Max' })[0]).toMatchObject({ pick: true, id: null, cellIds: [] });
+    expect(rankJobs({ blocks, way: 'car' })[0]).toMatchObject({ pick: true, id: null, title: 'Pick an area to drive' });
   });
 
-  test('the circle round a sighting is a job like any other, named for what it is', () => {
-    const seen = area('seen', 'Where Max was seen', { priority: 10, minutes: 30, reach: 'Within 150 m of where Max was seen', landmarks: ['Ramsey Ave'] });
-    const [job] = rankJobs({ blocks: [area('north', 'North side'), seen], way: 'foot', petName: 'Max' });
-    expect(job.title).toBe('Search where Max was seen');
-    expect(job.why).toBe('Within 150 m of where Max was seen, around Ramsey Ave. Nobody has searched it.');
+  test('what it says of the ground is how much nobody has searched, and never a bare "searched"', () => {
+    const now = new Date('2026-11-14T10:30:00Z').getTime();
+    const why = (blocks) => rankJobs({ blocks, way: 'foot', petName: 'Max', now })[0].why;
+    const searched = { status: 'SEARCHED', searchCount: 1, searchedAt: '2026-11-12T10:00:00Z' };
+    expect(why([area('west', 'West side')])).toBe('Nobody has searched yet. The list shows when each area was last searched, and you pick which one.');
+    expect(why([area('west', 'West side'), area('east', 'East side', searched), area('north', 'North side', searched)])).toBe('1 of the 3 areas has not been searched yet. The list shows when each area was last searched, and you pick which one.');
+    expect(why([area('west', 'West side'), area('east', 'East side'), area('north', 'North side', searched)])).toMatch(/^2 of the 3 areas have not been searched yet\./);
+    // Every area searched at some time: a search fades, so nothing is said of them here (CLAUDE.md). The list this
+    // opens says each one with its age.
+    expect(why([area('west', 'West side', searched), area('east', 'East side', searched)])).toBe('The list shows when each area was last searched, and you pick which one.');
+    // The circle round a sighting is in the list and not in this count, which is the search screen's own count.
+    expect(why([area('west', 'West side'), area('east', 'East side'), area('seen', 'Where Max was seen', { ring: 3, priority: 10 })])).toMatch(/^None of the 2 areas has been searched yet\./);
+    // The owner's steer is said as the owner's, and the pick is still theirs.
+    const first = why([area('west', 'West side', { priority: 11 }), area('east', 'East side')]);
+    expect(first).toBe("None of the 2 areas has been searched yet. Max's owner asked for the west side to be searched first. The list shows when each area was last searched, and you pick which one.");
+    expect(rankJobs({ blocks: [area('west', 'West side', { priority: 11 }), area('east', 'East side')], way: 'foot', petName: 'Max' })[0]).toMatchObject({ pick: true, id: null });
+  });
+
+  test('the one area named is one the owner asked this person to search, as the owner\'s ask', () => {
+    const now = new Date('2026-11-14T10:30:00Z').getTime();
+    const asked = (over) => rankJobs({ blocks: [area('middle', 'The middle', { priority: 10 }), area('west', 'West side', { askedOfMe: true, reach: '', landmarks: [], ...over })], way: 'foot', petName: 'Max', now })[0];
+    expect(asked({})).toMatchObject({ kind: 'block', unit: 'area', id: 'zone-west', cellIds: ['zone-west'], labels: ['West side'], title: 'Search the west side', minutes: 45 });
+    expect(asked({}).pick).toBeUndefined();
+    expect(asked({}).why).toBe("Max's owner asked you to search it. Nobody has searched it.");
+    expect(asked({ priority: 11 }).why).toBe("Max's owner asked you to search it. Nobody has searched it.");
+    // With its age, always: a search fades, and is never said as if it lasted (CLAUDE.md).
+    expect(asked({ status: 'SEARCHED', searchCount: 1, searchedAt: '2026-11-12T10:00:00Z' }).why).toBe("Max's owner asked you to search it. It has been searched once, the last time 2 days ago.");
+    expect(asked({ status: 'SEARCHED', searchCount: 4, searchedAt: '2026-11-14T08:30:00Z' }).why).toBe("Max's owner asked you to search it. It has been searched 4 times, the last time 2 hours ago.");
+    expect(asked({ status: 'NEEDS_REVISIT', searchCount: 1, searchedAt: '2026-11-12T10:00:00Z' }).why).toBe("Max's owner asked you to search it. It was last searched 2 days ago and is down for another look.");
+    expect(asked({ status: 'IN_PROGRESS', on: 2 }).why).toBe("Max's owner asked you to search it. 2 people are searching it now, and there is room for more.");
+    // Searched at a time nobody knows: nothing is said about the search, rather than a bare "searched".
+    expect(asked({ status: 'SEARCHED', searchCount: 1 }).why).toBe("Max's owner asked you to search it.");
+    // Where it is, by the streets round it, and how far.
+    const placed = rankJobs({ blocks: [area('west', 'West side', { askedOfMe: true })], way: 'car', near: { lat: 30.3148, lng: -97.7488 }, petName: 'Max' })[0];
+    expect(placed.title).toBe('Drive the west side');
+    expect(placed.why).toMatch(/^Max's owner asked you to search it\. 150 m to 400 m west of where Max was lost, around Jefferson St and Shoal Creek Blvd\. Nobody has searched it\. Right where you are\.$/);
   });
 
   test('from home there is no ground to give', () => {

@@ -5,8 +5,8 @@
  *
  * Three people, and one card for each at any moment:
  *
- *   someone who wants to help   two buttons; then their area of ground
- *                               and "I searched it"
+ *   someone who wants to help   two buttons; then the areas to pick from,
+ *                               the one they picked and "I searched it"
  *   someone who saw the pet     where and when, and "Send"; then "Sent"
  *   the owner                   where it stands, the plan's next step,
  *                               their own area to search and "Text the
@@ -28,7 +28,7 @@
  *                         them and where helpers go first. Nobody searches
  *                         from a desk, so there is no area to take
  *                         here and no GPS.
- *   phone (mobile web)    see, join, take an area, mark it by tapping,
+ *   phone (mobile web)    see, join, pick an area, mark it by tapping,
  *                         report a sighting with one location reading.
  *                         No GPS walk: a browser cannot record with the
  *                         screen off.
@@ -45,7 +45,7 @@ import Link from 'next/link';
 import { ArrowLeft, ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
 import useInstrument, { INSTRUMENTS } from '@/app/hooks/useInstrument';
 import { distanceMeters } from '@/app/lib/searchGrid';
-import { rankAreas, needsSearch } from '@/app/lib/searchCircle';
+import { rankAreas } from '@/app/lib/searchCircle';
 // A reading rougher than this is not a place. A phone with precise location turned off answers with a point that
 // can be kilometres out, and a sighting pinned there sends the owner to the wrong street. Past this, the witness
 // types the street or puts the pin on by hand. The picker's own "Use my location" holds to the same number.
@@ -60,7 +60,7 @@ import TopBar from './components/TopBar';
 import PhotoView from './components/PhotoView';
 import FieldGps from './components/FieldGps';
 import { Stamp } from './components/kit';
-import { Main, Join, Area, Street, Home } from './steps/Helper';
+import { Main, Join, Choose, Area, Street, Home } from './steps/Helper';
 import { Seen, Sent } from './steps/Witness';
 import { OwnerNow, OwnerSighting } from './steps/Owner';
 import Command from './desktop/Command';
@@ -69,7 +69,7 @@ import { readNote, saveNote } from './lib/identity';
 import { dayAndTime, situationLine, neighborsLine, ownerSighting, petSub, HOT_SIGHTING_MS } from './lib/words';
 import { searcherBrief } from './lib/briefLines';
 import { wordsForCard, wordsForOwner, dealtLine } from './lib/team';
-import { AreaName, circleAreas, minutesRange, searchStrength } from './lib/ground';
+import { AreaName, agoShort, areasToChoose, circleAreas, groundNowWords, mapLabel, minutesRange, searchStrength } from './lib/ground';
 import { PAWS } from '@/app/lib/trail';
 
 /** The space between the sheet and the map's key and credit, which share the line above it. */
@@ -100,6 +100,7 @@ const POSITION_FRESH_MS = 2 * 60 * 1000;
 const SELF_IN_VIEW_METERS = 2000;
 const NO_TRACK = [];
 const NO_WORDS = [];
+const NO_ROWS = [];
 
 function Centered({ children }) {
   return (
@@ -142,7 +143,7 @@ function around(lat, lng, meters) {
  */
 function rank(items, here, unit = 'street') {
   const away = (i) => (here ? distanceMeters(here, i.center) : 0);
-  // Ground is given out in its own order (app/lib/searchCircle.js): several people can be on one area.
+  // Ground is listed in its own order (app/lib/searchCircle.js): several people can be on one area.
   if (unit === 'area') return rankAreas(items, away);
   // A street kept for someone the person running the search asked is not offered to anyone else, and the one
   // this person was asked to walk comes before every other (app/lib/searchAsk.js).
@@ -161,7 +162,9 @@ function Screen({ mission }) {
   const search = useSearch(missionParam, { desk: instrument === INSTRUMENTS.COMMAND });
   const { picture, items, unit, mine: mineRaw, viewer, now, hot: seenLately, position, mySightings } = search;
 
-  const [view, setView] = useState('main'); // main | join | seen | sent
+  const [view, setView] = useState('main'); // main | join | choose | seen | sent
+  // The area someone has tapped on the list they pick from, before they say they will search it. None until they tap.
+  const [chosenId, setChosenId] = useState(null);
   const [done, setDone] = useState(null);
   // The area just searched, so the card that says thank you can take its debrief.
   const [doneId, setDoneId] = useState(null);
@@ -338,8 +341,9 @@ function Screen({ mission }) {
   }, [picture, mySightings, now]);
 
   // ?action=sighting: "I've seen" on the pet's page opens the form here. ?action=walk: "Give me a job, on foot"
-  // there opens the join card, so nobody is asked the same thing twice. Each is used once and taken off the
-  // address: a reload or a restored tab opens the map and asks the phone nothing.
+  // there opens the join card, or for someone already through it the areas to pick from, so nobody is asked the
+  // same thing twice. Each is used once and taken off the address: a reload or a restored tab opens the map and
+  // asks the phone nothing.
   const linked = useRef(false);
   useEffect(() => {
     // Not until the first load is whole: who this person is (a helper who joined before) arrives with it.
@@ -353,11 +357,21 @@ function Screen({ mission }) {
     window.history.replaceState(null, '', `${window.location.pathname}?${rest}`);
     if (!picture.open) return;
     if (action === 'sighting') openSeen();
-    else if (action === 'walk' && !desk && !viewer?.isOwner && !(viewer?.waiver && trained)) {
-      setJoinFrom(viewer?.waiver ? 'training' : 'agree');
-      go('join');
+    else if (action === 'walk' && !desk && !viewer?.isOwner) {
+      // Asked to search one area by the person running the search: that ask is on the first card with its own
+      // "Start", and nothing is opened over it.
+      const askWaiting = unit === 'area' && items.some((i) => i.askedOfMe && !i.mine);
+      if (askWaiting) return;
+      if (!(viewer?.waiver && trained)) {
+        setJoinFrom(viewer?.waiver ? 'training' : 'agree');
+        go('join');
+      } else if (unit === 'area' && !mineRaw) {
+        // Through the tick and "Before you go out" already, and on nothing: the areas to pick from.
+        setChosenId(null);
+        go('choose');
+      }
     }
-  }, [picture, params, resolving, search.loading, openSeen, desk, viewer, trained, go]);
+  }, [picture, params, resolving, search.loading, openSeen, desk, viewer, trained, go, unit, mineRaw, items]);
 
   // The owner opening a fresh sighting is itself news for the witness.
   useEffect(() => {
@@ -379,9 +393,9 @@ function Screen({ mission }) {
     };
   }, [desk, picture, isOwner]);
 
-  // ----- The area this person is on, and what is left to give out -----
+  // ----- The area this person is on, and what they could pick -----
   const candidates = useMemo(() => rank(items, position, unit), [items, position, unit]);
-  // "30 to 45": the shortest and longest of what could be given, so the first card never contradicts the area that is.
+  // "30 to 45": the shortest and longest of what could be picked, so the first card never contradicts the area that is.
   const minutesWords = useMemo(() => {
     if (unit === 'area') return minutesRange(candidates);
     const all = candidates.filter((c) => c.status !== 'SEARCHED').map((c) => c.minutes).filter(Number.isFinite);
@@ -440,16 +454,39 @@ function Screen({ mission }) {
   }, [items, unit]);
 
   // ----- A helper's actions -----
+  // Nobody is given an area (founder, 2026-12-22: "Instead of assigning the area to people, we should just simply
+  // show them what has not been searched and let them pick"). The card lists every area this person can take, with
+  // when each was last searched, and none is picked until they tap one. The owner searching too picks the same way.
+  const choosing = view === 'choose' && ground && !desk;
+  const chooseRows = useMemo(
+    () => (choosing ? areasToChoose(items, { away: (a) => (position ? distanceMeters(position, a.center) : 0), sightings: picture?.sightings, timeZone: picture?.timeZone, now }) : NO_ROWS),
+    // The ages in it are to the hour: once a minute is often enough.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [choosing, items, position, picture?.sightings, picture?.timeZone, Math.floor(now / 60000)]
+  );
+  function openChoose() {
+    setChosenId(null);
+    go('choose');
+    // Where the phone is puts "You" on the map beside the areas. The list does not wait for it.
+    Promise.resolve(locate()).catch(() => {});
+    return { ok: true };
+  }
+  // A tap on an area on the map picks it, as a tap on its row does. Only what is in the list can be picked.
+  const pickOnMap = (id) => {
+    if (id && chooseRows.some((row) => row.id === id)) setChosenId(id);
+  };
   // The streets this person passed on in this round of "Different street", so it moves down the list and does not hand one straight back.
   const passed = useRef(new Set());
   // A street is theirs as soon as they are given it. Taking a new one hands back the old (the server does both).
   // Answers { ok } or { error }, and never leaves the button spinning: a dropped signal is words on the card.
-  // `chosen` is one area by name: the owner's "Search the area around home", the middle of the circle, through the
-  // same claim. The owner signs no waiver for their own pet (app/lib/searcher.js), and a named area is not ranked,
-  // so the phone is not asked where it is.
+  // `chosen` is the one area this person picked: from the list, by "Start" on what the owner asked of them, or the
+  // owner's own "Search the area around home", the middle of the circle. Ground is never taken any other way: with
+  // no area picked, the list to pick from opens. The owner signs no waiver for their own pet (app/lib/searcher.js).
+  // Only a street, of a search from before it was on areas, is still handed out in its order.
   async function takeStreet(exceptId = null, chosen = null) {
     // A desk is never handed a street: a tablet turned on its side while on the join card is a desk from then on.
     if (busy || desk) return { error: '' };
+    if (ground && !chosen) return openChoose();
     setBusy('walk');
     setProblem('');
     setDone(null);
@@ -462,8 +499,8 @@ function Screen({ mission }) {
       if (exceptId) passed.current.add(exceptId);
       else passed.current = new Set();
       const ranked = chosen ? [chosen] : rank(items, here || position, unit).filter((i) => i.id !== exceptId);
-      // Ground that still needs a search: never searched, or put up for another look.
-      const unwalked = (i) => (unit === 'area' ? needsSearch(i) : i.status !== 'SEARCHED');
+      // A street nobody has walked. (Ground is not handed out: an area comes here already picked.)
+      const unwalked = (i) => i.status !== 'SEARCHED';
       let list = ranked.filter((i) => !passed.current.has(i.id));
       if (!list.length || (!list.some(unwalked) && ranked.some(unwalked))) {
         // Everything that needs a search has been passed on, or everything has: the round starts again, rather
@@ -490,8 +527,8 @@ function Screen({ mission }) {
       }
       if (!taken) {
         const words = last?.error || (unit === 'area' ? 'That did not go through. Try again in a moment.' : `Every ${thing} has someone on it right now. One comes free when it has been walked.`);
-        // Said on the first card, which has the button to try again.
-        setView('main');
+        // Said where the button to try again is: on the list while they are picking, otherwise on the first card.
+        if (!(chosen && view === 'choose')) setView('main');
         setProblem(words);
         return { error: words };
       }
@@ -506,7 +543,10 @@ function Screen({ mission }) {
       setBusy(null);
     }
   }
+  // "Start" on the card that shows what the owner asked of this person: they said yes to that one area.
+  const saidYes = useRef(false);
   function startWalk() {
+    saidYes.current = Boolean(ground && askedRaw);
     if (!viewer || !viewer.waiver) {
       setJoinFrom('agree');
       return go('join');
@@ -515,6 +555,17 @@ function Screen({ mission }) {
     if (!trained) {
       setJoinFrom('training');
       return go('join');
+    }
+    return setOut();
+  }
+  // Past the tick and "Before you go out". Someone the person running the search asked says yes to that area with
+  // "Start", and it is the owner's ask in the owner's name. Everyone else picks their own. An ask that arrived
+  // while they were joining is not a yes: it is on the first card, with its "Start".
+  function setOut() {
+    if (ground && askedRaw && saidYes.current) return takeStreet(null, askedRaw);
+    if (ground && askedRaw) {
+      go('main');
+      return { ok: true };
     }
     return takeStreet();
   }
@@ -679,13 +730,15 @@ function Screen({ mission }) {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [picture?.sightings, zone, hot?.id, Math.floor(now / 60000)]);
-  // What is lit on this person's map: the area they are on, or else the one they were asked to search.
-  const litId = mineRaw?.id || askedRaw?.id || null;
+  // What is lit on this person's map: the area they are on, or else the one they were asked to search. While they
+  // pick, nothing is: the one yellow edge is the area they have tapped.
+  const litId = choosing ? null : mineRaw?.id || askedRaw?.id || null;
   // A search fades over a day, so the map is drawn again as time passes: every ten minutes, as on the desk, and not
   // with every tick.
   const clock = Math.floor(now / 600000) * 600000;
   // The ground of the search. On a phone an area carries no name: the one that is lit is the one the card names.
-  // Who is on one is written on it for the people who may know. The green is how strongly each counts as searched
+  // While someone picks their area each has its short name and, where it was searched, how long ago, as the rows of
+  // the list do. Who is on one is written on it for the people who may know. The green is how strongly each counts as searched
   // right now, the desk's own measure (lib/ground.js, searchStrength): it fades to nothing over a day, and is less for
   // a short or partial search. Without it the map drew every area ever searched the same solid green.
   const mapAreas = useMemo(
@@ -700,16 +753,17 @@ function Screen({ mission }) {
             on: i.on,
             mine: i.id === litId,
             center: i.center,
-            label: '',
+            label: choosing ? mapLabel(i) : '',
             who: (i.who || []).map((w) => w.name).join(', ') || null,
             strength: i.searchCount > 0 ? searchStrength(i, clock) : 0,
+            age: choosing && i.searchCount > 0 && i.status !== 'IN_PROGRESS' && i.searchedAt ? agoShort(i.searchedAt, clock) : null,
           }))
         : [],
-    [unit, items, litId, clock]
+    [unit, items, litId, clock, choosing]
   );
   const mapStreets = useMemo(() => (unit === 'street' ? items.map((i) => ({ id: i.id, path: i.path, status: i.status, mine: i.id === litId, who: i.claimedByName || null })) : []), [unit, items, litId]);
   const mapCells = useMemo(() => (unit === 'block' ? items : []), [unit, items]);
-  const lit = !sending && !isOwner ? mine || asked : null;
+  const lit = !sending && !isOwner && !choosing ? mine || asked : null;
   // With a street lit, where the pet was lost keeps its mark and loses its words, which would sit on the street.
   // One object while nothing changes: the map is drawn again when this is a new one.
   const mapLastSeen = useMemo(() => (lit && lastSeenTag ? { ...lastSeenTag, label: '' } : lastSeenTag), [Boolean(lit), lastSeenTag]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -721,9 +775,13 @@ function Screen({ mission }) {
     return [{ lat: last[0], lng: last[1], text: `End: ${lit.toName || 'the end'}`, tone: 'flash', side: first[0] >= last[0] ? 'below' : 'above' }];
   }, [lit, unit]);
   const hotNear = Boolean(hot && lit?.center && distanceMeters(lit.center, hot) <= SIGHTING_IN_VIEW_METERS);
+  // The area someone has tapped while picking their own: the map goes to it, so they can look at the ground before
+  // they say they will search it (founder, 2026-12-22: "They need to look at the map").
+  const chosenArea = useMemo(() => (choosing && chosenId ? items.find((i) => i.id === chosenId) || null : null), [choosing, chosenId, items]);
   const fit = useMemo(() => {
     // The phone's own place is in view only when it is near what the map is for.
     const selfNear = (place) => (me && place && distanceMeters(me, place) <= SELF_IN_VIEW_METERS ? [[me.lat, me.lng]] : []);
+    if (chosenArea) return [...pointsOf(chosenArea, unit), ...selfNear(chosenArea.center)];
     if (hot && isOwner) return [[hot.lat, hot.lng], ...around(hot.lat, hot.lng, 180), ...selfNear(hot)];
     // A helper keeps their street in view, with a fresh sighting beside it when it is near enough to share a map.
     if (lit) {
@@ -736,11 +794,11 @@ function Screen({ mission }) {
     if (hot) return [[hot.lat, hot.lng], ...around(hot.lat, hot.lng, 220), ...(lastSeenTag ? [[lastSeenTag.lat, lastSeenTag.lng]] : [])];
     if (lastSeenTag) return [...around(lastSeenTag.lat, lastSeenTag.lng, 330), ...mapSightings.slice(0, 3).map((s) => [s.lat, s.lng])];
     return [];
-  }, [hot, hotNear, isOwner, lit, unit, me, lastSeenTag, mapSightings, search.circle]);
+  }, [chosenArea, hot, hotNear, isOwner, lit, unit, me, lastSeenTag, mapSightings, search.circle]);
   // The map is fitted above the card as it is when closed, so opening the card to read it leaves the map still.
   if (!sheetOpen) closedSheet.current = sheetHeight;
   const fitSheet = sheetOpen ? closedSheet.current : sheetHeight;
-  const fitKey = `${lit ? `lit:${lit.id}:${hotNear ? hot.id : ''}` : hot ? `seen:${hot.id}` : `home:${search.circle?.radius || 0}`}|${lastSeenTag ? 1 : 0}|${Math.round(fitSheet / 40)}`;
+  const fitKey = `${chosenArea ? `pick:${chosenArea.id}` : lit ? `lit:${lit.id}:${hotNear ? hot.id : ''}` : hot ? `seen:${hot.id}` : `home:${search.circle?.radius || 0}`}|${lastSeenTag ? 1 : 0}|${Math.round(fitSheet / 40)}`;
 
   // The sheet's height, so the map keeps what matters above it.
   const sheetRef = useCallback((el) => {
@@ -827,6 +885,9 @@ function Screen({ mission }) {
     step = <Sent picture={picture} name={name} owner={owner} mine={mySeen} signedIn={Boolean(viewer?.signedIn)} onAgain={openSeen} onDone={() => go('main')} />;
   } else if (isOwner && hot) {
     step = <OwnerSighting picture={picture} name={name} hot={hot} now={now} onGoing={going} onHome={() => setEndOpen(true)} problem={problem} heard={heard} onReply={answerHelper} onPutAway={gotIt} />;
+  } else if (choosing) {
+    // The areas, and when each was last searched: they pick their own. The owner searching too picks from the same list.
+    step = <Choose name={name} owner={owner} isOwner={isOwner} rows={chooseRows} standing={groundNowWords(items, now)} chosen={chosenId} onChoose={setChosenId} onSearch={(id) => takeStreet(null, items.find((i) => i.id === id) || null)} onBack={() => go('main')} onSeen={openSeen} busy={busy === 'walk'} problem={problem} />;
   } else if (isOwner) {
     // Where the search stands, the plan's next step, the owner's own area to search, the link, and the advice.
     step = (
@@ -844,7 +905,7 @@ function Screen({ mission }) {
         readPlan={search.readPlan}
         writePlan={search.writePlan}
         onSearchHome={(area) => takeStreet(null, area)}
-        onSearchMore={() => takeStreet()}
+        onSearchMore={openChoose}
         onSearched={walked}
         onStop={stopWalking}
         busy={busy}
@@ -857,13 +918,13 @@ function Screen({ mission }) {
       />
     );
   } else if (mine && ground) {
-    step = <Area picture={picture} name={name} mine={mine} instrument={instrument} gps={gps} open={sheetOpen} onOpen={() => setSheetOpen(true)} onSearched={walked} onOther={() => takeStreet(mineRaw.id)} onStop={stopWalking} onSeen={openSeen} busy={busy} problem={problem} canOther={!desk && candidates.length > 0} asked={asked} onAskShown={sawAsk} said={said} saidLine={saidLine} onPutAway={gotWords} onSay={canSay ? search.say : null} onShown={sawWord} now={now} />;
+    step = <Area picture={picture} name={name} mine={mine} instrument={instrument} gps={gps} open={sheetOpen} onOpen={() => setSheetOpen(true)} onSearched={walked} onOther={openChoose} onStop={stopWalking} onSeen={openSeen} busy={busy} problem={problem} canOther={!desk && candidates.length > 0} asked={asked} onAskShown={sawAsk} said={said} saidLine={saidLine} onPutAway={gotWords} onSay={canSay ? search.say : null} onShown={sawWord} now={now} />;
   } else if (mine) {
     step = <Street picture={picture} name={name} unit={unit} mine={mine} instrument={instrument} gps={gps} onWalked={walked} onOther={() => takeStreet(mineRaw.id)} onStop={stopWalking} onSeen={openSeen} busy={busy} problem={problem} canOther={!desk && candidates.length > 0} asked={asked} onAskShown={sawAsk} said={said} saidLine={saidLine} onPutAway={gotWords} onSay={canSay ? search.say : null} onShown={sawWord} now={now} />;
   } else if (view === 'join' && !desk) {
     // Opened at the tick, or at "Before you go out" for someone who agreed and has not read it. Reading it to its
     // button is going through it, here and now, whatever the server has heard.
-    step = <Join key={joinFrom} from={joinFrom} picture={picture} name={name} owner={owner} viewer={viewer} unit={unit} instrument={instrument} search={search} onJoined={() => { setTrainedHere(true); return takeStreet(); }} onBack={() => go('main')} />;
+    step = <Join key={joinFrom} from={joinFrom} picture={picture} name={name} owner={owner} viewer={viewer} unit={unit} instrument={instrument} search={search} starting={Boolean(ground && askedRaw && saidYes.current)} onJoined={() => { setTrainedHere(true); return setOut(); }} onBack={() => go('main')} />;
   } else {
     step = <Main picture={picture} name={name} owner={owner} viewer={viewer} unit={unit} items={items} counts={counts} minutes={minutesWords} done={done} doneAt={doneAt} donePaws={donePaws} stopped={stopped} onDebrief={doneId ? (covered, note) => search.debrief(doneId, covered, note) : null} onStop={stopWalking} trail={search.trail} ways={search.ways} instrument={instrument} onWalk={startWalk} onSeen={openSeen} onShare={share} busy={busy === 'walk'} problem={problem} qr={qr} asked={asked} onCannot={cannot} onAskShown={sawAsk} said={said} saidLine={saidLine} onPutAway={gotWords} onSay={canSay ? search.say : null} onShown={sawWord} now={now} />;
   }
@@ -946,6 +1007,10 @@ function Screen({ mission }) {
       tags={mapTags}
       fit={fit}
       fitKey={fitKey}
+      // Picking an area: a tap on one picks it, and the one picked has the yellow edge.
+      choose={choosing}
+      selected={choosing ? chosenId : null}
+      onSelect={choosing ? pickOnMap : null}
       padding={{ top: showChip ? 60 : fitSheet > 460 ? 28 : 44, right: hotNear ? 128 : 64, bottom: fitSheet + (fitSheet > 460 ? 30 : 44), left: 64 }}
       // The key's chip sits on the left of the line above the card, and the credit on the right of it.
       creditBottom={sheetHeight + KEY_GAP}

@@ -57,7 +57,7 @@ const Label = ({ children, count }) => (
 
 function Row({ person, minutes, zone, now, unit, leads, onOpen }) {
   const thing = unit === 'area' ? 'area' : unit === 'block' ? 'block' : 'street';
-  // A named person is given a street or an area, never a square.
+  // A named person is asked to search an area (or walk a street), never a square.
   const gives = unit === 'street' || unit === 'area';
   const long = outLong(person, minutes, now);
   return (
@@ -90,7 +90,7 @@ function Person({ person, picture, items, unit, now, leads, selected, words, onB
   const zone = picture.timeZone;
   const ground = unit === 'area';
   const thing = ground ? 'area' : unit === 'block' ? 'block' : 'street';
-  // What could be given. Ground: every area in the order it is given out, as anyone else would be given it.
+  // What this person could be asked to search. Ground: every area in the order helpers see it listed.
   // Streets: still to walk, most urgent first, and not kept for someone else.
   const open = useMemo(
     () => (ground ? rankAreas(forAnyoneElse(items)) : lookFirst(items).filter((i) => !i.reserved || i.askedOfHandle === person.handle)),
@@ -204,8 +204,8 @@ function Person({ person, picture, items, unit, now, leads, selected, words, onB
                         <span className="flex flex-wrap items-center gap-x-1.5">
                           {/* A circle round a sighting says when and where the pet was seen: they are all "where Whiskers was seen". */}
                           <span className="text-[15px] font-bold leading-5 text-[var(--mc-ink)]">{ground ? `Search ${areaName({ name: listName(street, { sightings: picture.sightings, timeZone: zone, now }) })}` : `Walk ${shortTitle(street.title)}`}</span>
-                          {/* On ground the first in the order is what anyone who asked would be given. */}
-                          {(ground ? street.id === open[0]?.id : (street.priority || 0) === (open[0]?.priority || 0)) && <span className="rounded-md bg-[var(--mc-seen-bg)] px-1.5 text-[13px] font-bold leading-[18px] text-[var(--mc-seen-ink)]">{ground ? 'Given out next' : 'Most urgent'}</span>}
+                          {/* On ground the first in the order is what a helper sees first in the list they pick from. */}
+                          {(ground ? street.id === open[0]?.id : (street.priority || 0) === (open[0]?.priority || 0)) && <span className="rounded-md bg-[var(--mc-seen-bg)] px-1.5 text-[13px] font-bold leading-[18px] text-[var(--mc-seen-ink)]">{ground ? 'First in the list' : 'Most urgent'}</span>}
                         </span>
                         <span className="block text-[13px] font-medium leading-[19px] text-[var(--mc-muted)]">
                           {ground ? `${areaState(street)}. ${street.reach}. ` : street.fromName && street.toName ? `${street.fromName} to ${street.toName}. ` : ''}About {street.minutes} minutes.

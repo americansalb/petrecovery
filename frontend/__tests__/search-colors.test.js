@@ -185,7 +185,7 @@ describe('the desk\'s panels are the dark palette, day or night is the map\'s, a
     expect(map).toMatch(/L\.polyline\(street\.path, \{ color: look\.later, weight: 2\.5,/);
     // Which streets are "next" is every street as urgent as the most urgent (lib/insight.js, givenNext): a phone
     // gives the nearest of them, so no few of them can be picked out here.
-    expect(desk).toMatch(/const next = useMemo\(\(\) => new Set\(\(ground \? givenNextAreas\(items\) : givenNext\(items\)\)\.map\(\(i\) => i\.id\)\), \[items, ground\]\);/);
+    expect(desk).toMatch(/const next = useMemo\(\(\) => new Set\(\(ground \? firstListedAreas\(items\) : givenNext\(items\)\)\.map\(\(i\) => i\.id\)\), \[items, ground\]\);/);
     expect(desk).not.toMatch(/NEXT_SHOWN/);
   });
 
