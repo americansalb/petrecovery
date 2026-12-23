@@ -64,27 +64,6 @@ export function nextRank(paws = 0) {
   return above ? { name: above.name, need: above.at - paws } : null;
 }
 
-/** How many stripes a rank's badge carries: one for Scout, two for Tracker, three for Trail lead. None before the first print. */
-export function rankStripes(paws = 0) {
-  const at = RANKS.findIndex((r) => paws >= r.at);
-  return at < 0 ? 0 : RANKS.length - at;
-}
-
-/**
- * Where a count of prints stands between its rank and the next, for the
- * bar under the badge: { name, stripes, next: { name, need } | null,
- * share }. `share` is 0 to 1 of the way from the rank held (or from no
- * prints) to the next one, and 1 at the top rank.
- */
-export function rankProgress(paws = 0) {
-  const count = Math.max(0, Number(paws) || 0);
-  const next = nextRank(count);
-  const held = RANKS.find((r) => count >= r.at) || null;
-  const from = held ? held.at : 0;
-  const above = next ? count + next.need : from;
-  return { name: held?.name || '', stripes: rankStripes(count), next, share: next ? Math.min(1, Math.max(0, (count - from) / Math.max(1, above - from))) : 1 };
-}
-
 /**
  * The trail of one search from its finished searches: the team's prints
  * and how many people left them, and the reader's own. `finished`:

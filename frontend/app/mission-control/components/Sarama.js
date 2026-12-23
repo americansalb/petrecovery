@@ -13,15 +13,12 @@
  * (app/globals.css).
  *
  * `Paws` is the row of paw prints an action leaves, and `Trail` is the
- * box under a card that shows where the reader and the team stand: their
- * rank's badge with a bar to the next rank, the team's prints, and the goal
- * everyone shares. The game is app/lib/trail.js, and the badge and the bar
- * are drawn in components/Hud.js.
+ * line under a card that says where the reader and the team stand: the
+ * game is app/lib/trail.js.
  */
 import { PawPrint } from 'lucide-react';
 import { SARAMA_BOX, saramaArt } from '../lib/saramaArt';
-import { freshAreas, rankProgress, FRESH_HOURS } from '@/app/lib/trail';
-import { RankBar, Stripes } from './Hud';
+import { freshAreas, nextRank, rankOf, FRESH_HOURS } from '@/app/lib/trail';
 
 /**
  * Sarama herself, in one pose. The drawing is the site's own fixed markup, never anything a person typed.
@@ -81,52 +78,37 @@ export function Paws({ count = 0, className = '' }) {
 }
 
 /**
- * Where the reader and the team stand: their own rank, as a badge with a
- * bar to the next one, and the goal everyone shares, as a count anyone can
- * check on the map. A rank is theirs on this pet's search and is set
- * beside nobody else's.
+ * Where the reader and the team stand: their own prints and rank, and the
+ * goal everyone shares, as a count anyone can check on the map.
  */
 export function Trail({ trail = null, items = [], name = 'the pet', now = Date.now(), className = '' }) {
   const mine = trail?.mine;
   const goal = freshAreas(items, now);
-  const rank = mine?.paws > 0 ? rankProgress(mine.paws) : null;
-  if (!goal.total && !rank && !(trail?.paws > 0)) return null;
+  const next = mine ? nextRank(mine.paws) : null;
+  if (!goal.total && !(mine?.paws > 0) && !(trail?.paws > 0)) return null;
   return (
     <div className={`rounded-2xl border border-[var(--mc-line)] px-3.5 py-3 ${className}`} aria-label="The trail">
-      {rank && (
-        <>
-          <p className="flex items-center gap-2.5">
-            <Stripes count={rank.stripes} size={28} />
-            <span className="min-w-0 flex-1 text-[17px] font-extrabold leading-6 text-[var(--mc-ink)]">{rank.name}</span>
-            <span className="flex shrink-0 items-center gap-1.5 text-[17px] font-extrabold leading-6 tabular-nums text-[var(--mc-ink)]">
-              <PawPrint size={18} aria-hidden="true" className="text-[var(--mc-done)]" />
-              {mine.paws}
-              <span className="sr-only">
-                {' '}
-                paw {mine.paws === 1 ? 'print' : 'prints'} on {name}&apos;s search
-              </span>
-            </span>
-          </p>
-          {/* Keyed by the count, so the bar fills again each time a print lands. */}
-          <RankBar key={mine.paws} share={rank.share} className="mt-2" />
-          <p className="mt-1 text-[14px] font-semibold leading-5 text-[var(--mc-soft)]">
-            {rank.next ? `${rank.next.need} more paw ${rank.next.need === 1 ? 'print' : 'prints'} to ${rank.next.name}.` : `The highest rank on ${name}'s search.`}
-          </p>
-        </>
+      {mine?.paws > 0 && (
+        <p className="flex items-center gap-2 text-[15px] font-bold leading-[21px] text-[var(--mc-ink)]">
+          <PawPrint size={18} aria-hidden="true" className="shrink-0 text-[var(--mc-done)]" />
+          <span>
+            You have {mine.paws} paw {mine.paws === 1 ? 'print' : 'prints'} on {name}&apos;s search. {rankOf(mine.paws)}.{next ? ` ${next.need} more to ${next.name}.` : ''}
+          </span>
+        </p>
       )}
       {trail?.paws > 0 && (
-        <p className={`text-[14px] font-medium leading-5 text-[var(--mc-soft)] ${rank ? 'mt-2' : ''}`}>
+        <p className={`text-[14px] font-medium leading-5 text-[var(--mc-soft)] ${mine?.paws > 0 ? 'mt-1' : ''}`}>
           {trail.helpers === 1 ? '1 helper has' : `${trail.helpers} helpers have`} left {trail.paws} paw {trail.paws === 1 ? 'print' : 'prints'} on this search.
         </p>
       )}
       {goal.total > 0 && (
         <>
-          <p className={`text-[14px] font-semibold leading-5 text-[var(--mc-ink)] ${rank || trail?.paws > 0 ? 'mt-2' : ''}`}>
+          <p className={`text-[14px] font-semibold leading-5 text-[var(--mc-ink)] ${mine?.paws > 0 || trail?.paws > 0 ? 'mt-2' : ''}`}>
             Keep the map green: {goal.fresh} of {goal.total} areas searched in the last {FRESH_HOURS} hours or being searched now.
           </p>
           <span className="mt-1.5 flex gap-1" aria-hidden="true">
             {Array.from({ length: goal.total }, (_, i) => (
-              <span key={i} className={`mc-seg h-2 flex-1 rounded-full ${i < goal.fresh ? 'bg-[var(--mc-done)]' : 'bg-[var(--mc-line-strong)]'}`} />
+              <span key={i} className={`h-2 flex-1 rounded-full ${i < goal.fresh ? 'bg-[var(--mc-done)]' : 'bg-[var(--mc-line-strong)]'}`} />
             ))}
           </span>
         </>

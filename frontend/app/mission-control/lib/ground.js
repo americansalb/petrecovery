@@ -128,12 +128,8 @@ export function chooseState(area, now = Date.now()) {
 
 /**
  * The areas a helper picks from, as rows: [{ id, name, state, where,
- * minutes, first, searched, tile, strength }]. Every area they can take
- * is listed, and none is picked for them. `tile` is how the row's small
- * square is drawn, the way the map draws the area itself: 'on' with
- * someone on it, 'searched' in a green that is as deep as the search still
- * counts (`strength`, for shading and never shown as a figure), 'seen' for
- * the circle round a sighting, 'open' for ground nobody has searched. The order is the one ground has always been
+ * minutes, first, searched }]. Every area they can take is listed, and
+ * none is picked for them. The order is the one ground has always been
  * listed in (app/lib/searchCircle.js, rankAreas): what the person running
  * the search put first, then ground nobody has searched or is on, the
  * most urgent and the nearest first, then ground with someone on it, then
@@ -150,8 +146,6 @@ export function areasToChoose(areas = [], { away = () => 0, sightings = [], time
     minutes: area.minutes,
     first: Boolean(area.first),
     searched: area.searchCount > 0,
-    tile: area.status === 'IN_PROGRESS' ? 'on' : area.searchCount > 0 ? 'searched' : isSeenCircle(area) ? 'seen' : 'open',
-    strength: area.searchCount > 0 ? searchStrength(area, now) : 0,
   }));
 }
 
