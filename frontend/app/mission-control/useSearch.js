@@ -134,6 +134,8 @@ export default function useSearch(mission) {
     /** A task of the plan set up, or one kept. */
     addTask: (body) => send(`${at}/plan`, { body }),
     keepTask: (body) => send(`${at}/plan`, { method: 'PATCH', body }),
+    /** The owner hands the search to one person on its list (their handle), or takes it back (null). */
+    hand: (to) => send(`${at}/lead`, { body: { to } }),
     /** The pet is home: ends the search for everyone. */
     home: (body) => send(`/api/missions/${encodeURIComponent(caseId.current || mission || '')}/status`, { body: { status: 'REUNITED', ...body } }),
   };

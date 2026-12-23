@@ -243,7 +243,7 @@ export function ownerSteps({ picture, plan = null, board = null, link = '', now 
   if (guide.places) {
     const note = `Checked the places ${name} knows`;
     const was = noted(note);
-    put({ id: 'places', type: 'OWN', title: `Check the places ${name} knows`, why: 'You named them on the report.', body: [], from: [guide.places], finding: null, gear: [], record: { kind: 'OTHER', note } }, was?.createdAt || null);
+    put({ id: 'places', type: 'OWN', title: `Check the places ${name} knows`, why: picture?.viewer?.handed ? `${picture?.owner?.firstName || 'The owner'} named them on the report.` : 'You named them on the report.', body: [], from: [guide.places], finding: null, gear: [], record: { kind: 'OTHER', note } }, was?.createdAt || null);
   }
 
   // A step out of the advice engine: a task of the plan where its lead-in names one, with what the site made for it.

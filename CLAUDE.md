@@ -109,6 +109,25 @@ to either when this was written, and no mascot came back. Enforced
 by `frontend/__tests__/lib/searchSteps.test.js` and
 `frontend/__tests__/mission-control-screen.test.js`.
 
+A search can be handed to one person. Founder, 2026-12-23, on who the
+screen is for: an owner pays for a certified searcher, "a dedicated person
+who's actually going to dedicate all their time ... And they are going to
+take the lead, right? If the owner doesn't want to or cannot". So the
+owner can pass the whole search on from the list of people looking ("Let
+someone else run the search", then a name) and take it back in the same
+place. `Case.leadId` is who; only the owner sets it and only the owner
+clears it (`frontend/app/lib/searchLead.js`,
+`POST /api/mission/[missionId]/lead`). That person gets the owner's cards
+and can answer a sighting (`handed` in `frontend/app/lib/searcher.js`);
+saying the pet is home and handing the search on stay the owner's. It
+passes the whole search, never a task or an area. No role in a Rescue
+Force runs a search (`searcher.js` says why): do not widen `leads` to
+one. Nothing in it knows about payment or certification: the founder had
+described that model without asking for any of it to be built when this
+was written, and had not yet said yes or no to the hand-over itself. Enforced
+by `frontend/__tests__/lib/searchLead.test.js` and
+`frontend/__tests__/lib/searcher.test.js`.
+
 ### Link previews are mandatory on shareable routes
 
 Any route a user might paste into a chat must serve entity-specific

@@ -35,12 +35,13 @@ const NOW_WORDS = { SIGHTING: 'New sighting', CHECK: 'Due a look' };
 /** Who is looking, a line to a person: who is on an area now, who searched what and when, and who has not yet. */
 function peopleLines(people = [], now) {
   const helpers = people.filter((p) => p.kind !== 'owner');
-  const on = helpers.filter((p) => p.on).map((p) => ({ name: p.name || 'A helper', does: `searching ${p.on.title} now`, out: true }));
+  const line = (p, does, out = false) => ({ handle: p.handle || null, name: p.name || 'A helper', does, out });
+  const on = helpers.filter((p) => p.on).map((p) => line(p, `searching ${p.on.title} now`, true));
   const did = helpers
     .filter((p) => !p.on && p.lastWalkedAt && p.lastOn)
     .sort((a, b) => new Date(b.lastWalkedAt) - new Date(a.lastWalkedAt))
-    .map((p) => ({ name: p.name || 'A helper', does: `searched ${p.lastOn.title} ${agoShort(p.lastWalkedAt, now)}` }));
-  const idle = helpers.filter((p) => !p.on && !p.lastWalkedAt).map((p) => ({ name: p.name || 'A helper', does: 'joined, has not searched yet' }));
+    .map((p) => line(p, `searched ${p.lastOn.title} ${agoShort(p.lastWalkedAt, now)}`));
+  const idle = helpers.filter((p) => !p.on && !p.lastWalkedAt).map((p) => line(p, 'joined, has not searched yet'));
   return { count: helpers.length, out: on.length, lines: [...on, ...did, ...idle] };
 }
 
@@ -58,6 +59,16 @@ export default function Owner({ search, now }) {
   const [home, setHome] = useState(false);
   const [homeBusy, setHomeBusy] = useState(false);
   const [homeWrong, setHomeWrong] = useState(null);
+  // Handing the search to one person: the list of people turns into the pick.
+  const [handing, setHanding] = useState(false);
+  const [handBusy, setHandBusy] = useState(false);
+  const [handWrong, setHandWrong] = useState('');
+
+  // The owner, or the one person the owner handed the search to (app/lib/searchLead.js). `lead` is that person.
+  const isOwner = Boolean(picture.viewer?.isOwner);
+  const handed = Boolean(picture.viewer?.handed);
+  const lead = board?.lead || null;
+  const ownerName = picture.owner?.firstName || 'The owner';
 
   const link = typeof window !== 'undefined' ? `${window.location.origin}/mission-control?mission=${encodeURIComponent(picture.caseNumber || '')}` : '';
   const { steps, done } = useMemo(() => ownerSteps({ picture, plan, board, link, now }), [picture, plan, board, link, now]);
@@ -117,6 +128,16 @@ export default function Owner({ search, now }) {
     setTimeout(() => setSaid(''), 5000);
   };
 
+  // The owner passes the whole search to one person, or takes it back. Nobody is given a task or an area by it.
+  const hand = async (to) => {
+    setHandBusy(true);
+    setHandWrong('');
+    const out = await search.hand(to);
+    setHandBusy(false);
+    if (out.error) setHandWrong(out.error);
+    else setHanding(false);
+  };
+
   const sayHome = async ({ resolution, resolutionNotes }) => {
     setHomeBusy(true);
     setHomeWrong(null);
@@ -148,18 +169,49 @@ export default function Owner({ search, now }) {
             </span>
             <span className="text-left">
               <span className="block text-[15px] font-extrabold leading-[18px]">{people.count ? `${people.count} ${people.count === 1 ? 'person' : 'people'} looking` : 'Nobody looking yet'}</span>
-              {people.out ? <span className="block text-[12px] leading-[15px] text-flash-300">{people.out} out now</span> : null}
+              {handed ? (
+                <span className="block text-[12px] leading-[15px] text-flash-300">You run this search</span>
+              ) : lead ? (
+                <span className="block text-[12px] leading-[15px] text-flash-300">{lead.name} runs the search</span>
+              ) : people.out ? (
+                <span className="block text-[12px] leading-[15px] text-flash-300">{people.out} out now</span>
+              ) : null}
             </span>
           </button>
           <Plain onClick={invite}>Invite people</Plain>
-          <Plain onClick={() => setHome(true)}>{name} is home</Plain>
+          {/* Saying the pet is home stays the owner's. */}
+          {handed ? null : <Plain onClick={() => setHome(true)}>{name} is home</Plain>}
         </Panel>
         {said ? (
           <p role="status" className="mc-in pointer-events-auto rounded-2xl bg-flash-300 px-4 py-2 text-[14px] font-bold text-midnight-950">
             {said}
           </p>
         ) : null}
-        {who ? (
+        {who && handing ? (
+          <Panel as="div" className="mc-in w-[320px] p-4" aria-label="Who runs the search">
+            <Label>Who runs the search</Label>
+            <ul className="mt-2 space-y-1">
+              {people.lines
+                .filter((p) => p.handle)
+                .map((p) => (
+                  <li key={p.handle}>
+                    <button
+                      type="button"
+                      disabled={handBusy}
+                      onClick={() => hand(p.handle)}
+                      className="flex min-h-[44px] w-full items-baseline justify-between gap-3 rounded-xl px-3 py-2 text-left text-[14px] leading-[20px] hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-flash-300 disabled:opacity-50"
+                    >
+                      <span className="font-extrabold text-white">{p.name}</span>
+                      <span className="text-right text-midnight-300">{p.does}</span>
+                    </button>
+                  </li>
+                ))}
+            </ul>
+            <Wrong>{handWrong}</Wrong>
+            <p className="mt-3 border-t border-white/10 pt-3 text-[13px] leading-[19px] text-midnight-300">They get the steps you get and can answer a sighting. You can take it back here.</p>
+            <Quiet onClick={() => setHanding(false)}>Back</Quiet>
+          </Panel>
+        ) : who ? (
           <Panel as="div" className="mc-in w-[320px] p-4" aria-label="People looking">
             {people.lines.length ? (
               <ul className="space-y-2">
@@ -173,7 +225,20 @@ export default function Owner({ search, now }) {
             ) : (
               <p className="text-[14px] leading-[20px] text-midnight-300">Nobody has joined yet.</p>
             )}
-            <p className="mt-3 border-t border-white/10 pt-3 text-[13px] leading-[19px] text-midnight-300">Everyone who opens your link is told what to do. You do not hand out tasks.</p>
+            {handed ? (
+              <p className="mt-3 border-t border-white/10 pt-3 text-[13px] leading-[19px] text-midnight-300">{ownerName} handed you this search. Everyone who opens the link is told what to do.</p>
+            ) : lead && isOwner ? (
+              <div className="mt-3 border-t border-white/10 pt-3">
+                <p className="text-[13px] leading-[19px] text-midnight-300">{lead.name} runs the search with you.</p>
+                <Wrong>{handWrong}</Wrong>
+                <Quiet onClick={() => hand(null)}>{handBusy ? 'One moment' : 'Take it back'}</Quiet>
+              </div>
+            ) : (
+              <div className="mt-3 border-t border-white/10 pt-3">
+                <p className="text-[13px] leading-[19px] text-midnight-300">Everyone who opens your link is told what to do. You do not hand out tasks.</p>
+                {isOwner && people.lines.some((p) => p.handle) ? <Quiet onClick={() => setHanding(true)}>Let someone else run the search</Quiet> : null}
+              </div>
+            )}
           </Panel>
         ) : null}
       </div>
@@ -197,7 +262,7 @@ export default function Owner({ search, now }) {
           {/* What the owner entered is the step itself where the step is to check it. */}
           {step.type === 'OWN' && step.from?.length ? (
             <div className="mt-3 rounded-2xl bg-white/[0.08] px-4 py-3">
-              <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-midnight-400">From your report</p>
+              <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-midnight-400">{isOwner ? 'From your report' : `From ${ownerName}'s report`}</p>
               {step.from.map((words, i) => (
                 <p key={i} className="mt-1 text-[15px] leading-[22px] text-white">
                   {words}
@@ -247,7 +312,7 @@ export default function Owner({ search, now }) {
               </button>
             ) : null}
           </div>
-          {why ? <Why from={shown} words={more} finding={step.finding} /> : null}
+          {why ? <Why from={shown} words={more} finding={step.finding} fromTitle={isOwner ? 'From your report' : `From ${ownerName}'s report`} /> : null}
         </Panel>
       ) : (
         <Panel className="absolute inset-x-3 bottom-3 p-5 lg:inset-x-auto lg:bottom-auto lg:left-5 lg:top-[96px] lg:w-[420px]">

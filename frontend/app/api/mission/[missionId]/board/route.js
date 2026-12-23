@@ -77,6 +77,7 @@ import { planFor } from '@/app/lib/searchPlan';
 import { temperamentOf } from '@/app/lib/brief';
 import { wakeForces, WAKE_KINDS } from '@/app/lib/wake';
 import { logEvent } from '@/lib/logging';
+import { leadOf } from '@/app/lib/searchLead';
 
 export const dynamic = 'force-dynamic';
 
@@ -86,6 +87,7 @@ const CASE_SELECT = {
   id: true,
   caseNumber: true,
   status: true,
+  leadId: true,
   reportType: true,
   petName: true,
   petSpecies: true,
@@ -142,6 +144,8 @@ export async function GET(request, { params }) {
     if (!read) return NextResponse.json(none);
     const { areas, circle, streetsStatus } = read;
     const holding = areas.find((a) => a.mine) || null;
+    // The list of people is read once, for whoever may see names.
+    const team = searcher?.seesNames ? await teamOf(pet.id, { ownerId: pet.reporterId }) : null;
     return NextResponse.json({
       caseId: pet.id,
       open,
@@ -164,9 +168,10 @@ export async function GET(request, { params }) {
       streetsStatus,
       // Who is on the search and what each is doing: for the owner and the forces looking, and nobody else. The
       // note on an ask is the owner's word to one person, so it goes with the roster only to whoever runs the search.
-      ...(searcher?.seesNames ? { people: (await teamOf(pet.id, { ownerId: pet.reporterId })).map((p) => forDesk(p, { notes: Boolean(searcher.leads) })) } : {}),
+      // `lead` is who the owner handed the search to, if anyone (app/lib/searchLead.js).
+      ...(team ? { people: team.map((p) => forDesk(p, { notes: Boolean(searcher.leads) })), lead: leadOf(team, pet.leadId) } : {}),
       viewer: searcher
-        ? { kind: searcher.kind, firstName: searcher.firstName, isOwner: searcher.isOwner, waiver: searcher.waiver, seesNames: searcher.seesNames, holding: holding?.id || null }
+        ? { kind: searcher.kind, firstName: searcher.firstName, isOwner: searcher.isOwner, waiver: searcher.waiver, seesNames: searcher.seesNames, leads: Boolean(searcher.leads), handed: Boolean(searcher.handed), holding: holding?.id || null }
         : null,
     });
   } catch (error) {

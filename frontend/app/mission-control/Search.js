@@ -124,7 +124,8 @@ export default function Search() {
     );
   }
 
-  const runs = Boolean(picture.viewer?.seesNames);
+  // Whoever runs the search: the owner, and the one person the owner handed it to (`leads`, app/lib/searcher.js).
+  const runs = Boolean(picture.viewer?.leads);
   const picking = !runs && mode === 'pick';
   const placing = !runs && mode === 'seen';
   const onArea = (id) => {

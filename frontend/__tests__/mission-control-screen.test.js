@@ -28,7 +28,8 @@ describe('the screen is built from a blank page', () => {
 
   test('the screen is one map with cards on it: the owner\'s for whoever runs the search, the helper\'s for everyone else', () => {
     const shell = code('Search.js');
-    expect(shell).toMatch(/const runs = Boolean\(picture\.viewer\?\.seesNames\);/);
+    // Whoever runs the search: the owner, and the one person the owner handed it to (app/lib/searcher.js, `leads`).
+    expect(shell).toMatch(/const runs = Boolean\(picture\.viewer\?\.leads\);/);
     expect(shell).toMatch(/\{runs \? \(\s*<Owner /);
     expect(shell).toMatch(/<Helper /);
     expect(shell.match(/<SearchMap\b/g)).toHaveLength(1);
@@ -141,7 +142,8 @@ describe('the owner is told what to do and hands out nothing', () => {
   test('the steps come from the rules, with what the owner entered, the finding and the ready-made files', () => {
     expect(owner).toMatch(/ownerSteps\(\{ picture, plan, board, link, now \}\)/);
     expect(owner).toMatch(/From your report/);
-    expect(owner).toMatch(/<Why from=\{shown\} words=\{more\} finding=\{step\.finding\} \/>/);
+    // To the person the search was handed to, the report is the owner's, by name.
+    expect(owner).toMatch(/<Why from=\{shown\} words=\{more\} finding=\{step\.finding\} fromTitle=\{isOwner \? 'From your report' : `From \$\{ownerName\}'s report`\} \/>/);
     expect(owner).toMatch(/<Gear gear=\{step\.gear\} main=\{led\}>/);
     // The finding is the study's own count, set large, and what was counted, with the paper.
     const ui = code('ui.js');

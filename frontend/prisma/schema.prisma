@@ -822,6 +822,11 @@ model Case {
   ownerKeyHash String?
   ownerKeyAt   DateTime?
 
+  // Who the owner handed the search to (app/lib/searchLead.js; `leads` in app/lib/searcher.js): a user id, or "v:"
+  // and a MissionVolunteer id. Null: the owner runs it alone. Only the owner sets it and only the owner clears it.
+  leadId String?
+  leadAt DateTime?
+
   // Relations
   assignments CaseAssignment[]
   sightings   CaseSighting[]

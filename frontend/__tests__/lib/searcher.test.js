@@ -77,8 +77,10 @@ test.each(FORCE_COMMAND_ROLES)('a %s of such a force sees names like any member,
 
 test('running a search is not read from a force role anywhere in the file', () => {
   const source = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app', 'lib', 'searcher.js'), 'utf8');
-  // The owner, and the site's own admin: a role on the account itself, never one in a force.
-  expect(source).toMatch(/leads: isOwner \|\| admin,/);
+  // The owner, the site's own admin (a role on the account itself), and the one person the owner handed the
+  // search to: never a role in a force.
+  expect(source).toMatch(/leads: isOwner \|\| admin \|\| handed,/);
+  expect(source).toMatch(/const handed = !isOwner && Boolean\(pet\?\.leadId\) && pet\.leadId === userId;/);
   expect(source).toMatch(/const admin = user\.role === 'ADMIN';/);
   expect(source).not.toMatch(/FORCE_COMMAND_ROLES/);
 });
@@ -172,4 +174,49 @@ test('an acceptance of an older version of the waiver no longer counts, but is r
   getServerSession.mockResolvedValue(null);
   prisma.missionVolunteer.findFirst.mockResolvedValue({ id: 'vol-1', displayName: 'Dana', waiverAcceptedAt: new Date('2026-01-01'), waiverVersionAccepted: '1.1.0' });
   expect(await searcherFor(request({ 'x-volunteer-id': 'vol-1', 'x-volunteer-key': 'dev_abc' }), CASE)).toMatchObject({ waiver: false, signedBefore: true });
+});
+
+describe('a search the owner handed to someone (app/lib/searchLead.js)', () => {
+  test('the person it was handed to sees names and leads, and is still not the owner', async () => {
+    getServerSession.mockResolvedValue({ user: { id: 'user-jo' } });
+    prisma.user.findUnique.mockResolvedValue({ firstName: 'Jo', waiverAcceptedAt: new Date(), waiverVersionAccepted: WAIVER_VERSION });
+    prisma.case.findUnique.mockResolvedValue({ reporterId: 'user-avery', leadId: 'user-jo' });
+    prisma.caseAssignment.findMany.mockResolvedValue([]);
+    expect(await searcherFor(request(), CASE)).toMatchObject({ id: 'user-jo', isOwner: false, seesNames: true, leads: true, handed: true, admin: false });
+  });
+
+  test('it is one person: anyone else signed in gains nothing from it', async () => {
+    getServerSession.mockResolvedValue({ user: { id: 'user-sarah' } });
+    prisma.case.findUnique.mockResolvedValue({ reporterId: 'user-avery', leadId: 'user-jo' });
+    prisma.caseAssignment.findMany.mockResolvedValue([]);
+    const sarah = await searcherFor(request(), CASE);
+    expect(sarah).toMatchObject({ isOwner: false, seesNames: false, leads: false });
+    expect(sarah.handed).toBeUndefined();
+  });
+
+  test('the owner is the owner, whoever the search was handed to', async () => {
+    getServerSession.mockResolvedValue({ user: { id: 'user-avery' } });
+    prisma.case.findUnique.mockResolvedValue({ reporterId: 'user-avery', leadId: 'user-jo' });
+    const avery = await searcherFor(request(), CASE);
+    expect(avery).toMatchObject({ isOwner: true, leads: true });
+    expect(avery.handed).toBeUndefined();
+  });
+
+  test('a helper without an account can be handed it, proven by the same pair of id and device key', async () => {
+    prisma.case.findUnique.mockResolvedValue({ leadId: 'v:vol-jo' });
+    prisma.missionVolunteer.findFirst.mockResolvedValue({ id: 'vol-jo', displayName: 'Jo', waiverAcceptedAt: new Date(), waiverVersionAccepted: WAIVER_VERSION });
+    const jo = await searcherFor(request({ 'x-volunteer-id': 'vol-jo', 'x-volunteer-key': 'device-1' }), CASE);
+    expect(jo).toMatchObject({ id: 'v:vol-jo', kind: 'volunteer', isOwner: false, seesNames: true, leads: true, handed: true });
+    // The id alone is still nobody.
+    prisma.missionVolunteer.findFirst.mockResolvedValue(null);
+    expect(await searcherFor(request({ 'x-volunteer-id': 'vol-jo' }), CASE)).toBeNull();
+  });
+
+  test('another helper without an account leads nothing', async () => {
+    prisma.case.findUnique.mockResolvedValue({ leadId: 'v:vol-jo' });
+    prisma.missionVolunteer.findFirst.mockResolvedValue({ id: 'vol-dana', displayName: 'Dana', waiverAcceptedAt: new Date(), waiverVersionAccepted: WAIVER_VERSION });
+    const dana = await searcherFor(request({ 'x-volunteer-id': 'vol-dana', 'x-volunteer-key': 'device-2' }), CASE);
+    expect(dana).toMatchObject({ seesNames: false, leads: false });
+    expect(dana.handed).toBeUndefined();
+  });
 });

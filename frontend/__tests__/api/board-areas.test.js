@@ -138,7 +138,9 @@ describe('GET: ground for anyone, people for the few', () => {
     searcherFor.mockResolvedValue(OWNER);
     const owner = await (await GET(req(), ctx)).json();
     expect(owner.people).toEqual([{ handle: 'h-dana', name: 'Dana', state: 'walking', sawNotes: true }]);
-    expect(owner.viewer).toEqual({ kind: 'user', firstName: 'Avery', isOwner: true, waiver: true, seesNames: true, holding: null });
+    expect(owner.viewer).toEqual({ kind: 'user', firstName: 'Avery', isOwner: true, waiver: true, seesNames: true, leads: true, handed: false, holding: null });
+    // Nobody has been handed this search.
+    expect(owner.lead).toBeNull();
     expect(readZones).toHaveBeenLastCalledWith(CASE, { viewer: 'u-avery', withNames: true, ownerId: 'u-avery', ownerName: 'Avery' });
     searcherFor.mockResolvedValue(MEMBER);
     const member = await (await GET(req(), ctx)).json();
