@@ -109,10 +109,13 @@ export function searchedLately(area, now = Date.now()) {
 /**
  * The shared goal, as a count anyone can check: how many of the search's
  * own areas were searched in the last twelve hours or are being searched
- * now. `areas`: the board's, the circle round a sighting left out.
+ * now. `areas`: the board's, the circle round a sighting left out. Ground
+ * the search has moved on from (`earlier`, once the pet was seen somewhere
+ * else) is left out too: the map draws it faint, and a count that kept it
+ * would not be the count of what a person sees lit.
  */
 export function freshAreas(areas = [], now = Date.now()) {
-  const own = areas.filter((a) => a && a.ring !== 3);
+  const own = areas.filter((a) => a && a.ring !== 3 && !a.earlier);
   const fresh = own.filter((a) => a.status === 'IN_PROGRESS' || searchedLately(a, now));
   return { fresh: fresh.length, total: own.length };
 }

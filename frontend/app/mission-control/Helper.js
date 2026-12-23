@@ -46,7 +46,7 @@ import { FRESH_HOURS, freshAreas, nextRank, searchedLately } from '@/app/lib/tra
 import { SAFETY_AGREEMENT, SAFETY_RULES, searchTraining } from '@/app/lib/safetyRules';
 import { legalBlocks, boldRuns } from '@/app/lib/legalBlocks';
 import { readDid, saveDid } from '@/app/lib/helperIdentity';
-import { Choice, FIELD, Gear, Label, Line, Main, Panel, Paw, Pips, Plain, Quiet, Title, Why, Wrong, leadsWithGear, wordsOf } from './ui';
+import { Choice, FIELD, Gear, Label, Line, Main, Panel, Paw, Pips, Plain, Quiet, Title, Why, Wrong, firstSentence, leadsWithGear, wordsOf } from './ui';
 
 const WHEN = [
   [0, 'Just now'],
@@ -70,7 +70,6 @@ const CARD = 'mc-in absolute inset-x-3 bottom-3 max-h-[60%] overflow-y-auto p-5 
 const OVER = 'pointer-events-auto absolute inset-0 flex items-center justify-center overflow-y-auto bg-midnight-950/70 p-4 lg:p-8';
 
 /** The first sentence of a line of the brief, and the whole line for whoever asks. No word is changed. */
-const firstSentence = (text) => (String(text || '').match(/^.*?[.!?](?=\s|$)/) || [String(text || '')])[0];
 
 /** The safety rules and the waiver, one tap from the tick. */
 function RulesAndWaiver({ waiver, onClose }) {
@@ -322,7 +321,7 @@ export default function Helper({ search, last, now, mode, setMode, picked, setPi
           <p className="text-[15px] font-extrabold leading-[18px] tabular-nums text-white">
             {team.fresh} of {team.total} areas
           </p>
-          <p className="text-[12px] leading-[15px] text-midnight-300">searched in the last {FRESH_HOURS} h</p>
+          <p className="text-[12px] leading-[15px] text-midnight-300">searched in {FRESH_HOURS} h or being searched</p>
         </div>
       ) : null}
       {joined && mine ? (
@@ -599,11 +598,11 @@ export default function Helper({ search, last, now, mode, setMode, picked, setPi
             {brief.map((line, i) => (
               <li key={i} className="flex gap-3 text-[14px] leading-[21px] text-midnight-200">
                 <span className="mt-[8px] h-1.5 w-1.5 shrink-0 rounded-full bg-flash-300" aria-hidden="true" />
-                <span>{all ? line : firstSentence(line)}</span>
+                <span>{all ? line : firstSentence(line).first}</span>
               </li>
             ))}
           </ul>
-          {brief.some((line) => firstSentence(line) !== line) ? (
+          {brief.some((line) => firstSentence(line).first !== line) ? (
             <Quiet onClick={() => setAll(!all)} expanded={all}>
               {all ? 'Show less' : 'Read all of it'}
             </Quiet>

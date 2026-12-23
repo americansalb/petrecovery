@@ -170,14 +170,30 @@ export function Why({ from = [], words = [], finding = null, fromTitle = 'From y
   );
 }
 
+/** How long a card's line may run before it is cut to its first sentence: about two lines of the card. */
+const LINE_MOST = 110;
+
+/** The first sentence of some words, and what comes after it. */
+export function firstSentence(text) {
+  const all = String(text || '').trim();
+  const first = (all.match(/^.*?[.!?](?=\s|$)/) || [all])[0];
+  return { first, after: all.slice(first.length).trim() };
+}
+
 /**
  * The line a card shows under its title, and what is left for "Why this".
  * A step's own sentence from this search (`why`) is the line. Where it has
- * none, the first of its words is, if it is short enough to be one.
+ * none, the first of its words is, if it is short enough to be one. A line
+ * that would run to a paragraph is cut to its first sentence, and the rest
+ * of it goes first under "Why this": nothing a step says is dropped.
  */
 export function wordsOf(step) {
   const body = (step?.body || []).filter(Boolean);
-  if (step?.why) return { line: step.why, rest: body };
+  if (step?.why) {
+    if (step.why.length <= LINE_MOST) return { line: step.why, rest: body };
+    const { first, after } = firstSentence(step.why);
+    return { line: first, rest: [after, ...body].filter(Boolean) };
+  }
   if (body[0] && body[0].length <= 150) return { line: body[0], rest: body.slice(1) };
   return { line: '', rest: body };
 }

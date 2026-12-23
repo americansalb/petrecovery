@@ -93,10 +93,11 @@ into a component. The owner gets people looking with one press ("Invite
 people" copies `rallyMessage`), and the owner's screen has no control that
 gives a person a task or an area. A helper's first card is the briefing:
 who is missing, what to look for, what to do on seeing the pet. The
-helper's corner carries what `frontend/app/lib/trail.js` counts (the
-team's areas searched in the last twelve hours, the person's own paw
-prints and rank) and a white "I've seen <pet>"; the owner's side has none
-of the game. The ground follows the pet: once the newest
+helper's corner carries what `frontend/app/lib/trail.js` counts (how many
+areas of the ground now being searched were searched in the last twelve
+hours or are being searched now, and the person's own paw prints and
+rank) and a white "I've seen <pet>"; the owner's side has none of the
+game. The ground follows the pet: once the newest
 fresh sighting is outside the ground already drawn, `ensureZones` draws
 four sides round it, the board sends `focus`, and older ground is marked
 `earlier` (`frontend/app/lib/searchZones.js`). Colours are the site's navy

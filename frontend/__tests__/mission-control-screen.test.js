@@ -53,11 +53,43 @@ describe('the screen is built from a blank page', () => {
   });
 });
 
+describe('the one line of a card', () => {
+  const { wordsOf, firstSentence } = require('@/app/mission-control/ui');
+
+  test('a short sentence of the step is the line, whole', () => {
+    const step = { why: 'Max was seen there 50 minutes ago. The person who saw it was sure.', body: ['Go now.'] };
+    expect(wordsOf(step)).toEqual({ line: step.why, rest: ['Go now.'] });
+  });
+
+  test('a long one is cut to its first sentence, and nothing of it is dropped', () => {
+    const first = 'Max was last seen 50 minutes ago near Barton Springs Pool, and the areas round that spot are listed first.';
+    const after = '2 of 4 areas were searched in the last 12 hours or are being searched now.';
+    expect(wordsOf({ why: `${first} ${after}`, body: ['More.'] })).toEqual({ line: first, rest: [after, 'More.'] });
+    // One long sentence stays one sentence.
+    const long = `${'word '.repeat(40).trim()}.`;
+    expect(wordsOf({ why: long, body: [] })).toEqual({ line: long, rest: [] });
+  });
+
+  test('with no sentence of its own, the first of a step\'s words is the line if it is short', () => {
+    expect(wordsOf({ why: '', body: ['Short words.', 'More.'] })).toEqual({ line: 'Short words.', rest: ['More.'] });
+    expect(wordsOf({ why: '', body: ['x'.repeat(151)] })).toEqual({ line: '', rest: ['x'.repeat(151)] });
+    expect(wordsOf(null)).toEqual({ line: '', rest: [] });
+  });
+
+  test('a sentence ends at its full stop, not at one inside a number or a time', () => {
+    expect(firstSentence('Seen at 1.5 miles out. Then lost.')).toEqual({ first: 'Seen at 1.5 miles out.', after: 'Then lost.' });
+    expect(firstSentence('No stop here')).toEqual({ first: 'No stop here', after: '' });
+  });
+});
+
 describe('a card is a title, one line and one yellow button', () => {
   test('the long words of a step are one press away, never on the card', () => {
     const ui = code('ui.js');
     // The line is the step's own sentence from this search, or the first of its words if that is short.
-    expect(ui).toMatch(/if \(step\?\.why\) return \{ line: step\.why, rest: body \};/);
+    expect(ui).toMatch(/if \(step\.why\.length <= LINE_MOST\) return \{ line: step\.why, rest: body \};/);
+    // A line that would run to a paragraph is cut to its first sentence, and the rest is kept for "Why this".
+    expect(ui).toMatch(/return \{ line: first, rest: \[after, \.\.\.body\]\.filter\(Boolean\) \};/);
+    expect(Number(ui.match(/const LINE_MOST = (\d+);/)[1])).toBeLessThanOrEqual(120);
     expect(ui).toMatch(/if \(body\[0\] && body\[0\]\.length <= 150\) return \{ line: body\[0\], rest: body\.slice\(1\) \};/);
     for (const name of ['Owner.js', 'Helper.js']) {
       const card = code(name);
@@ -197,7 +229,7 @@ describe('a helper is told what to do, and picks their own ground', () => {
 
   test('how to search is the brief\'s own words: the first sentence of each line, and all of it one press away', () => {
     expect(helper).toMatch(/briefOnPage\(briefFor\(\{ way: 'foot', pet: \{ petName: pet\.name, petSpecies: pet\.species, temperament: pet\.temperament \} \}\), \{ unit: 'area' \}\)/);
-    expect(helper).toMatch(/<span>\{all \? line : firstSentence\(line\)\}<\/span>/);
+    expect(helper).toMatch(/<span>\{all \? line : firstSentence\(line\)\.first\}<\/span>/);
     expect(helper).toMatch(/\{all \? 'Show less' : 'Read all of it'\}/);
   });
 
@@ -232,8 +264,8 @@ describe('a search is a record, and it fades', () => {
     }
     expect(code('SearchMap.js')).toMatch(/areaStatus\(area, now\)/);
     expect(code('AreaRecord.js')).toMatch(/searchLog\(area, \{ timeZone, now \}\)/);
-    // The count in the helper's corner says over how long.
-    expect(code('Helper.js')).toMatch(/searched in the last \{FRESH_HOURS\} h/);
+    // The count in the helper's corner says over how long, and that an area someone is on is in it.
+    expect(code('Helper.js')).toMatch(/searched in \{FRESH_HOURS\} h or being searched/);
   });
 
   test('labels on the map are built as text, never as markup from what people typed', () => {

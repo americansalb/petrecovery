@@ -98,6 +98,16 @@ describe('the goal everyone shares', () => {
     expect(freshAreas(areas, NOW)).toEqual({ fresh: 2, total: 4 });
     expect(freshAreas([], NOW)).toEqual({ fresh: 0, total: 0 });
   });
+
+  test('ground the search has moved on from is not counted: the count is of the ground drawn round where the pet was last seen', () => {
+    const areas = [
+      { ring: 1, status: 'SEARCHED', searchedAt: ago(2) },
+      { ring: 1, status: 'UNSEARCHED', searchedAt: null },
+      { ring: 1, earlier: true, status: 'SEARCHED', searchedAt: ago(3) },
+      { ring: 1, earlier: true, status: 'IN_PROGRESS', searchedAt: null },
+    ];
+    expect(freshAreas(areas, NOW)).toEqual({ fresh: 1, total: 2 });
+  });
 });
 
 describe('what the game never pays for', () => {
