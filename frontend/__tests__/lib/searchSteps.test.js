@@ -278,7 +278,20 @@ describe('published findings', () => {
 
   test('none is a claim about this pet or a promise that a tactic works', () => {
     for (const finding of Object.values(FINDINGS)) {
-      expect(finding.text).not.toMatch(/\byour (pet|dog|cat)\b|\bwill (find|come|return)\b|\bworks\b|\bchance of finding (your|this)\b/i);
+      for (const words of [finding.text, finding.counted]) {
+        expect(words).not.toMatch(/\byour (pet|dog|cat)\b|\bwill (find|come|return)\b|\bworks\b|\bchance of finding (your|this)\b/i);
+      }
+    }
+  });
+
+  test('the count a screen sets large is a count the sentence itself gives, and what was counted reads on from it', () => {
+    for (const finding of Object.values(FINDINGS)) {
+      // "49 of 101" is in the sentence as "49 of the 101"; "70%" and "3 in 4" as written.
+      for (const number of finding.figure.match(/\d[\d,]*%?/g)) expect(finding.text).toContain(number);
+      // Every number said beside the count is in the sentence too: nothing is added to what the study counted.
+      for (const number of finding.counted.match(/\d[\d,]*%?/g) || []) expect(finding.text).toContain(number);
+      // It starts in lower case, so the count and the words are one sentence, and ends as one.
+      expect(finding.counted).toMatch(/^[a-z].*\.$/);
     }
   });
 

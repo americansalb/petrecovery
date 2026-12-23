@@ -1,8 +1,12 @@
 /**
  * The rules the search screen is held to, read from its source
  * (app/mission-control). The screen was rebuilt from a blank page on
- * 2026-12-23; CLAUDE.md, "Mission Control tells each person what to do",
- * says what it must do, and the older rules below it still bind.
+ * 2026-12-23, and rebuilt again the same day after the founder saw the
+ * first one: "Your definition of a mission control is a shit ton of text
+ * ... Should feel like a video game. And the information should be clear.
+ * It should be extremely intentional in every moment." CLAUDE.md,
+ * "Mission Control tells each person what to do", says what it must do,
+ * and the older rules below it still bind.
  */
 const fs = require('fs');
 const path = require('path');
@@ -22,39 +26,76 @@ describe('the screen is built from a blank page', () => {
     expect(fs.existsSync(path.resolve(dir, '../components/missionControl'))).toBe(false);
   });
 
-  test('it is one column of words and one map, with the owner\'s column for whoever runs the search and the helper\'s for everyone else', () => {
+  test('the screen is one map with cards on it: the owner\'s for whoever runs the search, the helper\'s for everyone else', () => {
     const shell = code('Search.js');
     expect(shell).toMatch(/const runs = Boolean\(picture\.viewer\?\.seesNames\);/);
     expect(shell).toMatch(/\{runs \? \(\s*<Owner /);
     expect(shell).toMatch(/<Helper /);
     expect(shell.match(/<SearchMap\b/g)).toHaveLength(1);
+    // The map is the whole screen, not a pane beside a column of words.
+    expect(shell).toMatch(/<section className="absolute inset-0" aria-label="Map">/);
+    expect(shell).not.toMatch(/data-search-column/);
   });
 
-  test('the map is centered on where the pet was last seen', () => {
+  test('the map is centered on where the pet was last seen, and the ground is fitted beside the cards', () => {
     const shell = code('Search.js');
     expect(shell).toMatch(/lastSeenOf\(picture, board\)/);
     expect(shell).toMatch(/const near = areas\.filter\(\(a\) => !a\.earlier\);/);
-    expect(code('SearchMap.js')).toMatch(/last\.title \|\| `Last seen \$\{agoShort\(last\.at, now\)\}`/);
+    expect(shell).toMatch(/pad=\{ROOM\}/);
+    const map = code('SearchMap.js');
+    expect(map).toMatch(/last\.title \|\| `Last seen \$\{agoShort\(last\.at, now\)\}`/);
+    // The one mark that beats is where the pet was last seen.
+    expect(map).toMatch(/L\.marker\(\[last\.lat, last\.lng\], \{ icon: mark\(L, \{ size: 22, className: 'mc-beacon' \}\)/);
+  });
+
+  test('there is a way back out of it to the pet\'s page', () => {
+    expect(code('Search.js')).toMatch(/<Link href=\{back\} aria-label=\{backWords\}/);
   });
 });
 
-describe('one place to look and one main action', () => {
+describe('a card is a title, one line and one yellow button', () => {
+  test('the long words of a step are one press away, never on the card', () => {
+    const ui = code('ui.js');
+    // The line is the step's own sentence from this search, or the first of its words if that is short.
+    expect(ui).toMatch(/if \(step\?\.why\) return \{ line: step\.why, rest: body \};/);
+    expect(ui).toMatch(/if \(body\[0\] && body\[0\]\.length <= 150\) return \{ line: body\[0\], rest: body\.slice\(1\) \};/);
+    for (const name of ['Owner.js', 'Helper.js']) {
+      const card = code(name);
+      expect(card).toMatch(/const \{ line, rest \} = wordsOf\(step\);/);
+      expect(card).toMatch(/<Line>\{line\}<\/Line>/);
+      expect(card).toMatch(/\{why \? <Why /);
+      expect(card).toMatch(/const \[why, setWhy\] = useState\(false\);/);
+      // Nothing draws a step's words straight onto the card.
+      expect(card).not.toMatch(/step\.body/);
+    }
+  });
+
   test('a card has one yellow button: the first ready-made file, or the button that finishes the step', () => {
     for (const name of ['Owner.js', 'Helper.js']) {
-      expect(code(name)).toMatch(/\{hasGear \? [\s\S]{0,120}<Plain onClick=\{[^}]+\}[\s\S]{0,160}<Main onClick=/);
+      expect(code(name)).toMatch(/\{led \? [\s\S]{0,120}<Plain onClick=\{[^}]+\}[\s\S]{0,200}<Main onClick=/);
     }
     // In the list of ready-made files only the first can be the yellow one.
     expect(code('ui.js')).toMatch(/const first = main && i === 0 && !calls\.length;/);
     // A step that is a list of numbers to call has the calls as its action, and no yellow file beside them.
     expect(code('ui.js')).toMatch(/export const leadsWithGear = \(gear = \[\]\) => gear\.length > 0 && !gear\.some\(\(g\) => g\.type === 'call'\);/);
+    // "I've seen" is in reach at every moment and is white, so the yellow button stays the only one.
+    expect(code('Helper.js')).toMatch(/onClick=\{toSeen\} className="[^"]*bg-white [^"]*"/);
   });
 
-  test('no colour but the site\'s navy and yellow, and green for ground that was searched', () => {
+  test('the whole list is the marks along the top of the card, and each opens its step', () => {
+    const ui = code('ui.js');
+    expect(ui).toMatch(/export function Pips\(\{ done = \[\], todo = \[\], open = null, onOpen \}\)/);
+    expect(ui).toMatch(/title=\{s\.title\} aria-label=\{s\.title\}/);
+    expect(code('Owner.js')).toMatch(/<Pips done=\{done\} todo=\{steps\} open=\{step\.id\} onOpen=\{open\} \/>/);
+    expect(code('Helper.js')).toMatch(/<Pips done=\{done\} todo=\{todo\} open=\{step\.id\}/);
+  });
+
+  test('no colour but the site\'s navy and yellow, white, and green for ground that was searched', () => {
     for (const name of files) {
       expect(code(name)).not.toMatch(/\b(?:bg|text|border|ring|fill|stroke|accent)-(?:orange|amber|red|rose|pink|coral|salmon|fuchsia|purple|violet|indigo|blue|sky|cyan|teal|lime)-\d/);
     }
     const map = code('SearchMap.js');
-    expect(map.match(/'#[0-9a-fA-F]{6}'/g).sort()).toEqual(["'#059669'", "'#0f172a'", "'#fde047'"]);
+    expect([...new Set(map.match(/'#[0-9a-fA-F]{6}'/g))].sort()).toEqual(["'#020617'", "'#34d399'", "'#fde047'", "'#ffffff'"]);
   });
 
   test('no em dash in the screen', () => {
@@ -68,15 +109,28 @@ describe('the owner is told what to do and hands out nothing', () => {
   test('the steps come from the rules, with what the owner entered, the finding and the ready-made files', () => {
     expect(owner).toMatch(/ownerSteps\(\{ picture, plan, board, link, now \}\)/);
     expect(owner).toMatch(/From your report/);
-    expect(owner).toMatch(/<Finding finding=\{step\.finding\} \/>/);
-    expect(owner).toMatch(/<Gear gear=\{step\.gear\} main>/);
-    expect(owner).toMatch(/Your steps are worked out from what you told us/);
+    expect(owner).toMatch(/<Why from=\{shown\} words=\{more\} finding=\{step\.finding\} \/>/);
+    expect(owner).toMatch(/<Gear gear=\{step\.gear\} main=\{led\}>/);
+    // The finding is the study's own count, set large, and what was counted, with the paper.
+    const ui = code('ui.js');
+    expect(ui).toMatch(/\{finding\.figure \? finding\.counted : finding\.text\}/);
+    expect(ui).toMatch(/\{finding\.source\}/);
+  });
+
+  test('one press gets people looking: the message is copied from any moment', () => {
+    expect(owner).toMatch(/const rally = steps\.find\(\(s\) => s\.type === 'RALLY'\) \|\| done\.find\(\(s\) => s\.type === 'RALLY'\);/);
+    expect(owner).toMatch(/navigator\.clipboard\.writeText\(text\)/);
+    expect(owner).toMatch(/<Plain onClick=\{invite\}>Invite people<\/Plain>/);
   });
 
   test('nothing on it gives a person a task or an area', () => {
     expect(owner).not.toMatch(/action: '(?:ask|unask|claim|first|again|againAll|widen)'/);
     expect(owner).not.toMatch(/\bassign|\bdelegat/i);
     expect(code('AreaRecord.js')).not.toMatch(/action: '(?:ask|claim|first)'/);
+  });
+
+  test('nothing on the owner\'s side cheers: the game is the helpers\'', () => {
+    expect(owner).not.toMatch(/Paw\b|trail|rank|paw print/i);
   });
 
   test('the link in the message to send is this pet\'s search', () => {
@@ -88,7 +142,12 @@ describe('a helper is told what to do, and picks their own ground', () => {
   const helper = code('Helper.js');
   const part = (from, to) => helper.slice(helper.indexOf(from), helper.indexOf(to));
 
-  test('the steps come from the rules and "I\'ve seen" is always in reach', () => {
+  test('the first moment says who is missing, and "I\'ve seen" is in reach from it and from every moment after', () => {
+    expect(helper).toMatch(/setMode\(begun \? 'steps' : 'brief'\);/);
+    const brief = part("if (mode === 'brief')", "if (mode === 'join')");
+    expect(brief).toMatch(/\{picture\.approach\}/);
+    expect(brief).toMatch(/<Main onClick=\{\(\) => go\('steps'\)\}>Help find \{name\}<\/Main>/);
+    expect(brief).toMatch(/<Plain onClick=\{toSeen\}>I&apos;ve seen \{name\}<\/Plain>/);
     expect(helper).toMatch(/helperSteps\(\{ picture, board, plan, did, now \}\)/);
     expect(helper).toMatch(/I&apos;ve seen \{name\}/);
   });
@@ -105,9 +164,12 @@ describe('a helper is told what to do, and picks their own ground', () => {
   });
 
   test('"Before you go out" follows as a step everyone passes through, and is never called optional', () => {
-    const before = part("if (mode === 'before')", "if (mode === 'pick')");
+    const before = part("if (mode === 'before')", "if (mode === 'seen')");
     expect(before).toMatch(/Before you go out/);
     expect(before).toMatch(/searchTraining\(name\)/);
+    // Every point is on the card with its words: none of it is behind a press.
+    expect(before).toMatch(/\{point\.title\}/);
+    expect(before).toMatch(/\{point\.text\}/);
     expect(before).not.toMatch(/optional|skip|later|not now/i);
     expect(helper).toMatch(/go\('before'\);/);
     // Nothing waits on it being recorded.
@@ -120,7 +182,10 @@ describe('a helper is told what to do, and picks their own ground', () => {
     const pick = part("if (mode === 'pick')", "if (mode === 'debrief'");
     expect(pick).toMatch(/\{pickedArea \? \(\s*<Main onClick=\{take\}/);
     expect(pick).toMatch(/areaStatus\(area, now\)/);
-    expect(pick).toMatch(/pickList|list\.now\.map\(row\)/);
+    // Every area is in the list, the ground from earlier in the search too.
+    expect(pick).toMatch(/list\.now\.map\(row\)/);
+    expect(pick).toMatch(/list\.earlier\.map\(row\)/);
+    expect(helper).toMatch(/const list = useMemo\(\(\) => pickList\(board\?\.areas \|\| \[\]\), \[board\]\);/);
   });
 
   test('after the pick the card carries the one sentence of caution, once, and names no obstacle', () => {
@@ -130,18 +195,33 @@ describe('a helper is told what to do, and picks their own ground', () => {
     }
   });
 
+  test('how to search is the brief\'s own words: the first sentence of each line, and all of it one press away', () => {
+    expect(helper).toMatch(/briefOnPage\(briefFor\(\{ way: 'foot', pet: \{ petName: pet\.name, petSpecies: pet\.species, temperament: pet\.temperament \} \}\), \{ unit: 'area' \}\)/);
+    expect(helper).toMatch(/<span>\{all \? line : firstSentence\(line\)\}<\/span>/);
+    expect(helper).toMatch(/\{all \? 'Show less' : 'Read all of it'\}/);
+  });
+
   test('the debrief is asked on the card that says thank you', () => {
-    const debrief = part("if (mode === 'debrief'", '// The steps.');
+    const debrief = part("if (mode === 'debrief'", '// Someone on an area');
     expect(debrief).toMatch(/Thank you for searching/);
     expect(debrief).toMatch(/action: 'debrief'|onClick=\{debrief\}/);
+  });
+
+  test('the game counts only what helps a search: the team\'s areas, a person\'s own prints, and no board of who has the most', () => {
+    expect(helper).toMatch(/const team = freshAreas\(board\?\.areas \|\| \[\], now\);/);
+    expect(helper).toMatch(/const mine = board\?\.trail\?\.mine \|\| null;/);
+    // A person sees their own prints and nobody else's.
+    expect(helper).not.toMatch(/board\?\.people|trail\?\.(?:helpers|paws)\b|leaderboard|fastest|per hour/i);
   });
 });
 
 describe('a search is a record, and it fades', () => {
-  test('the green of an area is drawn from what its searches still count for, and the estimate is never shown', () => {
+  test('ground is lit from what its searches still count for, the light goes out as they fade, and the estimate is never shown', () => {
     const map = code('SearchMap.js');
     expect(map).toMatch(/const strength = searchStrength\(area, now\);/);
-    expect(map).toMatch(/fillOpacity: [^\n]*strength > 0 \? 0\.08 \+ 0\.4 \* strength : 0\.001/);
+    // Dark where nobody has searched; the dark lifts by what the searches still count for.
+    expect(map).toMatch(/else if \(strength > 0\) look = \{ color: GREEN, weight: 2, opacity: 0\.4 \+ 0\.6 \* strength, fillColor: NAVY, fillOpacity: DARK \* \(1 - strength\) \};/);
+    expect(map).toMatch(/else look = \{ color: WHITE, weight: 1\.25, opacity: 0\.5, fillColor: NAVY, fillOpacity: DARK \};/);
     for (const name of files.filter((n) => n !== 'SearchMap.js')) expect(code(name)).not.toMatch(/searchStrength/);
     for (const name of files) expect(code(name)).not.toMatch(/Math\.round\(\s*(?:strength|searchStrength)|strength \* 100|probab/i);
   });
@@ -152,6 +232,8 @@ describe('a search is a record, and it fades', () => {
     }
     expect(code('SearchMap.js')).toMatch(/areaStatus\(area, now\)/);
     expect(code('AreaRecord.js')).toMatch(/searchLog\(area, \{ timeZone, now \}\)/);
+    // The count in the helper's corner says over how long.
+    expect(code('Helper.js')).toMatch(/searched in the last \{FRESH_HOURS\} h/);
   });
 
   test('labels on the map are built as text, never as markup from what people typed', () => {

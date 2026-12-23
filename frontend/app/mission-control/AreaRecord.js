@@ -12,7 +12,7 @@
  */
 import { useState } from 'react';
 import { areaName, areaStatus, isSeenCircle, searchLog } from '@/app/lib/searchRecord';
-import { Plain, Quiet, Wrong } from './ui';
+import { Label, Panel, Plain, Quiet, Wrong } from './ui';
 
 export default function AreaRecord({ area, runs = false, leads = false, timeZone = null, now = Date.now(), act, onClose }) {
   const [busy, setBusy] = useState(false);
@@ -26,33 +26,33 @@ export default function AreaRecord({ area, runs = false, leads = false, timeZone
     if (out.error) setWrong(out.error);
   };
   return (
-    <aside className="absolute bottom-4 left-4 z-[500] max-h-[60%] w-[380px] max-w-[calc(100%-2rem)] overflow-y-auto rounded-xl border border-midnight-300 bg-white p-4 shadow-lg" aria-label={`${area.name}, its record`}>
+    <Panel as="aside" className="mc-in absolute bottom-[92px] right-3 max-h-[50%] w-[360px] max-w-[calc(100%-1.5rem)] overflow-y-auto p-5 lg:right-[84px]" aria-label={`${area.name}, its record`}>
       <div className="flex items-start justify-between gap-3">
-        <h2 className="text-[18px] font-bold leading-6 text-midnight-900">{areaName(area, now)}</h2>
+        <div>
+          <Label>{areaStatus(area, now)}</Label>
+          <h2 className="mt-1 text-[20px] font-extrabold leading-6 tracking-tight text-white">{areaName(area, now)}</h2>
+        </div>
         <Quiet onClick={onClose}>Close</Quiet>
       </div>
-      {area.reach ? <p className="text-[14px] leading-[21px] text-midnight-600">{area.reach}</p> : null}
+      {area.reach ? <p className="mt-1 text-[13px] leading-[19px] text-midnight-300">{area.reach}</p> : null}
       {log.length ? (
-        <ul className="mt-3 space-y-2">
+        <ul className="mt-3 space-y-2 border-t border-white/10 pt-3">
           {log.map((line, i) => (
-            <li key={i} className="text-[14px] leading-[21px] text-midnight-800">
+            <li key={i} className="text-[13px] leading-[19px] text-midnight-200">
               {line}
             </li>
           ))}
         </ul>
-      ) : (
-        <p className="mt-3 text-[15px] font-semibold leading-[22px] text-midnight-900">{areaStatus(area, now)}</p>
-      )}
-      {area.status === 'IN_PROGRESS' && log.length ? <p className="mt-2 text-[14px] font-semibold leading-[21px] text-midnight-900">{areaStatus(area, now)}</p> : null}
+      ) : null}
       {runs && leads && !isSeenCircle(area) ? (
         <div className="mt-4">
           <Plain onClick={put} busy={busy}>
             Put down as searched
           </Plain>
-          <p className="mt-2 text-[13px] leading-[19px] text-midnight-500">For a search done without the site. It goes on the record with the time and your name.</p>
+          <p className="mt-2 text-[12px] leading-[18px] text-midnight-400">For a search done without the site. It goes on the record with the time and your name.</p>
           <Wrong>{wrong}</Wrong>
         </div>
       ) : null}
-    </aside>
+    </Panel>
   );
 }

@@ -1,19 +1,23 @@
 'use client';
 
 /**
- * The search for one pet, built from a blank page (founder, 2026-12-23):
- * "You have to think about what exactly someone needs when they are
- * trying to help, and what exactly someone needs when they lost their own
- * pet."
+ * The search for one pet. Founder, 2026-12-23: "You have to think about
+ * what exactly someone needs when they are trying to help, and what
+ * exactly someone needs when they lost their own pet." And, of the first
+ * screen built from that, a column of paragraphs beside a grey map: "Your
+ * definition of a mission control is a shit ton of text ... Should feel
+ * like a video game. And the information should be clear. It should be
+ * extremely intentional in every moment."
  *
- * One screen, for a computer first: a column of words on the left and one
- * map on the right. The column has one place to look, the step to do now,
- * and one main action on it. Whoever runs the search gets the owner's
- * column (Owner.js): what to do next, worked out from what they entered
- * about this pet, from published findings and from what has happened
- * since, and one message that gets people looking. Everyone else gets the
- * helper's column (Helper.js): the site tells them what to do, and the
- * owner hands out nothing.
+ * So the screen is the map, for a computer first, and a few dark cards
+ * float on it. At any moment there is one card with a title, one line and
+ * one yellow button: the thing to do now. What has been searched, by whom
+ * and how long ago is read off the map (SearchMap.js), not out of
+ * sentences. Whoever runs the search gets the owner's cards (Owner.js):
+ * what to do next, worked out from what they entered about this pet, from
+ * published findings and from what has happened since, and one press that
+ * gets people looking. Everyone else gets the helper's (Helper.js): the
+ * site tells them what to do, and the owner hands out nothing.
  *
  * The map is centered on where the pet was last seen.
  */
@@ -25,7 +29,8 @@ import SearchMap from './SearchMap';
 import Owner from './Owner';
 import Helper from './Helper';
 import AreaRecord from './AreaRecord';
-import { lastSeenOf } from '@/app/lib/searchSteps';
+import { Panel } from './ui';
+import { goneWords, lastSeenOf } from '@/app/lib/searchSteps';
 import { agoShort } from '@/app/lib/searchRecord';
 import { dayAndTime } from '@/app/lib/timeWords';
 
@@ -39,14 +44,19 @@ function useNow() {
   return now;
 }
 
+/** The room the cards take on the map, so the ground is fitted into what is left: the cards are on the left. */
+const ROOM = { left: 480, top: 96, right: 90, bottom: 80 };
+
 function Plainly({ back, backWords, title, children }) {
   return (
-    <div className="mx-auto min-h-screen max-w-xl bg-white px-6 py-10 text-midnight-900">
-      <Link href={back} className="text-[15px] font-semibold text-midnight-600 underline underline-offset-4">
-        {backWords}
-      </Link>
-      <h1 className="mt-6 text-[30px] font-bold leading-9">{title}</h1>
-      {children}
+    <div className="fixed inset-0 flex items-center justify-center overflow-y-auto bg-midnight-950 p-6 text-white">
+      <div className="w-full max-w-md">
+        <Link href={back} className="text-[14px] font-semibold text-midnight-300 underline underline-offset-4 hover:text-white">
+          {backWords}
+        </Link>
+        <h1 className="mt-5 text-[34px] font-extrabold leading-[38px] tracking-tight">{title}</h1>
+        {children}
+      </div>
     </div>
   );
 }
@@ -58,11 +68,13 @@ export default function Search() {
   const { picture, board, state } = search;
   const now = useNow();
 
-  // What the helper's column is showing: the steps, the list of areas to pick from, or the form for a sighting.
-  const [mode, setMode] = useState('steps');
+  // What the helper's card is showing: the briefing, the step to do now, the areas to pick from, a sighting.
+  const [mode, setMode] = useState('start');
   const [picked, setPicked] = useState(null);
+  const [hot, setHot] = useState(null);
   const [place, setPlace] = useState(null);
   const [openArea, setOpenArea] = useState(null);
+  const [base, setBase] = useState('photo');
 
   const name = picture?.pet?.name || 'this pet';
   const back = picture?.caseNumber ? `/cases/${encodeURIComponent(picture.caseNumber)}` : '/lost-and-found';
@@ -92,22 +104,22 @@ export default function Search() {
   if (state === 'failed') {
     return (
       <Plainly back="/lost-and-found" backWords="Back to Lost & Found" title="This did not load">
-        <p className="mt-3 text-[16px] leading-7 text-midnight-700">Check your connection and open the link again.</p>
+        <p className="mt-3 text-[16px] leading-7 text-midnight-300">Check your connection and open the link again.</p>
       </Plainly>
     );
   }
-  if (!picture) return <Plainly back="/lost-and-found" backWords="Back to Lost & Found" title="Loading" />;
+  if (!picture) return <div className="fixed inset-0 bg-midnight-950" aria-busy="true" />;
   if (!picture.open) {
     return (
       <Plainly back={back} backWords={backWords} title={picture.reunited ? `${name} is home` : `The search for ${name} has ended`}>
-        <p className="mt-3 text-[16px] leading-7 text-midnight-700">{picture.reunited ? 'The search is over. Thank you to everyone who looked.' : 'Nobody needs to look any more. Thank you for helping.'}</p>
+        <p className="mt-3 text-[16px] leading-7 text-midnight-300">{picture.reunited ? 'The search is over. Thank you to everyone who looked.' : 'Nobody needs to look any more. Thank you for helping.'}</p>
       </Plainly>
     );
   }
   if (picture.reportType === 'FOUND' || !last || !Number.isFinite(last.lat)) {
     return (
       <Plainly back={back} backWords={backWords} title={`${name} has no search to join`}>
-        <p className="mt-3 text-[16px] leading-7 text-midnight-700">A search needs a lost pet and the place it was last seen. Everything else about {name} is on the page linked above.</p>
+        <p className="mt-3 text-[16px] leading-7 text-midnight-300">A search needs a lost pet and the place it was last seen. Everything else about {name} is on the page linked above.</p>
       </Plainly>
     );
   }
@@ -124,22 +136,11 @@ export default function Search() {
     setOpenArea(id);
   };
   const shown = openArea ? areas.find((a) => a.id === openArea) : null;
+  const photo = picture.pet?.photoUrl || null;
 
   return (
-    <div className="fixed inset-0 flex flex-col bg-white text-midnight-900 lg:flex-row">
-      <div className="order-2 min-h-0 w-full flex-1 overflow-y-auto border-midnight-200 lg:order-1 lg:w-[480px] lg:flex-none lg:border-r" data-search-column>
-        <div className="mx-auto max-w-[640px] px-6 pb-16 pt-5 lg:px-8">
-          <Link href={back} className="text-[14px] font-semibold text-midnight-600 underline underline-offset-4 hover:text-midnight-900">
-            {backWords}
-          </Link>
-          {runs ? (
-            <Owner search={search} last={last} now={now} />
-          ) : (
-            <Helper search={search} last={last} now={now} mode={mode} setMode={setMode} picked={picked} setPicked={setPicked} place={place} setPlace={setPlace} holding={holding} />
-          )}
-        </div>
-      </div>
-      <section className="relative order-1 h-[42vh] shrink-0 lg:order-2 lg:h-auto lg:flex-1" aria-label="Map">
+    <div className="fixed inset-0 overflow-hidden bg-midnight-950 text-white">
+      <section className="absolute inset-0" aria-label="Map">
         <SearchMap
           last={last}
           lost={picture.lastSeen}
@@ -148,6 +149,8 @@ export default function Search() {
           timeZone={picture.timeZone}
           now={now}
           picked={picking ? picked : shown?.id || null}
+          hot={picking ? hot : null}
+          picking={picking}
           onPickArea={onArea}
           placing={placing}
           place={placing ? place : null}
@@ -155,9 +158,53 @@ export default function Search() {
           onPlace={setPlace}
           fit={fit}
           fitKey={fitKey}
+          pad={ROOM}
+          base={base}
         />
-        {shown && !picking && !placing ? <AreaRecord area={shown} runs={runs} leads={Boolean(picture.viewer?.leads)} timeZone={picture.timeZone} now={now} act={search.act} onClose={() => setOpenArea(null)} /> : null}
       </section>
+      <div className="mc-shade pointer-events-none absolute inset-0 z-[900] hidden lg:block" aria-hidden="true" />
+
+      <div className="pointer-events-none absolute inset-0 z-[1000]">
+        {/* Who the search is for, and the way back out of it. */}
+        <Panel as="header" className="absolute left-3 top-3 flex h-[64px] items-center gap-3 !rounded-[20px] pl-2 pr-5 lg:left-5 lg:top-5">
+          <Link href={back} aria-label={backWords} title={backWords} className="flex h-11 w-9 items-center justify-center rounded-xl text-midnight-300 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-flash-300">
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
+            <span className="sr-only">{`Back to ${name}'s page`}</span>
+          </Link>
+          {photo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={photo} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover ring-2 ring-flash-300" />
+          ) : (
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-[18px] font-extrabold ring-2 ring-flash-300">{name.charAt(0)}</span>
+          )}
+          <div className="min-w-0">
+            <h1 className="truncate text-[17px] font-extrabold leading-[21px] tracking-tight">{runs ? `Finding ${name}` : `Help find ${name}`}</h1>
+            {picture.lastSeen?.at ? <p className="truncate text-[13px] leading-[17px] text-midnight-300">Missing {goneWords(picture.lastSeen.at, now)}</p> : null}
+          </div>
+        </Panel>
+
+        {runs ? (
+          <Owner search={search} now={now} />
+        ) : (
+          <Helper search={search} last={last} now={now} mode={mode} setMode={setMode} picked={picked} setPicked={setPicked} setHot={setHot} place={place} setPlace={setPlace} holding={holding} />
+        )}
+
+        {shown && !picking && !placing ? <AreaRecord area={shown} runs={runs} leads={Boolean(picture.viewer?.leads)} timeZone={picture.timeZone} now={now} act={search.act} onClose={() => setOpenArea(null)} /> : null}
+
+        {/* The ground from above, or the street map. */}
+        <div className="pointer-events-auto absolute bottom-[34px] right-[76px] hidden h-10 items-center rounded-[14px] border border-white/10 bg-midnight-950/90 p-1 lg:flex" role="group" aria-label="What the map shows">
+          {[
+            ['photo', 'From above'],
+            ['streets', 'Streets'],
+          ].map(([key, words]) => (
+            <button key={key} type="button" aria-pressed={base === key} onClick={() => setBase(key)} className={`h-8 min-h-0 rounded-[10px] px-3 text-[13px] font-bold ${base === key ? 'bg-white text-midnight-950' : 'text-midnight-300 hover:text-white'}`}>
+              {words}
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

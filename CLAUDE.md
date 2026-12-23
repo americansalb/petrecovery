@@ -54,12 +54,34 @@ tasks; a person who comes to help is told what to do by the site. One
 place to look and one main action on a screen. The search is centered on
 where the pet was last seen.
 
+The first screen built from that, a column of paragraphs beside a grey
+map, was shown to the founder the same day: "Your definition of a mission
+control is a shit ton of text. Okay, that's not mission control. Should
+feel like a video game. And the information should be clear. It should be
+extremely intentional in every moment." And: "this is ugly as fuck." So a
+card of the search screen is a title, one line and one yellow button, and
+whatever else a step has is one press away, never on the card. What has
+been searched, by whom and how long ago is read off the map, not out of
+sentences. Each moment a person passes through (the briefing, the step to
+do now, picking an area, searching it, saying how it went, a sighting) is
+its own card with one thing on it. Do not put a paragraph on a card, and
+do not add a second yellow button to a moment.
+
 What is there now (built 2026-12-23, `frontend/app/mission-control/`):
-`Search.js` is the shell, a column of words and one map, laid out for a
-computer; `Owner.js` is the column of whoever runs the search and
-`Helper.js` everyone else's; `SearchMap.js` is the map, `AreaRecord.js` an
-area's record, `ui.js` the few parts a card is made of and `useSearch.js`
-the data. The steps and their order are not written on the screen. They
+`Search.js` is the shell: the map is the whole screen, laid out for a
+computer, and a few dark cards float on it. `Owner.js` is the cards of
+whoever runs the search and `Helper.js` everyone else's; `SearchMap.js` is
+the map, `AreaRecord.js` an area's record, `ui.js` the few parts a card is
+made of and `useSearch.js` the data. The map says what has been done:
+ground nobody has searched lies dark, a search lights its area and the
+light goes out over a day (`searchStrength`), the edge of an area someone
+is on moves, everything outside the search is darker still, and one mark
+beats where the pet was last seen. A card shows a step's title, one line
+(`wordsOf` in `ui.js`) and one yellow button; the engine's words in full,
+"From your report" and the finding (its count set large: `figure` and
+`counted` in `findings.js`) are under "Why this". The marks along the top
+of a card are the whole list, and each opens its step. The steps and
+their order are not written on the screen. They
 come from `frontend/app/lib/searchSteps.js` (`ownerSteps`, `helperSteps`),
 which builds each step from the report's answers, the advice engine's
 words for this pet (`adviceFor.js`), the plan for the animal
@@ -67,13 +89,22 @@ words for this pet (`adviceFor.js`), the plan for the animal
 happened since, and the published finding behind it (`findings.js`: what a
 study counted, with its source, never a claim about this pet). A new step,
 a new order or a new finding goes into those files with its source, never
-into a component. The owner gets people looking with one message
-(`rallyMessage`), and the owner's screen has no control that gives a
-person a task or an area. The ground follows the pet: once the newest
+into a component. The owner gets people looking with one press ("Invite
+people" copies `rallyMessage`), and the owner's screen has no control that
+gives a person a task or an area. A helper's first card is the briefing:
+who is missing, what to look for, what to do on seeing the pet. The
+helper's corner carries what `frontend/app/lib/trail.js` counts (the
+team's areas searched in the last twelve hours, the person's own paw
+prints and rank) and a white "I've seen <pet>"; the owner's side has none
+of the game. The ground follows the pet: once the newest
 fresh sighting is outside the ground already drawn, `ensureZones` draws
 four sides round it, the board sends `focus`, and older ground is marked
 `earlier` (`frontend/app/lib/searchZones.js`). Colours are the site's navy
-and yellow, green for ground that was searched, and a grey map. Enforced
+and yellow, white for words and green for ground that was searched, over
+the photo from above drawn dark (a switch shows the street map instead).
+The dark screen and the paw prints in the corner are the builder's reading
+of "should feel like a video game"; the founder had not yet said yes or no
+to either when this was written, and no mascot came back. Enforced
 by `frontend/__tests__/lib/searchSteps.test.js` and
 `frontend/__tests__/mission-control-screen.test.js`.
 
@@ -222,11 +253,14 @@ people helping, with the same files, once they are on the list. Enforced by `fro
 
 ### Sarama guides, and helping is a game
 
-Not on the screen since 2026-12-23: Sarama's lines, her drawings and the
-paw-print cards went with the interface (the first rule above), and the
-screen built that day has no mascot and no game. `frontend/app/lib/trail.js`
-and its counts are kept. This section is kept for the founder's words;
-bringing any of it back is the founder's call, not a default.
+Sarama is not on the screen since 2026-12-23: her lines, her drawings and
+the paw-print cards went with the interface (the first rule above). The
+counting is back in a small way since the second build that day (founder:
+"Should feel like a video game"): the helper's corner shows the team's
+areas searched in the last twelve hours and the person's own paw prints
+and rank, from `frontend/app/lib/trail.js`. Everything else below is kept
+for the founder's words; bringing Sarama back is the founder's call, not
+a default.
 
 Founder, 2026-11-13: "one of the things we are missing is our mascot
 Sarama, beautifully guiding everyone. This has to feel like a fun game and
@@ -264,10 +298,12 @@ still `frontend/public/brand/sarama-480.png`. Enforced by
 
 ### The desk is a control room
 
-Not on the screen since 2026-12-23: the desk, `mc-console` and the dark
-control room went with the interface (the first rule above). The screen
-built that day is light, for a computer first. This section is kept for
-the founder's words; bringing any of it back is the founder's call.
+The desk and `mc-console` went with the interface on 2026-12-23 (the
+first rule above). The screen built in their place is dark again, for
+everyone and at every width, and opens on the photo from above: its look
+is under "The search screen" in `frontend/app/globals.css`. What this
+section says of a light screen on phones describes the deleted interface.
+The section is kept for the founder's words.
 
 Founder, 2026-11-13, on the desk: "Something about this interface feels
 cartoonish and clucky. The color scheme, the vibe, it does not scream
