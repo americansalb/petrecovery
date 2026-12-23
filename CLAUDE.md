@@ -54,6 +54,29 @@ tasks; a person who comes to help is told what to do by the site. One
 place to look and one main action on a screen. The search is centered on
 where the pet was last seen.
 
+What is there now (built 2026-12-23, `frontend/app/mission-control/`):
+`Search.js` is the shell, a column of words and one map, laid out for a
+computer; `Owner.js` is the column of whoever runs the search and
+`Helper.js` everyone else's; `SearchMap.js` is the map, `AreaRecord.js` an
+area's record, `ui.js` the few parts a card is made of and `useSearch.js`
+the data. The steps and their order are not written on the screen. They
+come from `frontend/app/lib/searchSteps.js` (`ownerSteps`, `helperSteps`),
+which builds each step from the report's answers, the advice engine's
+words for this pet (`adviceFor.js`), the plan for the animal
+(`searchPlan.js`), what the site already made for the task, what has
+happened since, and the published finding behind it (`findings.js`: what a
+study counted, with its source, never a claim about this pet). A new step,
+a new order or a new finding goes into those files with its source, never
+into a component. The owner gets people looking with one message
+(`rallyMessage`), and the owner's screen has no control that gives a
+person a task or an area. The ground follows the pet: once the newest
+fresh sighting is outside the ground already drawn, `ensureZones` draws
+four sides round it, the board sends `focus`, and older ground is marked
+`earlier` (`frontend/app/lib/searchZones.js`). Colours are the site's navy
+and yellow, green for ground that was searched, and a grey map. Enforced
+by `frontend/__tests__/lib/searchSteps.test.js` and
+`frontend/__tests__/mission-control-screen.test.js`.
+
 ### Link previews are mandatory on shareable routes
 
 Any route a user might paste into a chat must serve entity-specific
@@ -163,7 +186,7 @@ reached, and ground a pet can walk back onto does not stay searched. So
 every search is kept (`SearchZoneVisit`, outcome SEARCHED or MARKED), the
 helper is asked for a debrief on the card that says thank you, the area's
 card lists its searches, and the green everywhere is drawn from
-`searchStrength` in `frontend/app/mission-control/lib/ground.js`: it falls
+`searchStrength` in `frontend/app/lib/searchRecord.js`: it falls
 to nothing over 24 hours and is less for a short or partial search. Never
 show a bare "searched" without its age, never draw a search as permanent,
 and never show the estimate as a number or a probability. Before adding a
@@ -180,7 +203,8 @@ species and how the pet is with people, and the search uses the answer:
 owner called it friendly, and `frontend/app/lib/searchPlan.js` puts the
 tasks that suit the animal first (a wary dog: sightings, a feeding station,
 a camera, a trap, few people on foot; a cat: the nearest yards). Tasks are
-`SearchTask` rows of the search itself, shown on the desk's Tasks tab.
+`SearchTask` rows of the search itself; on the screen they are the owner's
+steps (`frontend/app/lib/searchSteps.js`).
 Where a station or a trap is goes only to whoever runs the search and a
 force looking for the pet. New advice for a search is added to those two
 files with its source, never written into a screen, and no tactic is said
@@ -197,6 +221,12 @@ people helping, with the same files, once they are on the list. Enforced by `fro
 `frontend/__tests__/lib/jobs.test.js`.
 
 ### Sarama guides, and helping is a game
+
+Not on the screen since 2026-12-23: Sarama's lines, her drawings and the
+paw-print cards went with the interface (the first rule above), and the
+screen built that day has no mascot and no game. `frontend/app/lib/trail.js`
+and its counts are kept. This section is kept for the founder's words;
+bringing any of it back is the founder's call, not a default.
 
 Founder, 2026-11-13: "one of the things we are missing is our mascot
 Sarama, beautifully guiding everyone. This has to feel like a fun game and
@@ -234,6 +264,11 @@ still `frontend/public/brand/sarama-480.png`. Enforced by
 
 ### The desk is a control room
 
+Not on the screen since 2026-12-23: the desk, `mc-console` and the dark
+control room went with the interface (the first rule above). The screen
+built that day is light, for a computer first. This section is kept for
+the founder's words; bringing any of it back is the founder's call.
+
 Founder, 2026-11-13, on the desk: "Something about this interface feels
 cartoonish and clucky. The color scheme, the vibe, it does not scream
 professional S&R interface mission control. Sattelite maps would be nice
@@ -247,8 +282,8 @@ large round corners, heavy type, thick outlines or a mascot's picture
 there: Sarama's picture is for the people helping, and on the desk her
 next step is words. On a phone the search screen is light, the same look
 as the pet's page it is opened from (founder, 2026-11-17: "Light on
-phones"); the dark control room is the desk's alone. Enforced by
-`frontend/__tests__/search-colors.test.js`.
+phones"); the dark control room is the desk's alone. (Its test,
+`search-colors.test.js`, was deleted with the desk.)
 
 ### Nobody is given an area, and the site names no obstacle in one
 
@@ -265,26 +300,26 @@ water the map showed in it (`searchHazards.js`, deleted). A list of
 obstacles is never the whole list, so the site keeps none.
 
 A helper sees every area with who is on it or when it was last searched
-(`areasToChoose` and `chooseState` in
-`frontend/app/mission-control/lib/ground.js`, the `Choose` card in
-`steps/Helper.js`) and taps one, in the list or on the map. Nothing is
-picked for them, and the yellow button is there only after the tap. The
-screen takes ground only for an area the person picked (`takeStreet` in
-`SearchScreen.js` opens the list when none is), and the pet's page does the
-same: its job is "Pick an area to search" and opens that list
-(`frontend/app/lib/jobs.js`, `job.pick`). The list is in the order of
-`rankAreas`, and the desk says which area is "first in the list helpers
-pick from", never who is sent or given what. The one area named to a person
-is one the owner asked that person to search: it is shown as the owner's
-ask, and "Start" is their yes to it.
+(`pickList` and `areaStatus` in `frontend/app/lib/searchRecord.js`, the
+"Pick an area to search" card in `frontend/app/mission-control/Helper.js`)
+and picks one, in the list or on the map. Nothing is picked for them, and
+the yellow button is there only after the pick. The screen takes ground
+only for the area the person picked (`take` in `Helper.js`), and the pet's
+page does the same: its job is "Pick an area to search" and opens that
+list (`frontend/app/lib/jobs.js`, `job.pick`). The list is in the order of
+`rankAreas`, the ground round where the pet was last seen first, and
+nothing says who is sent or given what. Since 2026-12-23 the screen has no
+way for the owner to ask a named person to search an area (the owner
+"can't be wasting energy on trying to delegate tasks"); the board's `ask`
+verb is kept and unused.
 
 After the pick, the area's card carries one sentence, `OWN_DECISION` in
-`ground.js`: "Look at the map before you set out. Where you go and how you
+`searchRecord.js`: "Look at the map before you set out. Where you go and how you
 get there is your decision, and so is your safety." That is the only
 caution a card carries (founder, 2026-11-13: "If you put too many warnings
 you are putting the idea in people's heads. That is part of the reason you
 put it kinda tucked away in waiver no one reads"). Do not add to it, do not
-name a road, a rail line or water in an area on any card or on the desk,
+name a road, a rail line or water in an area on any card,
 do not read them from the map, and do not bring back a button that gives
 out ground. Never say or imply that ground is safe, and never say the map
 shows nothing in an area (founder, 2026-11-13: "Now we are liable for
@@ -302,8 +337,8 @@ name no place; what the site is not is said in the waiver. The columns that
 held the old lists (`SearchGrid.hazards*`, `SearchZone.hazards`) stay in
 the schema, unread, because production applies the schema with
 `prisma db push`, which will not drop a column that holds data. Enforced by
-`frontend/__tests__/lib/chooseGround.test.js` and the "nobody is given an
-area" tests in `frontend/__tests__/search-screen-live.test.js`.
+`frontend/__tests__/lib/chooseGround.test.js` and
+`frontend/__tests__/mission-control-screen.test.js`.
 
 ### The waiver is asked for the text as it reads today, and the training is never called optional
 

@@ -9,7 +9,7 @@
  * here, so that no screen shows a bare "searched", draws a search as
  * permanent, or shows the estimate as a number.
  */
-import { RING, isShortSearch } from '@/app/lib/searchCircle';
+import { RING, isShortSearch, rankAreas } from '@/app/lib/searchCircle';
 import { wholeDays } from '@/app/lib/elapsed';
 import { agoWords, whenWords } from '@/app/lib/timeWords';
 
@@ -127,4 +127,27 @@ export function areaStatus(area, now = Date.now()) {
   }
   if (area.searchCount > 0) return area.searchCount === 1 ? 'Searched once' : area.searchCount === 2 ? 'Searched twice' : `Searched ${area.searchCount} times`;
   return isSeenCircle(area) ? 'Nobody has gone there yet' : 'Not searched yet';
+}
+
+/**
+ * An area's name as a list or a card says it. The circle round a sighting
+ * carries how long ago the sighting was, because a search can hold two of
+ * them: "Where Max was seen 25 min ago".
+ */
+export const areaName = (area, now = Date.now()) => (isSeenCircle(area) && area.sightingAt ? `${area.name} ${agoShort(area.sightingAt, now)}` : area?.name || '');
+
+/**
+ * Every area a person can pick from, in the order of the search
+ * (`rankAreas`): the ground round where the pet was last seen first, then
+ * the ground from earlier in the search. An area that is full (the circle
+ * round a sighting takes one person) is still listed, last in its group,
+ * and cannot be picked. Nothing in the list is picked for anyone (founder,
+ * 2026-12-22: "let them pick what they're going to search. It should be
+ * their choice").
+ */
+export function pickList(areas = []) {
+  const ranked = rankAreas(areas);
+  const full = areas.filter((a) => a.full && !a.mine);
+  const all = [...ranked, ...full];
+  return { now: all.filter((a) => !a.earlier), earlier: all.filter((a) => a.earlier) };
 }

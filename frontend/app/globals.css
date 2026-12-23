@@ -1163,3 +1163,47 @@ img {
   --mc-pick: #fef9c3;
   --mc-shadow: 0 12px 40px rgba(15, 23, 42, 0.2);
 }
+
+/* The search screen (app/mission-control/SearchMap.js): the words on its map. An area's name and what has
+   been done on it sit on the area with a white edge to the letters, so they read over any ground. A pin's
+   label is a dark tag, and a quieter one for where the pet was before it was last seen. */
+.mc-tip.leaflet-tooltip {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  color: #0f172a;
+  font-family: inherit;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff;
+}
+.mc-tip.leaflet-tooltip::before { display: none; }
+.mc-tip b { display: block; font-size: 13px; font-weight: 700; line-height: 16px; }
+.mc-tip span { display: block; font-size: 12px; font-weight: 500; line-height: 15px; }
+.mc-tip-faint { opacity: 0.6; }
+.mc-far .mc-tip { display: none; }
+.mc-pin-tip.leaflet-tooltip {
+  background: #0f172a;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: 0 1px 6px rgba(15, 23, 42, 0.3);
+  padding: 4px 9px;
+  color: #fff;
+  font-family: inherit;
+  text-align: center;
+  white-space: nowrap;
+  max-width: 320px;
+}
+.mc-pin-tip.leaflet-tooltip::before { border-top-color: #0f172a; }
+.mc-pin-tip b { display: block; font-size: 13px; font-weight: 700; line-height: 17px; }
+.mc-pin-tip span { display: block; font-size: 12px; font-weight: 500; line-height: 16px; white-space: normal; }
+.mc-pin-tip-quiet.leaflet-tooltip { background: #fff; color: #0f172a; border: 1px solid #cbd5e1; box-shadow: none; }
+.mc-pin-tip-quiet.leaflet-tooltip::before { border-top-color: #cbd5e1; }
+/* The ground is grey on this map: the only colours are the yellow of where the pet was last seen and of ground
+   being searched, and the green of ground that was. */
+.mc-map .map-tiles-calm { filter: grayscale(1) brightness(1.05) contrast(0.9); }
+/* While someone marks where they saw the pet, the pointer is a cross over everything on the map. */
+.mc-placing,
+.mc-placing .leaflet-grab,
+.mc-placing .leaflet-interactive { cursor: crosshair; }

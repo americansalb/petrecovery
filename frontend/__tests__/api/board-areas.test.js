@@ -21,7 +21,7 @@ jest.mock('@/app/lib/prisma', () => ({
 jest.mock('@/app/lib/searcher', () => ({ __esModule: true, searcherFor: jest.fn(async () => null) }));
 // The tasks anyone can help with (flyers, posts, door to door), each with the files the site made for it.
 const WAYS = [{ kind: 'DOORS', title: 'Door to door', what: 'The nearest neighbors handed a flyer.', place: 'Sinclair Ave', gear: [{ type: 'print', label: 'Print half sheets to hand out, two to a page', href: 'https://cdn.example/half.pdf' }] }];
-jest.mock('@/app/lib/searchTasks', () => ({ __esModule: true, sharedTasks: jest.fn(async () => WAYS) }));
+jest.mock('@/app/lib/searchTasks', () => ({ __esModule: true, helperWays: jest.fn(async () => WAYS) }));
 jest.mock('@/app/lib/searchZones', () => ({
   __esModule: true,
   ZONE_ACTIONS: ['claim', 'release', 'searched'],

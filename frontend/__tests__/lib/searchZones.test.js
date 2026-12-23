@@ -298,7 +298,11 @@ describe('ensureZones: the areas are made on first use, and need no map server',
     prisma.caseSighting.findMany.mockResolvedValue([chicago, across, near]);
     const made = await ensureZones(CASE, { now: NOW });
     expect(SEEN_CIRCLE_REACH_METERS).toBe(5000);
-    expect(prisma.searchZone.createMany.mock.calls[0][0].data.map((d) => d.key)).toEqual(['seen-s-near']);
+    // The near one is the newest the search can reach and is outside the first circle, so the ground round it is
+    // drawn too (founder, 2026-12-23: "If they were last seen, why the hell would the circles be ... where they
+    // were originally lost?").
+    expect(prisma.searchZone.createMany.mock.calls[0][0].data.map((d) => d.key)).toEqual(['seen-s-near', 'at-s-near-north', 'at-s-near-east', 'at-s-near-south', 'at-s-near-west']);
+    expect(made.focus).toMatchObject({ kind: 'seen', sightingId: 's-near', moved: true });
     // The far ones stay sightings (on the map, and on the owner's screen); they are not ground.
     expect(made.sightings.map((x) => x.id)).toEqual(['s-chicago', 's-across', 's-near']);
     expect(made.seenNear.map((x) => x.id)).toEqual(['s-near']);

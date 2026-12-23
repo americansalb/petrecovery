@@ -133,6 +133,16 @@ export function seenArea(sightingId, circle = DEFAULT_CIRCLE, name = 'the pet') 
 }
 
 /**
+ * The ground round one sighting's circle: four sides, from the circle's edge out to the size of the search,
+ * like the sides round where the pet was lost. Founder, 2026-12-23: "If they were last seen, why the hell would
+ * the circles be ... where they were originally lost?" The search follows the pet: these are drawn round the
+ * newest sighting once it is outside the ground already drawn (app/lib/searchZones.js).
+ */
+export function sidesAround(sightingId, circle = DEFAULT_CIRCLE) {
+  return SIDES.map(([key, name, way, a, b]) => ({ key: `at-${sightingId}-${key}`, name, way, ring: RING.SIDE, from: circle.seen, to: circle.edge, a, b }));
+}
+
+/**
  * An area's name as a sentence takes it: "the north side", "the middle",
  * "the far north-east", "where Max was seen".
  */
@@ -267,7 +277,7 @@ const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-we
  * where Max was seen, three quarters of a mile north-east of where Max was
  * lost".
  */
-export function reachOf(area, name = 'the pet', { lost = null, seen = null, units = 'metric' } = {}) {
+export function reachOf(area, name = 'the pet', { lost = null, seen = null, units = 'metric', around = 'lost' } = {}) {
   const within = (meters) => (units === 'imperial' ? distanceWords(meters, units) : `${meters} m`);
   if (area.ring === RING.SEEN) {
     const away = lost && seen ? distanceMeters(lost, seen) : NaN;
@@ -275,7 +285,8 @@ export function reachOf(area, name = 'the pet', { lost = null, seen = null, unit
     return `Within ${within(area.to)} of where ${name} was seen${from}`;
   }
   if (area.from === 0) return `Within ${within(area.to)} of where ${name} was lost`;
-  return capital(`${spanWords(area.from, area.to, units)} ${area.way} of where ${name} was lost`);
+  // A side round a sighting is measured from where the pet was seen.
+  return capital(`${spanWords(area.from, area.to, units)} ${area.way} of where ${name} was ${around === 'seen' ? 'seen' : 'lost'}`);
 }
 
 /**

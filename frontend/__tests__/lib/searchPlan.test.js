@@ -60,7 +60,7 @@ describe('which tactics come first for which animal', () => {
   });
 
   test('each task has a name and one sentence of what it is, with the pet named', () => {
-    expect(taskOf('STATION', 'Max')).toEqual({ kind: 'STATION', title: 'Feeding station', what: 'Food and water left in one quiet spot near a sighting, put out again once a day at the same time.', where: 'Where it is', shared: false });
+    expect(taskOf('STATION', 'Max')).toEqual({ kind: 'STATION', title: 'Feeding station', doing: 'Set up a feeding station', what: 'Food and water left in one quiet spot near a sighting, put out again once a day at the same time.', where: 'Where it is', shared: false });
     expect(taskOf('TRAP', 'Max').what).toMatch(/once Max has come to it more than once/);
     expect(taskOf('FLYERS', 'Max').what).toMatch(/saying not to chase/);
     expect(taskOf('NOPE', 'Max').kind).toBe('OTHER');
@@ -130,14 +130,18 @@ describe('a task comes with what the site already made for the pet', () => {
     expect(taskOf('TRAP', 'Max')).toMatchObject({ where: 'Where it is', shared: false });
   });
 
-  test('the people helping are shown flyers, posts and door to door with the same files, and never a station, a camera or a trap', () => {
+  // Founder, 2026-12-23: an owner "can't be wasting energy on trying to delegate tasks here and there. The people
+  // that they rally around them also need to know what to do." So nobody sets these up before a helper sees them.
+  test('the people helping are shown flyers, posts and door to door with the same files, without anyone setting them up, and never a station, a camera or a trap', () => {
     expect(SHARED_KINDS).toEqual(['FLYERS', 'POSTS', 'DOORS']);
     for (const kind of KEPT_KINDS) expect(SHARED_KINDS).not.toContain(kind);
     const tasks = read('app/lib/searchTasks.js');
-    expect(tasks).toMatch(/where: \{ caseId, status: 'OPEN', kind: \{ in: SHARED_KINDS \} \}/);
+    expect(tasks).toMatch(/const kinds = \(order \|\| \[\]\)\.filter\(\(kind\) => SHARED_KINDS\.includes\(kind\)\);/);
+    expect(tasks).toMatch(/return kinds\.map\(\(kind\) => \{/);
+    expect(tasks).not.toMatch(/sharedTasks/);
     // Their place and what to print: no id, no name, and never the note.
     expect(tasks).toMatch(/select: \{ kind: true, place: true \}/);
-    expect(read('app/api/mission/[missionId]/board/route.js')).toMatch(/ways: await sharedTasks\(pet\.id, pet\.petName \|\| 'the pet'\)\.catch\(\(\) => \[\]\),/);
+    expect(read('app/api/mission/[missionId]/board/route.js')).toMatch(/ways: await helperWays\(pet\.id, pet\.petName \|\| 'the pet', planFor\(\{ species: pet\.petSpecies, temperament: temperamentOf\(pet\), name: pet\.petName \|\| 'the pet' \}\)\.order\)\.catch\(\(\) => \[\]\),/);
   });
 });
 

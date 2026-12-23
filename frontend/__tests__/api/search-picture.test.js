@@ -145,9 +145,9 @@ describe('searchPicture: what anyone with the link sees', () => {
     const out = await searchPicture('case-max', { searcher: HELPER, now: NOW });
     // For someone on the search, also what was said to them and the street they were asked to walk
     // (below): people's own words and a street to go and walk, never a word from the product to stop.
-    expect(Object.keys(out).sort()).toEqual(['approach', 'asked', 'caseNumber', 'forces', 'id', 'lastSeen', 'looking', 'neighbors', 'open', 'owner', 'pet', 'reportType', 'resolvedAt', 'reunited', 'searched', 'sightings', 'timeZone', 'updates', 'viewer', 'words']);
+    expect(Object.keys(out).sort()).toEqual(['approach', 'asked', 'caseNumber', 'forces', 'guide', 'id', 'lastSeen', 'looking', 'neighbors', 'open', 'owner', 'pet', 'reportType', 'resolvedAt', 'reunited', 'searched', 'sightings', 'timeZone', 'updates', 'viewer', 'words']);
     const looking = await searchPicture('case-max', { now: NOW });
-    expect(Object.keys(looking).sort()).toEqual(['approach', 'caseNumber', 'forces', 'id', 'lastSeen', 'looking', 'neighbors', 'open', 'owner', 'pet', 'reportType', 'resolvedAt', 'reunited', 'searched', 'sightings', 'timeZone', 'updates', 'viewer']);
+    expect(Object.keys(looking).sort()).toEqual(['approach', 'caseNumber', 'forces', 'guide', 'id', 'lastSeen', 'looking', 'neighbors', 'open', 'owner', 'pet', 'reportType', 'resolvedAt', 'reunited', 'searched', 'sightings', 'timeZone', 'updates', 'viewer']);
     expect(JSON.stringify(out)).not.toMatch(/stay back|hold/i);
     expect(Object.keys(pictureLib)).toEqual(['searchPicture']);
   });

@@ -35,7 +35,7 @@
  */
 import prisma from '@/app/lib/prisma';
 import { CLAIM_TTL_MS, FIRST_PRIORITY, SIGHTING_PRIORITY_WINDOW_MS, distanceMeters } from '@/app/lib/searchGrid';
-import { RING, SEEN_CIRCLE_REACH_METERS, circleFor, areasOf, seenArea, minutesFor, heartOf, outlineOf, reachOf, landmarksIn, urgencyOf, inWords, rankAreas, heldFor, isShortSearch, lapsedAt, LATE_MS, unitsForZone } from '@/app/lib/searchCircle';
+import { RING, SEEN_CIRCLE_REACH_METERS, circleFor, areasOf, seenArea, sidesAround, minutesFor, heartOf, outlineOf, reachOf, landmarksIn, urgencyOf, inWords, rankAreas, heldFor, isShortSearch, lapsedAt, LATE_MS, unitsForZone } from '@/app/lib/searchCircle';
 import { zoneFor } from '@/app/lib/caseZone';
 
 export { rankAreas, LATE_MS };
@@ -100,7 +100,7 @@ const DEBRIEF_CHARS = 280;
  */
 export const ZONE_STEER_ACTIONS = ['first', 'normal', 'walked', 'again', 'againAll', 'widen'];
 
-const CASE_FOR_ZONES = { id: true, reportType: true, petName: true, petSpecies: true, lastSeenLatitude: true, lastSeenLongitude: true };
+const CASE_FOR_ZONES = { id: true, reportType: true, petName: true, petSpecies: true, lastSeenLatitude: true, lastSeenLongitude: true, lastSeenAt: true };
 
 /**
  * How long someone is taken to be on an area with no word from them
@@ -153,7 +153,9 @@ export function pawsForSearch(minutes, areaMinutes) {
 /** "north" from "north", "north-east" from "outer-north-east": the way an area lies, or null for a whole circle. */
 function wayOf(key) {
   if (key === 'middle' || String(key).startsWith('seen-')) return null;
-  return String(key).replace(/^outer-/, '');
+  // A side round a sighting: "at-", the sighting, and the side.
+  const around = /^at-.+-(north|east|south|west)$/.exec(String(key));
+  return around ? around[1] : String(key).replace(/^outer-/, '');
 }
 
 /** A stored row as the geometry reads it. */
@@ -275,13 +277,26 @@ export async function ensureZones(caseId, { now = Date.now() } = {}) {
     const area = seenArea(s.id, circle, name);
     if (!have.has(area.key)) missing.push({ ...rowFor(area, { lat: s.lat, lng: s.lng }, circle, caseId), sightingId: s.id });
   }
+  // The search follows the pet (founder, 2026-12-23: "If they were last seen, why the hell would the circles be
+  // ... where they were originally lost?"). The newest fresh sighting is where the pet was last seen. Once that
+  // is outside the ground already drawn, the ground round it is drawn too: four sides round its circle. The
+  // first circle stays, with its record, and is listed after.
+  const lead = seenNear[0] || null;
+  const moved = Boolean(lead && distanceMeters(center, lead) > (widened ? circle.wide : circle.edge));
+  if (moved) {
+    for (const area of sidesAround(lead.id, circle)) {
+      if (!have.has(area.key)) missing.push({ ...rowFor(area, { lat: lead.lat, lng: lead.lng }, circle, caseId), sightingId: lead.id });
+    }
+  }
   // Two first reads at once both try: the unique key on (caseId, key) keeps one of each.
   if (missing.length) await prisma.searchZone.createMany({ data: missing, skipDuplicates: true });
   const streetsStatus = grid?.streetsStatus || null;
   if ((missing.length || rows.some((r) => r.landmarks == null)) && (streetsStatus === 'READY' || streetsStatus === 'NONE')) {
     await nameLandmarks(caseId, streetsStatus).catch(() => {});
   }
-  return { pet, circle, center, widened, name, sightings, seenNear, streetsStatus };
+  // Where the search is centered now: the newest fresh sighting, or where the pet was lost.
+  const focus = lead ? { kind: 'seen', lat: lead.lat, lng: lead.lng, at: lead.at, sightingId: lead.id, moved } : { kind: 'lost', lat: center.lat, lng: center.lng, at: pet.lastSeenAt || null, sightingId: null, moved: false };
+  return { pet, circle, center, widened, name, sightings, seenNear, streetsStatus, focus };
 }
 
 /**
@@ -418,7 +433,7 @@ function historyOf(row, { history = null, withNames = false } = {}) {
 }
 
 export function zoneForBoard(row, ctx = {}) {
-  const { viewer = null, withNames = false, ownerId = null, ownerName = null, caseId = row.caseId, name = 'the pet', sightings = [], origin = null, now = Date.now() } = ctx;
+  const { viewer = null, withNames = false, ownerId = null, ownerName = null, caseId = row.caseId, name = 'the pet', sightings = [], origin = null, focus = null, now = Date.now() } = ctx;
   const area = areaOf(row);
   const center = centerOf(row);
   const visits = row.visits || [];
@@ -428,9 +443,25 @@ export function zoneForBoard(row, ctx = {}) {
   const myAsk = viewer ? asks.find((v) => v.searcherId === viewer) || null : null;
   const sighting = row.ring === RING.SEEN ? sightings.find((s) => s.id === row.sightingId) || null : null;
   const first = row.priority >= FIRST_PRIORITY;
+  // A side round a sighting, and whether that sighting is where the pet was last seen.
+  const aroundSeen = row.ring !== RING.SEEN && Boolean(row.sightingId);
+  const aroundLast = aroundSeen && focus?.sightingId === row.sightingId;
+  // The first circle, once the pet has been seen outside it: still ground, listed after the ground round the sighting.
+  // So is the circle round a sighting, once the pet has been seen again somewhere else.
+  const seenBefore = row.ring === RING.SEEN && focus?.kind === 'seen' && focus.sightingId !== row.sightingId;
+  // And so are the sides round an older sighting that someone is still on.
+  const earlier = seenBefore || (aroundSeen && !aroundLast) || (Boolean(focus?.moved) && row.ring !== RING.SEEN && !aroundSeen);
   // How urgent it is right now: its ring and the fresh sightings, worked out on every read. The circle round a
   // fresh sighting comes before everything the search itself orders; one whose sighting is old comes last.
-  const urgency = first ? FIRST_PRIORITY : row.ring === RING.SEEN ? (sighting ? 10 : 2) : urgencyOf(area, center, { sightings, now });
+  const urgency = first
+    ? FIRST_PRIORITY
+    : row.ring === RING.SEEN
+      ? sighting ? (seenBefore ? 5 : 10) : 2
+      : aroundSeen
+        ? aroundLast ? 9 : 2
+        : earlier
+          ? Math.min(5, urgencyOf(area, center, { sightings, now }))
+          : urgencyOf(area, center, { sightings, now });
   const status = on.length ? 'IN_PROGRESS' : row.againAt ? 'NEEDS_REVISIT' : row.searchCount > 0 ? 'SEARCHED' : 'UNSEARCHED';
   const full = seenCircleFull(row, { except: viewer, sighting, ownerId, now });
   const going = sighting?.ownerGoingAt && now - new Date(sighting.ownerGoingAt).getTime() < OWNER_GOING_MS ? { at: sighting.ownerGoingAt } : null;
@@ -444,7 +475,10 @@ export function zoneForBoard(row, ctx = {}) {
     name: row.name,
     title: row.name,
     // The circle round a sighting says how far it is from where the pet was lost: the helper sees how far off it is.
-    reach: reachOf(area, name, row.ring === RING.SEEN ? { lost: origin, seen: center, units } : { units }),
+    reach: reachOf(area, name, row.ring === RING.SEEN ? { lost: origin, seen: center, units } : { units, around: aroundSeen ? 'seen' : 'lost' }),
+    // Which point it is measured from, and whether the pet has since been seen away from it.
+    around: row.ring === RING.SEEN || aroundSeen ? 'seen' : 'lost',
+    earlier,
     landmarks: parseList(row.landmarks),
     outline: outlineOf(area, center),
     center: { lat: row.heartLatitude, lng: row.heartLongitude },
@@ -571,11 +605,15 @@ export async function readZones(caseId, { viewer = null, withNames = false, owne
     if (list.length < HISTORY_MAX) list.push(visit);
     history.set(visit.zoneId, list);
   }
-  const ctx = { viewer, withNames, ownerId, ownerName, caseId, name: made.name, sightings: made.sightings, origin: made.center, now, history };
+  const ctx = { viewer, withNames, ownerId, ownerName, caseId, name: made.name, sightings: made.sightings, origin: made.center, focus: made.focus, now, history };
   const fresh = new Set(made.seenNear.slice(0, SEEN_CIRCLES_MAX).map((s) => s.id));
   // A sighting's circle is on the board while the sighting is fresh and near the search, or while someone is still
   // there. One made before the board left out far sightings drops off it with nobody on it.
-  const shown = (row) => row.ring !== RING.SEEN || fresh.has(row.sightingId) || row.visits.some(onIt);
+  // The sides round a sighting are on the board while that sighting is where the pet was last seen.
+  const shown = (row) =>
+    row.ring === RING.SEEN
+      ? fresh.has(row.sightingId) || row.visits.some(onIt)
+      : !row.sightingId || (made.focus.moved && made.focus.sightingId === row.sightingId) || row.visits.some(onIt);
   // An ask to go to a circle that has left the board is over: the sighting was taken back, or newer ones took its
   // place. Ended here, so the person's phone and the desk's list stop saying they are asked.
   const over = rows.filter((row) => !shown(row)).flatMap((row) => row.visits.filter(askedOnly).map((v) => v.id));
@@ -606,6 +644,8 @@ export async function readZones(caseId, { viewer = null, withNames = false, owne
   return {
     circle: { center, inner: circle.inner, edge: circle.edge, wide: circle.wide, radius: widened ? circle.wide : circle.edge, widened },
     areas,
+    // Where the search is centered now: { kind: 'seen' | 'lost', lat, lng, at, sightingId, moved }.
+    focus: made.focus,
     streetsStatus: made.streetsStatus,
     // The paw prints on this search: the team's, and the reader's own (app/lib/trail.js). Counts only.
     trail: trailOf(searches, viewer),

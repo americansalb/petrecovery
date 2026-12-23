@@ -51,15 +51,15 @@ export const TASK_KINDS = ['FLYERS', 'POSTS', 'CALLS', 'DOORS', 'SCENT', 'STATIO
  * not "where it is", and a round of calls has no place at all. `{name}` is the pet's.
  */
 const TASKS = {
-  FLYERS: { title: 'Flyers', what: 'Large flyers at the corners around where {name} was lost and wherever {name} is seen, saying not to chase.', where: 'Which corners or streets' },
-  POSTS: { title: 'Posts online', what: "{name}'s picture and link posted in the local lost-pet groups and on Nextdoor.", where: 'Which groups' },
-  CALLS: { title: 'Shelters and vets', what: 'Calls to the shelters, vets and animal control nearby, and to the microchip company.', where: '' },
-  DOORS: { title: 'Door to door', what: 'The nearest neighbors handed a flyer and asked to check their own yards, sheds and garages, and whether a camera of theirs caught anything.', where: 'Which streets' },
-  SCENT: { title: 'Scent of home', what: 'Something that smells of home, such as worn clothing or bedding, left where {name} was lost.', where: 'Where it was left' },
-  STATION: { title: 'Feeding station', what: 'Food and water left in one quiet spot near a sighting, put out again once a day at the same time.', where: 'Where it is' },
-  CAMERA: { title: 'Camera on the station', what: 'A trail camera pointed at the food, to see what is eating it.', where: 'Where it is' },
-  TRAP: { title: 'Humane trap', what: 'A humane trap at the station once {name} has come to it more than once. Shelters and animal control lend them. It is checked often.', where: 'Where it is' },
-  OTHER: { title: 'Something else', what: 'A task of your own.', where: 'Where, if it has a place' },
+  FLYERS: { title: 'Flyers', doing: 'Put up flyers', what: 'Large flyers at the corners around where {name} was lost and wherever {name} is seen, saying not to chase.', where: 'Which corners or streets' },
+  POSTS: { title: 'Posts online', doing: 'Post in the local groups', what: "{name}'s picture and link posted in the local lost-pet groups and on Nextdoor.", where: 'Which groups' },
+  CALLS: { title: 'Shelters and vets', doing: 'Call the shelters and vets', what: 'Calls to the shelters, vets and animal control nearby, and to the microchip company.', where: '' },
+  DOORS: { title: 'Door to door', doing: 'Go door to door', what: 'The nearest neighbors handed a flyer and asked to check their own yards, sheds and garages, and whether a camera of theirs caught anything.', where: 'Which streets' },
+  SCENT: { title: 'Scent of home', doing: 'Leave something that smells of home', what: 'Something that smells of home, such as worn clothing or bedding, left where {name} was lost.', where: 'Where it was left' },
+  STATION: { title: 'Feeding station', doing: 'Set up a feeding station', what: 'Food and water left in one quiet spot near a sighting, put out again once a day at the same time.', where: 'Where it is' },
+  CAMERA: { title: 'Camera on the station', doing: 'Point a camera at the feeding station', what: 'A trail camera pointed at the food, to see what is eating it.', where: 'Where it is' },
+  TRAP: { title: 'Humane trap', doing: 'Set a humane trap', what: 'A humane trap at the station once {name} has come to it more than once. Shelters and animal control lend them. It is checked often.', where: 'Where it is' },
+  OTHER: { title: 'Something else', doing: 'Something else', what: 'A task of your own.', where: 'Where, if it has a place' },
 };
 
 /**
@@ -75,11 +75,11 @@ export const CHECK_EVERY_HOURS = { STATION: 24, CAMERA: 24, TRAP: 4 };
 
 const fill = (text, name) => String(text).replace(/\{name\}/g, name);
 
-/** A task kind as the screen names it: { kind, title, what }. */
+/** A task kind as the screen names it: { kind, title, doing, what }. `doing` is the title as a thing to do. */
 export function taskOf(kind, name = 'the pet') {
   const known = TASKS[kind] || TASKS.OTHER;
   const is = TASKS[kind] ? kind : 'OTHER';
-  return { kind: is, title: known.title, what: fill(known.what, name), where: known.where, shared: SHARED_KINDS.includes(is) };
+  return { kind: is, title: known.title, doing: known.doing, what: fill(known.what, name), where: known.where, shared: SHARED_KINDS.includes(is) };
 }
 
 /** What the site made for the pet that each task uses, in the order shown, and what each is called. */
@@ -135,10 +135,14 @@ export function nextStep(kinds = [], tasks = []) {
 const upper = (text) => String(text || '').toUpperCase();
 
 /**
- * The plan for one pet: { animal, about, footNote, order }. `about` is the
- * one sentence that says what kind of search this is, `footNote` what that
- * means for people searching on foot, and `order` the task kinds with the
- * ones to do first at the top.
+ * The plan for one pet: { animal, about, footNote, ground, order }. `about`
+ * is the one sentence that says what kind of search this is, `footNote`
+ * what that means for people searching on foot, and `order` the task
+ * kinds with the ones to do first at the top. `ground` says where
+ * searching an area comes among the things a helper is told to do:
+ * 'first' for an animal people on foot help find, 'later' for a dog that
+ * may run from strangers, where the plan's own sentence says other things
+ * do more than people on foot.
  */
 export function planFor({ species, temperament, name = 'the pet' } = {}) {
   const kind = upper(species);
@@ -149,6 +153,7 @@ export function planFor({ species, temperament, name = 'the pet' } = {}) {
         animal: 'DOG_FRIENDLY',
         about: `A friendly dog is often taken in by someone nearby. Flyers, posts in local groups, door to door and calls to shelters are how those people are found.`,
         footNote: `People searching on foot can say ${name}'s name in a calm voice.`,
+        ground: 'first',
         order: ['FLYERS', 'POSTS', 'DOORS', 'CALLS', 'SCENT', 'STATION', 'CAMERA', 'TRAP', 'OTHER'],
       };
     }
@@ -159,6 +164,7 @@ export function planFor({ species, temperament, name = 'the pet' } = {}) {
         ? `${name} is ${like}. A dog like that runs from strangers, so sightings, a feeding station and a trap do more than people on foot.`
         : `Nobody has said how ${name} is with strangers, so the search treats ${name} as a dog that may run from them. Sightings, a feeding station and a trap do more than people on foot.`,
       footNote: `Keep the people out looking few. They do not call ${name} or walk toward ${name}.`,
+      ground: 'later',
       order: ['FLYERS', 'POSTS', 'CALLS', 'STATION', 'CAMERA', 'TRAP', 'SCENT', 'DOORS', 'OTHER'],
     };
   }
@@ -167,6 +173,7 @@ export function planFor({ species, temperament, name = 'the pet' } = {}) {
       animal: 'CAT',
       about: `A cat that got out usually hides close by and stays silent. The nearest yards, sheds and garages come before anything further off.`,
       footNote: `People searching on foot look low and close, and ask at the door before a yard, shed or garage.`,
+      ground: 'first',
       order: ['DOORS', 'SCENT', 'STATION', 'CAMERA', 'TRAP', 'FLYERS', 'POSTS', 'CALLS', 'OTHER'],
     };
   }
@@ -174,6 +181,7 @@ export function planFor({ species, temperament, name = 'the pet' } = {}) {
     animal: 'OTHER',
     about: `Flyers, posts in local groups, the nearest neighbors and calls to shelters and vets are how most lost pets are found.`,
     footNote: `People searching on foot do not chase ${name}.`,
+    ground: 'first',
     order: ['FLYERS', 'POSTS', 'DOORS', 'CALLS', 'SCENT', 'OTHER'],
   };
 }
