@@ -77,7 +77,8 @@ function Row({ person, minutes, zone, now, unit, leads, onOpen }) {
         </button>
         {leads && gives && person.state === 'free' && (
           <button type="button" onClick={() => onOpen(person.handle, 'give')} className={BUTTON}>
-            Give {thing === 'area' ? 'an area' : `a ${thing}`}
+            {/* Ground is asked of a person, never given: the row opens "Ask Jo to search an area". */}
+            {thing === 'area' ? 'Ask to search' : `Give a ${thing}`}
           </button>
         )}
       </div>

@@ -146,6 +146,13 @@ describe('the screen takes ground only for an area the person picked', () => {
       expect({ file, bad: said.match(/Give me an area|Different area|is given (one|the one|an area)|given out next|sent here first|are sent to|assigned/) }).toEqual({ file, bad: null });
     }
   });
+
+  test('on the desk a person is asked to search an area, never given one', () => {
+    const people = code(read('app/mission-control/desktop/People.js'));
+    expect(people).toMatch(/\{thing === 'area' \? 'Ask to search' : `Give a \$\{thing\}`\}/);
+    expect(people).toMatch(/ground \? `Ask \$\{person\.name\} to search an area`/);
+    expect(people).not.toMatch(/Give an area|Give \{thing === 'area' \? 'an area'|Give \$\{person\.name\} an area/);
+  });
 });
 
 describe('after the pick: one sentence, and it is their decision', () => {
