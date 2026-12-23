@@ -120,35 +120,11 @@ describe('the record of an agreement', () => {
 });
 
 describe('the join screen', () => {
-  const helper = read('app/mission-control/steps/Helper.js');
-
-  test('the card has the tick, the text one tap away and the button, and does not print the release', () => {
-    // Founder, 2026-11-13: "If you put too many warnings you are putting the idea in people's heads. That is
-    // part of the reason you put it kinda tucked away in waiver no one reads".
-    const tick = helper.indexOf('{SAFETY_AGREEMENT}');
-    const toggle = helper.indexOf('Read them');
-    const button = helper.indexOf('I agree', toggle);
-    expect(tick).toBeGreaterThan(-1);
-    expect(tick).toBeLessThan(toggle);
-    expect(toggle).toBeLessThan(button);
-    // One tap away: "Read them" opens the rules and the waiver over the whole screen, and they close back to the tick.
-    expect(helper).toMatch(/\{reading && <ReadSheet rules=\{SAFETY_RULES\} waiver=\{waiver\} onClose=\{\(\) => setReading\(false\)\} \/>\}/);
-    expect(helper).not.toMatch(/WAIVER_IN_SHORT|right to sue|at your own risk/);
-    // The release itself is in the waiver, in capitals, where it belongs.
-    expect(text).toMatch(/INCLUDING WHERE IT IS CAUSED BY THE NEGLIGENCE OF A RELEASED PARTY/);
-    expect(text).toMatch(/You search at your own risk\./);
-  });
-
-  test('"Read them" sets the text the site serves as headings, paragraphs and lists, and changes none of its words', () => {
-    // On a phone it was poured raw into a box 224 px tall, "# Liability Waiver ..." and "- You will ..." (founder, on
-    // the phone: "Terrible UX over the phone wow"). The words are still the waiver's own, version and all.
-    const sheet = read('app/mission-control/components/ReadSheet.js');
-    expect(sheet).toMatch(/const blocks = legalBlocks\(waiver\?\.content \|\| ''\);/);
-    expect(sheet).toMatch(/createPortal\(/);
-    expect(sheet).toMatch(/role="dialog" aria-modal="true"/);
-    expect(sheet).toMatch(/text-base font-medium leading-6/);
-    expect(sheet).toMatch(/Loading the waiver\./);
-    expect(sheet).not.toMatch(/dangerouslySetInnerHTML|whitespace-pre/);
+  // The join card that was here was deleted with the old interface (founder, 2026-12-23). What the new card must do
+  // is asserted where it is built; the words and the proof below do not depend on a screen.
+  test('the waiver is set as headings, paragraphs and lists, and none of its words change', () => {
+    // It was once poured raw into a box, "# Liability Waiver ..." and "- You will ..." (founder, on the phone:
+    // "Terrible UX over the phone wow"). The words are still the waiver's own, version and all.
     const { legalBlocks } = require('@/app/lib/legalBlocks');
     const blocks = legalBlocks(text);
     expect(blocks[0]).toEqual({ kind: 'h1', text: 'Liability Waiver and Assumption of Risk' });
@@ -164,14 +140,9 @@ describe('the join screen', () => {
     expect(SAFETY_AGREEMENT).toMatch(/^I am 18 or older\./);
   });
 
-  test('the version the screen showed goes with the agreement, signed in or not', () => {
-    expect(helper).toMatch(/search\.acceptWaiver\(\{ waiverVersion: waiver\?\.version \|\| null \}\)/);
-    expect(helper).toMatch(/search\.join\(\{ name: first, waiverVersion: waiver\?\.version \|\| null \}\)/);
-  });
 });
 
 describe('the training', () => {
-  const helper = read('app/mission-control/steps/Helper.js');
   const points = searchTraining('Max');
 
   test('it covers public ground, roads water and rail, the phone, not chasing, a dangerous animal, the dark, and emergencies', () => {
@@ -183,28 +154,11 @@ describe('the training', () => {
     expect(points.length).toBeLessThanOrEqual(7);
   });
 
-  test('it comes after agreeing, and its one button shows them the areas to pick from', () => {
-    expect(helper).toMatch(/setStage\('training'\);/);
-    expect(helper).toMatch(/if \(stage === 'training'\) return <Training /);
-    expect(helper).toMatch(/<Heading>Before you go out<\/Heading>/);
-    // Nobody is given an area (founder, 2026-12-22): the button opens the list, or starts the one area the owner
-    // asked of them once they have pressed "Start" on that ask.
-    expect(helper).toMatch(/\{ground \? \(starting \? 'I understand\. Start' : 'I understand\. Show me the areas'\) : `I understand\. Give me a \$\{thing\}`\}/);
-    expect(helper).not.toMatch(/Give me an area|Give me \{ground/);
-  });
-
-  test('nothing the helper reads calls it optional, and there is no way round it on the screen', () => {
-    const from = helper.indexOf('export function Training(');
-    const screen = helper.slice(from, helper.indexOf('\nexport function ', from + 10));
-    expect(from).toBeGreaterThan(-1);
-    expect(screen).not.toMatch(/>[^<{]*\b(optional|skip|later|not now)\b/i);
-    expect(screen).not.toMatch(/QuietLink/);
+  test('nothing the training says calls it optional', () => {
     expect(points.map((p) => `${p.title} ${p.text}`).join(' ')).not.toMatch(/optional|if you like|if you want/i);
   });
 
   test('finishing it is recorded, and the server refuses nobody for want of it', () => {
-    expect(helper).toMatch(/search\.trained\?\.\(\)\.catch\(\(\) => \{\}\);/);
-    expect(helper).toMatch(/onGo=\{setOff\}/);
     expect(read('app/api/mission/[missionId]/trained/route.js')).toMatch(/recordTrained\(\{ userId: searcher\.userId, volunteerId: searcher\.volunteerId \}\)/);
     const board = read('app/api/mission/[missionId]/board/route.js');
     expect(board).not.toMatch(/trainedAt|recordTrained|trained\b/);

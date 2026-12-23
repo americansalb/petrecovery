@@ -8,10 +8,9 @@
  * heading that says "Liability Waiver", "- You will ..." is a list item
  * that says "You will ...".
  *
- * Read by the waiver's own page (app/legal/waiver) and by the join card on
- * a search, which opens the safety rules and the waiver full screen on a
- * phone (app/mission-control/components/ReadSheet.js). They used to be
- * poured raw into a small box on the card, "# Liability Waiver" and all.
+ * Read by the waiver's own page (app/legal/waiver) and by whatever asks a
+ * helper to agree before they join a search. They used to be poured raw
+ * into a small box on a card, "# Liability Waiver" and all.
  */
 
 /**

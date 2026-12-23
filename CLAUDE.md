@@ -11,6 +11,49 @@ of every route (regenerate with `frontend/scripts/gallery-sweep.js`).
 
 ## Rules
 
+### Mission Control tells each person what to do
+
+Founder, 2026-12-23: "You have to think about what exactly someone needs
+when they are trying to help, and what exactly someone needs when they
+lost their own pet. When someone lost their own pet ... they need to be
+told what to do, right? Based on statistics, based on data, based on
+their current situation, not just generic advice, but based on their
+actual data that they've inputted ... And then they need to be able to
+rally people around them as fast as possible ... they can't be wasting
+energy on trying to delegate tasks here and there. The people that they
+rally around them also need to know what to do. So for the current
+mission control, I would like you to delete everything we have and start
+from scratch ... The underlying mechanics and things like that, they can
+stay, but the interface itself needs to be gone."
+
+The same day, on everything drawn before it: "the screen is so cluttered.
+It has so many buttons and colors and things like that. I don't even know
+where the fuck to look ... It's distracting me from finding the fucking
+pet", "I don't know why you're creating this for the phone, okay? The
+phone is going to be an app later on", and, of a map whose circles sat on
+the lost spot after the pet had been seen elsewhere: "If they were last
+seen, why the hell would the circles be ... where they were originally
+lost?"
+
+So the interface of 2026-11 (`app/mission-control/SearchScreen.js`,
+`steps/`, `desktop/`, `components/`, `hooks/`, `lib/`, and
+`app/components/missionControl/`) was deleted on 2026-12-23 and
+`/mission-control` is built again from a blank page, for a computer
+first. Do not restore those files, port their screens, or design from
+them. Sections below that name files in those folders describe what was
+deleted: the rule in each still binds wherever its mechanics are kept
+(`app/lib`, the API routes, the schema), and the parts about the old
+look (Sarama's poses, the dark desk, paw prints on a card) describe
+nothing that exists.
+
+What the new screen must do: the owner is told what to do next from what
+they entered about this pet, from published findings
+(`app/lib/findings.js`) and from what has happened since, never from a
+generic list; the owner gets people looking in one step and hands out no
+tasks; a person who comes to help is told what to do by the site. One
+place to look and one main action on a screen. The search is centered on
+where the pet was last seen.
+
 ### Link previews are mandatory on shareable routes
 
 Any route a user might paste into a chat must serve entity-specific

@@ -128,12 +128,6 @@ describe('a task comes with what the site already made for the pet', () => {
     expect(taskOf('FLYERS', 'Max').where).toBe('Which corners or streets');
     expect(taskOf('CALLS', 'Max').where).toBe('');
     expect(taskOf('TRAP', 'Max')).toMatchObject({ where: 'Where it is', shared: false });
-    const tab = read('app/mission-control/desktop/Tasks.js');
-    expect(tab).toMatch(/\{kind\.where && <input aria-label=\{kind\.where\}/);
-    expect(tab).not.toMatch(/placeholder="Where it is"/);
-    // The button that saves had ink on ink: its words could not be seen.
-    expect(tab).toMatch(/<button type="button" className=\{SOLID\} disabled=\{busy\} onClick=\{add\}>/);
-    expect(tab).toMatch(/const SOLID = `\$\{BUTTON\} border-\[var\(--mc-ink\)\] bg-\[var\(--mc-ink\)\] text-\[var\(--mc-ground\)\]`;/);
   });
 
   test('the people helping are shown flyers, posts and door to door with the same files, and never a station, a camera or a trap', () => {
@@ -144,10 +138,6 @@ describe('a task comes with what the site already made for the pet', () => {
     // Their place and what to print: no id, no name, and never the note.
     expect(tasks).toMatch(/select: \{ kind: true, place: true \}/);
     expect(read('app/api/mission/[missionId]/board/route.js')).toMatch(/ways: await sharedTasks\(pet\.id, pet\.petName \|\| 'the pet'\)\.catch\(\(\) => \[\]\),/);
-    const helper = read('app/mission-control/steps/Helper.js');
-    // On the first card and the thanks; not on the short card for someone who has had enough for now.
-    expect(helper).toMatch(/\{!desk && !ask && !closing && <Ways ways=\{ways\} owner=\{owner\} className="mt-3" \/>\}/);
-    expect(helper).toMatch(/<Gear items=\{way\.gear\} className="mt-2" \/>/);
   });
 });
 
@@ -171,7 +161,6 @@ describe('who reads and who writes', () => {
 
   test('where a station or a trap is goes only to the people running the search and a force looking for the pet', () => {
     expect(route).toMatch(/if \(!searcher \|\| !searcher\.seesNames\) return NextResponse\.json\(\{ error: 'The tasks of a search are for the people running it\.', code: 'NOT_ALLOWED' \}, \{ status: 403 \}\);/);
-    expect(read('app/mission-control/desktop/Board.js')).toMatch(/const withTasks = names \? /);
   });
 
   test('only whoever runs the search sets tasks up, and not after it has ended', () => {
@@ -186,10 +175,5 @@ describe('who reads and who writes', () => {
     const shape = tasks.slice(tasks.indexOf('export function taskForScreen'), tasks.indexOf('/** The tasks of a search'));
     expect(shape).not.toMatch(/createdById/);
     expect(tasks).toMatch(/if \(action === 'checked' && !KEPT_KINDS\.includes\(before\.kind\)\) return \{ error: 'NOT_KEPT' \};/);
-  });
-
-  test('the desk asks through the screen\'s one sender, never by itself', () => {
-    expect(read('app/mission-control/desktop/Tasks.js')).not.toMatch(/\bfetch\(/);
-    expect(read('app/mission-control/hooks/useSearch.js')).toMatch(/const readPlan = useCallback\(async \(\) => \{\s+const res = await send\(/);
   });
 });

@@ -1,29 +1,21 @@
 /**
- * Mission Control: the search view of one pet's page
+ * Mission Control: the search for one pet
  * (/mission-control?mission=<case number>).
  *
- * One mission, three instruments: a desk sees and plans, a phone browser
- * joins, takes an area of ground to search and reports a sighting, and
- * the app does all of that and records the walk with GPS. SearchScreen
- * picks the layout and the step.
+ * Rebuilt from a blank page (founder, 2026-12-23): "for the current mission
+ * control, I would like you to delete everything we have and start from
+ * scratch ... The underlying mechanics and things like that, they can stay,
+ * but the interface itself needs to be gone." The interface that was here
+ * until that day is in the repository's history and nowhere else. What it
+ * must do is in CLAUDE.md, "Mission Control tells each person what to do".
  *
- * The screen is open to anyone holding the link, so the address gets
- * pasted into chats: this server page gives it the pet's own link preview
+ * The page is open to anyone holding the link, so the address gets pasted
+ * into chats: this server page gives it the pet's own link preview
  * (docs/LINK_PREVIEWS.md). Preview bots do not run the screen.
  */
 import prisma from '@/app/lib/prisma';
 import { missionWhere, missionShareSelect, missionShareMetadata, genericShareMetadata } from '@/app/lib/shareMetadata';
-import SearchScreen from './SearchScreen';
-
-/**
- * The search screen takes the whole phone, edge to edge, and keeps its own
- * bar and buttons clear of the clock, the notch and the browser's bars with
- * env(safe-area-inset-*) (SearchScreen.js, TopBar.js, PhotoView.js). Those
- * read 0 unless the page asks for the whole screen, which only this route
- * does: the rest of the site does not pad for a notch. Merged with the root
- * layout's viewport.
- */
-export const viewport = { viewportFit: 'cover', themeColor: '#ffffff' };
+import Search from './Search';
 
 export async function generateMetadata({ searchParams }) {
   const param = searchParams?.mission || searchParams?.caseId;
@@ -39,5 +31,5 @@ export async function generateMetadata({ searchParams }) {
 }
 
 export default function MissionControl() {
-  return <SearchScreen />;
+  return <Search />;
 }

@@ -48,7 +48,7 @@ import { placeOnly } from '@/app/lib/placeLabel';
 import { PIN_ONLY_LABEL, looksLikeCoordinates, isNoPlace } from '@/app/lib/maps/reverseLabel';
 import { speciesLabel } from '@/app/lib/species';
 import { getBaseUrl } from '@/app/lib/config';
-import MarkReunitedModal from '@/app/mission-control/components/overlays/MarkReunitedModal';
+import MarkReunitedModal from '@/app/components/MarkReunitedModal';
 import JoinForceSheet from '@/app/components/help/JoinForceSheet';
 import { Activity, HowToHelp, OtherPets, OwnerPanel, RecoveryKitPanel, ShareSheet, SightingSheet, StickyActions } from './components';
 import FinderGuide, { IfYouSee } from './components/FinderGuide';

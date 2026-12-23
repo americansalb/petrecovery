@@ -76,7 +76,7 @@ export const ZONE_ACTIONS = ['claim', 'release', 'searched'];
  * so, with their debrief), or one the person running the search put down
  * from the desk (outcome MARKED, untimed). An area's `history` is its last
  * few, newest first, and the screen works out from them how much a search
- * still counts for (app/mission-control/lib/ground.js, searchStrength).
+ * still counts for (app/lib/searchRecord.js, searchStrength).
  * A visit still open when the pet came home or the search was closed is
  * ended then with outcome ENDED (app/lib/searchEnd.js): it is not a
  * search of the area, and the person still counts on the thank-you screen.

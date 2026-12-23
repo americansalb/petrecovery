@@ -20,7 +20,7 @@
  * person can find it.
  *
  * The sizes follow the two published findings the site cites
- * (app/mission-control/lib/insight.js): dogs, 42% within 400 feet of home
+ * (app/lib/findings.js): dogs, 42% within 400 feet of home
  * and 70% within a mile; cats, half within 50 m of where they went missing
  * and 3 in 4 within 500 m. A circle is where to look first, never a claim
  * about where this pet is.
@@ -412,7 +412,7 @@ export const SHORT_SHARE = 1 / 3;
  * Whether one search of an area (`one`, an entry of the area's `history`:
  * { minutes }, how long it took, null where that is not known) was far
  * shorter than the area takes one person. The record says so beside it
- * (app/mission-control/lib/ground.js, searchLog), the map counts it for
+ * (app/lib/searchRecord.js, searchLog), the map counts it for
  * next to nothing (searchStrength), and it leaves no paw prints and does
  * not keep the map green (app/lib/trail.js). A search whose time is not
  * known is never called short.

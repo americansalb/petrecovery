@@ -25,7 +25,7 @@ import { openAreas } from '@/app/lib/searchZones';
 import { inWords, rankAreas, RING } from '@/app/lib/searchCircle';
 import { distanceMeters, FIRST_PRIORITY } from '@/app/lib/searchGrid';
 import { briefFor } from '@/app/lib/brief';
-import { agoWords } from '@/app/mission-control/lib/words';
+import { agoWords } from '@/app/lib/timeWords';
 
 export { briefFor };
 

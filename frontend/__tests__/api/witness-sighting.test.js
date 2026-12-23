@@ -293,13 +293,6 @@ describe('a sighting implausibly far from where the pet was lost is not taken', 
     expect(prisma.caseSighting.create).not.toHaveBeenCalled();
   });
 
-  test('the Seen form shows whatever words the route answers with', () => {
-    const hook = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'mission-control', 'hooks', 'useSearch.js'), 'utf8');
-    expect(hook).toMatch(/if \(!res\.ok\) return \{ error: data\.error \|\| /);
-    const screen = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'mission-control', 'SearchScreen.js'), 'utf8');
-    expect(screen).toMatch(/const result = await search\.sendSighting\(\{[\s\S]*?\}\);\s*if \(result\.error\) return setProblem\(result\.error\);/);
-  });
-
   test('a pet seen across town, or driven to the next one, is still taken', async () => {
     prisma.case.findFirst.mockResolvedValue(WHISKERS);
     // About 25 km north, in Round Rock.
@@ -535,13 +528,6 @@ describe('a sighting sent for earlier is not announced as happening now', () => 
     expect(agoPhrase(180)).toBe('3 hours ago');
     expect(agoPhrase(1440)).toBe('yesterday');
     expect(agoPhrase(4320)).toBe('3 days ago');
-  });
-
-  test('the four times on the form reach the owner in words that mean the same', () => {
-    const form = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'mission-control', 'steps', 'Witness.js'), 'utf8');
-    const chips = [...form.matchAll(/\{ minutes: (\d+), label: '([^']+)' \}/g)].map((m) => [m[2], Number(m[1])]);
-    expect(chips).toEqual([['Just now', 0], ['Last hour', 30], ['Today', 180], ['Yesterday', 1440]]);
-    expect(chips.slice(1).map(([, minutes]) => agoPhrase(minutes))).toEqual(['30 minutes ago', '3 hours ago', 'yesterday']);
   });
 
   test('"yesterday" reaches the owner and the force as yesterday, with no word about what to do on seeing the pet', async () => {
