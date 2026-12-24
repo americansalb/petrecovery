@@ -145,9 +145,9 @@ describe('searchPicture: what anyone with the link sees', () => {
     const out = await searchPicture('case-max', { searcher: HELPER, now: NOW });
     // For someone on the search, also what was said to them and the street they were asked to walk
     // (below): people's own words and a street to go and walk, never a word from the product to stop.
-    expect(Object.keys(out).sort()).toEqual(['approach', 'asked', 'caseNumber', 'forces', 'id', 'lastSeen', 'looking', 'neighbors', 'open', 'owner', 'pet', 'reportType', 'resolvedAt', 'reunited', 'searched', 'sightings', 'timeZone', 'updates', 'viewer', 'words']);
+    expect(Object.keys(out).sort()).toEqual(['approach', 'asked', 'caseNumber', 'forces', 'guide', 'id', 'lastSeen', 'looking', 'neighbors', 'open', 'owner', 'pet', 'reportType', 'resolvedAt', 'reunited', 'searched', 'sightings', 'timeZone', 'updates', 'viewer', 'words']);
     const looking = await searchPicture('case-max', { now: NOW });
-    expect(Object.keys(looking).sort()).toEqual(['approach', 'caseNumber', 'forces', 'id', 'lastSeen', 'looking', 'neighbors', 'open', 'owner', 'pet', 'reportType', 'resolvedAt', 'reunited', 'searched', 'sightings', 'timeZone', 'updates', 'viewer']);
+    expect(Object.keys(looking).sort()).toEqual(['approach', 'caseNumber', 'forces', 'guide', 'id', 'lastSeen', 'looking', 'neighbors', 'open', 'owner', 'pet', 'reportType', 'resolvedAt', 'reunited', 'searched', 'sightings', 'timeZone', 'updates', 'viewer']);
     expect(JSON.stringify(out)).not.toMatch(/stay back|hold/i);
     expect(Object.keys(pictureLib)).toEqual(['searchPicture']);
   });
@@ -178,7 +178,7 @@ describe('searchPicture: what anyone with the link sees', () => {
     // Nor to a helper who joined from the link.
     const helper = await searchPicture('case-max', { searcher: HELPER, now: NOW });
     expect(JSON.stringify(helper)).not.toContain('Dana');
-    expect(helper.viewer).toEqual({ kind: 'volunteer', firstName: 'Jo', isOwner: false, seesNames: false, leads: false, admin: false, waiver: true, trained: false, signedIn: false });
+    expect(helper.viewer).toEqual({ kind: 'volunteer', firstName: 'Jo', isOwner: false, seesNames: false, leads: false, handed: false, admin: false, waiver: true, trained: false, signedIn: false });
     expect(text).not.toMatch(/witnessKey/);
     expect(helper.neighbors).toBeNull();
   });
@@ -612,16 +612,24 @@ describe('POST /api/mission/[missionId]/answer', () => {
     searcherFor.mockResolvedValue(OWNER);
   });
 
-  test('"seen" and "going" are the owner\'s alone: nobody else can make a witness\'s screen say the owner is coming', async () => {
-    for (const who of [null, HELPER, MEMBER]) {
+  test('"seen" and "going" are for whoever runs the search: nobody else can make a witness\'s screen say someone is coming', async () => {
+    // An admin can change anything on the site, and still does not answer for the owner.
+    for (const who of [null, HELPER, MEMBER, { ...MEMBER, leads: true, admin: true }]) {
       searcherFor.mockResolvedValue(who);
       for (const action of ['seen', 'going']) {
         const res = await call({ sightingId: 'sight-1', action, etaMinutes: 3 });
         expect(res.status).toBe(403);
-        expect((await res.json()).error).toBe('Only the owner can answer a sighting.');
+        expect((await res.json()).error).toBe('Only the person running this search can answer a sighting.');
       }
     }
     expect(prisma.caseSighting.update).not.toHaveBeenCalled();
+  });
+
+  test('the one person the owner handed the search to answers a sighting as the owner does', async () => {
+    searcherFor.mockResolvedValue({ ...HELPER, seesNames: true, leads: true, handed: true });
+    const res = await call({ sightingId: 'sight-1', action: 'going', etaMinutes: 3 });
+    expect(res.status).toBe(200);
+    expect(prisma.caseSighting.update).toHaveBeenCalledTimes(1);
   });
 
   test('there is nothing else to say with it: asking helpers to hold back is not an answer', async () => {

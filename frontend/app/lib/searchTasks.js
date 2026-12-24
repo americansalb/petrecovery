@@ -43,19 +43,24 @@ export async function listTasks(caseId) {
 }
 
 /**
- * The tasks the people helping are shown: the open ones anyone can do from public ground (flyers, posts, door
- * to door), each with what the site made for it. [{ kind, title, what, place, gear }]: no id, no name, and
- * never the note, which is for the people running the search.
+ * What the people helping can do besides searching ground, in the order that suits the animal: flyers, posts
+ * and door to door, each with what the site made for it. Nobody has to set these up first. Founder,
+ * 2026-12-23: an owner rallying people "can't be wasting energy on trying to delegate tasks here and there.
+ * The people that they rally around them also need to know what to do." Where whoever runs the search has
+ * said which corners or streets, that is the task's `place`. [{ kind, title, doing, what, place, gear }]: no
+ * id, no name, never a note, and never a station, a camera or a trap.
  */
-export async function sharedTasks(caseId, name = 'the pet') {
-  const rows = await prisma.searchTask
-    .findMany({ where: { caseId, status: 'OPEN', kind: { in: SHARED_KINDS } }, orderBy: { createdAt: 'asc' }, take: 6, select: { kind: true, place: true } })
-    .catch(() => []);
-  if (!rows.length) return [];
-  const kit = await readKit(caseId);
-  return rows.map((row) => {
-    const { kind, title, what } = taskOf(row.kind, name);
-    return { kind, title, what, place: row.place || '', gear: gearFor(kind, kit) };
+export async function helperWays(caseId, name = 'the pet', order = SHARED_KINDS) {
+  const kinds = (order || []).filter((kind) => SHARED_KINDS.includes(kind));
+  if (!kinds.length) return [];
+  const [rows, kit] = await Promise.all([
+    prisma.searchTask.findMany({ where: { caseId, status: 'OPEN', kind: { in: kinds } }, orderBy: { createdAt: 'desc' }, take: 12, select: { kind: true, place: true } }).catch(() => []),
+    readKit(caseId),
+  ]);
+  return kinds.map((kind) => {
+    const { title, doing, what } = taskOf(kind, name);
+    const place = (rows || []).find((row) => row.kind === kind && row.place)?.place || '';
+    return { kind, title, doing, what, place, gear: gearFor(kind, kit) };
   });
 }
 

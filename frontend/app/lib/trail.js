@@ -5,12 +5,12 @@
  * Sarama, beautifully guiding everyone. This has to feel like a fun game
  * and drive engagement, not feel like a chore."
  *
- * Sarama, the search dog on every card, is the guide
- * (app/mission-control/components/Sarama.js, and her lines in
- * app/mission-control/lib/sarama.js). What a helper does leaves paw
- * prints on the pet's search, the prints add up to a rank, and the whole
- * neighborhood has one goal it can see: keep the map green, which fades
- * by itself over a day (app/mission-control/lib/ground.js).
+ * The screens that showed this (Sarama on every card, paw prints, ranks)
+ * were deleted with the rest of the Mission Control interface on
+ * 2026-12-23. The counting stays: what a helper does leaves paw prints on
+ * the pet's search, the prints add up to a rank, and the whole
+ * neighborhood has one goal it can count: areas searched lately, which
+ * fade by themselves over a day (app/lib/searchRecord.js).
  *
  * What earns prints is what helps a search, and nothing else:
  *
@@ -109,10 +109,13 @@ export function searchedLately(area, now = Date.now()) {
 /**
  * The shared goal, as a count anyone can check: how many of the search's
  * own areas were searched in the last twelve hours or are being searched
- * now. `areas`: the board's, the circle round a sighting left out.
+ * now. `areas`: the board's, the circle round a sighting left out. Ground
+ * the search has moved on from (`earlier`, once the pet was seen somewhere
+ * else) is left out too: the map draws it faint, and a count that kept it
+ * would not be the count of what a person sees lit.
  */
 export function freshAreas(areas = [], now = Date.now()) {
-  const own = areas.filter((a) => a && a.ring !== 3);
+  const own = areas.filter((a) => a && a.ring !== 3 && !a.earlier);
   const fresh = own.filter((a) => a.status === 'IN_PROGRESS' || searchedLately(a, now));
   return { fresh: fresh.length, total: own.length };
 }

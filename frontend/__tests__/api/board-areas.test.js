@@ -21,14 +21,12 @@ jest.mock('@/app/lib/prisma', () => ({
 jest.mock('@/app/lib/searcher', () => ({ __esModule: true, searcherFor: jest.fn(async () => null) }));
 // The tasks anyone can help with (flyers, posts, door to door), each with the files the site made for it.
 const WAYS = [{ kind: 'DOORS', title: 'Door to door', what: 'The nearest neighbors handed a flyer.', place: 'Sinclair Ave', gear: [{ type: 'print', label: 'Print half sheets to hand out, two to a page', href: 'https://cdn.example/half.pdf' }] }];
-jest.mock('@/app/lib/searchTasks', () => ({ __esModule: true, sharedTasks: jest.fn(async () => WAYS) }));
+jest.mock('@/app/lib/searchTasks', () => ({ __esModule: true, helperWays: jest.fn(async () => WAYS) }));
 jest.mock('@/app/lib/searchZones', () => ({
   __esModule: true,
   ZONE_ACTIONS: ['claim', 'release', 'searched'],
   ZONE_STEER_ACTIONS: ['first', 'normal', 'walked', 'again', 'againAll', 'widen'],
   readZones: jest.fn(),
-  // Never answers either: what the map shows on the ground is read beside the board, not before it.
-  ensureHazards: jest.fn(() => new Promise(() => {})),
   actOnZone: jest.fn(),
   zoneForBoard: jest.fn((zone) => ({ id: zone.id, name: zone.name, reach: '150 m to 400 m west of where Max was lost', status: 'UNSEARCHED' })),
   askZone: jest.fn(),
@@ -140,7 +138,9 @@ describe('GET: ground for anyone, people for the few', () => {
     searcherFor.mockResolvedValue(OWNER);
     const owner = await (await GET(req(), ctx)).json();
     expect(owner.people).toEqual([{ handle: 'h-dana', name: 'Dana', state: 'walking', sawNotes: true }]);
-    expect(owner.viewer).toEqual({ kind: 'user', firstName: 'Avery', isOwner: true, waiver: true, seesNames: true, holding: null });
+    expect(owner.viewer).toEqual({ kind: 'user', firstName: 'Avery', isOwner: true, waiver: true, seesNames: true, leads: true, handed: false, holding: null });
+    // Nobody has been handed this search.
+    expect(owner.lead).toBeNull();
     expect(readZones).toHaveBeenLastCalledWith(CASE, { viewer: 'u-avery', withNames: true, ownerId: 'u-avery', ownerName: 'Avery' });
     searcherFor.mockResolvedValue(MEMBER);
     const member = await (await GET(req(), ctx)).json();

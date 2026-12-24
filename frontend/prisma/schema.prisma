@@ -822,6 +822,11 @@ model Case {
   ownerKeyHash String?
   ownerKeyAt   DateTime?
 
+  // Who the owner handed the search to (app/lib/searchLead.js; `leads` in app/lib/searcher.js): a user id, or "v:"
+  // and a MissionVolunteer id. Null: the owner runs it alone. Only the owner sets it and only the owner clears it.
+  leadId String?
+  leadAt DateTime?
+
   // Relations
   assignments CaseAssignment[]
   sightings   CaseSighting[]
@@ -3441,13 +3446,11 @@ model SearchGrid {
   // Why the last fetch failed, as each map server answered it. Cleared by a fetch that works.
   streetsNote   String?
 
-  // What the map shows on this ground that someone searching should know
-  // of: main roads, rail lines and water (app/lib/searchHazards.js). Read
-  // from OpenStreetMap once per search. `hazards` is the JSON list of
-  // { kind, name, what, path }, kept so areas made later (the outer ring,
-  // the circle round a sighting) can be checked without asking again.
-  // hazardsStatus: PENDING, READY, FAILED. hazardsReach: how far from the
-  // centre the list was read for, in metres.
+  // No longer read or written (founder, 2026-12-22: the site names no
+  // road, rail line or water in an area, because it cannot name them
+  // all). Until then: the main roads, rail lines and water OpenStreetMap
+  // showed on this ground, read once per search. The columns are kept so
+  // that no migration drops data.
   hazardsStatus String?
   hazardsAt     DateTime?
   hazardsReach  Int?
@@ -3614,7 +3617,7 @@ model SearchZone {
   minutes    Int
   // JSON list of the street names that run through it, for finding it. Null until the streets are known.
   landmarks  String?
-  // JSON list of { kind, name, what }: the main roads, rail lines and water the map shows in this area. Null until known.
+  // No longer read or written (2026-12-22, see SearchGrid.hazards). Was: JSON list of { kind, name, what }.
   hazards    String?
   // The sighting a ring-3 circle is drawn round.
   sightingId String?
@@ -3635,6 +3638,28 @@ model SearchZone {
   visits SearchZoneVisit[]
 
   @@unique([caseId, key])
+  @@index([caseId])
+}
+
+// Where people helping a search put up a flyer, or asked at a home: one row to
+// a place (app/lib/searchPins.js). Anyone with the pet's link can add one, so
+// `byId` is a User id, "v:" and a MissionVolunteer id, or null for someone who
+// did not join. A mark taken off the map keeps its row, with `removedAt`.
+model SearchPin {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  caseId String
+
+  kind      String // FLYERS, DOORS
+  latitude  Float
+  longitude Float
+  putAt     DateTime @default(now())
+
+  byId      String?
+  byName    String?
+  removedAt DateTime?
+
   @@index([caseId])
 }
 

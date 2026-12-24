@@ -46,10 +46,14 @@ export { VOLUNTEER_ID_HEADER, VOLUNTEER_KEY_HEADER };
  * for a town, and every pet reported there afterwards is assigned to it.
  * So a stranger could reach such a role in two taps, and then redirect a
  * search and write to its helpers in the name of the people running it.
- * Someone else runs a search only once the owner has handed it to them,
- * and that is not built: when it is, it is added here.
+ * Someone else runs a search only once the owner has handed it to them
+ * (app/lib/searchLead.js: `Case.leadId`, set and cleared by the owner
+ * alone). `handed` is that one person: they see names and lead as the
+ * owner does, and answering a sighting is theirs too
+ * (app/api/mission/[missionId]/answer). They are still not the owner:
+ * saying the pet is home and handing the search on are not theirs.
  */
-const OWNED = { id: true, reporterId: true, ownerName: true, ownerKeyHash: true, ownerKeyAt: true };
+const OWNED = { id: true, reporterId: true, ownerName: true, ownerKeyHash: true, ownerKeyAt: true, leadId: true };
 
 /**
  * The owner, known by their key and not by a session. They are the account the report was filed to, for this one
@@ -86,6 +90,8 @@ export async function searcherFor(request, caseId) {
       // Whoever runs the site can run any search on it. That role is given by an existing admin, one account at a
       // time (app/lib/auth.js): unlike a role in a Rescue Force, nobody can reach it by themselves.
       const admin = user.role === 'ADMIN';
+      // The one person the owner handed this search to.
+      const handed = !isOwner && Boolean(pet?.leadId) && pet.leadId === userId;
       let inForce = false;
       if (!isOwner) {
         const forceIds = await forcesOf(caseId).catch(() => []);
@@ -107,10 +113,11 @@ export async function searcherFor(request, caseId) {
         waiver: waiverIsCurrent(user.waiverAcceptedAt, user.waiverVersionAccepted) || isOwner,
         // Agreed to an earlier version: enough to finish ground already taken, not to take more.
         signedBefore: Boolean(user.waiverAcceptedAt),
-        seesNames: isOwner || inForce || admin,
-        // The owner's, and the site's own admins': see the note above before widening it.
-        leads: isOwner || admin,
+        seesNames: isOwner || inForce || admin || handed,
+        // The owner's, the site's own admins', and whoever the owner handed it to: see the note above before widening it.
+        leads: isOwner || admin || handed,
         admin,
+        ...(handed ? { handed: true } : {}),
       };
     }
   }
@@ -128,6 +135,9 @@ export async function searcherFor(request, caseId) {
       select: { id: true, displayName: true, waiverAcceptedAt: true, waiverVersionAccepted: true },
     });
     if (volunteer) {
+      // A helper without an account can be handed the search too: the owner picked them from the list by name.
+      const pet = await prisma.case.findUnique({ where: { id: caseId }, select: { leadId: true } }).catch(() => null);
+      const handed = Boolean(pet?.leadId) && pet.leadId === `v:${volunteer.id}`;
       return {
         id: `v:${volunteer.id}`,
         kind: 'volunteer',
@@ -137,8 +147,9 @@ export async function searcherFor(request, caseId) {
         isOwner: false,
         waiver: waiverIsCurrent(volunteer.waiverAcceptedAt, volunteer.waiverVersionAccepted),
         signedBefore: Boolean(volunteer.waiverAcceptedAt),
-        seesNames: false,
-        leads: false,
+        seesNames: handed,
+        leads: handed,
+        ...(handed ? { handed: true } : {}),
       };
     }
   }

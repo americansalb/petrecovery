@@ -298,10 +298,28 @@ describe('ensureZones: the areas are made on first use, and need no map server',
     prisma.caseSighting.findMany.mockResolvedValue([chicago, across, near]);
     const made = await ensureZones(CASE, { now: NOW });
     expect(SEEN_CIRCLE_REACH_METERS).toBe(5000);
-    expect(prisma.searchZone.createMany.mock.calls[0][0].data.map((d) => d.key)).toEqual(['seen-s-near']);
+    // The near one is the newest the search can reach and is outside the first circle, so the ground round it is
+    // drawn too (founder, 2026-12-23: "If they were last seen, why the hell would the circles be ... where they
+    // were originally lost?").
+    expect(prisma.searchZone.createMany.mock.calls[0][0].data.map((d) => d.key)).toEqual(['seen-s-near', 'at-s-near-north', 'at-s-near-east', 'at-s-near-south', 'at-s-near-west']);
+    expect(made.focus).toMatchObject({ kind: 'seen', sightingId: 's-near', moved: true });
     // The far ones stay sightings (on the map, and on the owner's screen); they are not ground.
     expect(made.sightings.map((x) => x.id)).toEqual(['s-chicago', 's-across', 's-near']);
     expect(made.seenNear.map((x) => x.id)).toEqual(['s-near']);
+  });
+
+  test('the sides round an earlier sighting are never taken for where the search began, whatever order the rows come in', async () => {
+    // The pet was seen 1 km south, and the ground there was drawn. Now it is seen 1.6 km south, at a place just
+    // outside the first ground's reach but close to the second's.
+    const south = (meters) => ({ lat: LOST.lat - meters / 111320, lng: LOST.lng });
+    const first = ['middle', 'north', 'east', 'south', 'west'].map((key) => ({ ...row(key), sightingId: null }));
+    const around = ['north', 'east', 'south', 'west'].map((key) => ({ ...row(key, { center: south(1000) }), key: `at-s1-${key}`, sightingId: 's1' }));
+    prisma.searchZone.findMany.mockResolvedValue([...around, ...first]);
+    prisma.caseSighting.findMany.mockResolvedValue([sighting({ id: 's2', latitude: south(1300).lat, longitude: LOST.lng, sightedAt: ago(5) }), sighting({ id: 's1', latitude: south(1000).lat, longitude: LOST.lng, sightedAt: ago(500) })]);
+    const made = await ensureZones(CASE, { now: NOW });
+    expect(made.center).toEqual(LOST);
+    expect(made.focus).toMatchObject({ sightingId: 's2', moved: true });
+    expect(prisma.searchZone.createMany.mock.calls[0][0].data.map((d) => d.key)).toEqual(expect.arrayContaining(['at-s2-north', 'at-s2-east', 'at-s2-south', 'at-s2-west']));
   });
 
   test('a found pet, a report with no place, and a pet that is not there have no search to draw', async () => {

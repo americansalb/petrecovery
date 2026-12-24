@@ -66,15 +66,19 @@ import { withRateLimitAsync, RateLimitPresets, rateLimitResponse } from '@/app/l
 import { searcherFor } from '@/app/lib/searcher';
 import { ensureStreets, actOnBoard, BOARD_ACTIONS, STEER_ACTIONS } from '@/app/lib/searchBoard';
 import { RING } from '@/app/lib/searchCircle';
-import { readZones, ensureHazards, debriefZone, actOnZone, zoneForBoard, askZone, unaskZonePerson, cannotSearch, streetNames, ZONE_ACTIONS, ZONE_STEER_ACTIONS } from '@/app/lib/searchZones';
+import { readZones, debriefZone, actOnZone, zoneForBoard, askZone, unaskZonePerson, cannotSearch, streetNames, ZONE_ACTIONS, ZONE_STEER_ACTIONS } from '@/app/lib/searchZones';
 import { teamOf, personByHandle, forDesk } from '@/app/lib/searchTeam';
 import { isPushConfigured, sendPushToUser } from '@/app/lib/push';
 import { WAIVER_CODE } from '@/app/lib/waiver';
 import { broadcast } from '@/app/lib/sse/missionStream';
 import { forcesOf } from '@/app/lib/forceFeed';
-import { sharedTasks } from '@/app/lib/searchTasks';
+import { helperWays } from '@/app/lib/searchTasks';
+import { planFor } from '@/app/lib/searchPlan';
+import { temperamentOf } from '@/app/lib/brief';
 import { wakeForces, WAKE_KINDS } from '@/app/lib/wake';
 import { logEvent } from '@/lib/logging';
+import { leadOf } from '@/app/lib/searchLead';
+import { readPins } from '@/app/lib/searchPins';
 
 export const dynamic = 'force-dynamic';
 
@@ -84,8 +88,11 @@ const CASE_SELECT = {
   id: true,
   caseNumber: true,
   status: true,
+  leadId: true,
   reportType: true,
   petName: true,
+  petSpecies: true,
+  details: true,
   ownerName: true,
   reporterId: true,
   lastSeenLatitude: true,
@@ -137,10 +144,9 @@ export async function GET(request, { params }) {
     const read = await readZones(pet.id, who);
     if (!read) return NextResponse.json(none);
     const { areas, circle, streetsStatus } = read;
-    // What the map shows on the ground that someone on foot should know of (main roads, rail lines, water) is
-    // read once per search too, and each area's card names what it holds once that has answered.
-    if (read.hazardsStatus !== 'READY') ensureHazards(pet.id).catch(() => 'FAILED');
     const holding = areas.find((a) => a.mine) || null;
+    // The list of people is read once, for whoever may see names.
+    const team = searcher?.seesNames ? await teamOf(pet.id, { ownerId: pet.reporterId }) : null;
     return NextResponse.json({
       caseId: pet.id,
       open,
@@ -149,10 +155,17 @@ export async function GET(request, { params }) {
       circle,
       // The paw prints on this search, the team's and the reader's own: counts, and nobody's name.
       trail: read.trail || null,
-      // What else whoever runs the search has set up that anyone can help with (flyers, posts, door to door),
-      // each with the files the site made for it.
-      // A list that will not load never takes the board down with it.
-      ways: await sharedTasks(pet.id, pet.petName || 'the pet').catch(() => []),
+      // How many searches of ground there have been, on every area the search ever drew.
+      searches: read.searches || 0,
+      // Where the search is centered now: the newest fresh sighting, or where the pet was lost.
+      focus: read.focus || null,
+      // What anyone can help with besides searching ground (flyers, posts, door to door), in the order that suits
+      // this animal, each with the files the site made for it. Nobody sets these up first: the owner hands out
+      // no tasks. A list that will not load never takes the board down with it.
+      ways: await helperWays(pet.id, pet.petName || 'the pet', planFor({ species: pet.petSpecies, temperament: temperamentOf(pet), name: pet.petName || 'the pet' }).order).catch(() => []),
+      // Where flyers are up and which homes were asked, for everyone with the link: the next person with flyers
+      // needs to know where they are not. Who put each there goes where names go (app/lib/searchPins.js).
+      pins: await readPins(pet.id, { withNames: Boolean(searcher?.seesNames), viewer: searcher?.id || null }).catch(() => []),
       // The named streets near the search: for naming a place, never for walking.
       around: streetsStatus === 'READY' ? await streetNames(pet.id) : [],
       streets: [],
@@ -161,9 +174,10 @@ export async function GET(request, { params }) {
       streetsStatus,
       // Who is on the search and what each is doing: for the owner and the forces looking, and nobody else. The
       // note on an ask is the owner's word to one person, so it goes with the roster only to whoever runs the search.
-      ...(searcher?.seesNames ? { people: (await teamOf(pet.id, { ownerId: pet.reporterId })).map((p) => forDesk(p, { notes: Boolean(searcher.leads) })) } : {}),
+      // `lead` is who the owner handed the search to, if anyone (app/lib/searchLead.js).
+      ...(team ? { people: team.map((p) => forDesk(p, { notes: Boolean(searcher.leads) })), lead: leadOf(team, pet.leadId) } : {}),
       viewer: searcher
-        ? { kind: searcher.kind, firstName: searcher.firstName, isOwner: searcher.isOwner, waiver: searcher.waiver, seesNames: searcher.seesNames, holding: holding?.id || null }
+        ? { kind: searcher.kind, firstName: searcher.firstName, isOwner: searcher.isOwner, waiver: searcher.waiver, seesNames: searcher.seesNames, leads: Boolean(searcher.leads), handed: Boolean(searcher.handed), holding: holding?.id || null }
         : null,
     });
   } catch (error) {

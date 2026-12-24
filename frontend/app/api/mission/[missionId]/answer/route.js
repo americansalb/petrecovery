@@ -7,9 +7,10 @@
  *   seen     the owner has opened the sighting
  *   going    the owner is on the way ({ etaMinutes } when known)
  *
- * Both are the owner's alone. The witness reads them as "Avery has seen
- * it" and "Avery is on the way", and nobody else can make a screen say
- * that. Nothing here asks a helper to stop or stay back: the product
+ * Both are the owner's, and the one person's the owner handed the search
+ * to (app/lib/searchLead.js): whoever runs the search goes to a sighting.
+ * Nobody else can make a screen say a sighting was seen or that someone is
+ * on the way. Nothing here asks a helper to stop or stay back: the product
  * never does (founder rule, 2026-11-11), and an owner who wants to say
  * something to everyone writes it from the pet's page in their own words.
  */
@@ -38,7 +39,8 @@ export async function POST(request, { params }) {
     const pet = await prisma.case.findFirst({ where: missionWhere(params.missionId), select: { id: true } });
     if (!pet) return NextResponse.json({ error: 'This link does not match a pet.' }, { status: 404 });
     const searcher = await searcherFor(request, pet.id);
-    if (!searcher?.isOwner) return NextResponse.json({ error: 'Only the owner can answer a sighting.' }, { status: 403 });
+    // The owner's, and the one person the owner handed the search to (app/lib/searchLead.js): nobody else's.
+    if (!searcher?.isOwner && !searcher?.handed) return NextResponse.json({ error: 'Only the person running this search can answer a sighting.' }, { status: 403 });
     const sighting = await prisma.caseSighting.findFirst({ where: { id: String(sightingId), missionId: pet.id }, select: { id: true, ownerSeenAt: true } });
     if (!sighting) return NextResponse.json({ error: 'That sighting is not on this search.' }, { status: 404 });
 

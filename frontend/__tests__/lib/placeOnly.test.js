@@ -103,7 +103,6 @@ describe('every screen that names a sighting\'s place reads naturally with no st
   test('nothing stores or prints the words that stood in for a place', () => {
     expect(read('app/lib/witness.js')).not.toMatch(/'Marked on the map/);
     expect(read('app/lib/searchPicture.js')).not.toMatch(/Marked on the map/);
-    expect(read('app/mission-control/desktop/Board.js')).not.toMatch(/'Marked on the map'/);
     expect(read('app/api/activity/feed/route.js')).not.toMatch(/near \$\{s\.address\}/);
   });
 });

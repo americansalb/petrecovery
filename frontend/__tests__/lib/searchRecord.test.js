@@ -11,7 +11,7 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { agoShort, areaState, groundCoverage, groundNow, groundNowWords, isFaded, searchLog, searchStrength, FADE_HOURS } from '@/app/mission-control/lib/ground';
+import { agoShort, areaStatus, isFaded, searchLog, searchStrength, FADE_HOURS, OWN_DECISION } from '@/app/lib/searchRecord';
 import { freshAreas, FRESH_HOURS } from '@/app/lib/trail';
 
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', '..', file), 'utf8');
@@ -30,11 +30,22 @@ describe('how long ago, short enough for the map', () => {
     expect(agoShort(null, NOW)).toBe('');
   });
 
-  test('a searched area says when in its state, once the time is known', () => {
-    expect(areaState(area([full(3)]), NOW)).toBe('Searched 3 h ago');
-    expect(areaState(area([full(30)]), NOW)).toBe('Searched yesterday');
-    expect(areaState(area([full(3)]))).toBe('Searched once');
-    expect(areaState(area([full(3)], { status: 'NEEDS_REVISIT' }), NOW)).toBe('Another look');
+  test('an area is never said bare: who is on it, when it was last searched, or that it has not been', () => {
+    expect(areaStatus(area([full(3)]), NOW)).toBe('Searched 3 h ago');
+    expect(areaStatus(area([full(30)]), NOW)).toBe('Searched yesterday');
+    expect(areaStatus(area([full(1, { minutes: 4 })]), NOW)).toBe('Searched 1 h ago, for 4 minutes');
+    expect(areaStatus(area([full(1, { covered: 'PART' })]), NOW)).toBe('Searched 1 h ago, part of it');
+    expect(areaStatus({ status: 'SEARCHED', searchCount: 2, minutes: 45 }, NOW)).toBe('Searched twice');
+    expect(areaStatus(area([], { status: 'IN_PROGRESS', on: 1 }), NOW)).toBe('1 person is searching it now');
+    expect(areaStatus(area([], { status: 'IN_PROGRESS', on: 3 }), NOW)).toBe('3 people are searching it now');
+    expect(areaStatus(area([], { status: 'UNSEARCHED' }), NOW)).toBe('Not searched yet');
+    expect(areaStatus(area([], { status: 'UNSEARCHED', ring: 3 }), NOW)).toBe('Nobody has gone there yet');
+    expect(areaStatus(null, NOW)).toBe('');
+  });
+
+  test('the one caution on an area a person picked says to look at the map and whose decision it is, and calls nothing safe', () => {
+    expect(OWN_DECISION).toBe('Look at the map before you set out. Where you go and how you get there is your decision, and so is your safety.');
+    expect(OWN_DECISION).not.toMatch(/is safe|safe to|no (road|hazard|danger)|clear/i);
   });
 });
 
@@ -102,45 +113,19 @@ describe('what a search is still worth', () => {
     expect(isFaded(area([full(25)]), NOW)).toBe(true);
     expect(isFaded(area([full(23)]), NOW)).toBe(false);
     expect(isFaded(area([full(25)], { status: 'IN_PROGRESS' }), NOW)).toBe(false);
-    const areas = [area([full(25)], { id: 'a' }), area([full(2)], { id: 'b', key: 'east' }), { id: 'c', key: 'south', ring: 1, minutes: 45, status: 'UNSEARCHED', searchCount: 0 }];
-    expect(groundCoverage(areas, NOW)).toMatchObject({ searched: 2, faded: 1 });
   });
 });
 
-describe('what is searched now, in words', () => {
+describe('what counts as searched lately', () => {
   const own = (key, history, more = {}) => area(history, { id: key, key, ...more });
   const none = (key) => ({ id: key, key, ring: 1, name: key, minutes: 45, status: 'UNSEARCHED', searchCount: 0, searchedAt: null, history: [] });
 
-  test('the areas searched in the last 12 hours, as the trail\'s goal counts them, and not every area ever searched', () => {
-    // Searched 2 and 9 hours ago, 2 and 3 days ago, and never.
-    const areas = [own('middle', [full(2)], { ring: 0 }), own('north', [full(9)]), own('east', [full(50)]), own('south', [full(72)]), none('west')];
-    expect(groundNowWords(areas, NOW)).toBe('2 of the 5 areas were searched in the last 12 hours.');
-    expect(groundNowWords(areas, NOW)).toMatch(new RegExp(`last ${FRESH_HOURS} hours`));
-  });
-
-  test('one, none lately, none ever, and who is on one now', () => {
-    expect(groundNowWords([own('north', [full(1)]), none('east')], NOW)).toBe('1 of the 2 areas was searched in the last 12 hours.');
-    expect(groundNowWords([own('north', [full(30)]), none('east')], NOW)).toBe('None of the 2 areas was searched in the last 12 hours.');
-    expect(groundNowWords([none('north'), { ...none('east'), status: 'IN_PROGRESS' }], NOW)).toBe('None of the 2 areas has been searched yet, and 1 is being searched now.');
-    expect(groundNowWords([own('north', [full(1)], { status: 'IN_PROGRESS' }), { ...none('east'), status: 'IN_PROGRESS' }], NOW)).toBe('1 of the 2 areas was searched in the last 12 hours, and 2 are being searched now.');
-    expect(groundNowWords([], NOW)).toBe('');
-  });
-
-  test('a search far shorter than the area takes does not count as searched lately, here or in the goal', () => {
+  test('a search far shorter than the area takes does not count as searched lately', () => {
     const tapped = own('north', [full(0.1, { minutes: 0.2 })]);
-    expect(groundNowWords([tapped, none('east')], NOW)).toBe('None of the 2 areas was searched in the last 12 hours.');
     expect(freshAreas([tapped, none('east')], NOW)).toEqual({ fresh: 0, total: 2 });
     // Twenty minutes of forty-five covered real ground.
     expect(freshAreas([own('north', [full(0.1, { minutes: 20 })]), none('east')], NOW)).toEqual({ fresh: 1, total: 2 });
-  });
-
-  test('the circle round a sighting is not one of the areas counted', () => {
-    expect(groundNowWords([own('north', [full(1)]), none('east'), own('seen-s1', [full(1)], { ring: 3 })], NOW)).toBe('1 of the 2 areas was searched in the last 12 hours.');
-  });
-
-  test('the owner\'s figures count the same: searched lately, of the circle\'s own areas', () => {
-    expect(groundNow([own('north', [full(1)]), own('east', [full(30)]), none('south'), own('seen-s1', [full(1)], { ring: 3 })], NOW)).toEqual({ total: 3, lately: 1, on: 0, ever: true });
-    expect(groundNow([none('north'), { ...none('east'), status: 'IN_PROGRESS' }], NOW)).toEqual({ total: 2, lately: 0, on: 1, ever: false });
+    expect(FRESH_HOURS).toBe(12);
   });
 });
 
@@ -203,75 +188,5 @@ describe('where it is kept and who is sent it', () => {
     expect(zones).toMatch(/if \(!COVERED\.includes\(covered\)\) return \{ error: 'BAD_DEBRIEF' \};/);
     expect(zones).toMatch(/where: \{ caseId, zoneId: String\(zoneId\), searcherId: searcher\.id, outcome: 'SEARCHED', endedAt: \{ gte: new Date\(now - DEBRIEF_MS\) \} \}/);
     expect(route).toMatch(/if \(area && action === 'debrief'\) \{\s+const said = await debriefZone\(\{ caseId: pet\.id, zoneId: id, searcher, covered: body\.covered/);
-  });
-});
-
-describe('where it is shown', () => {
-  const helper = read('app/mission-control/steps/Helper.js');
-  const command = read('app/mission-control/desktop/Command.js');
-  const map = read('app/mission-control/components/SearchMap.js');
-  const groundCard = read('app/mission-control/desktop/Ground.js');
-  const dial = read('app/mission-control/desktop/Dial.js');
-
-  test('the helper is asked once, on the card that says thank you: how much, then what they could not get to', () => {
-    expect(helper).toMatch(/\{onDebrief && <Debrief key=\{done\} onSend=\{onDebrief\} paws=\{donePaws > 0 \? PAWS\.DEBRIEF : 0\} \/>\}/);
-    expect(helper).toMatch(/How much of it did you cover\?/);
-    expect(helper).toMatch(/\['ALL', 'All of it'\],\s+\['MOST', 'Most of it'\],\s+\['PART', 'Part of it'\],/);
-    expect(helper).toMatch(/Anything you could not get to\?/);
-    // It is not a second yellow button, and nothing waits on it.
-    const block = helper.slice(helper.indexOf('function Debrief('), helper.indexOf('/**', helper.indexOf('function Debrief(')));
-    expect(block).not.toMatch(/<Primary/);
-  });
-
-  test('the map draws the green from what the search is still worth, and says the age under the name', () => {
-    expect(command).toMatch(/strength: i\.searchCount > 0 \? searchStrength\(i, clock\) : 0,/);
-    expect(command).toMatch(/age: i\.searchCount > 0 && i\.status !== 'IN_PROGRESS' && i\.searchedAt \? agoShort\(i\.searchedAt, clock\) : null,/);
-    expect(map).toMatch(/text: area\.age, tone: 'bare', theme, side: 'under'/);
-    // Drawn again as time passes, every ten minutes and not with every tick.
-    expect(command).toMatch(/const clock = Math\.floor\(now \/ 600000\) \* 600000;/);
-    expect(command).toMatch(/\[ground, items, next, clock\]/);
-  });
-
-  test('the key says the green fades over a day', () => {
-    expect(command).toMatch(/\['fresh', look\.walked, 'Searched just now'\],\s+\['faded', look\.walked, 'Fades over a day'\],/);
-    expect(command).not.toMatch(/'Searched once'|'Twice or more'/);
-  });
-
-  test('a phone draws the same green as the desk: from what each search is still worth, never a fixed one', () => {
-    const shell = read('app/mission-control/SearchScreen.js');
-    expect(shell).toMatch(/strength: i\.searchCount > 0 \? searchStrength\(i, clock\) : 0,/);
-    expect(shell).toMatch(/const clock = Math\.floor\(now \/ 600000\) \* 600000;/);
-    expect(shell).toMatch(/\[unit, items, litId, clock\]/);
-    // Its key says the green fades, as the desk's does, and never a bare "searched".
-    expect(shell).toMatch(/greenLeft \? \['fill', 'Searched just now'\] : null,\s+greenLeft \? \['fade', 'Fades over a day'\] : null,/);
-    expect(shell).not.toMatch(/Already searched/);
-  });
-
-  test('the dial, the list and the card use the same strength, and the card lists the searches', () => {
-    expect(dial).toMatch(/0\.1 \+ 0\.82 \* searchStrength\(area, now\)/);
-    expect(dial).toMatch(/last searched over a day ago/);
-    expect(groundCard).toMatch(/0\.12 \+ 0\.8 \* searchStrength\(area, now\)/);
-    expect(groundCard).toMatch(/const log = searchLog\(area, \{ timeZone: picture\.timeZone, now \}\);/);
-    expect(groundCard).toMatch(/A search counts for less as the hours pass, and for nothing after a day\./);
-  });
-
-  test('the owner\'s card says what is searched now, and neither card counts every area ever searched', () => {
-    const owner = read('app/mission-control/steps/Owner.js');
-    // The owner's figures are the areas searched in the last 12 hours, with the age in the label: never a bare
-    // "searched", and never every area ever searched.
-    expect(owner).toMatch(/const g = groundNow\(items, now\);/);
-    expect(owner).toMatch(/lately=\{g\.lately\}/);
-    expect(owner).toMatch(/\{ figure: `\$\{lately\} of \$\{total\}`, label: `areas searched in the last \$\{FRESH_HOURS\} hours` \}/);
-    expect(owner).not.toMatch(/searchCount > 0\)\.length/);
-    expect(owner).not.toMatch(/areas \$\{counts\.searched === 1 \? 'has' : 'have'\} been searched/);
-    // The thank-you card has the trail's own count under it, so it says none of its own.
-    expect(helper).not.toMatch(/counts\.total\} areas/);
-    expect(helper).not.toMatch(/been searched so far/);
-  });
-
-  test('the estimate is never shown as a number or a percentage', () => {
-    for (const source of [command, map, groundCard, dial, helper]) {
-      expect(source).not.toMatch(/searchStrength\([^)]*\)\s*\*\s*100|% (covered|searched|likely)|probability/i);
-    }
   });
 });

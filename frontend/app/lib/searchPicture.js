@@ -97,6 +97,14 @@ const PICTURE_SELECT = {
   },
 };
 
+function readDetails(details) {
+  try {
+    return typeof details === 'string' ? JSON.parse(details) : details || null;
+  } catch {
+    return null;
+  }
+}
+
 function sightingOut(s, { withNames, isOwner }) {
   // The street or the landmark. An address that will not give up its house number is left off.
   const place = placeOnly(s.address) || null;
@@ -266,12 +274,16 @@ export async function searchPicture(caseParam, { searcher = null, now = Date.now
       color: pet.petColor,
       photoUrl: normalizePhotoUrl(pet.petPhotoUrl),
       description: pet.petDescription,
-      howOut: pet.escapeScenario,
+      // How the owner said the pet got out: the report's answer, or the older column where the report has none.
+      howOut: readDetails(pet.details)?.howOut || pet.escapeScenario,
       // How the owner said the pet is with people: the brief a helper reads follows it (app/lib/brief.js).
       temperament: temperamentOf(pet),
     },
     // What the owner said about approaching this pet, as the pet's page words it (app/lib/caseDetails.js).
     approach: guide.approach || '',
+    // The owner's other answers, as the pet's page words them: what the pet comes to, the places it knows, its
+    // health, what to look for. Nothing here is off the pet's public page.
+    guide: { lure: guide.lure, places: guide.places, health: guide.health, needsMedication: guide.needsMedication, lookFor: guide.lookFor, facts: guide.facts, microchipped: guide.microchipped, howOut: guide.howOut },
     lastSeen: {
       lat: pet.lastSeenLatitude,
       lng: pet.lastSeenLongitude,
@@ -290,7 +302,7 @@ export async function searchPicture(caseParam, { searcher = null, now = Date.now
     ...(mineToRead || {}),
     ...(talk ? { talk } : {}),
     viewer: searcher
-      ? { kind: searcher.kind, firstName: searcher.firstName, isOwner, seesNames: withNames, leads: Boolean(searcher.leads), admin: Boolean(searcher.admin), waiver: searcher.waiver, trained, signedIn: searcher.kind === 'user' }
+      ? { kind: searcher.kind, firstName: searcher.firstName, isOwner, seesNames: withNames, leads: Boolean(searcher.leads), handed: Boolean(searcher.handed), admin: Boolean(searcher.admin), waiver: searcher.waiver, trained, signedIn: searcher.kind === 'user' }
       : null,
   };
 }

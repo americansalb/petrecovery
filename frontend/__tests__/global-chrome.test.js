@@ -82,18 +82,11 @@ describe('route-chrome policy (app/lib/navChrome.js)', () => {
     const fs = require('fs');
     const path = require('path');
     const root = path.resolve(__dirname, '..');
-    const bar = fs.readFileSync(path.join(root, 'app/mission-control/components/TopBar.js'), 'utf8');
-    const screen = fs.readFileSync(path.join(root, 'app/mission-control/SearchScreen.js'), 'utf8');
-    const desk = fs.readFileSync(path.join(root, 'app/mission-control/desktop/Command.js'), 'utf8');
-    // The arrow at the top left of every map screen goes to the pet's page, on a phone and on a desk.
-    expect(bar).toMatch(/href=\{backHref\}/);
-    expect(bar).toMatch(/aria-label=\{`Back to \$\{name\}'s page`\}/);
-    expect(screen).toMatch(/<TopBar picture=\{picture\} line=\{line\} backHref=\{petHref\}/);
-    expect(desk).toMatch(/<TopBar\s+picture=\{picture\}\s+line=\{line\}\s+backHref=\{petHref\}/);
-    expect(screen).toMatch(/<Command\b[\s\S]*?petHref=\{petHref\}/);
-    // The two cards with no map (a sighting being sent, and sent) carry their own arrow back, on a phone and on a desk.
-    expect(screen).toMatch(/aria-label="Back to the map"/);
-    expect(desk).toMatch(/<ArrowLeft size=\{18\} aria-hidden="true" \/> Back to the map/);
+    // Rebuilt from a blank page on 2026-12-23: the way back is a link to the pet's page, on the screen itself.
+    const screen = fs.readFileSync(path.join(root, 'app/mission-control/Search.js'), 'utf8');
+    expect(screen).toMatch(/const back = picture\?\.caseNumber \? `\/cases\/\$\{encodeURIComponent\(picture\.caseNumber\)\}` : '\/lost-and-found';/);
+    expect(screen).toMatch(/<Link href=\{back\}/);
+    expect(screen).toMatch(/Back to \$\{name\}'s page/);
   });
 
   test('the Rasuwa letter tool is an immersive takeover (crisis page, non-pet audience)', () => {

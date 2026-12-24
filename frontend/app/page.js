@@ -446,7 +446,7 @@ const STEPS = [
   },
   {
     title: 'Members search from Mission Control',
-    body: 'Each helper is given one area of ground to search. A sighting reaches you with the place and the time.',
+    body: 'Each helper picks one area of ground to search. A sighting reaches you with the place and the time.',
   },
 ];
 
@@ -493,7 +493,7 @@ function HowItWorks() {
           <div className="rounded-2xl md:rounded-[20px] overflow-hidden bg-midnight-900 shadow-[0_40px_80px_-40px_rgba(15,23,42,0.5)] ring-1 ring-midnight-900/10">
             <img
               src="/landing/mission-control.jpg"
-              alt="Mission Control on a desktop: a map of a search for a lost dog, drawn as a circle of ground round where the dog was lost, in five areas of ground. The two areas that have been searched are green, the area being searched has a dashed edge and its helper's first name, the area given out next has the heaviest outline, and an orange circle shows where the dog was just seen, with the name of the helper who went there. On the left is what needs the owner: the sighting, and a helper who has no area yet. On the right are the four people helping and what each is doing."
+              alt="Mission Control on a desktop: a map of a search for a lost dog, drawn as a circle of ground round where the dog was lost, in five areas of ground. The two areas that have been searched are green, the area being searched has a dashed edge and its helper's first name, the area helpers see first in their list has the heaviest outline, and an orange circle shows where the dog was just seen, with the name of the helper who went there. On the left is what needs the owner: the sighting, and a helper who has no area yet. On the right are the four people helping and what each is doing."
               className="w-full h-auto"
               loading="lazy"
             />

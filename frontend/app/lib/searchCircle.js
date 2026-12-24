@@ -20,7 +20,7 @@
  * person can find it.
  *
  * The sizes follow the two published findings the site cites
- * (app/mission-control/lib/insight.js): dogs, 42% within 400 feet of home
+ * (app/lib/findings.js): dogs, 42% within 400 feet of home
  * and 70% within a mile; cats, half within 50 m of where they went missing
  * and 3 in 4 within 500 m. A circle is where to look first, never a claim
  * about where this pet is.
@@ -130,6 +130,16 @@ export function minutesFor(area, circle = DEFAULT_CIRCLE) {
 /** The circle round one sighting, as an area: { key, name, way, ring, from, to, a, b }. */
 export function seenArea(sightingId, circle = DEFAULT_CIRCLE, name = 'the pet') {
   return { key: `seen-${sightingId}`, name: `Where ${name} was seen`, way: null, ring: RING.SEEN, from: 0, to: circle.seen, a: 0, b: 360 };
+}
+
+/**
+ * The ground round one sighting's circle: four sides, from the circle's edge out to the size of the search,
+ * like the sides round where the pet was lost. Founder, 2026-12-23: "If they were last seen, why the hell would
+ * the circles be ... where they were originally lost?" The search follows the pet: these are drawn round the
+ * newest sighting once it is outside the ground already drawn (app/lib/searchZones.js).
+ */
+export function sidesAround(sightingId, circle = DEFAULT_CIRCLE) {
+  return SIDES.map(([key, name, way, a, b]) => ({ key: `at-${sightingId}-${key}`, name, way, ring: RING.SIDE, from: circle.seen, to: circle.edge, a, b }));
 }
 
 /**
@@ -267,7 +277,7 @@ const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-we
  * where Max was seen, three quarters of a mile north-east of where Max was
  * lost".
  */
-export function reachOf(area, name = 'the pet', { lost = null, seen = null, units = 'metric' } = {}) {
+export function reachOf(area, name = 'the pet', { lost = null, seen = null, units = 'metric', around = 'lost' } = {}) {
   const within = (meters) => (units === 'imperial' ? distanceWords(meters, units) : `${meters} m`);
   if (area.ring === RING.SEEN) {
     const away = lost && seen ? distanceMeters(lost, seen) : NaN;
@@ -275,7 +285,8 @@ export function reachOf(area, name = 'the pet', { lost = null, seen = null, unit
     return `Within ${within(area.to)} of where ${name} was seen${from}`;
   }
   if (area.from === 0) return `Within ${within(area.to)} of where ${name} was lost`;
-  return capital(`${spanWords(area.from, area.to, units)} ${area.way} of where ${name} was lost`);
+  // A side round a sighting is measured from where the pet was seen.
+  return capital(`${spanWords(area.from, area.to, units)} ${area.way} of where ${name} was ${around === 'seen' ? 'seen' : 'lost'}`);
 }
 
 /**
@@ -412,7 +423,7 @@ export const SHORT_SHARE = 1 / 3;
  * Whether one search of an area (`one`, an entry of the area's `history`:
  * { minutes }, how long it took, null where that is not known) was far
  * shorter than the area takes one person. The record says so beside it
- * (app/mission-control/lib/ground.js, searchLog), the map counts it for
+ * (app/lib/searchRecord.js, searchLog), the map counts it for
  * next to nothing (searchStrength), and it leaves no paw prints and does
  * not keep the map green (app/lib/trail.js). A search whose time is not
  * known is never called short.
@@ -424,7 +435,10 @@ export function isShortSearch(one, area) {
 }
 
 /**
- * The order ground is given out in, for someone who asks for some: the
+ * The order areas are listed in for someone picking their own (founder,
+ * 2026-12-22: nobody is given one), which is also what the desk calls
+ * "first in the list". It was the order ground was given out in, and
+ * the words below still say "given" where they mean "comes before": the
  * area they were asked to search; then ground the person running the
  * search asked for first, whoever is already on it; then ground that
  * still needs a search with nobody on it and nobody on the way, most

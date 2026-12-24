@@ -3,9 +3,9 @@
  * GET: Get command view
  * POST: Broadcasts, zone assignments, resources, traps, and the end of a search
  *
- * Nothing on the site calls it: the owner runs a search from the desk
- * (app/mission-control/desktop/Command.js) through .../board and
- * .../message. It stays for the owner and for staff, and nobody else.
+ * Nothing on the site calls it: a search is run through .../board,
+ * .../plan and .../message. It stays for the owner and for staff, and
+ * nobody else.
  *
  * It used to trust a command role in a Rescue Force assigned to the pet.
  * A force with no leader gives that role to any member who asks, and

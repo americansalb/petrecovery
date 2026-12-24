@@ -3,8 +3,10 @@
  *
  * The plan of one pet's search, and its tasks other than searching ground.
  *
- *   GET    { plan, kinds, tasks }. The plan (which tactics suit this
- *          animal, app/lib/searchPlan.js) and the tasks set up so far.
+ *   GET    { plan, kinds, tasks, advice }. The plan (which tactics suit
+ *          this animal, app/lib/searchPlan.js), the tasks set up so far,
+ *          and the advice engine's section for this pet, word for word
+ *          (app/lib/adviceFor.js).
  *   POST   { kind, note, place } sets a task up.
  *   PATCH  { id, action: 'checked' | 'done' | 'drop', note } keeps one.
  *
@@ -22,13 +24,14 @@ import { isCaseOpen } from '@/app/lib/caseStatus';
 import { temperamentOf } from '@/app/lib/brief';
 import { planFor, taskOf, gearFor, TASK_KINDS } from '@/app/lib/searchPlan';
 import { readKit } from '@/app/lib/searchKit';
+import { adviceFor } from '@/app/lib/adviceFor';
 import { redrawOnOpen } from '@/app/lib/cascade/redrawOnOpen';
 import { listTasks, addTask, actOnTask } from '@/app/lib/searchTasks';
 import { withRateLimitAsync, rateLimitResponse } from '@/app/lib/rateLimit';
 
 const READ_LIMIT = { windowMs: 60 * 1000, maxRequests: 60, blockDurationMs: 60 * 1000 };
 const WRITE_LIMIT = { windowMs: 60 * 1000, maxRequests: 20, blockDurationMs: 60 * 1000 };
-const CASE_SELECT = { id: true, status: true, petName: true, petSpecies: true, details: true, reportType: true };
+const CASE_SELECT = { id: true, status: true, petName: true, petSpecies: true, petDescription: true, escapeScenario: true, lastSeenAt: true, details: true, reportType: true };
 const WORDS = {
   BAD_KIND: 'Pick one of the tasks on the list.',
   TOO_MANY: 'This search has 30 tasks open. Finish or remove one before adding another.',
@@ -36,6 +39,16 @@ const WORDS = {
   BAD_ACTION: 'That is not something a task can do.',
   NOT_KEPT: 'Only a feeding station, a camera or a trap is checked again.',
 };
+
+/** How the owner said the pet got out: the report's answer, or the older column where the report has none. */
+function howOutOf(pet) {
+  try {
+    const details = typeof pet.details === 'string' ? JSON.parse(pet.details) : pet.details;
+    return details?.howOut || pet.escapeScenario || null;
+  } catch {
+    return pet.escapeScenario || null;
+  }
+}
 
 async function who(request, params) {
   const { missionId } = await params;
@@ -59,7 +72,15 @@ export async function GET(request, { params }) {
     if (searcher.leads && isCaseOpen(pet.status)) redrawOnOpen(pet.id).catch(() => {});
     // Each task comes with what the site already made for this pet: its flyers, its share pictures, the shelters to call.
     const kit = await readKit(pet.id);
-    return NextResponse.json({ plan, kinds: plan.order.map((kind) => ({ ...taskOf(kind, name), gear: gearFor(kind, kit) })), tasks: await listTasks(pet.id), leads: Boolean(searcher.leads) });
+    // The advice engine's section for this pet: its species, how it got out and how long it has been gone. Word for word.
+    const advice = adviceFor({ petSpecies: pet.petSpecies, escapeScenario: howOutOf(pet), petDescription: pet.petDescription, lastSeenAt: pet.lastSeenAt });
+    return NextResponse.json({
+      plan,
+      kinds: plan.order.map((kind) => ({ ...taskOf(kind, name), gear: gearFor(kind, kit) })),
+      tasks: await listTasks(pet.id),
+      advice: { source: advice.source, steps: advice.steps, more: advice.more, mistakes: advice.mistakes },
+      leads: Boolean(searcher.leads),
+    });
   } catch (error) {
     console.error('Plan read failed:', error?.message);
     return NextResponse.json({ error: 'That did not load. Try again in a moment.' }, { status: 500 });
