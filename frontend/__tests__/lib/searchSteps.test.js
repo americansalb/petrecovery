@@ -302,3 +302,36 @@ describe('published findings', () => {
     expect(findingFor('DOG', 'TRAP')).toBeNull();
   });
 });
+
+describe('flyers and homes marked on the map', () => {
+  const box = (id, name, lat) => ({ id, name, ring: 1, status: 'UNSEARCHED', on: 0, searchCount: 0, outline: [[lat, 0], [lat, 1], [lat + 1, 1], [lat + 1, 0], [lat, 0]] });
+  const areas = [box('n', 'North side', 2), box('s', 'South side', 0)];
+  const pin = (kind, lat, minutes = 60) => ({ id: `${kind}${lat}`, kind, lat: lat + 0.5, lng: 0.5, at: ago(minutes) });
+  const steps = (pins) => ownerSteps({ picture: picture(), plan: plan(), board: board({ areas, pins }), now: NOW });
+
+  test('while a side has no flyer, the owner is told which one, and the step stays open even if it was once put down as done', () => {
+    const pins = [pin('FLYERS', 2)];
+    const { steps: todo, done } = steps(pins);
+    const step = todo.find((s) => s.kind === 'FLYERS');
+    expect(step).toMatchObject({ title: 'Put flyers on the south side', why: '1 flyer is up, and none on the south side.' });
+    expect(done.some((s) => s.kind === 'FLYERS')).toBe(false);
+    const again = ownerSteps({ picture: picture(), plan: plan({ tasks: [{ id: 't1', kind: 'FLYERS', status: 'OPEN', note: '', place: '', createdAt: ago(300) }] }), board: board({ areas, pins }), now: NOW });
+    expect(again.steps.some((s) => s.kind === 'FLYERS')).toBe(true);
+  });
+
+  test('once every side has one the step is done, whoever put them up', () => {
+    const { steps: todo, done } = steps([pin('FLYERS', 2), pin('FLYERS', 0)]);
+    expect(todo.some((s) => s.kind === 'FLYERS')).toBe(false);
+    expect(done.some((s) => s.kind === 'FLYERS')).toBe(true);
+  });
+
+  test('with none marked the step is the plan\'s own', () => {
+    expect(steps([]).steps.find((s) => s.kind === 'FLYERS').title).toBe('Put up flyers');
+  });
+
+  test('a helper is told the same side, and how many homes were asked', () => {
+    const { steps: todo } = helperSteps({ picture: picture(), plan: planFor({ species: 'DOG', temperament: 'SCARED', name: 'Max' }), board: board({ areas, pins: [pin('FLYERS', 2), pin('DOORS', 2), pin('DOORS', 0)] }), now: NOW });
+    expect(todo.find((s) => s.id === 'FLYERS').title).toBe('Put flyers on the south side');
+    expect(todo.find((s) => s.id === 'DOORS')).toMatchObject({ title: 'Go door to door', why: '2 homes have been asked so far.' });
+  });
+});

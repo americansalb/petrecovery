@@ -1217,7 +1217,8 @@ img {
   font-family: inherit;
   text-align: center;
   white-space: nowrap;
-  max-width: 320px;
+  width: max-content;
+  max-width: 260px;
 }
 .mc-tag.leaflet-tooltip::before { border-top-color: #fde047; }
 .mc-tag b { display: block; font-size: 14px; font-weight: 800; line-height: 18px; }
@@ -1238,6 +1239,19 @@ img {
 .mc-spot b { position: absolute; inset: 0; border-radius: 9999px; background: #fde047; border: 3px solid #020617; }
 .mc-spot i { display: none; }
 .mc-spot-hollow b { background: #020617; border-color: #fff; }
+/* What people did besides searching: a sheet of paper where a flyer is up, a house where somebody asked. */
+.mc-pin { display: block; width: 100%; height: 100%; }
+.mc-flyer { background: linear-gradient(#020617, #020617) center 24% / 58% 34% no-repeat, #fff; border-radius: 1.5px; box-shadow: 0 0 0 1px rgba(2, 6, 23, 0.85), 0 1px 5px rgba(2, 6, 23, 0.8); }
+.mc-home { background: #fff; clip-path: polygon(50% 0, 100% 46%, 86% 46%, 86% 100%, 14% 100%, 14% 46%, 0 46%); opacity: 0.8; }
+.mc-draft { cursor: pointer; opacity: 1; }
+.mc-draft.mc-flyer { background-color: #fde047; }
+.mc-draft.mc-home { background: #fde047; }
+/* The line to drag along the time of a search that is being played back. */
+.mc-time { appearance: none; height: 20px; background: transparent; cursor: pointer; }
+.mc-time::-webkit-slider-runnable-track { height: 6px; border-radius: 9999px; background: linear-gradient(90deg, #fde047 var(--done), rgba(255, 255, 255, 0.2) var(--done)); }
+.mc-time::-moz-range-track { height: 6px; border-radius: 9999px; background: linear-gradient(90deg, #fde047 var(--done), rgba(255, 255, 255, 0.2) var(--done)); }
+.mc-time::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -6px; border-radius: 9999px; background: #fff; border: 3px solid #020617; box-shadow: 0 0 0 2px #fde047; }
+.mc-time::-moz-range-thumb { width: 12px; height: 12px; border-radius: 9999px; background: #fff; border: 3px solid #020617; box-shadow: 0 0 0 2px #fde047; }
 /* The edge of an area someone is searching now moves round it. */
 .mc-busy { stroke-dasharray: 10 8; animation: mc-march 1.4s linear infinite; }
 @keyframes mc-march { to { stroke-dashoffset: -18; } }

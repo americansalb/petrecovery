@@ -21,7 +21,7 @@
  *
  * The map is centered on where the pet was last seen.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import useSearch from './useSearch';
@@ -29,10 +29,16 @@ import SearchMap from './SearchMap';
 import Owner from './Owner';
 import Helper from './Helper';
 import AreaRecord from './AreaRecord';
+import PinRecord from './PinRecord';
+import Tally from './Tally';
+import Replay from './Replay';
 import { Panel } from './ui';
 import { goneWords, lastSeenOf } from '@/app/lib/searchSteps';
 import { agoShort } from '@/app/lib/searchRecord';
 import { dayAndTime } from '@/app/lib/timeWords';
+import { markCounts } from '@/app/lib/searchMarks';
+import { momentOf, paceOf, timeAt } from '@/app/lib/searchReplay';
+import { RING } from '@/app/lib/searchCircle';
 
 /** The time, read again twice a minute, so "12 min ago" stays true on a screen left open. */
 function useNow() {
@@ -45,7 +51,11 @@ function useNow() {
 }
 
 /** The room the cards take on the map, so the ground is fitted into what is left: the cards are on the left. */
-const ROOM = { left: 480, top: 96, right: 90, bottom: 80 };
+const ROOM = { left: 480, top: 96, right: 90, bottom: 110 };
+/** The room the bar takes while the search is played back: there is no card, and the bar is along the bottom. */
+const ROOM_PLAYED = { left: 60, top: 60, right: 60, bottom: 180 };
+/** Which marks the map shows on their own for a kind of task. */
+const SHOWN_FOR = { FLYERS: 'flyers', DOORS: 'homes' };
 
 function Plainly({ back, backWords, title, children }) {
   return (
@@ -74,7 +84,18 @@ export default function Search() {
   const [hot, setHot] = useState(null);
   const [place, setPlace] = useState(null);
   const [openArea, setOpenArea] = useState(null);
+  const [openPin, setOpenPin] = useState(null);
   const [base, setBase] = useState('photo');
+  // What the map shows: what the person pressed along the bottom, or else what the open card is about.
+  const [pressed, setPressed] = useState(null);
+  const [cardKind, setCardKind] = useState(null);
+  // Flyers or homes being put on the map: which of the two, and the places clicked so far.
+  const [marking, setMarking] = useState(null);
+  const [marks, setMarks] = useState([]);
+  // The search played back: its rows and pace, how far along it is (0 to 1), and whether it is running.
+  const [replay, setReplay] = useState(null);
+  const [share, setShare] = useState(0);
+  const [playing, setPlaying] = useState(false);
 
   const name = picture?.pet?.name || 'this pet';
   const back = picture?.caseNumber ? `/cases/${encodeURIComponent(picture.caseNumber)}` : '/lost-and-found';
@@ -99,6 +120,41 @@ export default function Search() {
     return points;
   }, [areas, holding, last]);
   const fitKey = `${holding?.id || ''}|${board?.focus?.sightingId || 'lost'}|${areas.length ? 'areas' : 'none'}`;
+
+  const moment = useMemo(() => (replay ? momentOf(replay.rows, timeAt(replay.pace, share)) : null), [replay, share]);
+  const played = useMemo(() => {
+    if (!replay || !moment) return null;
+    const at = moment.last;
+    return {
+      last: { ...at, title: at.kind === 'seen' ? `Last seen ${agoShort(at.at, moment.now)}` : 'Lost here' },
+      // The view follows the pet, as the search did: the ground round where it was last seen at that moment.
+      fit: [...moment.areas.filter((a) => !a.earlier).flatMap((a) => a.outline || []), [at.lat, at.lng]],
+      key: `played|${moment.areas.find((a) => a.sightingId && !a.earlier && a.ring === RING.SIDE)?.sightingId || 'lost'}`,
+    };
+  }, [replay, moment]);
+  // A card that is about flyers or homes says so, and the map shows those. A press along the bottom counts until
+  // the card changes.
+  const about = useCallback((kind) => {
+    setCardKind(kind);
+    setPressed(null);
+  }, []);
+  const mark = useCallback((kind) => {
+    setMarks([]);
+    setMarking(kind);
+    setOpenArea(null);
+    setOpenPin(null);
+  }, []);
+  const play = async () => {
+    const out = await search.replay();
+    if (!out.ok) return;
+    const pace = paceOf(out.data, Date.now());
+    if (!pace.length) return;
+    setOpenArea(null);
+    setOpenPin(null);
+    setReplay({ rows: out.data, pace });
+    setShare(0);
+    setPlaying(true);
+  };
 
   if (!mission || state === 'missing') return <Plainly back="/lost-and-found" backWords="Back to Lost & Found" title="This link does not match a pet" />;
   if (state === 'failed') {
@@ -129,26 +185,49 @@ export default function Search() {
   const picking = !runs && mode === 'pick';
   const placing = !runs && mode === 'seen';
   const onArea = (id) => {
+    if (moment) return;
     if (picking) {
       const area = areas.find((a) => a.id === id);
       if (area && !area.full) setPicked(id);
       return;
     }
+    setOpenPin(null);
     setOpenArea(id);
   };
   const shown = openArea ? areas.find((a) => a.id === openArea) : null;
   const photo = picture.pet?.photoUrl || null;
+  const pins = board?.pins || [];
+  const pin = openPin ? pins.find((p) => p.id === openPin) : null;
+  const counts = markCounts(pins);
+  const sightings = picture.sightings || [];
+  const kind = cardKind === 'FLYERS' && counts.flyers ? 'FLYERS' : cardKind === 'DOORS' && counts.homes ? 'DOORS' : null;
+  const show = marking ? SHOWN_FOR[marking] : picking ? 'areas' : placing ? 'all' : pressed || SHOWN_FOR[kind] || 'all';
+
+  // Pressing "62 flyers up" shows every one of them, also the ones on ground the pet has left since.
+  const points = { flyers: pins.filter((p) => p.kind === 'FLYERS'), homes: pins.filter((p) => p.kind === 'DOORS'), sightings: [...sightings, picture.lastSeen] }[show === pressed ? pressed : ''];
+  const wide = points ? [...fit, ...points.filter((p) => Number.isFinite(p?.lat)).map((p) => [p.lat, p.lng])] : null;
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-midnight-950 text-white">
       <section className="absolute inset-0" aria-label="Map">
         <SearchMap
-          last={last}
+          last={played ? played.last : last}
           lost={picture.lastSeen}
-          sightings={picture.sightings || []}
-          areas={areas}
+          sightings={moment ? moment.sightings : sightings}
+          areas={moment ? moment.areas : areas}
+          pins={moment ? moment.pins : pins}
+          show={moment ? 'all' : show}
+          marking={marking}
+          marks={marks}
+          onMark={(at) => setMarks((was) => [...was, at])}
+          onUnmark={(i) => setMarks((was) => was.filter((_, j) => j !== i))}
+          onPickPin={(id) => {
+            setOpenArea(null);
+            setOpenPin(id);
+          }}
+          playing={Boolean(moment)}
           timeZone={picture.timeZone}
-          now={now}
+          now={moment ? moment.now : now}
           picked={picking ? picked : shown?.id || null}
           hot={picking ? hot : null}
           picking={picking}
@@ -157,13 +236,13 @@ export default function Search() {
           place={placing ? place : null}
           placeWords={`You saw ${name} here`}
           onPlace={setPlace}
-          fit={fit}
-          fitKey={fitKey}
-          pad={ROOM}
+          fit={played ? played.fit : wide || fit}
+          fitKey={played ? played.key : wide ? `${fitKey}|${pressed}` : fitKey}
+          pad={played ? ROOM_PLAYED : ROOM}
           base={base}
         />
       </section>
-      <div className="mc-shade pointer-events-none absolute inset-0 z-[900] hidden lg:block" aria-hidden="true" />
+      {moment ? null : <div className="mc-shade pointer-events-none absolute inset-0 z-[900] hidden lg:block" aria-hidden="true" />}
 
       <div className="pointer-events-none absolute inset-0 z-[1000]">
         {/* Who the search is for, and the way back out of it. */}
@@ -186,16 +265,27 @@ export default function Search() {
           </div>
         </Panel>
 
-        {runs ? (
-          <Owner search={search} now={now} />
-        ) : (
-          <Helper search={search} last={last} now={now} mode={mode} setMode={setMode} picked={picked} setPicked={setPicked} setHot={setHot} place={place} setPlace={setPlace} holding={holding} />
-        )}
+        {/* While the search is played back its cards stay mounted, out of sight, so nothing typed is lost. */}
+        <div className={moment ? 'hidden' : 'contents'}>
+          {runs ? (
+            <Owner search={search} now={now} marking={marking} marks={marks} onMarking={mark} onAbout={about} />
+          ) : (
+            <Helper search={search} last={last} now={now} mode={mode} setMode={setMode} picked={picked} setPicked={setPicked} setHot={setHot} place={place} setPlace={setPlace} holding={holding} marking={marking} marks={marks} onMarking={mark} onAbout={about} />
+          )}
+          {marking || picking || placing || mode === 'brief' || mode === 'join' || mode === 'before' ? null : (
+            <Tally counts={{ searches: board?.searches || 0, ...counts, sightings: sightings.length }} show={show} pressed={pressed} onShow={setPressed} onPlay={play} />
+          )}
+        </div>
+        {moment ? (
+          <Replay moment={moment} share={share} setShare={setShare} playing={playing} setPlaying={setPlaying} onClose={() => { setPlaying(false); setReplay(null); }} lostAt={picture.lastSeen?.at} timeZone={picture.timeZone} />
+        ) : null}
 
-        {shown && !picking && !placing ? <AreaRecord area={shown} runs={runs} leads={Boolean(picture.viewer?.leads)} timeZone={picture.timeZone} now={now} act={search.act} onClose={() => setOpenArea(null)} /> : null}
+        {shown && !picking && !placing && !moment && !marking ? <AreaRecord area={shown} runs={runs} leads={Boolean(picture.viewer?.leads)} timeZone={picture.timeZone} now={now} act={search.act} onClose={() => setOpenArea(null)} /> : null}
+
+        {pin && !picking && !placing && !moment && !marking ? <PinRecord key={pin.id} pin={pin} removes={runs || Boolean(pin.mine)} timeZone={picture.timeZone} now={now} unmark={search.unmark} onClose={() => setOpenPin(null)} /> : null}
 
         {/* The ground from above, or the street map. */}
-        <div className="pointer-events-auto absolute bottom-[34px] right-[76px] hidden h-10 items-center rounded-[14px] border border-white/10 bg-midnight-950/90 p-1 lg:flex" role="group" aria-label="What the map shows">
+        <div className={`pointer-events-auto absolute right-[76px] hidden h-10 items-center rounded-[14px] border border-white/10 bg-midnight-950/90 p-1 lg:flex ${moment ? 'top-5 !right-5' : 'bottom-[34px]'}`} role="group" aria-label="What the map shows">
           {[
             ['photo', 'From above'],
             ['streets', 'Streets'],

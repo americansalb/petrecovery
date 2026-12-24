@@ -46,6 +46,7 @@ import { FRESH_HOURS, freshAreas, nextRank, searchedLately } from '@/app/lib/tra
 import { SAFETY_AGREEMENT, SAFETY_RULES, searchTraining } from '@/app/lib/safetyRules';
 import { legalBlocks, boldRuns } from '@/app/lib/legalBlocks';
 import { readDid, saveDid } from '@/app/lib/helperIdentity';
+import MarkPlaces, { MARK_WORDS, placesWords } from './MarkPlaces';
 import { Choice, FIELD, Gear, Label, Line, Main, Panel, Paw, Pips, Plain, Quiet, Title, Why, Wrong, firstSentence, leadsWithGear, wordsOf } from './ui';
 
 const WHEN = [
@@ -125,7 +126,7 @@ function RulesAndWaiver({ waiver, onClose }) {
   );
 }
 
-export default function Helper({ search, last, now, mode, setMode, picked, setPicked, setHot, place, setPlace, holding }) {
+export default function Helper({ search, last, now, mode, setMode, picked, setPicked, setHot, place, setPlace, holding, marking = null, marks = [], onMarking, onAbout }) {
   const { picture, board } = search;
   const pet = picture.pet || {};
   const name = pet.name || 'the pet';
@@ -177,7 +178,12 @@ export default function Helper({ search, last, now, mode, setMode, picked, setPi
     setMode(begun ? 'steps' : 'brief');
   }, [mode, joined, holding, caseId, setMode]);
 
+  // The map shows what the open card is about: the flyers for flyers, the homes for door to door.
+  const aboutKind = mode === 'steps' && !holding && MARK_WORDS[step?.kind] ? step.kind : null;
+  useEffect(() => onAbout(aboutKind), [aboutKind, onAbout]);
+
   const go = (to) => {
+    onMarking(null);
     setWrong('');
     setWhy(false);
     setHot(null);
@@ -258,6 +264,15 @@ export default function Helper({ search, last, now, mode, setMode, picked, setPi
     setWhy(false);
   };
 
+  const saveMarks = async (body) => {
+    const out = await search.mark(body);
+    if (out.error) return out;
+    onMarking(null);
+    setThanked(`${placesWords(body.kind, body.places.length)} ${body.places.length === 1 ? 'is' : 'are'} on the map for everyone. Thank you.`);
+    sayDone(body.kind);
+    return out;
+  };
+
   const finishArea = async () => {
     setBusy(true);
     setWrong('');
@@ -290,7 +305,7 @@ export default function Helper({ search, last, now, mode, setMode, picked, setPi
       setWrong(out.error);
       return;
     }
-    setThanked(searched.name);
+    setThanked(`Your search of ${searched.name} is on the record with the time. Thank you.`);
     go('steps');
   };
 
@@ -374,6 +389,15 @@ export default function Helper({ search, last, now, mode, setMode, picked, setPi
           </div>
         </Panel>
       </div>
+    );
+  }
+
+  if (marking) {
+    return (
+      <>
+        {corner}
+        <MarkPlaces kind={marking} marks={marks} asksName={!viewer?.firstName} className={CARD} onSave={saveMarks} onCancel={() => onMarking(null)} />
+      </>
     );
   }
 
@@ -570,7 +594,7 @@ export default function Helper({ search, last, now, mode, setMode, picked, setPi
             </Main>
             <Quiet
               onClick={() => {
-                setThanked(searched.name);
+                setThanked(`Your search of ${searched.name} is on the record with the time. Thank you.`);
                 go('steps');
               }}
             >
@@ -623,6 +647,8 @@ export default function Helper({ search, last, now, mode, setMode, picked, setPi
   const led = step ? leadsWithGear(step.gear) : false;
   const { line, rest } = wordsOf(step);
   const hasWhy = Boolean(step && (rest.length || step.finding));
+  const doneWords = step?.type === 'OWN' ? 'I checked' : MARK_WORDS[step?.kind] || 'Done';
+  const finishStep = () => (MARK_WORDS[step.kind] ? onMarking(step.kind) : sayDone(step.id));
   return (
     <>
       {corner}
@@ -632,14 +658,14 @@ export default function Helper({ search, last, now, mode, setMode, picked, setPi
           <Label>{step === todo[0] ? 'Do this now' : `Step ${index + 1} of ${todo.length}`}</Label>
           <Title>{step.type === 'GROUND' && mine?.searches ? 'Search another area' : step.title}</Title>
           <Line>{line}</Line>
-          {thanked ? <p className="mt-3 rounded-2xl bg-emerald-400/15 px-4 py-2 text-[14px] font-semibold leading-[20px] text-emerald-300">Your search of {thanked} is on the record with the time. Thank you.</p> : null}
+          {thanked ? <p className="mt-3 rounded-2xl bg-emerald-400/15 px-4 py-2 text-[14px] font-semibold leading-[20px] text-emerald-300">{thanked}</p> : null}
           {step.type === 'GROUND' ? (
             <div className="mt-4">
               <Main onClick={toAreas}>Pick an area</Main>
             </div>
           ) : (
             <Gear gear={step.gear} main={led}>
-              {led ? <Plain onClick={() => sayDone(step.id)}>Done</Plain> : <Main onClick={() => sayDone(step.id)}>{step.type === 'OWN' ? 'I checked' : 'Done'}</Main>}
+              {led ? <Plain onClick={finishStep}>{doneWords}</Plain> : <Main onClick={finishStep}>{doneWords}</Main>}
             </Gear>
           )}
           <div className="mt-2 flex items-center justify-between gap-3">

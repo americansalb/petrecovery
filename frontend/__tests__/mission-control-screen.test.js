@@ -42,7 +42,7 @@ describe('the screen is built from a blank page', () => {
     const shell = code('Search.js');
     expect(shell).toMatch(/lastSeenOf\(picture, board\)/);
     expect(shell).toMatch(/const near = areas\.filter\(\(a\) => !a\.earlier\);/);
-    expect(shell).toMatch(/pad=\{ROOM\}/);
+    expect(shell).toMatch(/pad=\{played \? ROOM_PLAYED : ROOM\}/);
     const map = code('SearchMap.js');
     expect(map).toMatch(/last\.title \|\| `Last seen \$\{agoShort\(last\.at, now\)\}`/);
     // The one mark that beats is where the pet was last seen.
@@ -246,6 +246,36 @@ describe('a helper is told what to do, and picks their own ground', () => {
     expect(helper).toMatch(/const mine = board\?\.trail\?\.mine \|\| null;/);
     // A person sees their own prints and nobody else's.
     expect(helper).not.toMatch(/board\?\.people|trail\?\.(?:helpers|paws)\b|leaderboard|fastest|per hour/i);
+  });
+});
+
+describe('what people did is on the map', () => {
+  // Founder, 2026-12-24: "should we not see where the flyers have been posted?"
+  test('flyers and homes asked are marks, and whoever did it clicks the map for each', () => {
+    const map = code('SearchMap.js');
+    expect(map).toMatch(/for \(const pin of pins\)/);
+    expect(map).toMatch(/for \(const pin of pins\)[\s\S]*\.addTo\(onTop\)/);
+    for (const name of ['Owner.js', 'Helper.js']) {
+      expect(code(name)).toMatch(/<MarkPlaces kind=\{marking\} marks=\{marks\}/);
+      expect(code(name)).toMatch(/onMarking\(step\.kind\)/);
+    }
+    // One yellow button on that card too, and it says how many.
+    expect(code('MarkPlaces.js').match(/<Main\b/g)).toHaveLength(1);
+    expect(code('MarkPlaces.js')).toMatch(/`Save \$\{placesWords\(kind, marks\.length\)\}`/);
+  });
+
+  test('the counts along the bottom each leave their own kind on the map, and none of them is yellow', () => {
+    const tally = code('Tally.js');
+    expect(tally).toMatch(/onShow\(pressed === key \? 'all' : key\)/);
+    expect(tally).toMatch(/\.filter\(\(\[, n\]\) => n > 0\)/);
+    expect(tally).not.toMatch(/bg-flash/);
+  });
+
+  test('the search can be played back, with a way back to now', () => {
+    expect(code('Search.js')).toMatch(/momentOf\(replay\.rows, timeAt\(replay\.pace, share\)\)/);
+    expect(code('Replay.js')).toMatch(/Back to now/);
+    // While the view is moving nothing new is drawn: it would land beside its place.
+    expect(code('SearchMap.js')).toMatch(/if \(m\.flying\) \{\s*m\.waiting = draw;\s*return;/);
   });
 });
 

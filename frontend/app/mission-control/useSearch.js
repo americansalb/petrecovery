@@ -129,6 +129,19 @@ export default function useSearch(mission) {
     act: (body) => send(`${at}/board`, { method: 'PATCH', body }),
     /** A sighting from this person: { lat, lng, sure, minutesAgo, note, name }. */
     sighting: (body) => send(`/api/public/missions/${encodeURIComponent(mission || '')}/sighting`, { body }),
+    /** Where flyers went up, or homes asked: { kind, places: [{ lat, lng }], name }. And one mark taken off. */
+    mark: (body) => send(`${at}/pins`, { body }),
+    /** Everything this search holds with its times, for playing it back: { ok, data } or { error }. Read when asked for. */
+    replay: async () => {
+      try {
+        const res = await fetch(`${at}/replay`, { headers: headers(), cache: 'no-store' });
+        const data = await bodyOf(res);
+        return res.ok ? { ok: true, data } : { error: data.error || NO_ANSWER };
+      } catch {
+        return { error: NO_ANSWER };
+      }
+    },
+    unmark: (id) => send(`${at}/pins`, { method: 'DELETE', body: { id } }),
     /** The owner's answer to a sighting: 'seen' or 'going'. */
     answer: (sightingId, action) => send(`${at}/answer`, { body: { sightingId, action } }),
     /** A task of the plan set up, or one kept. */

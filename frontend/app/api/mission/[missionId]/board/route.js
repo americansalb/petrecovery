@@ -78,6 +78,7 @@ import { temperamentOf } from '@/app/lib/brief';
 import { wakeForces, WAKE_KINDS } from '@/app/lib/wake';
 import { logEvent } from '@/lib/logging';
 import { leadOf } from '@/app/lib/searchLead';
+import { readPins } from '@/app/lib/searchPins';
 
 export const dynamic = 'force-dynamic';
 
@@ -154,12 +155,17 @@ export async function GET(request, { params }) {
       circle,
       // The paw prints on this search, the team's and the reader's own: counts, and nobody's name.
       trail: read.trail || null,
+      // How many searches of ground there have been, on every area the search ever drew.
+      searches: read.searches || 0,
       // Where the search is centered now: the newest fresh sighting, or where the pet was lost.
       focus: read.focus || null,
       // What anyone can help with besides searching ground (flyers, posts, door to door), in the order that suits
       // this animal, each with the files the site made for it. Nobody sets these up first: the owner hands out
       // no tasks. A list that will not load never takes the board down with it.
       ways: await helperWays(pet.id, pet.petName || 'the pet', planFor({ species: pet.petSpecies, temperament: temperamentOf(pet), name: pet.petName || 'the pet' }).order).catch(() => []),
+      // Where flyers are up and which homes were asked, for everyone with the link: the next person with flyers
+      // needs to know where they are not. Who put each there goes where names go (app/lib/searchPins.js).
+      pins: await readPins(pet.id, { withNames: Boolean(searcher?.seesNames), viewer: searcher?.id || null }).catch(() => []),
       // The named streets near the search: for naming a place, never for walking.
       around: streetsStatus === 'READY' ? await streetNames(pet.id) : [],
       streets: [],

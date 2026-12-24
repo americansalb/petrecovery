@@ -21,14 +21,17 @@
  *
  * Nothing on this side cheers. The owner's pet is missing.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import MarkReunitedModal from '@/app/components/MarkReunitedModal';
 import { ownerSteps, staysOpen } from '@/app/lib/searchSteps';
 import { agoShort } from '@/app/lib/searchRecord';
+import MarkPlaces, { MARK_WORDS } from './MarkPlaces';
 import { FIELD, Gear, Label, Line, Main, Panel, Pips, Plain, Quiet, Title, Why, Wrong, leadsWithGear, wordsOf } from './ui';
 
 /** What the button that finishes a step says. */
 const DONE_WORDS = { SIGHTING: 'I am going there', CHECK: 'I looked at it', RALLY: 'I sent it', OWN: 'I checked them' };
+/** Where a card sits: under the pet's name on a computer, along the bottom on a narrow screen. */
+const CARD = 'mc-in absolute inset-x-3 bottom-3 max-h-[60%] overflow-y-auto p-5 lg:inset-x-auto lg:bottom-auto lg:left-5 lg:top-[96px] lg:max-h-[calc(100%-116px)] lg:w-[420px]';
 /** What the small word over the title says of the first step. */
 const NOW_WORDS = { SIGHTING: 'New sighting', CHECK: 'Due a look' };
 
@@ -45,7 +48,7 @@ function peopleLines(people = [], now) {
   return { count: helpers.length, out: on.length, lines: [...on, ...did, ...idle] };
 }
 
-export default function Owner({ search, now }) {
+export default function Owner({ search, now, marking = null, marks = [], onMarking, onAbout }) {
   const { picture, board, plan } = search;
   const name = picture.pet?.name || 'your pet';
   const [openId, setOpenId] = useState(null);
@@ -107,9 +110,24 @@ export default function Owner({ search, now }) {
     open(null);
   };
 
+  // The map shows what the open card is about: the flyers for flyers, the homes for door to door.
+  const aboutKind = MARK_WORDS[step?.kind] ? step.kind : null;
+  useEffect(() => onAbout(aboutKind), [aboutKind, onAbout]);
+
+  // The places clicked are saved, and the task goes on the list, so the people helping get it too.
+  const saveMarks = async (body) => {
+    const out = await search.mark(body);
+    if (out.error) return out;
+    if (!step?.task) await search.addTask({ kind: body.kind, note: '', place: '' });
+    onMarking(null);
+    open(null);
+    return out;
+  };
+
   // A step that has a place (which corners, which groups) asks for it once the owner says it is done, not before.
   const press = () => {
-    if (step?.where && !asking) setAsking(true);
+    if (MARK_WORDS[step?.kind]) onMarking(step.kind);
+    else if (step?.where && !asking) setAsking(true);
     else finish();
   };
 
@@ -148,7 +166,7 @@ export default function Owner({ search, now }) {
   };
 
   const led = step ? leadsWithGear(step.gear) && step.type !== 'SIGHTING' : false;
-  const doneWords = step ? DONE_WORDS[step.type] || 'Done' : 'Done';
+  const doneWords = step ? DONE_WORDS[step.type] || MARK_WORDS[step.kind] || 'Done' : 'Done';
   const { line, rest } = wordsOf(step);
   // What the witness wrote is on the card itself, so "Why this" does not say it twice.
   const more = rest.filter((w) => !/^What they wrote:/.test(w));
@@ -243,10 +261,12 @@ export default function Owner({ search, now }) {
         ) : null}
       </div>
 
-      {step ? (
+      {marking ? (
+        <MarkPlaces kind={marking} marks={marks} className={CARD} onSave={saveMarks} onCancel={() => onMarking(null)} />
+      ) : step ? (
         <Panel
           key={step.id}
-          className="mc-in absolute inset-x-3 bottom-3 max-h-[60%] overflow-y-auto p-5 lg:inset-x-auto lg:bottom-auto lg:left-5 lg:top-[96px] lg:max-h-[calc(100%-116px)] lg:w-[420px]"
+          className={CARD}
           aria-label="Do this now"
         >
           <Pips done={done} todo={steps} open={step.id} onOpen={open} />

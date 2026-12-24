@@ -109,6 +109,30 @@ to either when this was written, and no mascot came back. Enforced
 by `frontend/__tests__/lib/searchSteps.test.js` and
 `frontend/__tests__/mission-control-screen.test.js`.
 
+What people did besides searching is on the map too. Founder, 2026-12-24:
+"should we not see where the flyers have been posted? I think you should
+demonstrate a screen that has had a lot of people help them ... You're
+just talking". So "Put up flyers" and "Go door to door" do not end with
+"Done": whoever did it, owner or helper, clicks the map at each place and
+saves (`MarkPlaces.js`, `SearchPin`, `frontend/app/lib/searchPins.js`,
+`POST /api/mission/[missionId]/pins`). Anyone with the pet's link sees the
+marks, because the next person with flyers needs to know where they are
+not; who put each there goes only where names go; whoever put one there or
+runs the search can take it off (`PinRecord.js`). While a side of the
+ground round where the pet was last seen has no flyer, that side is the
+step ("Put flyers on the south side", `flyerGap` in `searchMarks.js`,
+`marksSay` in `searchSteps.js`) and the map outlines it. The map shows
+what the open card is about, and the counts along the bottom (`Tally.js`)
+each leave their own kind on the map. "Play it back" runs the whole search
+from its records (`Replay.js`, `frontend/app/lib/searchReplay.js`): it is
+the record and nothing else, never a guess at where the pet is. Two ideas
+were turned down the same day and the day before; do not bring them back:
+neighbors checking doorbell video ("fucking unrealistic") and everyone
+listening at one time. When showing the founder a feature, show the working
+screen with a search many people helped, not words or drawings. Enforced
+by `frontend/__tests__/lib/searchPins.test.js` and
+`frontend/__tests__/lib/searchReplay.test.js`.
+
 A search can be handed to one person. Founder, 2026-12-23, on who the
 screen is for: an owner pays for a certified searcher, "a dedicated person
 who's actually going to dedicate all their time ... And they are going to
@@ -265,7 +289,8 @@ are we acting as though all these assets cannot assist in the mission
 control"): `gearFor` in `searchPlan.js` puts the kit's flyers, share
 pictures, post words, shelters and local groups (`frontend/app/lib/searchKit.js`)
 on the task that uses them, and the place is asked in the task's own words
-("Which streets", never "Where it is" for door to door). Before adding a
+("Which streets", never "Where it is" for door to door; on the screen of
+2026-12-23 flyers and door to door are marked on the map instead). Before adding a
 task or a step to Mission Control, look for what the site already has for
 it and put it on the task. Flyers, posts and door to door are shown to the
 people helping, with the same files, once they are on the list. Enforced by `frontend/__tests__/lib/searchPlan.test.js` and

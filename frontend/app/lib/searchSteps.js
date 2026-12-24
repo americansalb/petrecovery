@@ -34,6 +34,7 @@ import { findingFor } from '@/app/lib/findings';
 import { briefFor } from '@/app/lib/brief';
 import { agoWords, whenWords } from '@/app/lib/timeWords';
 import { freshAreas, FRESH_HOURS } from '@/app/lib/trail';
+import { flyerGap, markCounts } from '@/app/lib/searchMarks';
 
 const HOUR = 60 * 60 * 1000;
 /** A sighting this fresh is somewhere to go now. Older, it is where the search is centered and no more. */
@@ -63,6 +64,29 @@ export function kindOfAdvice(item) {
   const lead = String(item?.lead || item || '');
   const hit = KIND_WORDS.find(([, words]) => words.test(lead));
   return hit ? hit[0] : null;
+}
+
+const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
+/** "the south side" for the area "South side", as a sentence takes it. */
+const theSide = (areaName) => `the ${areaName.charAt(0).toLowerCase()}${areaName.slice(1)}`;
+
+/**
+ * What the marks on the map say about a task (app/lib/searchMarks.js):
+ * { title, why, at }, or null while nobody has marked any. Flyers: how
+ * many are up and which side round where the pet was last seen has none,
+ * which is then the step. Door to door: how many homes were asked. `at`
+ * is when the newest was marked, and is null while a side has no flyer:
+ * the step is still to do.
+ */
+export function marksSay(kind, board) {
+  const pins = (board?.pins || []).filter((p) => p.kind === kind);
+  if (!pins.length) return null;
+  const { flyers, homes } = markCounts(pins);
+  const at = pins.reduce((late, p) => (new Date(p.at) > new Date(late) ? p.at : late), pins[0].at);
+  if (kind === 'DOORS') return { title: null, why: `${many(homes, 'home has', 'homes have')} been asked so far.`, at };
+  const bare = flyerGap(board?.areas || [], pins);
+  if (!bare) return { title: null, why: `${many(flyers, 'flyer is', 'flyers are')} up.`, at };
+  return { title: `Put flyers on ${theSide(bare.name)}`, why: `${many(flyers, 'flyer is', 'flyers are')} up, and none on ${theSide(bare.name)}.`, at: null };
 }
 
 /** What marks an advice step as done: its own lead-in, as the tasks table keeps a note. */
@@ -174,6 +198,9 @@ export function ownerSteps({ picture, plan = null, board = null, link = '', now 
   const steps = [];
   const done = [];
   const used = new Set();
+  // A task with marks on the map is done by the marks, whoever put them there: helpers' flyers count. Where the
+  // marks show a side with none, it is still to do, even if somebody once said it was finished.
+  const doneBy = (task, marks) => (marks ? marks.at : task ? task.createdAt : null);
   const put = (step, finished = null) => (finished ? done.push({ ...step, doneAt: finished }) : steps.push(step));
 
   // 1. A fresh sighting: the newest fact of the search, and the owner is the one the pet comes to.
@@ -253,11 +280,12 @@ export function ownerSteps({ picture, plan = null, board = null, link = '', now 
     if (known) {
       used.add(kind);
       const task = taskOfKind(kind);
+      const marks = marksSay(kind, board);
       const from = kind === 'CALLS' ? [guide.microchipped ? `${name} is microchipped.` : '', guide.health].filter(Boolean) : [];
       put(
         // The task by its own short name, and the engine's words for this pet under it, in full.
-        { id: `task:${kind}`, type: 'TASK', kind, title: known.doing || known.title, why: '', body: [item.full], from, finding: findingFor(species, kind), gear: known.gear || [], where: known.where || '', record: { kind }, task },
-        task ? task.createdAt : null
+        { id: `task:${kind}`, type: 'TASK', kind, title: marks?.title || known.doing || known.title, why: marks?.why || '', body: [item.full], from, finding: findingFor(species, kind), gear: known.gear || [], where: known.where || '', record: { kind }, task },
+        doneBy(task, marks)
       );
       return;
     }
@@ -286,11 +314,12 @@ export function ownerSteps({ picture, plan = null, board = null, link = '', now 
     if ((kind === 'CAMERA' || kind === 'TRAP') && !station) continue;
     used.add(kind);
     const task = taskOfKind(kind);
+    const marks = marksSay(kind, board);
     const from = kind === 'CALLS' ? [guide.microchipped ? `${name} is microchipped.` : '', guide.health].filter(Boolean) : kind === 'SCENT' || kind === 'STATION' ? [guide.lure].filter(Boolean) : [];
     put(
-      { id: `task:${kind}`, type: 'TASK', kind, title: known.doing || known.title, why: '', body: [known.what, later.get(kind)?.full || ''].filter(Boolean), from, finding: findingFor(species, kind), gear: known.gear || [], where: known.where || '', record: { kind }, task },
+      { id: `task:${kind}`, type: 'TASK', kind, title: marks?.title || known.doing || known.title, why: marks?.why || '', body: [known.what, later.get(kind)?.full || ''].filter(Boolean), from, finding: findingFor(species, kind), gear: known.gear || [], where: known.where || '', record: { kind }, task },
       // A station, a camera and a trap stay set up: they come back above as a look that is due.
-      task ? task.createdAt : null
+      doneBy(task, marks)
     );
   }
 
@@ -391,12 +420,12 @@ export function helperSteps({ picture, board = null, plan = null, did = {}, now 
       }
     : null;
 
-  const others = ways.map((way) => ({
+  const others = ways.map((way) => ({ way, marks: marksSay(way.kind, board) })).map(({ way, marks }) => ({
     id: way.kind,
     type: 'WAY',
     kind: way.kind,
-    title: way.doing || way.title,
-    why: way.place ? `Where: ${way.place}` : '',
+    title: marks?.title || way.doing || way.title,
+    why: marks?.why || (way.place ? `Where: ${way.place}` : ''),
     body: [way.what],
     finding: findingFor(species, way.kind),
     gear: way.gear || [],

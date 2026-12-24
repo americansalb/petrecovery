@@ -3641,6 +3641,28 @@ model SearchZone {
   @@index([caseId])
 }
 
+// Where people helping a search put up a flyer, or asked at a home: one row to
+// a place (app/lib/searchPins.js). Anyone with the pet's link can add one, so
+// `byId` is a User id, "v:" and a MissionVolunteer id, or null for someone who
+// did not join. A mark taken off the map keeps its row, with `removedAt`.
+model SearchPin {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  caseId String
+
+  kind      String // FLYERS, DOORS
+  latitude  Float
+  longitude Float
+  putAt     DateTime @default(now())
+
+  byId      String?
+  byName    String?
+  removedAt DateTime?
+
+  @@index([caseId])
+}
+
 // One person and one area: asked to search it, searching it, or done.
 //   asked     askedAt set, startedAt and endedAt null
 //   on it     startedAt set, endedAt null

@@ -257,15 +257,17 @@ export async function ensureZones(caseId, { now = Date.now() } = {}) {
   if (!pet || pet.reportType === 'FOUND' || pet.lastSeenLatitude == null || pet.lastSeenLongitude == null) return null;
   const [grid, rows, sightings] = await Promise.all([
     prisma.searchGrid.findUnique({ where: { caseId }, select: { widenedAt: true, streetsStatus: true } }),
-    prisma.searchZone.findMany({ where: { caseId }, select: { key: true, ring: true, centerLatitude: true, centerLongitude: true, landmarks: true } }),
+    prisma.searchZone.findMany({ where: { caseId }, select: { key: true, ring: true, sightingId: true, centerLatitude: true, centerLongitude: true, landmarks: true } }),
     freshSightings(caseId, now),
   ]);
   const circle = circleFor(pet.petSpecies);
   const widened = Boolean(grid?.widenedAt);
   const name = pet.petName || 'the pet';
   // The circle stays where it was first drawn, even if the report's place is edited later: ground already
-  // searched must not move under the people who searched it.
-  const first = rows.find((r) => r.ring !== RING.SEEN);
+  // searched must not move under the people who searched it. The four sides round a sighting are ground of that
+  // sighting, not of where the pet was lost: read as the first circle, the search took them for its center and
+  // stopped following the pet.
+  const first = rows.find((r) => r.ring !== RING.SEEN && !r.sightingId);
   const center = first ? centerOf(first) : { lat: pet.lastSeenLatitude, lng: pet.lastSeenLongitude };
   const have = new Set(rows.map((r) => r.key));
   const missing = [];
@@ -649,6 +651,8 @@ export async function readZones(caseId, { viewer = null, withNames = false, owne
     streetsStatus: made.streetsStatus,
     // The paw prints on this search: the team's, and the reader's own (app/lib/trail.js). Counts only.
     trail: trailOf(searches, viewer),
+    // How many searches of ground this search has had, on every area it ever drew.
+    searches: searches.length,
   };
 }
 
