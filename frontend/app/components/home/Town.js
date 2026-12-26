@@ -111,18 +111,7 @@ export function TownLine({ town, ready, setTown, dark = false }) {
   );
 }
 
-// A search that is weeks old with no photo says "abandoned", not "help me".
-// Without a town the panel shows only recent searches that have a photo and a
-// real name; the Lost & Found board still lists every one.
-const FRESH_DAYS = 45;
-function worthShowing(m) {
-  const name = (m.petName || '').trim();
-  if (!m.petPhotoUrl || name.length < 2 || /test|^unknown/i.test(name)) return false;
-  const seen = m.lastSeenAt ? new Date(m.lastSeenAt).getTime() : 0;
-  return Date.now() - seen < FRESH_DAYS * 24 * 3600000;
-}
-
-/** The pets missing near a town (or, with no town, the recent ones anywhere). */
+/** The pets missing near a town, newest first (with no town, the newest anywhere). */
 export function useMissingNear(town, ready, limit = 6) {
   const [state, setState] = useState({ loading: true, pets: [] });
   const city = town?.city || '';
@@ -133,13 +122,13 @@ export function useMissingNear(town, ready, limit = 6) {
     setState((s) => ({ ...s, loading: true }));
     const query = city
       ? `city=${encodeURIComponent(city)}${st ? `&state=${encodeURIComponent(st)}` : ''}&limit=${limit}`
-      : 'limit=24';
+      : `limit=${limit}`;
     fetch(`/api/public/missions?${query}`)
       .then((r) => (r.ok ? r.json() : { cases: [] }))
       .then((d) => {
         if (!alive) return;
         const all = d.cases || [];
-        setState({ loading: false, pets: (city ? all : all.filter(worthShowing)).slice(0, limit) });
+        setState({ loading: false, pets: all.slice(0, limit) });
       })
       .catch(() => alive && setState({ loading: false, pets: [] }));
     return () => {

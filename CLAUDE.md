@@ -61,6 +61,21 @@ the same test and `frontend/__tests__/owner-search-strip.test.js`.
 Related trap: `overflow-x` on `html`/`body` must stay `clip` — `hidden`
 silently breaks `position: sticky` site-wide, including the navbar.
 
+### Rescue Forces keeps its own seat, and test data is no reason to remove anything
+
+Founder, 2026-12-26, on a redesign that had moved Rescue Forces inside a new
+Volunteer page and taken the counts off the homepage: "Rescue force is just
+sitting inside of volunteer is a ... place for it to sit. You're trying to
+add friction?" and "Don't get rid of it just because it's a test count."
+Rescue Forces is a place of its own in the top bar and in the phone's tab
+bar, one tap from every page; never put it under another page or menu.
+Moving anything a person reaches in one tap to where it takes two is adding
+friction. The site is still being tested, so the searches, the counts and
+the forum on the live site are test data: judge a feature by what it does
+once real people use it, never by how today's data makes it look ("unless
+you think it's actually worth getting rid of"). Enforced by
+`frontend/__tests__/front-door.test.js`.
+
 ### Site copy is written plain, never "AI slop"
 
 Founder rule. Headlines name the thing ("Medical records"); bodies say

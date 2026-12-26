@@ -12,13 +12,15 @@
  * next time (app/components/home/Town.js).
  *
  * One yellow thing on the screen, and it is the next step for the person in
- * the most trouble: "My pet is lost". The doors come before anything that
- * waits for data, so nothing loads in above them and moves them.
+ * the most trouble: "My pet is lost". The live numbers stay: how many pets
+ * are waiting to come home, in a line whose height is held from the first
+ * paint, and how many neighbors are ready to search once that is 25 or more.
  * Plan: docs/LAUNCH_PLAN_2026-12.md.
  */
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, HandHeart } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Clock, HandHeart, Users } from 'lucide-react';
 import { cn } from '@/components/ui';
 import FindYourForce from '@/app/components/home/FindYourForce';
 import { NearYou, TownLine, useTown } from '@/app/components/home/Town';
@@ -78,12 +80,32 @@ function Doors() {
   );
 }
 
-function Hero({ town, ready, setTown }) {
+function Hero({ town, ready, setTown, openCount, neighbors }) {
   return (
     <section className="border-b border-midnight-200 bg-white">
       <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-5 pb-10 pt-4 md:gap-9 md:px-6 md:pb-16 md:pt-8">
         <div className="flex flex-col gap-3 md:gap-4">
-          <TownLine town={town} ready={ready} setTown={setTown} />
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+            <TownLine town={town} ready={ready} setTown={setTown} />
+            {/* The count arrives after the page does. Its line is held from the first paint, so the headline and
+                "My pet is lost" under it do not jump down under a finger when it lands (it moved them 62px, about
+                1.7 s in, on a phone). */}
+            <div className="h-9 md:h-10 flex items-center">
+              {openCount > 0 && (
+                <Link
+                  href="/lost-and-found"
+                  className="inline-flex h-9 md:h-10 items-center gap-2 md:gap-2.5 whitespace-nowrap rounded-full bg-[#FDECEA] hover:bg-[#FBDDD9] text-[#9F1D12] text-sm md:text-[15px] font-semibold pl-3 pr-3.5 md:pl-3.5 md:pr-4 transition-colors"
+                >
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#E5372A] animate-pulse-soft shrink-0" />
+                  <span>
+                    {openCount} {openCount === 1 ? 'pet is' : 'pets are'} waiting to come home
+                    <span className="hidden md:inline"> right now</span>
+                  </span>
+                  <ArrowRight className="w-4 h-4 shrink-0" />
+                </Link>
+              )}
+            </div>
+          </div>
           <h1 className={cn(heading, 'text-[40px] leading-[1.02] text-midnight-900 md:text-[clamp(48px,5.6vw,76px)]')}>
             Search and rescue for lost pets
           </h1>
@@ -92,7 +114,23 @@ function Hero({ town, ready, setTown }) {
           </p>
         </div>
         <div className="grid gap-6 lg:grid-cols-2 lg:gap-8">
-          <Doors />
+          <div className="flex flex-col gap-4">
+            <Doors />
+            {/* Only brag once the numbers reassure; a small count reads as an
+                empty room, so below 25 the row says who searches instead. */}
+            <ul className="flex flex-wrap gap-x-[18px] gap-y-2 text-sm font-medium text-midnight-600 md:gap-x-7 md:text-[15px]">
+              <li className="inline-flex items-center gap-1.5 md:gap-2">
+                <CheckCircle2 className="w-4 h-4 md:w-[18px] md:h-[18px] text-emerald-700" /> Free to use
+              </li>
+              <li className="inline-flex items-center gap-1.5 md:gap-2">
+                <Clock className="w-4 h-4 md:w-[18px] md:h-[18px] text-emerald-700" /> Takes a few minutes
+              </li>
+              <li className="inline-flex items-center gap-1.5 md:gap-2">
+                <Users className="w-4 h-4 md:w-[18px] md:h-[18px] text-emerald-700" />
+                {neighbors ? `${neighbors.toLocaleString()} neighbors ready to search` : 'Powered by neighbors near you'}
+              </li>
+            </ul>
+          </div>
           {/* Under the doors on a phone, beside them on a computer: it waits for data and they do not. */}
           <NearYou town={town} ready={ready} />
         </div>
@@ -179,7 +217,7 @@ function HowItWorks() {
 
 /* ------------------------------ For helpers ------------------------------ */
 
-function Helpers() {
+function Helpers({ neighbors }) {
   return (
     <section className="bg-midnight-900 py-14 text-white md:py-24">
       <div className="mx-auto flex max-w-[1200px] flex-col gap-8 px-5 md:px-6 lg:flex-row lg:items-center lg:justify-between lg:gap-12">
@@ -191,6 +229,14 @@ function Helpers() {
             Join your town&apos;s Rescue Force. Members see each pet reported lost in their area and help
             search for it. Joining costs nothing.
           </p>
+          {neighbors && (
+            <p className="inline-flex items-center gap-3 text-[15px] font-semibold md:text-base">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-flash-400/15 text-flash-400 md:h-10 md:w-10">
+                <Users className="h-[18px] w-[18px] md:h-5 md:w-5" />
+              </span>
+              {neighbors.toLocaleString()} neighbors ready to search
+            </p>
+          )}
           <Link
             href="/volunteer"
             className="inline-flex min-h-[48px] items-center gap-2 self-start text-[17px] font-bold text-white underline underline-offset-4"
@@ -247,12 +293,24 @@ function MoreLanes() {
 
 export default function HomePage() {
   const { town, ready, setTown } = useTown();
+  // Live numbers from /api/public/metrics: the pets waiting, and the people signed up to search.
+  const [metrics, setMetrics] = useState(null);
+  useEffect(() => {
+    fetch('/api/public/metrics')
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setMetrics)
+      .catch(() => {});
+  }, []);
+  const openCount = Number(metrics?.open_cases) || 0;
+  const volunteers = Number(metrics?.total_volunteers) || 0;
+  const neighbors = volunteers >= 25 ? volunteers : null;
+
   // The global SiteFooter renders below this page.
   return (
     <div className="bg-white">
-      <Hero town={town} ready={ready} setTown={setTown} />
+      <Hero town={town} ready={ready} setTown={setTown} openCount={openCount} neighbors={neighbors} />
       <HowItWorks />
-      <Helpers />
+      <Helpers neighbors={neighbors} />
       <MoreLanes />
     </div>
   );

@@ -3,10 +3,11 @@
  *
  * The site exists to connect people who need help with people who want to
  * help. Until 2026-12 the first screen had two doors (lost, found), the
- * person who wanted to help had none, neither bar had a seat for helping,
+ * person who wanted to help had none, Rescue Forces had no tab on a phone,
  * and the phone's Home tab sent a signed-out person to the sign-in page.
- * These checks hold the three doors, the seat, and the plumbing that came
- * with them. Static source checks, like the other chrome tests.
+ * These checks hold the three doors, Rescue Forces' own seat in both bars,
+ * the live numbers, and the plumbing that came with them. Static source
+ * checks, like the other chrome tests.
  */
 
 const fs = require('fs');
@@ -26,10 +27,16 @@ describe('the homepage offers three doors', () => {
     expect(doors.indexOf('primary: true')).toBeLessThan(doors.indexOf("'/report/found'"));
   });
 
-  test('it shows the visitor their own town and shows off no small numbers', () => {
+  test('it shows the visitor their own town and keeps its live numbers', () => {
     expect(home).toMatch(/<TownLine /);
     expect(home).toMatch(/<NearYou /);
-    expect(home).not.toMatch(/open_cases|total_volunteers|waiting to come home|neighbors ready/);
+    // Founder, 2026-12-26: "Don't get rid of it just because it's a test count." The site is still being
+    // tested, so today's numbers are test numbers; the count of pets waiting and of neighbors ready stay.
+    expect(home).toMatch(/fetch\('\/api\/public\/metrics'\)/);
+    expect(home).toMatch(/waiting to come home/);
+    expect(home).toMatch(/neighbors ready to search/);
+    // The town's list shows every open search, newest first: nothing is hidden for having no photo or for its age.
+    expect(read('app/components/home/Town.js')).not.toMatch(/worthShowing|FRESH_DAYS|\/test\|/);
   });
 
   test('no em dashes in what was written for it', () => {
@@ -39,19 +46,30 @@ describe('the homepage offers three doors', () => {
   });
 });
 
-describe('helping has a seat in both bars, the same for everyone', () => {
+describe('Rescue Forces has a seat of its own in both bars, the same for everyone', () => {
   const nav = read('app/components/Navigation.js');
   const tabs = read('app/components/GlobalBottomNav.js');
 
-  test('the top bar: the search first, then helping', () => {
+  test('the top bar: the same five places as before, the search and the helpers first', () => {
     const start = nav.indexOf('const CENTER_LINKS = [');
-    expect(hrefs(nav.slice(start, nav.indexOf('];', start)))).toEqual(['/lost-and-found', '/volunteer', '/shelters', '/care']);
+    // Founder, 2026-12-26, on Rescue Forces moved inside a Volunteer page: "You're trying to add friction?"
+    // Rescue Forces is one tap from every page. Nothing that was in the bar has been put a tap further away.
+    expect(hrefs(nav.slice(start, nav.indexOf('];', start)))).toEqual(['/lost-and-found', '/rescue-forces', '/shelters', '/care', '/hub']);
   });
 
-  test('the tab bar: Home is the homepage, never a sign-in wall', () => {
+  test('the tab bar: Rescue Forces has a tab', () => {
     const start = tabs.indexOf('const LEFT_TABS = [');
-    expect(hrefs(tabs.slice(start, tabs.indexOf('export default function')))).toEqual(['/', '/lost-and-found', '/volunteer', '/care']);
-    expect(tabs).not.toMatch(/'\/dashboard'/);
+    expect(hrefs(tabs.slice(start, tabs.indexOf('export default function')))).toEqual(['/home', '/lost-and-found', '/rescue-forces', '/care']);
+  });
+
+  test('Home is the dashboard for a member and the homepage for a visitor, never a sign-in wall', () => {
+    const route = read('app/home/route.js');
+    expect(route).toMatch(/token \? '\/dashboard' : '\/'/);
+    // The address is the built-in one (CLAUDE.md, "The site's address is built in").
+    expect(route).toMatch(/const base = getBaseUrl\(\);/);
+    expect(route).not.toMatch(/request\.url|NEXTAUTH_URL/);
+    // The tab lights up on either page it can land on.
+    expect(tabs).toMatch(/href: '\/home', icon: Home, label: 'Home', match: \['\/', '\/dashboard'\]/);
   });
 });
 

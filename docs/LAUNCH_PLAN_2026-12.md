@@ -52,10 +52,10 @@ reported. They are not in this plan. Section 6 lists what still has to be checke
    me". Push itself cannot be turned on today (section 3, Speed, item 6).
 5. **A member has no home.** Their things are spread over dashboard, alerts, my
    alerts, notifications, messages, profile and settings.
-6. **The live data reads as abandoned.** 28 open searches, several of them test
-   entries ("Test Cat", "Dog Test", "..") and many months old; a forum with no
-   threads that shows a statistics box of zeros; "30 pets are waiting" on the
-   homepage counts all of it.
+6. **The live data is test data**, because the platform is still being tested:
+   test searches, searches left open for months, a forum with no threads. That
+   is expected and is not a reason to change or remove any feature (founder,
+   2026-12-26). It has to be cleared before launch (section 6).
 
 ### Look
 
@@ -104,15 +104,18 @@ strongest argument for it.
 
 ### Navigation (one bar, identical for everyone, as the standing rule requires)
 
-- **Top bar:** Lost & found · Volunteer · Shelters · Pet care, then "Report a pet"
-  and the sign-in slot. Rescue Forces live inside Volunteer (your town's force is
-  how you volunteer). The Hub moves to the footer until it has threads.
-- **Phone tab bar:** Home · Lost & found · Report · Volunteer · Pet care. Home is
-  `/` for everyone and never a sign-in wall.
-- **Volunteer (`/volunteer`, new):** pets missing near you with "Help search" and
-  "I've seen"; "Tell me when a pet is lost near me"; your town's Rescue Force.
-- One line changes the bar back if the founder disagrees: `CENTER_LINKS` in
-  `frontend/app/components/Navigation.js`.
+- **Top bar:** Lost & Found · Rescue Forces · Shelters · Pet Care · Hub, then
+  "Report a pet" and the sign-in slot. The same five places as before, with the
+  search and the helpers first. A first draft put Rescue Forces inside a new
+  Volunteer page; the founder rejected that the same day as added friction
+  (2026-12-26), and Rescue Forces keeps a seat of its own.
+- **Phone tab bar:** Home · Lost & Found · Report · Rescue Forces · Pet Care.
+  Rescue Forces had no tab; it takes the one Shelters had, and Shelters is in
+  the menu. Home sends a signed-in person to their dashboard, as before, and a
+  signed-out person to the homepage instead of the sign-in page (`/home`).
+- **"I want to help" (`/volunteer`, new):** where the third door goes. The pets
+  missing near you with "Help search" and "I've seen"; "Tell me when a pet is
+  lost near me"; your town's Rescue Force. It is a page, not a place in the bar.
 
 ### The look: one system, taken from the search screen
 
@@ -129,8 +132,10 @@ strongest argument for it.
   wherever a search is shown: the home page, pet cards, the pet page.
 - **Photos first.** A pet's photo is the picture on every card. A pet with no
   photo gets a drawn placeholder in its status color, never a grey box.
-- **Quiet towns are designed, not empty.** No small numbers shown off. A town with
-  nobody missing says so and asks for the one thing that helps: be told next time.
+- **Quiet towns are designed, not empty.** A town with nobody missing says so and
+  asks for the one thing that helps: be told next time. The homepage's live
+  numbers stay (pets waiting to come home; neighbors ready to search once that
+  is 25 or more).
 
 ### Engineering rules that come with it
 
@@ -144,9 +149,9 @@ strongest argument for it.
 ## 5. Phases
 
 **Phase 1, the front door (this branch):** fix the global stylesheet; the display
-face site-wide; the new top bar and tab bar; the homepage with three doors and
-the local panel; the Volunteer page; the manifest's dead shortcuts; the crypto
-library out of the browser.
+face site-wide; the reordered top bar and a tab for Rescue Forces; the homepage
+with three doors and the local panel; the "I want to help" page; the manifest's
+dead shortcuts; the crypto library out of the browser.
 
 **Phase 2, the core journeys:** the pet page rendered on the server with a
 two-column computer layout; the report form's first question at first paint;
@@ -174,14 +179,16 @@ launch-day runbook.
 
 ## 6. Decisions and checks only the founder can make
 
-1. **Clean the live data before launch**: delete the test searches and close the
-   stale ones (a list is one query away; nothing was changed on production).
+1. **Clear the test data when testing ends**: the test searches, accounts and
+   forces on the live site (a list is one query away; nothing was changed on
+   production).
 2. **Hosting**: instance size and count on Render, a CDN or proxy in front, and
    whether the game and the letter tool move to their own services.
 3. **A map tile provider** with a key and terms that allow this use.
 4. **Email to helpers**: yes or no to "pet lost near you" emails for people who
    opt in, and the daily cap.
-5. **The bar's links** as proposed in section 4, and "Volunteer" as the word.
+5. **The phone's tab bar** gives Shelters' seat to Rescue Forces (section 4).
+   Swapping them back is one line.
 6. Still open from earlier handoffs: rotate the two seeded admin passwords and set
    `SEC18_ROTATED`, and a lawyer's read of the terms, privacy policy and waiver.
 7. Not yet audited in this round: accessibility at every width, the full owner,
@@ -190,7 +197,7 @@ launch-day runbook.
 
 ## 7. Launch gates
 
-- No test or stale search on any public page.
+- The test data is cleared from the live site.
 - A report made on a phone reaches people who asked to be told, within minutes.
 - The pet page shows the pet in under 2.5 s on slow 4G, and the site survives the
   load test.

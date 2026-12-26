@@ -48,6 +48,7 @@ import {
   Settings,
   Building2,
   Database,
+  Sparkles,
   LogIn,
   UserPlus,
   Megaphone,
@@ -63,17 +64,18 @@ import { isImmersiveRoute } from '@/app/lib/navChrome';
  * so a single Pet care link lands each visitor in the right place without
  * the bar itself changing.
  *
- * The set was redrawn 2026-12 (docs/LAUNCH_PLAN_2026-12.md): the search
- * comes first and helping has a seat. Volunteer (/volunteer) is the door
- * for a person who wants to help, and Rescue Forces live inside it. The
- * Hub is in the footer. It is still one constant for every person on every
- * route; only its contents changed.
+ * Reordered 2026-12 (docs/LAUNCH_PLAN_2026-12.md) so the search and the
+ * people who help come first. The same five places as before: Rescue
+ * Forces keeps a seat of its own (founder, 2026-12-26: putting it inside
+ * another page is adding friction). It is still one constant for every
+ * person on every route.
  */
 const CENTER_LINKS = [
-  { href: '/lost-and-found', label: 'Lost & found', icon: Search, activePrefixes: ['/cases', '/lost-pet'] },
-  { href: '/volunteer', label: 'Volunteer', icon: HandHeart, activePrefixes: ['/rescue-forces', '/divisions', '/patrol'] },
+  { href: '/lost-and-found', label: 'Lost & Found', icon: Search, activePrefixes: ['/cases', '/lost-pet'] },
+  { href: '/rescue-forces', label: 'Rescue Forces', icon: Shield, activePrefixes: ['/rescue-forces', '/divisions', '/volunteer', '/patrol'] },
   { href: '/shelters', label: 'Shelters', icon: MapPin, activePrefixes: ['/for-shelters', '/shelter/', '/my-shelter'] },
-  { href: '/care', label: 'Pet care', icon: Heart, activePrefixes: ['/pets'] },
+  { href: '/care', label: 'Pet Care', icon: Heart, activePrefixes: ['/pets'] },
+  { href: '/hub', label: 'Hub', icon: Sparkles, activePrefixes: [] },
 ];
 
 function isActive(pathname, href, activePrefixes = []) {
@@ -193,7 +195,7 @@ export default function Navigation() {
                   className="flex items-center gap-2 px-4 py-2 bg-white hover:bg-midnight-100 text-midnight-900 font-bold text-sm rounded-xl transition-colors whitespace-nowrap"
                 >
                   <Megaphone className="w-4 h-4" />
-                  Report a pet
+                  Report Pet
                   <ChevronDown className={`w-4 h-4 transition-transform ${activeDropdown === 'report' ? 'rotate-180' : ''}`} />
                 </button>
                 {activeDropdown === 'report' && (
@@ -224,7 +226,7 @@ export default function Navigation() {
               {sessionStatus === 'loading' ? (
                 /* Placeholder with the footprint of the bell + user chip so
                    the bar settles without shifting once the session resolves */
-                <div className="hidden lg:block w-[172px] h-9 rounded-xl bg-midnight-800 animate-pulse" aria-hidden="true" />
+                <div className="hidden lg:block w-[156px] h-9 rounded-xl bg-midnight-800 animate-pulse" aria-hidden="true" />
               ) : session ? (
                 <>
                   {/* Notifications bell - logged-in only */}
@@ -316,7 +318,7 @@ export default function Navigation() {
                 </>
               ) : (
                 /* Guest: Sign in + Sign up */
-                <div className="hidden lg:flex w-[172px] items-center justify-end gap-2">
+                <div className="hidden lg:flex w-[156px] items-center justify-end gap-2">
                   <Link href="/login">
                     <Button variant="ghost" size="sm" className="text-white hover:bg-midnight-800 whitespace-nowrap">
                       Sign in

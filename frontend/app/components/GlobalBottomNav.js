@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { Home, Search, PawPrint, Plus, HandHeart } from 'lucide-react';
+import { Home, Search, PawPrint, Plus, Shield } from 'lucide-react';
 import { hidesBottomNav } from '@/app/lib/navChrome';
 import ReportChooser from './ReportChooser';
 
@@ -13,20 +13,25 @@ import ReportChooser from './ReportChooser';
  * move around reads as broken. Person-specific destinations live in the
  * drawer's "your places" rows, not in these slots.
  *
- * Redrawn 2026-12 (docs/LAUNCH_PLAN_2026-12.md). Home is the homepage for
- * everyone: it used to be /dashboard, which sent a signed-out person to
- * the sign-in page. Volunteer has a tab, because helping is half of what
- * the site is for. /care sends signed-in people straight to /pets
- * (app/care/CareGate.js), so one Pet care tab serves guests and members.
+ * Home goes to /home (app/home/route.js), which sends a signed-in person to
+ * their dashboard, as this tab always did, and a signed-out person to the
+ * homepage. It used to point straight at /dashboard, which sent a
+ * signed-out person to the sign-in page.
+ *
+ * Rescue Forces has a seat here since 2026-12: helping is half of what the
+ * site is for, and on a phone it was only in the menu. It took the seat
+ * Shelters had; Shelters is in the menu and the top bar.
+ * (docs/LAUNCH_PLAN_2026-12.md.) /care sends signed-in people straight to
+ * /pets (app/care/CareGate.js), so one Pet Care tab serves guests and members.
  */
 const LEFT_TABS = [
-  { href: '/', icon: Home, label: 'Home', exact: true },
-  { href: '/lost-and-found', icon: Search, label: 'Lost & found', alsoActive: ['/cases', '/lost-pet'] },
+  { href: '/home', icon: Home, label: 'Home', match: ['/', '/dashboard'] },
+  { href: '/lost-and-found', icon: Search, label: 'Lost & Found', alsoActive: ['/cases', '/lost-pet'] },
 ];
 
 const RIGHT_TABS = [
-  { href: '/volunteer', icon: HandHeart, label: 'Volunteer', alsoActive: ['/rescue-forces', '/divisions', '/patrol'] },
-  { href: '/care', icon: PawPrint, label: 'Pet care', alsoActive: ['/pets'] },
+  { href: '/rescue-forces', icon: Shield, label: 'Rescue Forces', alsoActive: ['/divisions', '/volunteer', '/patrol'] },
+  { href: '/care', icon: PawPrint, label: 'Pet Care', alsoActive: ['/pets'] },
 ];
 
 export default function GlobalBottomNav() {
@@ -43,8 +48,8 @@ export default function GlobalBottomNav() {
   if (hidesBottomNav(pathname)) return null;
 
   const renderItem = (item) => {
-    const isActive = item.exact
-      ? pathname === item.href
+    const isActive = item.match
+      ? item.match.includes(pathname)
       : pathname.startsWith(item.href) || (item.alsoActive || []).some((p) => pathname.startsWith(p));
     const Icon = item.icon;
 
@@ -59,7 +64,7 @@ export default function GlobalBottomNav() {
         }`}
       >
         <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.5]' : ''}`} />
-        <span className={`text-[11px] mt-1 ${isActive ? 'font-semibold' : 'font-medium'}`}>
+        <span className={`text-[11px] mt-1 whitespace-nowrap tracking-tight ${isActive ? 'font-semibold' : 'font-medium'}`}>
           {item.label}
         </span>
       </Link>
@@ -68,7 +73,7 @@ export default function GlobalBottomNav() {
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-slate-200 lg:hidden">
-      <div className="flex items-center justify-around h-16 px-2 max-w-lg mx-auto">
+      <div className="flex items-center justify-around h-16 px-1 max-w-lg mx-auto">
         {leftItems.map(renderItem)}
 
         {/* Report: the one action that matters most, front and center */}
