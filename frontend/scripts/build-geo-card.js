@@ -31,17 +31,14 @@ function main() {
   const { Resvg } = require('@resvg/resvg-js');
   const svg = readFileSync(SRC, 'utf8');
 
-  // The SVG asks for system-ui; this deployment renders with no system
-  // fonts at all, so the vendored Inter stands in for it deliberately.
+  // Drawn with the vendored faces only: no system fonts exist here.
   const png = new Resvg(svg, {
     fitTo: { mode: 'width', value: WIDTH },
     font: {
-      fontBuffers: [
-        readFileSync(join(FONTS, 'Inter-Regular.ttf')),
-        readFileSync(join(FONTS, 'Inter-Bold.ttf')),
-        readFileSync(join(FONTS, 'Inter-Black.ttf')),
-      ],
-      defaultFontFamily: 'Inter',
+      // Files, not buffers: this build of resvg ignores fontBuffers
+      // without saying so and draws in whatever it finds instead.
+      fontFiles: [join(FONTS, 'Overpass-ExtraBold.ttf')],
+      defaultFontFamily: 'Overpass',
       loadSystemFonts: false,
     },
   })

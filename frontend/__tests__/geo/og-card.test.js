@@ -23,7 +23,7 @@ const FONT_DIR = path.join(__dirname, '..', '..', 'app', 'lib', 'geo', 'server',
 
 describe("the game's fonts", () => {
   test('the vendored files are real TrueType, and their licence travels with them', () => {
-    const files = ['Inter-Regular.ttf', 'Inter-Bold.ttf', 'Inter-Black.ttf'];
+    const files = ['Inter-Regular.ttf', 'Inter-Bold.ttf', 'Inter-Black.ttf', 'Overpass-ExtraBold.ttf'];
     for (const file of files) {
       const buffer = fs.readFileSync(path.join(FONT_DIR, file));
       expect(buffer.length).toBeGreaterThan(50000);
@@ -31,11 +31,13 @@ describe("the game's fonts", () => {
       expect([...buffer.subarray(0, 4)]).toEqual([0x00, 0x01, 0x00, 0x00]);
     }
     expect(fs.existsSync(path.join(FONT_DIR, 'LICENSE.txt'))).toBe(true);
+    expect(fs.existsSync(path.join(FONT_DIR, 'LICENSE-Overpass.txt'))).toBe(true);
   });
 
   test('the bundle offers every weight the card asks for', async () => {
     const fonts = await import('@/app/lib/geo/server/fonts/index.js');
-    // ShareCard.jsx sets 400 for its body, 700 for the wordmark, 900 for the score.
+    // ShareCard.jsx sets its body in Inter and its sign lettering in Overpass 800.
+    expect(fonts.SATORI_FONTS.filter((f) => f.name === 'Overpass').map((f) => f.weight)).toEqual([800]);
     const inter = fonts.SATORI_FONTS.filter((f) => f.name === 'Inter');
     expect(inter.map((f) => f.weight).sort()).toEqual([400, 700, 900]);
     for (const face of inter) expect(Buffer.isBuffer(face.data)).toBe(true);

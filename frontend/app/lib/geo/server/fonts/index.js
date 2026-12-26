@@ -31,12 +31,15 @@ function load(file) {
 export const INTER_REGULAR = load('Inter-Regular.ttf');
 export const INTER_BOLD = load('Inter-Bold.ttf');
 export const INTER_BLACK = load('Inter-Black.ttf');
+/** The lettering on the game's signs, for the headline and wordmark. */
+export const OVERPASS = load('Overpass-ExtraBold.ttf');
 
 /** satori wants { name, data, weight, style }. */
 export const SATORI_FONTS = [
   { name: 'Inter', data: INTER_REGULAR, weight: 400, style: 'normal' },
   { name: 'Inter', data: INTER_BOLD, weight: 700, style: 'normal' },
   { name: 'Inter', data: INTER_BLACK, weight: 900, style: 'normal' },
+  { name: 'Overpass', data: OVERPASS, weight: 800, style: 'normal' },
 ];
 
 /** resvg wants raw buffers, a default family, and no system fonts. */

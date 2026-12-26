@@ -333,6 +333,10 @@
   .geo-surface .pe-side:not(.pe-side--team) {
     padding-inline: 5px;
   }
+  .geo-surface .pe-side:not(.pe-side--team) .pe-side-top > :first-child {
+    margin-left: -2px;
+    zoom: 0.86;
+  }
   .geo-surface .pe-side:not(.pe-side--team) .pe-side-value {
     font-size: 12px;
   }

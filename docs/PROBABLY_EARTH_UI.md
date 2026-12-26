@@ -6,6 +6,29 @@ decisions already made, and the order.
 
 `docs/GEO.md` is what the game does. This is only what the player sees.
 
+## The look now: road signs, in daylight (2026-12-26)
+
+The founder on the rooms-of-four build: "the design sucks". Every version
+until then was the same dark navy page with thin outlined cards, tidied.
+This one starts from what the game is about, which is reading a place
+from its roads, and it replaces the look described further down. The
+order of work, the decisions and the rules about accounts still stand.
+
+- **Signs carry the headings.** Green, blue and brown boards with a white
+  keyline (`.pe-board` in `theme.css`), which are also the founder's
+  three colours. Brown is always Script, blue is always Street or the
+  thing that is selected, green is always the answer.
+- **One orange button.** Orange is the temporary sign, and there is one
+  main action on a screen.
+- **The clock is a speed limit** whose red ring runs down; a **room code
+  is a number plate** (`signs/Plate.js`); **players are cars**
+  (`signs/Car.js`), parked in the lobby and lined up at the finish.
+- **Everything over a photograph is a solid plate.** No glass, no
+  see-through panels: `hud-over-imagery.test.js` checks it.
+- **Type** is Overpass for signs and buttons, Instrument Sans for
+  reading. Overpass is drawn from highway lettering and self-hosted.
+- **Colours** are the `--pe-*` tokens in `theme.css` and nowhere else.
+
 ## Why it is being thrown out rather than fixed
 
 The lobby was not designed. It accreted: a card at a time, over weeks,

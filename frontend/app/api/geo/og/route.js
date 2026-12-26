@@ -94,7 +94,7 @@ export async function GET(request) {
         wordmark={GAME_NAME}
         site={await cardSite(request)}
       />,
-      { width: WIDTH, height: HEIGHT, fonts: fonts.SATORI_FONTS.filter((f) => f.name === 'Inter') }
+      { width: WIDTH, height: HEIGHT, fonts: fonts.SATORI_FONTS }
     );
     const png = new Resvg(svg, { fitTo: { mode: 'width', value: WIDTH }, font: fonts.RESVG_FONT }).render().asPng();
 

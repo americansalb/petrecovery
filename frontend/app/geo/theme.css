@@ -204,15 +204,6 @@
 
 /* A thumb, not a cursor: every control is at least 44px on a touch
    screen, whatever its size on a desktop. */
-@media (pointer: coarse) {
-  .geo-surface .ui-btn--sm,
-  .geo-surface .ui-seg > button,
-  .geo-surface .ui-nav a,
-  .geo-surface .ui-account {
-    min-height: 44px;
-  }
-}
-
 /* A link that reads as one. */
 .geo-surface .ui-link {
   color: rgb(var(--pe-accent-fg));
@@ -594,5 +585,16 @@
   }
   .geo-surface .ui-header-inner {
     height: 64px;
+  }
+}
+
+/* Last in the file on purpose: these undo the mouse sizes set above, and
+   at equal weight the later rule wins. */
+@media (pointer: coarse) {
+  .geo-surface .ui-btn--sm,
+  .geo-surface .ui-seg > button,
+  .geo-surface .ui-nav a,
+  .geo-surface .ui-account {
+    min-height: 44px;
   }
 }

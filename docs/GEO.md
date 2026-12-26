@@ -20,7 +20,7 @@ along with the three modes only its imagery could do, the two keys, the
 billing account and the per-view bill.
 
 The trade is real and was made with open eyes: a Look Around view costs
-nothing per view, and the price is 23 countries of city streets instead
+nothing per view, and the price is 36 countries of city streets instead
 of most of the world. Script mode, which needs no imagery at all, is
 what covers the rest.
 
@@ -30,13 +30,15 @@ What that buys and what it costs, plainly:
   under Apple's daily quota (250,000 map views a day per developer
   account), which the play meter keeps the whole site under. There is no
   per-player allowance and none is needed.
-- **Coverage.** City streets in 23 countries (`APPLE_COVERAGE` in
+- **Coverage.** City streets in 36 countries (`APPLE_COVERAGE` in
   `app/lib/geo/coverage.js`): the US, Canada, the UK, Ireland, Japan,
-  Australia, New Zealand, Singapore, Hong Kong, Israel and thirteen in
-  Europe. No countryside anywhere, no Africa, no South America, no Asia
-  beyond Japan, Singapore and Hong Kong. Apple keeps adding countries; the
+  Taiwan, Australia, New Zealand, Singapore, Hong Kong, Israel and the
+  rest in Europe. No countryside anywhere, no Africa, no South America,
+  no mainland China or South Korea. Apple keeps adding countries; the
   list is maintained by hand and should be checked against Apple's
-  coverage page when it grows.
+  coverage page when it grows. Thirteen were added on 2026-12-26 from
+  published lists, not from opening each one: a city Apple does not have
+  costs the player one retry, because the next candidate opens instead.
 - **Coverage is a secret.** Players are never shown which countries are
   covered, or how many (founder decision, 2026-09-23: players should not
   know what could come up). There is no country or continent to choose;
@@ -122,17 +124,25 @@ Rate limits are in `frontend/middleware.js` next to the other API entries.
    seeded generator (`app/lib/geo/random.js`). Every mode is a draw from
    the curated city list (`app/lib/geo/coverage.js`), because that is
    the whole of what Apple covers: *World*, *Daily*, *Ranked*, *Cup* and
-   *Streak* pick a covered country first, weighted by the square root of
+   *Streak* pick a covered country first, weighted by the fourth root of
    its area so small countries still come up, then one of its cities.
    *Continent* and *Country* drew from one part of the list and are
    retired (see "Coverage is a secret"); a room created with one before
    then plays World.
 
-   The square root is the lever. Weighting by raw area makes Russia,
-   Canada and the United States almost the whole game; weighting every
-   country equally makes Monaco as likely as Brazil, and the meta
-   becomes learning a list. The square root sits between the two and is
-   the setting the founder signed off on.
+   The root is the lever. Weighting by raw area makes Canada, the
+   United States and Australia almost the whole game; weighting every
+   country equally makes Monaco as likely as France, and the meta
+   becomes learning a list. The square root was the first setting, and
+   with Apple's countries it still gave those three 53% of all rounds:
+   players asked why the game was only the USA (2026-12-26). The fourth
+   root leaves the biggest at about one round in eleven.
+   `__tests__/geo/even-draw.test.js` holds it there.
+
+   Boards people share cannot change under them, so Daily, Cup and
+   Ranked games that open before `EVEN_DRAW_FROM` (2027-01-01 UTC) keep
+   the old list and the old weights. If this ships after that date, move
+   the date to a day that has not started.
 2. **The imagery probe.** MapKit JS has no availability call, so the
    round goes out as twelve candidate coordinates and the browser
    creates a Look Around view for each in turn, listening for `load` or
@@ -191,6 +201,19 @@ Google: Kidnapped drove the Street View car for you, and Everywhere drew
 from the countries Google never entered, on user photo spheres. Apple
 has neither road links nor photo spheres, so both went when Google did
 (2026-09-16). A link to either opens World.
+
+**If Google comes back.** It is the only way to add South America,
+Africa and most of Asia, and the founder's objection to mixing the two
+(2026-12-26) is that a step looks different: Apple glides from one sharp
+picture to the next, Google smears the old one and stays blurred for
+about half a second. That is Google's own transition and there is no
+setting for it, but it can be avoided. A prototype on real Google imagery
+stacks two panoramas with `linksControl` and `clickToGo` off, loads the
+next place in the hidden one at the same heading (about 380 ms), then
+eases for 620 ms: the front scales 1 to 1.55, the back 1/1.55 to 1, and
+they cross-fade between 25% and 75% of the way. Not built into the game,
+and not yet compared side by side with Look Around. Two panoramas a round
+may count as two billed loads, so check that before switching it on.
 
 ## Not Earth
 
@@ -378,10 +401,9 @@ the answer can be read from.
 
 
 
-**The screen.** A script round is the one screen in the game with no
-imagery on it, so it is the one screen that is light: warm paper, a pale
-sea, dark type. The sentence has the top of the screen and the map has
-the rest, rather than floating over it. The pin drops, the answer's
+**The screen.** A script round has no imagery on it. The sentence is on
+a brown sign at the top of the screen and the map has the rest, drawn
+like an atlas: cream land, a pale sea, dark type. The pin drops, the answer's
 regions fade in, the map flies to fit both, and the score counts up; all
 of it is off under `prefers-reduced-motion`.
 
@@ -1475,7 +1497,7 @@ write to the database need `DATABASE_URL`.
 - Apple's logo and copyright are drawn by Look Around itself and must
   stay visible. The HUD keeps clear of the bottom edge; the corner map
   sits above it.
-- Look Around covers city streets in 23 countries and nothing outside
+- Look Around covers city streets in 36 countries and nothing outside
   them, so every mode is a draw from the city list. The line that once
   said the guess map and the panorama had to come from the same company
   went with the other company.

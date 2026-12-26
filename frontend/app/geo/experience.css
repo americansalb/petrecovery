@@ -105,10 +105,10 @@
   border-radius: 12px;
   background: rgb(var(--pe-raised));
 }
-/* The selected tab paints nothing of its own: the green is a single
-   pill behind the row (.pe-tab-pill, motion.css) that travels to it.
-   A gradient on the tab itself cannot interpolate, so the selection
-   used to jump from one tab to the next. */
+/* The blue is a single pill behind the row (.pe-tab-pill, motion.css)
+   that travels to the chosen tab. The tab takes the colour itself once
+   the pill has arrived, so its white label never depends on the pill
+   having been measured in the right place. */
 .geo-surface .pe-tabs {
   position: relative;
   isolation: isolate;
@@ -118,13 +118,11 @@
   z-index: 1;
 }
 .geo-surface .pe-tabs [aria-selected="true"] {
-  background: transparent;
+  border-radius: 9px;
+  background: rgb(var(--pe-accent));
   color: #fff;
   box-shadow: none;
-}
-/* Before the pill has been measured and drawn. */
-.geo-surface .pe-tabs:not(:has(.pe-tab-pill)) [aria-selected="true"] {
-  background: rgb(var(--pe-accent));
+  transition: background-color 0s linear 0.26s;
 }
 .geo-surface .pe-tabs .pe-tab-pill {
   z-index: 0;
