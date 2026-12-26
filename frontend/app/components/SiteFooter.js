@@ -23,6 +23,7 @@ const DO_LINKS = [
   { href: '/report/new', label: 'Report a lost pet' },
   { href: '/report/found', label: 'Report a found pet' },
   { href: '/lost-and-found', label: 'Browse Lost & Found' },
+  { href: '/volunteer', label: 'Help find a pet near you' },
   { href: '/rescue-forces', label: 'Find your Rescue Force' },
 ];
 

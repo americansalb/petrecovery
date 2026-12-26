@@ -1,431 +1,101 @@
 'use client';
 
 /**
- * Homepage. The first screen asks one question, lost or found, and answers
- * it with two large doors, so a panicked owner on a phone knows where to tap
- * without reading. Everything below serves the people who scroll: the pets
- * missing right now (each with a one-tap way to report a sighting), how a
- * search works, the neighbors who search, then the Health Book and shelters.
+ * Homepage: three doors and your town.
  *
- * The hero sits on a quiet street map with two search trails: the product
- * (neighbors searching an area together) shown, not explained. Live numbers
- * come from /api/public/metrics and /api/public/missions, and every section
- * renders something real at zero data, so the page never shows empty voids.
+ * The first screen offers the three things a person arrives to say: my pet
+ * is lost, I found a pet, I want to help. The third door is new (2026-12):
+ * helping was the fourth section down, which left half of the site's
+ * purpose, connecting people who want to help with people who need it, off
+ * the first screen. Beside the doors is the visitor's own town: the pets
+ * missing near it, or a plain line when nobody is, with the way to be told
+ * next time (app/components/home/Town.js).
+ *
+ * One yellow thing on the screen, and it is the next step for the person in
+ * the most trouble: "My pet is lost". The doors come before anything that
+ * waits for data, so nothing loads in above them and moves them.
+ * Plan: docs/LAUNCH_PLAN_2026-12.md.
  */
 
-import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { SpeciesIcon } from '@/app/components/icons/SpeciesIcons';
-import {
-  ArrowRight, CheckCircle2, Clock, Eye, MapPin, PawPrint, Search, Users,
-} from 'lucide-react';
+import { ArrowRight, HandHeart } from 'lucide-react';
 import { cn } from '@/components/ui';
-import { casePlace } from '@/app/lib/caseLabels';
-import { SARAMA_AVATAR_LARGE, SARAMA_AVATAR_PNG } from '@/lib/brandAssets';
-import { displayFont } from '@/app/lib/fonts';
+import FindYourForce from '@/app/components/home/FindYourForce';
+import { NearYou, TownLine, useTown } from '@/app/components/home/Town';
 
-// "Last seen 3 days ago", in words a person reads at a glance.
-function lastSeenText(date) {
-  if (!date) return 'Recently reported';
-  const hours = Math.floor((Date.now() - new Date(date).getTime()) / 3600000);
-  if (hours < 1) return 'Last seen just now';
-  if (hours < 24) return `Last seen ${hours} hour${hours === 1 ? '' : 's'} ago`;
-  const days = Math.floor(hours / 24);
-  return `Last seen ${days} day${days === 1 ? '' : 's'} ago`;
-}
-
-const heading = cn(displayFont.className, 'font-extrabold tracking-[-0.03em]');
-
-/* ------------------------------- Hero map -------------------------------- */
-
-// White streets on a pale blue ground, drawn once at 1440x900 and cropped to
-// fit. The centre fades out so the headline sits on calm paper.
-const MAP_STREETS = [
-  ['M-40 150 L1480 96', 16],
-  ['M-40 560 L1480 520', 16],
-  ['M190 -40 L150 940', 16],
-  ['M1240 -40 L1290 940', 16],
-  ['M-40 790 C 320 710, 560 870, 820 770 S 1260 610, 1480 690', 18],
-  ['M-40 350 L1480 310', 8],
-  ['M410 -40 L380 940', 8],
-  ['M640 -40 L630 940', 8],
-  ['M860 -40 L880 940', 8],
-  ['M1060 -40 L1090 940', 8],
-  ['M-40 250 L420 236', 6],
-  ['M1060 210 L1480 196', 6],
-  ['M-40 450 L420 438', 6],
-  ['M1060 430 L1480 418', 6],
-  ['M290 -40 L270 940', 6],
-  ['M1150 -40 L1180 940', 6],
-  ['M1360 -40 L1390 940', 6],
-];
-
-const PHONE_STREETS = [
-  ['M-20 90 L410 70', 12],
-  ['M-20 340 L410 326', 12],
-  ['M-20 700 L410 686', 12],
-  ['M300 -20 L320 780', 12],
-  ['M60 -20 L48 780', 8],
-  ['M-20 210 L410 198', 6],
-  ['M180 -20 L172 780', 6],
-  ['M-20 530 L410 518', 6],
-];
-
-const TRAIL = { stroke: '#D9A700', strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' };
-
-// A map pin whose tip lands on (x, y).
-function PinMark({ x, y, scale = 1 }) {
-  return (
-    <g transform={`translate(${x - 12 * scale} ${y - 22 * scale}) scale(${scale})`}>
-      <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" fill="#0f172a" />
-      <circle cx="12" cy="10" r="3" fill="#facc15" />
-    </g>
-  );
-}
-
-function MapBackdrop() {
-  return (
-    <>
-      <svg
-        className="absolute inset-0 w-full h-full pointer-events-none hidden md:block"
-        viewBox="0 0 1440 900"
-        preserveAspectRatio="xMidYMid slice"
-        aria-hidden="true"
-      >
-        <defs>
-          <radialGradient id="home-map-fade" cx="50%" cy="36%" r="50%">
-            <stop offset="0" stopColor="#EEF2F8" stopOpacity="1" />
-            <stop offset="0.6" stopColor="#EEF2F8" stopOpacity="0.9" />
-            <stop offset="1" stopColor="#EEF2F8" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-        <rect x="1110" y="330" width="170" height="130" rx="18" fill="#DCEBE1" />
-        <rect x="30" y="610" width="110" height="110" rx="16" fill="#DCEBE1" />
-        <g stroke="#FFFFFF" strokeLinecap="round" fill="none">
-          {MAP_STREETS.map(([d, w]) => <path key={d} d={d} strokeWidth={w} />)}
-        </g>
-        <rect width="1440" height="900" fill="url(#home-map-fade)" />
-        <path d="M150 900 L160 640 L176 318" strokeWidth="4" strokeDasharray="2 12" {...TRAIL} />
-        <path d="M1290 900 L1266 530 L1166 534 L1158 216" strokeWidth="4" strokeDasharray="2 12" {...TRAIL} />
-        <circle cx="1158" cy="200" r="78" fill="#facc15" fillOpacity="0.16" stroke="#D9A700" strokeOpacity="0.6" strokeWidth="2" strokeDasharray="4 8" />
-        <PinMark x={176} y={300} scale={1.6} />
-        <PinMark x={1158} y={216} scale={1.6} />
-      </svg>
-      <svg
-        className="absolute top-0 left-0 w-full h-auto pointer-events-none md:hidden"
-        viewBox="0 0 390 760"
-        aria-hidden="true"
-      >
-        <rect x="300" y="600" width="90" height="62" rx="10" fill="#DCEBE1" />
-        <g stroke="#FFFFFF" strokeLinecap="round" fill="none">
-          {PHONE_STREETS.map(([d, w]) => <path key={d} d={d} strokeWidth={w} />)}
-        </g>
-        <path d="M410 76 L372 78 L360 62" strokeWidth="3" strokeDasharray="2 10" {...TRAIL} />
-        <circle cx="350" cy="40" r="26" fill="#facc15" fillOpacity="0.18" stroke="#D9A700" strokeOpacity="0.6" strokeWidth="1.5" strokeDasharray="3 6" />
-        <PinMark x={350} y={50} />
-      </svg>
-    </>
-  );
-}
+const heading = 'font-display font-extrabold tracking-[-0.03em]';
 
 /* --------------------------------- Hero ---------------------------------- */
 
-// One door per situation. On a phone it is a wide row with an arrow; from
-// tablet up it is a tall card with a labeled button and Sarama in the corner.
-function Door({ href, tone, icon: Icon, title, body, shortBody, cta, art }) {
-  const lost = tone === 'lost';
+// One door per situation, in one bordered group. The first is the page's one
+// yellow thing. The dot is the pet color of the report it opens
+// (app/lib/petColors.js): red lost, blue found.
+const DOORS = [
+  {
+    href: '/report/new',
+    title: 'My pet is lost',
+    body: 'Start a search. 7 short steps, no account.',
+    dot: 'bg-red-600',
+    primary: true,
+  },
+  {
+    href: '/report/found',
+    title: 'I found a pet',
+    body: 'Add a photo and the place. You see lost pets nearby that match.',
+    dot: 'bg-sky-600',
+  },
+  {
+    href: '/volunteer',
+    title: 'I want to help',
+    body: 'See who is missing near you and search one area of ground.',
+    icon: HandHeart,
+  },
+];
+
+function Doors() {
   return (
-    <Link
-      href={href}
-      className={cn(
-        'group relative overflow-hidden flex items-center gap-4 rounded-[22px] p-5 min-h-[128px] transition-transform duration-200 hover:-translate-y-0.5',
-        'md:flex-col md:items-start md:justify-between md:gap-7 md:rounded-[28px] md:p-9 md:min-h-[300px]',
-        lost
-          ? 'bg-flash-400 text-midnight-900 shadow-[0_24px_48px_-24px_rgba(120,90,0,0.55)]'
-          : 'bg-midnight-900 text-white shadow-[0_24px_48px_-24px_rgba(15,23,42,0.6)]'
-      )}
-    >
-      <span className="relative z-10 flex flex-1 items-center gap-4 md:flex-none md:flex-col md:items-start md:gap-3.5">
-        <span
+    <div className="flex w-full flex-col overflow-hidden rounded-2xl border border-midnight-900 bg-white">
+      {DOORS.map(({ href, title, body, dot, icon: Icon, primary }) => (
+        <Link
+          key={href}
+          href={href}
           className={cn(
-            'shrink-0 flex items-center justify-center w-[52px] h-[52px] rounded-[15px] md:w-14 md:h-14 md:rounded-2xl',
-            lost ? 'bg-midnight-900 text-white' : 'bg-flash-400 text-midnight-900'
+            'group flex min-h-[84px] flex-1 items-center gap-4 border-b border-midnight-900 px-5 py-4 last:border-b-0 md:min-h-[96px] md:px-6',
+            primary ? 'bg-flash-400 hover:bg-flash-300' : 'bg-white hover:bg-midnight-50'
           )}
         >
-          <Icon className="w-[26px] h-[26px] md:w-7 md:h-7" strokeWidth={2.25} />
-        </span>
-        <span className="flex flex-col gap-1 md:gap-3.5">
-          <span className={cn(heading, 'text-[26px] leading-[1.05] md:text-[clamp(34px,3.2vw,44px)] md:leading-[1.02]')}>
-            {title}
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center" aria-hidden="true">
+            {Icon ? <Icon className="h-6 w-6 text-midnight-900" /> : <span className={cn('h-3 w-3 rounded-full', dot)} />}
           </span>
-          <span className={cn('text-[15px] leading-snug md:text-lg md:leading-normal md:max-w-[320px]', lost ? 'text-midnight-900/85' : 'text-white/80')}>
-            <span className="md:hidden">{shortBody}</span>
-            <span className="hidden md:inline">{body}</span>
+          <span className="min-w-0 flex-1">
+            <span className={cn(heading, 'block text-[24px] leading-7 text-midnight-900 md:text-[28px] md:leading-8')}>{title}</span>
+            <span className={cn('mt-0.5 block text-[15px] leading-5 md:text-base', primary ? 'text-midnight-900' : 'text-midnight-600')}>{body}</span>
           </span>
-        </span>
-      </span>
-      <span
-        className={cn(
-          'md:hidden shrink-0 flex items-center justify-center w-10 h-10 rounded-full',
-          lost ? 'bg-midnight-900 text-white' : 'bg-white text-midnight-900'
-        )}
-      >
-        <ArrowRight className="w-5 h-5" />
-      </span>
-      <span
-        className={cn(
-          'relative z-10 hidden md:inline-flex items-center gap-2.5 h-[52px] px-6 rounded-full font-bold text-[17px]',
-          lost ? 'bg-midnight-900 text-white' : 'bg-white text-midnight-900'
-        )}
-      >
-        {cta}
-        <ArrowRight className="w-5 h-5" />
-      </span>
-      {art}
-    </Link>
-  );
-}
-
-function Hero({ openCount, neighbors }) {
-  return (
-    <section className="relative overflow-hidden bg-[#EEF2F8]">
-      <MapBackdrop />
-      <div className="relative max-w-[1080px] mx-auto px-5 pt-7 pb-10 md:px-6 md:pt-20 md:pb-24 flex flex-col items-start md:items-center gap-[18px] md:gap-6 text-left md:text-center">
-        {/* The count arrives after the page does. Its line is held from the first paint, so the headline and
-            "My pet is lost" under it do not jump down under a finger when it lands (it moved them 62px, about
-            1.7 s in, on a phone). */}
-        <div className="h-9 md:h-10 flex items-center">
-          {openCount > 0 && (
-            <a
-              href="#missing"
-              className="inline-flex h-9 md:h-10 items-center gap-2 md:gap-2.5 whitespace-nowrap rounded-full bg-[#FDECEA] hover:bg-[#FBDDD9] text-[#9F1D12] text-sm md:text-[15px] font-semibold pl-3 pr-3.5 md:pl-3.5 md:pr-4 transition-colors"
-            >
-              <span className="w-2.5 h-2.5 rounded-full bg-[#E5372A] animate-pulse-soft shrink-0" />
-              <span>
-                {openCount} {openCount === 1 ? 'pet is' : 'pets are'} waiting to come home
-                <span className="hidden md:inline"> right now</span>
-              </span>
-              <ArrowRight className="w-4 h-4 shrink-0" />
-            </a>
-          )}
-        </div>
-
-        <h1 className={cn(heading, 'text-midnight-900 max-w-[980px] text-[42px] leading-[1.02] tracking-[-0.035em] md:text-[clamp(44px,6vw,84px)] md:leading-none')}>
-          <span className="md:block">Lost or found a pet?</span>{' '}
-          Let&apos;s get them <span className="shadow-[inset_0_-0.24em_0_#facc15]">home.</span>
-        </h1>
-        <p className="max-w-[640px] text-[17px] leading-relaxed text-midnight-600 md:text-[clamp(18px,1.6vw,21px)]">
-          Report it in a few minutes. Neighbors in your town&apos;s Rescue Force see it and
-          search with you until your pet is safe.
-        </p>
-
-        <div className="w-full grid gap-3 mt-1.5 md:gap-5 md:mt-5 lg:grid-cols-2 text-left">
-          <Door
-            href="/report/new"
-            tone="lost"
-            icon={Search}
-            title="My pet is lost"
-            shortBody="Start a search. Neighbors nearby help you look."
-            body="Start a search now. Neighbors nearby see it and help you look."
-            cta="Start a search"
-            art={
-              <img
-                src={SARAMA_AVATAR_PNG}
-                alt=""
-                className="hidden md:block absolute -right-2.5 -bottom-[34px] w-[236px] h-[236px] object-contain pointer-events-none"
-                onError={(e) => { e.currentTarget.style.display = 'none'; }}
-              />
-            }
-          />
-          <Door
-            href="/report/found"
-            tone="found"
-            icon={PawPrint}
-            title="I found a pet"
-            shortBody="Post a photo and where you found them."
-            body="Post a photo and where you found them. We email owners nearby whose lost pet looks like a close match."
-            cta="Report a found pet"
-            art={
-              <img
-                src={SARAMA_AVATAR_LARGE}
-                alt=""
-                className="hidden md:block absolute -right-5 -bottom-10 w-[190px] h-[236px] object-contain pointer-events-none"
-                onError={(e) => { e.currentTarget.style.display = 'none'; }}
-              />
-            }
-          />
-        </div>
-
-        {/* Only brag once the numbers reassure; a small count reads as an
-            empty room, so below 25 the row says who searches instead. */}
-        <ul className="flex flex-wrap justify-start md:justify-center gap-x-[18px] gap-y-2 md:gap-x-7 md:mt-2 text-sm md:text-[15px] font-medium text-midnight-600">
-          <li className="inline-flex items-center gap-1.5 md:gap-2">
-            <CheckCircle2 className="w-4 h-4 md:w-[18px] md:h-[18px] text-emerald-700" /> Free to use
-          </li>
-          <li className="inline-flex items-center gap-1.5 md:gap-2">
-            <Clock className="w-4 h-4 md:w-[18px] md:h-[18px] text-emerald-700" /> Takes a few minutes
-          </li>
-          <li className="inline-flex items-center gap-1.5 md:gap-2">
-            <Users className="w-4 h-4 md:w-[18px] md:h-[18px] text-emerald-700" />
-            {neighbors ? `${neighbors.toLocaleString()} neighbors ready to search` : 'Powered by neighbors near you'}
-          </li>
-        </ul>
-      </div>
-    </section>
-  );
-}
-
-/* ---------------------------- Missing right now --------------------------- */
-
-// Muted per-species tints keep photo-less cards from reading as one grey wall.
-const SPECIES_TINT = {
-  DOG: 'bg-amber-50 text-amber-700',
-  CAT: 'bg-orange-50 text-orange-700',
-  BIRD: 'bg-sky-50 text-sky-700',
-  RABBIT: 'bg-rose-50 text-rose-700',
-};
-
-function MissingCard({ m }) {
-  const sp = (m.petSpecies || '').toUpperCase();
-  const speciesWord = sp ? sp.charAt(0) + sp.slice(1).toLowerCase() : 'Pet';
-  const named = m.petName && !/^unknown/i.test(m.petName);
-  const name = named ? m.petName : speciesWord;
-  const href = `/cases/${m.caseNumber}`;
-
-  return (
-    <article className="w-[248px] shrink-0 snap-start md:w-auto flex flex-col bg-white border border-midnight-200 rounded-[18px] md:rounded-[20px] overflow-hidden">
-      <Link href={href} className="relative block" tabIndex={-1} aria-hidden="true">
-        <div className={cn('aspect-[4/3] flex items-center justify-center overflow-hidden', m.petPhotoUrl ? 'bg-midnight-100' : SPECIES_TINT[sp] || 'bg-midnight-100 text-midnight-500')}>
-          {m.petPhotoUrl ? (
-            <img src={m.petPhotoUrl} alt="" className="w-full h-full object-cover" loading="lazy" />
-          ) : (
-            <SpeciesIcon species={m.petSpecies} size={56} className="text-current" />
-          )}
-        </div>
-        <span className="absolute top-2.5 left-2.5 md:top-3 md:left-3 rounded-full bg-white text-[#9F1D12] text-[11px] md:text-xs font-bold uppercase tracking-[0.08em] px-2.5 py-1">
-          Missing
-        </span>
-      </Link>
-      <div className="flex flex-1 flex-col gap-2.5 p-3.5 md:gap-3 md:p-[18px] md:pb-5">
-        <h3 className={cn(displayFont.className, 'text-[22px] md:text-2xl font-bold tracking-[-0.02em] text-midnight-900 truncate')}>
-          <Link href={href} className="hover:underline underline-offset-4">{name}</Link>
-        </h3>
-        <div className="flex flex-col gap-1 md:gap-1.5 text-sm md:text-[15px] text-midnight-600">
-          <span className="flex items-center gap-2 min-w-0">
-            <MapPin className="w-4 h-4 shrink-0" />
-            <span className="truncate">{casePlace(m)}</span>
-          </span>
-          <span className="flex items-center gap-2">
-            <Clock className="w-4 h-4 shrink-0" />
-            {lastSeenText(m.lastSeenAt)}
-          </span>
-        </div>
-        {/* ?seen=1 opens the case page's sighting sheet straight away */}
-        <Link
-          href={`${href}?seen=1`}
-          className="mt-auto flex items-center justify-center gap-2 h-11 md:h-[46px] px-3 rounded-xl bg-midnight-900 hover:bg-midnight-800 text-white text-[15px] font-bold transition-colors"
-        >
-          <Eye className="w-[18px] h-[18px] shrink-0" />
-          <span className="truncate">I&apos;ve seen {named ? m.petName : `this ${speciesWord.toLowerCase()}`}</span>
+          <ArrowRight className="h-6 w-6 shrink-0 text-midnight-900 transition-transform group-hover:translate-x-1" aria-hidden="true" />
         </Link>
-      </div>
-    </article>
+      ))}
+    </div>
   );
 }
 
-function MissingNow({ missions, loading, openCount }) {
+function Hero({ town, ready, setTown }) {
   return (
-    <section id="missing" className="bg-white py-12 md:py-24 scroll-mt-16">
-      <div className="max-w-[1200px] mx-auto px-5 md:px-6 flex flex-col gap-5 md:gap-10">
-        <div className="flex flex-wrap items-end justify-between gap-5 md:gap-6">
-          <div className="flex flex-col gap-2.5 md:gap-3 max-w-[560px]">
-            <p className="inline-flex items-center gap-2 text-xs md:text-[13px] font-bold uppercase tracking-[0.12em] text-[#9F1D12]">
-              <span className="w-2 h-2 rounded-full bg-[#E5372A]" />
-              Live right now
-            </p>
-            <h2 className={cn(heading, 'text-[32px] leading-[1.05] md:text-[clamp(32px,3.4vw,48px)] text-midnight-900')}>
-              Have you seen them?
-            </h2>
-            <p className="text-base md:text-lg leading-relaxed text-midnight-600">
-              These pets are missing right now. If you have seen one, tap the button on its
-              card to report where.
-            </p>
-          </div>
-          <form action="/lost-and-found" method="get" className="w-full md:w-auto flex flex-col gap-1.5">
-            <label htmlFor="home-near" className="text-sm font-semibold text-midnight-700">
-              Show pets near
-            </label>
-            <div className="flex gap-2">
-              <div className="relative flex-1 md:flex-none md:w-[260px]">
-                <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-midnight-400" />
-                <input
-                  id="home-near"
-                  name="q"
-                  type="text"
-                  placeholder="City or ZIP"
-                  autoComplete="postal-code"
-                  className="w-full h-[52px] rounded-[14px] border border-midnight-300 bg-white pl-10 pr-3 text-base text-midnight-900 placeholder:text-midnight-400 focus:outline-none focus:border-flash-500 focus:ring-4 focus:ring-flash-100"
-                />
-              </div>
-              <button
-                type="submit"
-                className="inline-flex items-center gap-2 h-[52px] px-5 rounded-[14px] bg-midnight-900 hover:bg-midnight-800 text-white text-[15px] font-bold transition-colors"
-              >
-                <Search className="w-[18px] h-[18px]" />
-                Show
-              </button>
-            </div>
-          </form>
+    <section className="border-b border-midnight-200 bg-white">
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-5 pb-10 pt-4 md:gap-9 md:px-6 md:pb-16 md:pt-8">
+        <div className="flex flex-col gap-3 md:gap-4">
+          <TownLine town={town} ready={ready} setTown={setTown} />
+          <h1 className={cn(heading, 'text-[40px] leading-[1.02] text-midnight-900 md:text-[clamp(48px,5.6vw,76px)]')}>
+            Search and rescue for lost pets
+          </h1>
+          <p className="max-w-[640px] text-[17px] leading-relaxed text-midnight-600 md:text-xl">
+            A lost pet gets a search: a circle of ground split into areas. People nearby each search one.
+          </p>
         </div>
-
-        {loading ? (
-          <div className="flex gap-3.5 overflow-hidden -mx-5 px-5 md:grid md:grid-cols-2 lg:grid-cols-4 md:gap-5 md:mx-0 md:px-0">
-            {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="w-[248px] shrink-0 md:w-auto h-[340px] rounded-[20px] bg-midnight-100 animate-pulse-soft" />
-            ))}
-          </div>
-        ) : missions.length === 0 ? (
-          <div className="rounded-[20px] border border-midnight-200 bg-midnight-50 p-8 md:p-10 text-center">
-            <PawPrint className="w-10 h-10 text-midnight-400 mx-auto mb-3" />
-            <p className="text-midnight-900 font-bold text-lg mb-1">No pets reported missing right now</p>
-            <p className="text-midnight-600 text-sm mb-5">
-              Join your town&apos;s Rescue Force to help search when a pet goes missing near you.
-            </p>
-            <Link
-              href="/rescue-forces"
-              className="inline-flex items-center gap-2 h-12 px-6 rounded-xl bg-flash-400 hover:bg-flash-300 text-midnight-900 font-bold transition-colors"
-            >
-              <Users className="w-4 h-4" /> Find your Rescue Force
-            </Link>
-          </div>
-        ) : (
-          <div className="flex gap-3.5 overflow-x-auto snap-x -mx-5 px-5 pb-2 md:grid md:grid-cols-2 lg:grid-cols-4 md:gap-5 md:overflow-visible md:mx-0 md:px-0 md:pb-0">
-            {missions.slice(0, 3).map((m) => <MissingCard key={m.caseNumber} m={m} />)}
-            <div className="hidden md:flex flex-col justify-center gap-3.5 p-7 rounded-[20px] border-2 border-dashed border-midnight-300">
-              <span className="w-[52px] h-[52px] rounded-2xl bg-midnight-900 text-flash-400 flex items-center justify-center">
-                <PawPrint className="w-[26px] h-[26px]" strokeWidth={2.25} />
-              </span>
-              <h3 className={cn(displayFont.className, 'text-2xl font-bold leading-tight tracking-[-0.02em] text-midnight-900')}>
-                Found a pet who isn&apos;t here?
-              </h3>
-              <p className="text-base leading-normal text-midnight-600">Post them so their family can find them.</p>
-              <Link
-                href="/report/found"
-                className="self-start inline-flex items-center h-[46px] px-[18px] rounded-xl border border-midnight-900 text-midnight-900 hover:bg-midnight-900 hover:text-white text-[15px] font-bold transition-colors"
-              >
-                Report a found pet
-              </Link>
-            </div>
-          </div>
-        )}
-
-        <Link
-          href="/lost-and-found"
-          className="self-stretch md:self-center inline-flex items-center justify-center gap-2 h-[50px] md:h-auto rounded-[14px] md:rounded-none border border-midnight-300 md:border-0 text-base md:text-[17px] font-bold text-midnight-900 md:py-2.5 hover:underline underline-offset-4"
-        >
-          {openCount > 0 ? `See all ${openCount} pets on the Lost & Found board` : 'Browse the Lost & Found board'}
-          <ArrowRight className="w-[18px] h-[18px]" />
-        </Link>
+        <div className="grid gap-6 lg:grid-cols-2 lg:gap-8">
+          <Doors />
+          {/* Under the doors on a phone, beside them on a computer: it waits for data and they do not. */}
+          <NearYou town={town} ready={ready} />
+        </div>
       </div>
     </section>
   );
@@ -507,143 +177,26 @@ function HowItWorks() {
   );
 }
 
-/* --------------------------- Neighbors + force search ---------------------- */
+/* ------------------------------ For helpers ------------------------------ */
 
-function FindYourForce() {
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState(null); // null until the first search
-  const [searching, setSearching] = useState(false);
-  const [error, setError] = useState('');
-
-  // Search in place - nobody gets shipped to another page mid-thought.
-  const go = async (e) => {
-    e.preventDefault();
-    const q = query.trim();
-    if (!q || searching) return;
-    setSearching(true);
-    setError('');
-    try {
-      const res = await fetch(`/api/rescue-forces?search=${encodeURIComponent(q)}&radius=25&country=US`);
-      if (!res.ok) throw new Error('search failed');
-      const data = await res.json();
-      setResults((data.cities || []).slice(0, 4));
-    } catch {
-      setResults(null);
-      setError('Search hit a snag. Try again, or browse all forces.');
-    } finally {
-      setSearching(false);
-    }
-  };
-
+function Helpers() {
   return (
-    <div className="w-full lg:w-[460px] lg:shrink-0 rounded-[20px] md:rounded-3xl bg-white text-midnight-900 p-[22px] md:p-8">
-      <form method="post" onSubmit={go} className="flex flex-col gap-3 md:gap-3.5">
-        <label htmlFor="home-force" className={cn(displayFont.className, 'text-[22px] md:text-2xl font-bold tracking-[-0.02em]')}>
-          Find your Rescue Force
-        </label>
-        <p className="text-[15px] leading-normal text-midnight-600">
-          Every force covers a real place. Enter your city or ZIP to find yours, or be the
-          neighbor who starts it.
-        </p>
-        <div className="relative">
-          <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-midnight-400" />
-          <input
-            id="home-force"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="City or ZIP"
-            autoComplete="postal-code"
-            className="w-full h-[52px] md:h-14 rounded-[14px] border border-midnight-300 bg-white pl-11 pr-4 text-base text-midnight-900 placeholder:text-midnight-400 focus:outline-none focus:border-flash-500 focus:ring-4 focus:ring-flash-100"
-          />
-        </div>
-        <button
-          type="submit"
-          disabled={searching}
-          className="h-[52px] md:h-14 rounded-[14px] bg-flash-400 hover:bg-flash-300 disabled:opacity-60 text-midnight-900 text-base md:text-[17px] font-bold transition-colors"
-        >
-          {searching ? 'Searching…' : 'Find my Rescue Force'}
-        </button>
-      </form>
-
-      {error && <p className="text-rose-600 text-sm font-semibold mt-4">{error}</p>}
-
-      {results !== null && (
-        <div className="mt-4 space-y-2.5">
-          {results.length === 0 && (
-            <p className="text-midnight-600 text-sm">
-              No matches for &ldquo;{query}&rdquo;. Try your city name or a ZIP code.
-            </p>
-          )}
-          {results.map((c) =>
-            c.exists && c.squad ? (
-              <Link
-                key={`${c.city}-${c.state}`}
-                href={`/rescue-forces/${c.squad.id}`}
-                className="group flex items-center gap-3 rounded-2xl border border-midnight-200 bg-midnight-50 hover:border-flash-400 hover:bg-flash-50 px-4 py-3 transition-colors"
-              >
-                <span className="flex-1 min-w-0">
-                  <span className="block font-bold text-midnight-900 truncate">{c.squad.name}</span>
-                  <span className="block text-midnight-600 text-sm truncate">
-                    {c.city}, {c.state} · {c.squad.memberCount} member{c.squad.memberCount !== 1 ? 's' : ''}
-                    {c.squad.successfulReunions > 0 && ` · ${c.squad.successfulReunions} reunions`}
-                  </span>
-                </span>
-                <span className="inline-flex items-center gap-1 text-sm font-bold shrink-0">
-                  View <ArrowRight className="w-4 h-4" />
-                </span>
-              </Link>
-            ) : (
-              <Link
-                key={`${c.city}-${c.state}`}
-                href={`/rescue-forces?q=${encodeURIComponent(`${c.city}, ${c.state}`)}`}
-                className="group flex items-center gap-3 rounded-2xl border-2 border-dashed border-midnight-300 hover:border-flash-400 px-4 py-3 transition-colors"
-              >
-                <span className="flex-1 min-w-0">
-                  <span className="block font-bold text-midnight-900 truncate">{c.city}, {c.state}</span>
-                  <span className="block text-midnight-600 text-sm">No force yet. Be the neighbor who starts it</span>
-                </span>
-                <span className="inline-flex items-center gap-1 text-sm font-bold shrink-0">
-                  Start it <ArrowRight className="w-4 h-4" />
-                </span>
-              </Link>
-            )
-          )}
-        </div>
-      )}
-
-      <Link
-        href="/rescue-forces"
-        className="mt-2 flex justify-center py-2 text-[15px] font-semibold text-midnight-700 underline underline-offset-4 hover:text-midnight-900"
-      >
-        Browse all forces
-      </Link>
-    </div>
-  );
-}
-
-function Neighbors({ neighbors }) {
-  return (
-    <section className="bg-midnight-900 text-white py-14 md:py-24">
-      <div className="max-w-[1200px] mx-auto px-5 md:px-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8 lg:gap-12">
-        <div className="lg:flex-1 lg:max-w-[580px] flex flex-col gap-3.5 md:gap-4">
-          <p className="text-xs md:text-[13px] font-bold uppercase tracking-[0.12em] text-flash-400">For neighbors</p>
-          <h2 className={cn(heading, 'text-[30px] leading-[1.08] md:text-[clamp(32px,3.4vw,48px)] md:leading-[1.05] text-white')}>
+    <section className="bg-midnight-900 py-14 text-white md:py-24">
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-8 px-5 md:px-6 lg:flex-row lg:items-center lg:justify-between lg:gap-12">
+        <div className="flex flex-col gap-4 lg:max-w-[580px] lg:flex-1">
+          <h2 className={cn(heading, 'text-[30px] leading-[1.08] text-white md:text-[clamp(32px,3.4vw,48px)] md:leading-[1.05]')}>
             Help find lost pets in your town
           </h2>
-          {/* Members are not alerted; they see each report in the force's
-              discussion and on their dashboard. */}
-          <p className="text-base md:text-lg leading-relaxed text-white/80">
-            Join your town&apos;s Rescue Force. Members see each pet reported lost in their area
-            and help search for it. Joining costs nothing.
+          <p className="text-base leading-relaxed text-white/80 md:text-lg">
+            Join your town&apos;s Rescue Force. Members see each pet reported lost in their area and help
+            search for it. Joining costs nothing.
           </p>
-          {neighbors && (
-            <p className="inline-flex items-center gap-3 mt-1 md:mt-2 text-[15px] md:text-base font-semibold">
-              <span className="w-9 h-9 md:w-10 md:h-10 rounded-full bg-flash-400/15 text-flash-400 flex items-center justify-center shrink-0">
-                <Users className="w-[18px] h-[18px] md:w-5 md:h-5" />
-              </span>
-              {neighbors.toLocaleString()} neighbors ready to search
-            </p>
-          )}
+          <Link
+            href="/volunteer"
+            className="inline-flex min-h-[48px] items-center gap-2 self-start text-[17px] font-bold text-white underline underline-offset-4"
+          >
+            See who is missing near you <ArrowRight className="h-5 w-5" aria-hidden="true" />
+          </Link>
         </div>
         <FindYourForce />
       </div>
@@ -653,77 +206,38 @@ function Neighbors({ neighbors }) {
 
 /* ------------------------- Health Book and shelters ----------------------- */
 
-const SHELTER_POINTS = [
-  'A full health record for every animal in your care',
-  'Strays checked against local lost-pet reports automatically',
-  'Adoptions leave with their complete medical history',
-  'Staff seats, plus a public page you never have to maintain',
+const MORE = [
+  {
+    href: '/care',
+    title: 'Health Book',
+    body: 'Medications, vaccines and weight for your pet. The same profile starts the search if they are ever lost.',
+    cta: 'Start a Health Book',
+  },
+  {
+    href: '/for-shelters',
+    title: 'For shelters and rescues',
+    body: 'A roster, health records and strays checked against local lost-pet reports. What shelters pay: $0.',
+    cta: 'See what is included',
+  },
 ];
 
 function MoreLanes() {
   return (
-    <section className="bg-[#F4F6FA] py-12 md:py-24">
-      <div className="max-w-[1200px] mx-auto px-5 md:px-6 grid gap-4 md:gap-6 lg:grid-cols-2">
-        <article className="flex flex-col bg-white border border-midnight-200 rounded-[22px] md:rounded-[28px] overflow-hidden">
-          <div className="flex flex-col gap-2.5 md:gap-3.5 p-6 md:p-10 md:pb-8">
-            <p className="text-xs md:text-[13px] font-bold uppercase tracking-[0.12em] text-flash-700">Pet safe at home?</p>
-            <h2 className={cn(heading, 'text-[26px] md:text-[34px] leading-[1.1] text-midnight-900')}>
-              Keep a free Health Book
-            </h2>
-            <p className="text-base md:text-[17px] leading-relaxed text-midnight-600">
-              Meds with one-tap logging, vaccines, weight, a care team any vet or sitter can read.
-              And if the worst day ever comes, this profile becomes the search mission: photos,
-              chip, quirks, all ready.
-            </p>
-            <Link
-              href="/care/start"
-              className="mt-1.5 md:mt-2 self-stretch sm:self-start inline-flex items-center justify-center gap-2.5 h-[50px] px-[22px] rounded-full bg-midnight-900 hover:bg-midnight-800 text-white font-bold transition-colors"
-            >
-              Start a free Health Book <ArrowRight className="w-[18px] h-[18px]" />
-            </Link>
-          </div>
-          <div className="mt-auto px-6 md:px-10">
-            <img
-              src="/landing/health-book-today.jpg"
-              alt="A pet's Health Book: today's dose checklist with morning and evening medications, one tap to log each"
-              className="block w-full h-[170px] md:h-[250px] object-cover object-top rounded-t-xl md:rounded-t-2xl ring-1 ring-midnight-200"
-              loading="lazy"
-            />
-          </div>
-        </article>
-
-        <article className="flex flex-col gap-2.5 md:gap-3.5 p-6 md:p-10 bg-white border border-midnight-200 rounded-[22px] md:rounded-[28px]">
-          <p className="text-xs md:text-[13px] font-bold uppercase tracking-[0.12em] text-flash-700">For shelters and rescues</p>
-          <h2 className={cn(heading, 'text-[26px] md:text-[34px] leading-[1.1] text-midnight-900')}>
-            Run a shelter? All of this is yours too. Free.
-          </h2>
-          <p className="text-base md:text-[17px] leading-relaxed text-midnight-600">
-            Shelter software costs money everywhere else. Here, every animal you manage helps a
-            lost pet get found, so shelters get the whole platform for nothing.
-          </p>
-          <ul className="mt-1.5 md:mt-2 flex flex-col gap-2.5 md:gap-3 text-[15px] md:text-base leading-snug text-midnight-900">
-            {SHELTER_POINTS.map((line) => (
-              <li key={line} className="flex gap-2.5 md:gap-3">
-                <CheckCircle2 className="w-[18px] h-[18px] md:w-5 md:h-5 text-emerald-700 shrink-0 mt-px" />
-                {line}
-              </li>
-            ))}
-          </ul>
-          <div className="mt-auto pt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
-            <Link
-              href="/shelter/start"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 sm:gap-2.5 h-[50px] px-5 sm:px-[22px] rounded-full bg-midnight-900 hover:bg-midnight-800 text-white text-[15px] sm:text-base font-bold whitespace-nowrap transition-colors"
-            >
-              Get your free shelter account <ArrowRight className="w-[18px] h-[18px]" />
-            </Link>
-            <Link
-              href="/for-shelters"
-              className="w-full sm:w-auto text-center py-2.5 font-bold text-midnight-900 underline-offset-4 hover:underline"
-            >
-              See everything included
-            </Link>
-          </div>
-        </article>
+    <section className="bg-white py-12 md:py-20">
+      <div className="mx-auto grid max-w-[1200px] gap-4 px-5 md:grid-cols-2 md:gap-6 md:px-6">
+        {MORE.map(({ href, title, body, cta }) => (
+          <Link
+            key={href}
+            href={href}
+            className="group flex flex-col gap-2 rounded-2xl border border-midnight-200 p-6 hover:border-midnight-900 md:p-8"
+          >
+            <h2 className={cn(heading, 'text-2xl text-midnight-900 md:text-[28px]')}>{title}</h2>
+            <p className="text-base leading-relaxed text-midnight-600">{body}</p>
+            <span className="mt-2 inline-flex items-center gap-2 text-base font-bold text-midnight-900 underline-offset-4 group-hover:underline">
+              {cta} <ArrowRight className="h-[18px] w-[18px]" aria-hidden="true" />
+            </span>
+          </Link>
+        ))}
       </div>
     </section>
   );
@@ -732,35 +246,14 @@ function MoreLanes() {
 /* ---------------------------------- Page ---------------------------------- */
 
 export default function HomePage() {
-  const [metrics, setMetrics] = useState(null);
-  const [missions, setMissions] = useState([]);
-  const [missionsLoading, setMissionsLoading] = useState(true);
-
-  useEffect(() => {
-    fetch('/api/public/metrics')
-      .then((r) => (r.ok ? r.json() : null))
-      .then(setMetrics)
-      .catch(() => {});
-
-    fetch('/api/public/missions?limit=3')
-      .then((r) => (r.ok ? r.json() : { cases: [] }))
-      .then((d) => setMissions(d.cases || []))
-      .catch(() => setMissions([]))
-      .finally(() => setMissionsLoading(false));
-  }, []);
-
-  const openCount = Number(metrics?.open_cases) || 0;
-  const volunteers = Number(metrics?.total_volunteers) || 0;
-  const neighbors = volunteers >= 25 ? volunteers : null;
-
+  const { town, ready, setTown } = useTown();
   // The global SiteFooter renders below this page.
   return (
-    <main className="bg-white">
-      <Hero openCount={openCount} neighbors={neighbors} />
-      <MissingNow missions={missions} loading={missionsLoading} openCount={openCount} />
+    <div className="bg-white">
+      <Hero town={town} ready={ready} setTown={setTown} />
       <HowItWorks />
-      <Neighbors neighbors={neighbors} />
+      <Helpers />
       <MoreLanes />
-    </main>
+    </div>
   );
 }

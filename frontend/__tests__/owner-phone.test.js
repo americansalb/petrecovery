@@ -66,15 +66,20 @@ describe('the page after posting', () => {
 });
 
 describe('the home page holds still', () => {
-  test('the count of pets waiting has its line from the first paint', () => {
+  test('the doors come before anything that waits for data, and what waits holds its height', () => {
     const home = read('app/page.js');
-    const hero = home.slice(home.indexOf('function Hero('));
-    const slot = hero.indexOf('<div className="h-9 md:h-10 flex items-center">');
-    expect(slot).toBeGreaterThan(-1);
-    // The pill is inside the held line, and the line is not itself behind the count.
-    expect(slot).toBeLessThan(hero.indexOf('{openCount > 0 && ('));
-    expect(hero.slice(0, slot)).not.toMatch(/\{openCount > 0 && \(\s*$/);
-    expect(hero).toMatch(/className="inline-flex h-9 md:h-10 items-center[^"]*whitespace-nowrap/);
+    const hero = home.slice(home.indexOf('function Hero('), home.indexOf('function HowItWorks('));
+    // The three doors are static and are drawn before the panel that loads the pets near the visitor, so
+    // nothing arrives above them and moves them under a finger. (The count pill that used to sit above
+    // "My pet is lost" moved it 62px, about 1.7 s in, on a phone. The pill is gone: docs/LAUNCH_PLAN_2026-12.md.)
+    expect(hero.indexOf('<Doors />')).toBeGreaterThan(-1);
+    expect(hero.indexOf('<Doors />')).toBeLessThan(hero.indexOf('<NearYou '));
+    expect(home).not.toMatch(/openCount/);
+    // The town is read from the browser after the first paint: its line is 44px tall with or without it.
+    const town = read('app/components/home/Town.js');
+    expect(town).toMatch(/<p className=\{`flex h-11 items-center/);
+    // The list holds the height of its three rows while it loads.
+    expect(town).toMatch(/min-h-\[264px\]/);
   });
 });
 

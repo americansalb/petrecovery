@@ -1,13 +1,15 @@
 import localFont from 'next/font/local';
 
-// Display face for the homepage headlines. Body text stays Inter
-// (app/layout.js); only the big headings use this. The files live in the
+// The display face for headings on every page (Tailwind: font-display).
+// Body text stays Inter (app/layout.js). It is one variable font file, so
+// one request covers every weight from 600 to 800. The file lives in the
 // repo (app/fonts/files, see app/fonts/README.md): nothing is fetched from
-// Google at build time.
+// Google at build time. Until 2026-12 only the homepage used it, which is
+// one reason every other page read as a different site.
 export const displayFont = localFont({
-  src: [
-    { path: '../fonts/files/bricolage-latin-700.woff2', weight: '700', style: 'normal' },
-    { path: '../fonts/files/bricolage-latin-800.woff2', weight: '800', style: 'normal' },
-  ],
+  src: '../fonts/files/bricolage-latin-800.woff2',
+  weight: '600 800',
+  style: 'normal',
   display: 'swap',
+  variable: '--font-display',
 });

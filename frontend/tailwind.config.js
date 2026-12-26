@@ -195,6 +195,8 @@ module.exports = {
       /* === Font Family === */
       fontFamily: {
         sans: ['var(--font-inter)', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+        // Headings on every page (app/lib/fonts.js).
+        display: ['var(--font-display)', 'var(--font-inter)', 'system-ui', 'sans-serif'],
         // Paper Passport voices: the diary hand and the rubber stamp
         diary: ['Georgia', '"Times New Roman"', 'serif'],
         stamp: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],

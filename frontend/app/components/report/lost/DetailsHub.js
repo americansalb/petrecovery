@@ -16,7 +16,7 @@
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { DETAIL_SCREENS, normalizeDetails } from '@/app/lib/caseDetails';
-import { DETAILS_TOKEN_HEADER } from '@/app/lib/detailsToken';
+import { DETAILS_TOKEN_HEADER } from '@/app/lib/detailsTokenHeader';
 import DetailsChecklist from './DetailsChecklist';
 import DetailScreen from './DetailScreen';
 import RewardStep, { rewardIsValid } from './RewardStep';

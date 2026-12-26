@@ -48,7 +48,6 @@ import {
   Settings,
   Building2,
   Database,
-  Sparkles,
   LogIn,
   UserPlus,
   Megaphone,
@@ -61,15 +60,20 @@ import { isImmersiveRoute } from '@/app/lib/navChrome';
 /**
  * The universal center link set: one home per domain, in one order, for
  * everyone. /care sends signed-in people to /pets (app/care/CareGate.js),
- * so a single Pet Care link lands each visitor in the right place without
+ * so a single Pet care link lands each visitor in the right place without
  * the bar itself changing.
+ *
+ * The set was redrawn 2026-12 (docs/LAUNCH_PLAN_2026-12.md): the search
+ * comes first and helping has a seat. Volunteer (/volunteer) is the door
+ * for a person who wants to help, and Rescue Forces live inside it. The
+ * Hub is in the footer. It is still one constant for every person on every
+ * route; only its contents changed.
  */
 const CENTER_LINKS = [
-  { href: '/care', label: 'Pet Care', icon: Heart, activePrefixes: ['/pets'] },
-  { href: '/lost-and-found', label: 'Lost & Found', icon: Search, activePrefixes: ['/cases'] },
-  { href: '/rescue-forces', label: 'Rescue Forces', icon: Shield, activePrefixes: ['/rescue-forces', '/divisions'] },
+  { href: '/lost-and-found', label: 'Lost & found', icon: Search, activePrefixes: ['/cases', '/lost-pet'] },
+  { href: '/volunteer', label: 'Volunteer', icon: HandHeart, activePrefixes: ['/rescue-forces', '/divisions', '/patrol'] },
   { href: '/shelters', label: 'Shelters', icon: MapPin, activePrefixes: ['/for-shelters', '/shelter/', '/my-shelter'] },
-  { href: '/hub', label: 'Hub', icon: Sparkles, activePrefixes: [] },
+  { href: '/care', label: 'Pet care', icon: Heart, activePrefixes: ['/pets'] },
 ];
 
 function isActive(pathname, href, activePrefixes = []) {
@@ -186,10 +190,10 @@ export default function Navigation() {
                   onClick={() => toggleDropdown('report')}
                   aria-haspopup="true"
                   aria-expanded={activeDropdown === 'report'}
-                  className="flex items-center gap-2 px-4 py-2 bg-flash-400 hover:bg-flash-500 text-midnight-900 font-bold text-sm rounded-xl transition-all whitespace-nowrap"
+                  className="flex items-center gap-2 px-4 py-2 bg-white hover:bg-midnight-100 text-midnight-900 font-bold text-sm rounded-xl transition-colors whitespace-nowrap"
                 >
                   <Megaphone className="w-4 h-4" />
-                  Report Pet
+                  Report a pet
                   <ChevronDown className={`w-4 h-4 transition-transform ${activeDropdown === 'report' ? 'rotate-180' : ''}`} />
                 </button>
                 {activeDropdown === 'report' && (
@@ -220,7 +224,7 @@ export default function Navigation() {
               {sessionStatus === 'loading' ? (
                 /* Placeholder with the footprint of the bell + user chip so
                    the bar settles without shifting once the session resolves */
-                <div className="hidden lg:block w-40 h-9 rounded-xl bg-midnight-800 animate-pulse" aria-hidden="true" />
+                <div className="hidden lg:block w-[172px] h-9 rounded-xl bg-midnight-800 animate-pulse" aria-hidden="true" />
               ) : session ? (
                 <>
                   {/* Notifications bell - logged-in only */}
@@ -312,14 +316,19 @@ export default function Navigation() {
                 </>
               ) : (
                 /* Guest: Sign in + Sign up */
-                <div className="hidden lg:flex items-center gap-2">
+                <div className="hidden lg:flex w-[172px] items-center justify-end gap-2">
                   <Link href="/login">
                     <Button variant="ghost" size="sm" className="text-white hover:bg-midnight-800 whitespace-nowrap">
                       Sign in
                     </Button>
                   </Link>
-                  <Link href="/register">
-                    <Button size="sm" className="whitespace-nowrap">Sign up</Button>
+                  {/* An outline, not yellow: yellow is kept for the one next step on a page. */}
+                  <Link
+                    href="/register"
+                    prefetch={false}
+                    className="inline-flex items-center rounded-xl border border-white/40 px-3 py-1.5 text-sm font-semibold text-white hover:bg-midnight-800 whitespace-nowrap"
+                  >
+                    Sign up
                   </Link>
                 </div>
               )}
@@ -570,6 +579,7 @@ function NavLink({ href, active, children }) {
   return (
     <Link
       href={href}
+      prefetch={false}
       aria-current={active ? 'page' : undefined}
       className={`flex items-center gap-2 px-3 xl:px-4 py-2 text-sm font-medium rounded-xl transition whitespace-nowrap ${active
         ? 'bg-midnight-800 text-white'
@@ -628,6 +638,7 @@ function MobileNavLink({ href, icon: Icon, label, active, onClick }) {
   return (
     <Link
       href={href}
+      prefetch={false}
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
       className={`flex items-center gap-3 px-4 py-3 transition ${active

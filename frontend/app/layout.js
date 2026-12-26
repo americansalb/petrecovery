@@ -12,6 +12,7 @@ import OfflineBanner from '@/components/OfflineBanner';
 import PushNotificationProvider from './components/PushNotificationProvider';
 import { GPSProvider } from './lib/gpsService';
 import ClientProviders from './components/ClientProviders';
+import { displayFont } from './lib/fonts';
 
 // Inter, the body face, from the repo (app/fonts/files): the build used to
 // fetch it from Google Fonts, which failed every Render deploy for two weeks
@@ -80,7 +81,7 @@ export default function RootLayout({ children }) {
     // (app/geo/layout.js), on purpose, so that attribute never matches
     // the server's HTML. This silences that one element's attributes
     // only; everything inside it is still checked.
-    <html lang="en" className={inter.variable} suppressHydrationWarning>
+    <html lang="en" className={`${inter.variable} ${displayFont.variable}`} suppressHydrationWarning>
       {/* Leaflet's CSS ships inside each map component's own chunk (imported
           from node_modules), so text-only pages load no map assets at all. */}
       <body className="m-0 p-0 font-sans antialiased bg-midnight-50 text-midnight-900">

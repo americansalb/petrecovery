@@ -1,0 +1,66 @@
+/* ReunitePets, direction "Three verbs": tokens.
+   Faces are the ones the site already ships and self-hosts. */
+@font-face { font-family: "Bricolage"; src: url("file:///tmp/claude-0/s/133163079455/scratchpad/mock-assets/fonts/bricolage-latin-800.woff2") format("woff2"); font-weight: 200 800; font-display: block; }
+@font-face { font-family: "Instrument"; src: url("file:///tmp/claude-0/s/133163079455/scratchpad/mock-assets/fonts/instrument-all-400.ttf") format("truetype"); font-weight: 400; font-display: block; }
+@font-face { font-family: "Instrument"; src: url("file:///tmp/claude-0/s/133163079455/scratchpad/mock-assets/fonts/instrument-all-500.ttf") format("truetype"); font-weight: 500; font-display: block; }
+@font-face { font-family: "Instrument"; src: url("file:///tmp/claude-0/s/133163079455/scratchpad/mock-assets/fonts/instrument-all-600.ttf") format("truetype"); font-weight: 600; font-display: block; }
+@font-face { font-family: "Instrument"; src: url("file:///tmp/claude-0/s/133163079455/scratchpad/mock-assets/fonts/instrument-all-700.ttf") format("truetype"); font-weight: 700; font-display: block; }
+@font-face { font-family: "JetBrains"; src: url("file:///tmp/claude-0/s/133163079455/scratchpad/mock-assets/fonts/jetbrains-latin-500.woff2") format("woff2"); font-weight: 400 800; font-display: block; }
+
+:root {
+  /* Type */
+  --f-say: "Bricolage", "Arial Black", sans-serif;      /* the verbs, names, page titles */
+  --f-text: "Instrument", system-ui, sans-serif;        /* everything that is read */
+  --f-data: "JetBrains", ui-monospace, monospace;       /* times, distances, case numbers, coordinates */
+
+  /* Midnight navy: the bar, the footer, ink */
+  --midnight: #0B1528;
+  --midnight-2: #15223C;
+  --midnight-3: #25344F;
+  --on-midnight: #FFFFFF;
+  --on-midnight-2: #B9C3D6;
+
+  /* Flashlight yellow: the next step, and nothing else */
+  --flash: #FFC72C;
+  --flash-press: #F0B400;
+  --on-flash: #0B1528;
+
+  /* Light surfaces */
+  --paper: #F6F4EE;        /* the page */
+  --sheet: #FFFFFF;        /* a row, a card, a sheet */
+  --wash: #EEEBE2;         /* an inset: Sarama's line, a quiet tag */
+  --line: #DDD9CD;         /* every hairline */
+  --line-2: #8C887B;       /* the edge of a control */
+  --ink: #0B1528;          /* text */
+  --ink-2: #36425A;        /* secondary text */
+  --ink-3: #5A657C;        /* captions, labels */
+
+  /* One meaning each */
+  --lost: #D7261E;   --lost-wash: #FBE7E4;      /* a lost pet, where it was lost */
+  --found: #1B63D6;  --found-wash: #E3ECFB;     /* a found pet */
+  --home: #0B7D55;   --home-wash: #DCF0E6;      /* home, always with a check mark */
+  --seen: #C2470A;   --seen-dot: #E8590C; --seen-wash: #FCEADB;   /* a sighting */
+  --on-it: #0C6F68;  --on-it-wash: #DBEEEB;     /* a person searching now */
+  --searched: #2E9B75;                           /* searched ground; fades over 24 hours */
+
+  /* Shape */
+  --r-s: 4px;    /* chips, tags */
+  --r-m: 6px;    /* buttons, inputs, thumbnails */
+  --r-l: 10px;   /* cards, photos, figures */
+  --float: 0 1px 2px rgba(11, 21, 40, .10), 0 10px 28px rgba(11, 21, 40, .14);   /* only for what floats over a map */
+
+  /* Space: a 4 px grid */
+  --g: 20px;     /* the phone gutter */
+  --bar: 56px;
+  --tabs: 64px;
+}
+@media (min-width: 900px) { :root { --g: 56px; --bar: 64px; } }
+
+/* The control room (the desk): neutral near-black, hairlines, 2 to 4 px corners */
+.console {
+  --paper: #07090C; --sheet: #0D1014; --wash: #161A20;
+  --line: rgba(255, 255, 255, .10); --line-2: rgba(255, 255, 255, .28);
+  --ink: #E9EDF2; --ink-2: #B7C0CC; --ink-3: #8D98A6;
+  --lost: #EF4444; --found: #6AA5FF; --home: #34D399; --seen: #FB923C; --seen-dot: #FB923C; --on-it: #2DD4BF; --searched: #34916D;
+  --r-s: 2px; --r-m: 3px; --r-l: 4px;
+}

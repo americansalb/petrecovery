@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { Home, Search, PawPrint, Plus, MapPin } from 'lucide-react';
+import { Home, Search, PawPrint, Plus, HandHeart } from 'lucide-react';
 import { hidesBottomNav } from '@/app/lib/navChrome';
 import ReportChooser from './ReportChooser';
 
@@ -13,17 +13,20 @@ import ReportChooser from './ReportChooser';
  * move around reads as broken. Person-specific destinations live in the
  * drawer's "your places" rows, not in these slots.
  *
- * /care sends signed-in people straight to /pets (app/care/CareGate.js),
- * so one Pet Care tab serves guests and members alike.
+ * Redrawn 2026-12 (docs/LAUNCH_PLAN_2026-12.md). Home is the homepage for
+ * everyone: it used to be /dashboard, which sent a signed-out person to
+ * the sign-in page. Volunteer has a tab, because helping is half of what
+ * the site is for. /care sends signed-in people straight to /pets
+ * (app/care/CareGate.js), so one Pet care tab serves guests and members.
  */
 const LEFT_TABS = [
-  { href: '/dashboard', icon: Home, label: 'Home', exact: true },
-  { href: '/care', icon: PawPrint, label: 'Pet Care', alsoActive: ['/pets'] },
+  { href: '/', icon: Home, label: 'Home', exact: true },
+  { href: '/lost-and-found', icon: Search, label: 'Lost & found', alsoActive: ['/cases', '/lost-pet'] },
 ];
 
 const RIGHT_TABS = [
-  { href: '/lost-and-found', icon: Search, label: 'Lost & Found', alsoActive: ['/cases'] },
-  { href: '/shelters', icon: MapPin, label: 'Shelters', alsoActive: ['/for-shelters', '/shelter', '/my-shelter'] },
+  { href: '/volunteer', icon: HandHeart, label: 'Volunteer', alsoActive: ['/rescue-forces', '/divisions', '/patrol'] },
+  { href: '/care', icon: PawPrint, label: 'Pet care', alsoActive: ['/pets'] },
 ];
 
 export default function GlobalBottomNav() {
@@ -49,6 +52,7 @@ export default function GlobalBottomNav() {
       <Link
         key={item.href}
         href={item.href}
+        prefetch={false}
         aria-current={isActive ? 'page' : undefined}
         className={`flex flex-col items-center justify-center flex-1 h-full transition-colors ${
           isActive ? 'text-midnight-900' : 'text-slate-500 hover:text-slate-700'
@@ -74,10 +78,11 @@ export default function GlobalBottomNav() {
           aria-haspopup="dialog"
           aria-expanded={chooser}
           aria-label="Report a lost or found pet"
-          className="flex flex-col items-center justify-center flex-1 h-full -mt-6"
+          className="flex flex-col items-center justify-center flex-1 h-full"
         >
-          <span className="w-14 h-14 rounded-full bg-flash-400 bg-gradient-to-b from-flash-300 to-flash-400 border-4 border-white shadow-lg shadow-flash-400/40 flex items-center justify-center text-midnight-900 active:scale-95 transition-transform">
-            <Plus className="w-7 h-7 stroke-[2.5]" />
+          {/* Navy, flat, in line with the tabs. Yellow is kept for the one next step on a page. */}
+          <span className="flex h-8 w-14 items-center justify-center rounded-lg bg-midnight-900 text-white active:scale-95 transition-transform">
+            <Plus className="w-5 h-5 stroke-[2.5]" />
           </span>
           <span className="text-[11px] mt-0.5 font-semibold text-midnight-900">Report</span>
         </button>

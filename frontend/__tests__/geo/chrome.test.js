@@ -132,7 +132,9 @@ describe('every field in the game is dark, because the pet site forces them whit
     const selectors = rule
       .slice(0, rule.indexOf('{'))
       .split(',')
-      .map((s) => s.trim())
+      // Since 2026-12 the list sits inside :where( ... ), so the pet site's white is a default that any class
+      // beats. It is still white where nothing else is set, so the game still has to cover every control.
+      .map((s) => s.replace(/\)\s*$/, '').trim())
       .filter(Boolean);
     expect(selectors.length).toBeGreaterThan(5);
     for (const selector of selectors) {

@@ -197,15 +197,22 @@ select {
   appearance: none;
 }
 
-input[type="text"],
-input[type="email"],
-input[type="password"],
-input[type="tel"],
-input[type="number"],
-input[type="search"],
-input[type="url"],
-textarea,
-select {
+/* Defaults only. Everything here is wrapped in :where(), which has no
+   specificity, so a utility class on the element always wins. Before
+   2026-12 these rules beat the classes: an input that asked for
+   rounded-[14px] and border-midnight-300 got 8px and #e2e8f0 on every
+   page, and nobody could see why. */
+:where(
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="tel"],
+  input[type="number"],
+  input[type="search"],
+  input[type="url"],
+  textarea,
+  select
+) {
   border-radius: 8px;
   border: 1px solid #e2e8f0;
   background: white;
@@ -213,12 +220,22 @@ select {
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-input:focus,
-textarea:focus,
-select:focus {
+:where(input:focus, textarea:focus, select:focus) {
   outline: none;
-  border-color: #667eea;
-  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+  border-color: #eab308;
+  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.35);
+}
+
+/* One voice for headings on every page under the top bar: the display face
+   (app/lib/fonts.js). Until 2026-12 only the homepage used it, which is one
+   reason each section read as a different site. The selector finds the
+   pages that carry the universal bar (it is the first thing in body); the
+   takeovers that remove the bar (the search screen, the shelter portal, the
+   game, the letter tool) keep their own type. Zero specificity, so a page
+   that names a font on a heading keeps it. */
+:where(body:has(> nav.sticky) main) :where(h1, h2) {
+  font-family: var(--font-display), var(--font-inter), system-ui, sans-serif;
+  letter-spacing: -0.02em;
 }
 
 /* Responsive images */
@@ -227,88 +244,15 @@ img {
   height: auto;
 }
 
-/* Mobile-first grid utilities */
-.container {
-  width: 100%;
-  padding-left: 1rem;
-  padding-right: 1rem;
-  margin-left: auto;
-  margin-right: auto;
-}
-
-@media (min-width: 640px) {
-  .container {
-    max-width: 640px;
-  }
-}
-
-@media (min-width: 768px) {
-  .container {
-    max-width: 768px;
-  }
-}
-
-@media (min-width: 1024px) {
-  .container {
-    max-width: 1024px;
-  }
-}
-
-@media (min-width: 1280px) {
-  .container {
-    max-width: 1280px;
-  }
-}
-
-/* Mobile-responsive grid */
-.grid {
-  display: grid;
+/* A grid that names no gap of its own keeps the old 1rem. Zero
+   specificity: gap-2 means 8px again and gap-8 means 32px (both measured
+   16px on the live site while ".grid { gap: 1rem }" stood here). */
+:where(.grid) {
   gap: 1rem;
-}
-
-.grid-cols-1 {
-  grid-template-columns: repeat(1, minmax(0, 1fr));
-}
-
-@media (min-width: 640px) {
-  .sm\:grid-cols-2 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 768px) {
-  .md\:grid-cols-2 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .md\:grid-cols-3 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1024px) {
-  .lg\:grid-cols-3 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .lg\:grid-cols-4 {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 }
 
 /* Mobile-specific utilities */
 @media (max-width: 767px) {
-  /* Stack form columns on mobile */
-  .form-row {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-  }
-
-  /* Full-width buttons on mobile */
-  .btn-mobile-full {
-    width: 100%;
-    justify-content: center;
-  }
-
   /* Smaller headings on mobile */
   h1 {
     font-size: 1.75rem;
@@ -320,32 +264,6 @@ img {
 
   h3 {
     font-size: 1.25rem;
-  }
-
-  /* More padding for touch */
-  .card {
-    padding: 1rem;
-  }
-
-  /* Stack flex items on mobile */
-  .flex-mobile-stack {
-    flex-direction: column;
-  }
-}
-
-/* Safe area insets for notched phones */
-@supports (padding: max(0px)) {
-  .safe-top {
-    padding-top: max(1rem, env(safe-area-inset-top));
-  }
-  .safe-bottom {
-    padding-bottom: max(1rem, env(safe-area-inset-bottom));
-  }
-  .safe-left {
-    padding-left: max(1rem, env(safe-area-inset-left));
-  }
-  .safe-right {
-    padding-right: max(1rem, env(safe-area-inset-right));
   }
 }
 
@@ -432,8 +350,8 @@ img {
 }
 
 /* Focus visible for accessibility */
-:focus-visible {
-  outline: 2px solid #667eea;
+:where(:focus-visible) {
+  outline: 2px solid currentColor;
   outline-offset: 2px;
 }
 
@@ -450,378 +368,6 @@ img {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-  }
-}
-
-/* Dark mode support (future) */
-@media (prefers-color-scheme: dark) {
-  /* Placeholder for dark mode styles */
-}
-
-/* ============================================
-   SQUAD HUB - Bioluminescent Design System
-   ============================================ */
-
-:root {
-  /* Background colors - deep navy/near-black */
-  --hub-bg-root: #020617;
-  --hub-bg-panel: #0f172a;
-  --hub-bg-card: #1e293b;
-  --hub-bg-elevated: #334155;
-
-  /* Accent colors - bioluminescent glow */
-  --hub-accent-primary: #facc15;      /* Flash Yellow */
-  --hub-accent-primary-dim: #0891b2;
-  --hub-accent-secondary: #8b5cf6;    /* Violet */
-  --hub-accent-secondary-dim: #6d28d9;
-
-  /* Status/Urgency colors */
-  --hub-status-low: #6366f1;          /* Indigo */
-  --hub-status-medium: #f59e0b;       /* Amber */
-  --hub-status-high: #ef4444;         /* Crimson */
-  --hub-status-success: #22c55e;      /* Green */
-
-  /* Text colors */
-  --hub-text-primary: #f8fafc;
-  --hub-text-secondary: #94a3b8;
-  --hub-text-muted: #64748b;
-
-  /* Border colors */
-  --hub-border: rgba(255, 255, 255, 0.1);
-  --hub-border-glow: rgba(34, 211, 238, 0.3);
-
-  /* Glow effects */
-  --hub-glow-cyan: 0 0 20px rgba(34, 211, 238, 0.4);
-  --hub-glow-violet: 0 0 20px rgba(139, 92, 246, 0.4);
-  --hub-glow-success: 0 0 20px rgba(34, 197, 94, 0.4);
-  --hub-glow-high: 0 0 20px rgba(239, 68, 68, 0.4);
-  --hub-glow-medium: 0 0 20px rgba(245, 158, 11, 0.4);
-}
-
-/* Squad Hub container */
-.squad-hub {
-  background: var(--hub-bg-root);
-  color: var(--hub-text-primary);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
-  min-height: 100vh;
-}
-
-.hub-aurora {
-  position: absolute;
-  inset: -160px -120px auto -120px;
-  height: 360px;
-  background: radial-gradient(circle at 20% 20%, rgba(34, 211, 238, 0.35), transparent 45%),
-    radial-gradient(circle at 80% 0%, rgba(139, 92, 246, 0.25), transparent 40%),
-    radial-gradient(circle at 60% 60%, rgba(34, 197, 94, 0.2), transparent 35%);
-  filter: blur(50px);
-  opacity: 0.9;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.hub-grid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-  background-size: 140px 140px, 140px 140px;
-  mask-image: radial-gradient(circle at center, rgba(255, 255, 255, 0.6), transparent 70%);
-  opacity: 0.5;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.squad-hub > *:not(.hub-aurora):not(.hub-grid) {
-  position: relative;
-  z-index: 1;
-}
-
-/* Bioluminescent card glow effect */
-.hub-card {
-  background: var(--hub-bg-card);
-  border: 1px solid var(--hub-border);
-  border-radius: 12px;
-  transition: all 0.2s ease;
-}
-
-.hub-card:hover {
-  border-color: var(--hub-border-glow);
-  box-shadow: var(--hub-glow-cyan);
-}
-
-/* Urgency-based glow animations */
-@keyframes pulse-glow-high {
-  0%, 100% {
-    box-shadow: 0 0 15px rgba(239, 68, 68, 0.3);
-  }
-  50% {
-    box-shadow: 0 0 25px rgba(239, 68, 68, 0.6);
-  }
-}
-
-@keyframes pulse-glow-medium {
-  0%, 100% {
-    box-shadow: 0 0 12px rgba(245, 158, 11, 0.25);
-  }
-  50% {
-    box-shadow: 0 0 20px rgba(245, 158, 11, 0.5);
-  }
-}
-
-@keyframes pulse-glow-low {
-  0%, 100% {
-    box-shadow: 0 0 10px rgba(99, 102, 241, 0.2);
-  }
-  50% {
-    box-shadow: 0 0 16px rgba(99, 102, 241, 0.4);
-  }
-}
-
-@keyframes breathe {
-  0%, 100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  50% {
-    transform: scale(1.02);
-    opacity: 0.9;
-  }
-}
-
-/* Case card urgency states */
-.hub-case-high {
-  border-color: var(--hub-status-high);
-  animation: pulse-glow-high 2s ease-in-out infinite;
-}
-
-.hub-case-medium {
-  border-color: var(--hub-status-medium);
-  animation: pulse-glow-medium 3s ease-in-out infinite;
-}
-
-.hub-case-low {
-  border-color: var(--hub-status-low);
-  animation: pulse-glow-low 4s ease-in-out infinite;
-}
-
-/* Urgency utility classes - High Utility Design */
-.hub-urgency-high-bg {
-  background-color: rgba(239, 68, 68, 0.12);
-}
-
-.hub-urgency-medium-bg {
-  background-color: rgba(245, 158, 11, 0.12);
-}
-
-.hub-urgency-low-bg {
-  background-color: rgba(99, 102, 241, 0.12);
-}
-
-.hub-urgency-high-text {
-  color: var(--hub-status-high);
-}
-
-.hub-urgency-medium-text {
-  color: var(--hub-status-medium);
-}
-
-.hub-urgency-low-text {
-  color: var(--hub-status-low);
-}
-
-.hub-urgency-high-border {
-  border-color: var(--hub-status-high);
-}
-
-.hub-urgency-medium-border {
-  border-color: var(--hub-status-medium);
-}
-
-.hub-urgency-low-border {
-  border-color: var(--hub-status-low);
-}
-
-/* Urgency buttons - solid backgrounds for high contrast CTAs */
-.hub-btn-high {
-  background-color: var(--hub-status-high);
-  color: white;
-  font-weight: 600;
-}
-
-.hub-btn-high:hover {
-  background-color: #dc2626;
-}
-
-.hub-btn-medium {
-  background-color: var(--hub-status-medium);
-  color: white;
-  font-weight: 600;
-}
-
-.hub-btn-medium:hover {
-  background-color: #d97706;
-}
-
-.hub-btn-low {
-  background-color: var(--hub-status-low);
-  color: white;
-  font-weight: 600;
-}
-
-.hub-btn-low:hover {
-  background-color: #4f46e5;
-}
-
-/* Card hover lift effect - tactile feedback */
-.hub-card-lift {
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-
-.hub-card-lift:hover {
-  transform: translateY(-2px);
-}
-
-/* On Duty button glow */
-.hub-on-duty-active {
-  background: rgba(34, 211, 238, 0.15);
-  border-color: var(--hub-accent-primary);
-  box-shadow: var(--hub-glow-cyan);
-  animation: breathe 3s ease-in-out infinite;
-}
-
-/* Division chip active state */
-.hub-chip-active {
-  background: rgba(34, 211, 238, 0.15);
-  border-color: var(--hub-accent-primary);
-  color: var(--hub-accent-primary);
-  box-shadow: 0 0 12px rgba(34, 211, 238, 0.35);
-}
-
-/* Map pin glow effects */
-.hub-pin {
-  border-radius: 50%;
-  transition: all 0.2s ease;
-}
-
-.hub-pin-high {
-  box-shadow: 0 0 20px var(--hub-status-high);
-  animation: pulse-glow-high 1.5s ease-in-out infinite;
-}
-
-.hub-pin-medium {
-  box-shadow: 0 0 15px var(--hub-status-medium);
-  animation: pulse-glow-medium 2.5s ease-in-out infinite;
-}
-
-.hub-pin-low {
-  box-shadow: 0 0 10px var(--hub-status-low);
-}
-
-/* Scrollbar styling for dark theme */
-.squad-hub ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-.squad-hub ::-webkit-scrollbar-track {
-  background: var(--hub-bg-panel);
-  border-radius: 3px;
-}
-
-.squad-hub ::-webkit-scrollbar-thumb {
-  background: var(--hub-bg-elevated);
-  border-radius: 3px;
-}
-
-.squad-hub ::-webkit-scrollbar-thumb:hover {
-  background: var(--hub-text-muted);
-}
-
-/* Hide scrollbar for horizontal scroll areas */
-.hub-scroll-hide {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-.hub-scroll-hide::-webkit-scrollbar {
-  display: none;
-}
-
-/* Leaflet dark theme overrides for Squad Hub */
-.squad-hub .leaflet-container {
-  background: var(--hub-bg-root) !important;
-}
-
-.squad-hub .leaflet-control-zoom {
-  border: 1px solid var(--hub-border) !important;
-  background: var(--hub-bg-panel) !important;
-}
-
-.squad-hub .leaflet-control-zoom a {
-  background: var(--hub-bg-panel) !important;
-  color: var(--hub-text-primary) !important;
-  border-bottom: 1px solid var(--hub-border) !important;
-}
-
-.squad-hub .leaflet-control-zoom a:hover {
-  background: var(--hub-bg-card) !important;
-}
-
-/* Tooltip styling */
-.squad-hub .leaflet-tooltip {
-  background: var(--hub-bg-panel) !important;
-  border: 1px solid var(--hub-border) !important;
-  border-radius: 8px !important;
-  color: var(--hub-text-primary) !important;
-  padding: 8px 12px !important;
-  font-size: 12px !important;
-}
-
-.squad-hub .leaflet-tooltip::before {
-  border-top-color: var(--hub-bg-panel) !important;
-}
-
-/* Activity feed item animation */
-@keyframes slide-in {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.hub-activity-item {
-  animation: slide-in 0.3s ease-out;
-}
-
-/* Mobile tab bar */
-.hub-mobile-tabs {
-  background: var(--hub-bg-panel);
-  border-top: 1px solid var(--hub-border);
-}
-
-.hub-mobile-tab {
-  color: var(--hub-text-muted);
-  transition: all 0.2s ease;
-}
-
-.hub-mobile-tab-active {
-  color: var(--hub-accent-primary);
-}
-
-/* Reduced motion */
-@media (prefers-reduced-motion: reduce) {
-  .hub-case-high,
-  .hub-case-medium,
-  .hub-case-low,
-  .hub-on-duty-active,
-  .hub-pin-high,
-  .hub-pin-medium {
-    animation: none !important;
   }
 }
 
