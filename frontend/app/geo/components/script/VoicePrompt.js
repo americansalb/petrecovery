@@ -60,16 +60,16 @@ export default function VoicePrompt({ token, clips, compact = false }) {
   return (
     <div className={compact ? 'flex justify-center py-1' : 'flex flex-col items-center gap-3 py-4'}>
       <audio ref={audioRef} onEnded={onEnded} onError={() => setState('error')} preload="none" />
-      {!compact ? <p className="text-sm text-sand-600">Listen, then pin where the language is spoken.</p> : null}
+      {!compact ? <p className="text-sm text-pe-muted">Listen, then pin where the language is spoken.</p> : null}
       {state === 'error' ? (
         <div className="flex flex-col items-center gap-2">
-          <p role="alert" className="text-sm text-red-700">The audio did not load.</p>
+          <p role="alert" className="text-sm text-pe-bad">The audio did not load.</p>
           <button type="button" className="ui-btn ui-btn--secondary" onClick={() => playFrom(0)}>
             <RotateCcw className="h-4 w-4" /> Try again
           </button>
         </div>
       ) : state === 'playing' || state === 'loading' ? (
-        <p role="status" className="flex items-center gap-2 text-sm font-semibold text-sand-800">
+        <p role="status" className="flex items-center gap-2 text-sm font-semibold text-pe-fg">
           <Loader2 className="h-4 w-4 animate-spin" />
           {urls.length > 1 ? `Playing ${index + 1} of ${urls.length}` : 'Playing'}
         </p>

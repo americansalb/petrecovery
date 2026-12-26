@@ -134,9 +134,6 @@ export default function GeoHeader() {
       <header className="ui-header">
         <div className="ui-header-inner">
           <Link href="/geo" className="ui-brand">
-            <span className="ui-brand-mark" aria-hidden="true">
-              <Compass size={19} strokeWidth={2} />
-            </span>
             {SITE_NAME}
           </Link>
           <nav className="ui-nav" aria-label="Game">

@@ -17,7 +17,8 @@ Google Fonts' own files, taken once on 2026-11-05 with the URL next/font
 builds for the same request, so what is served is what was served before:
 
 - `inter-latin-var.woff2`: Inter, latin, variable 100 to 900. Body text (`app/layout.js`).
-- `bricolage-latin-{600,700,800}.woff2`: Bricolage Grotesque, latin. Headlines (`app/lib/fonts.js`, `app/geo/fonts.js`).
+- `bricolage-latin-{600,700,800}.woff2`: Bricolage Grotesque, latin. Headlines (`app/lib/fonts.js`).
+- `overpass-latin-{600,700,800}.woff2`: Overpass, latin and latin-ext and Vietnamese in one file, so a name like Želimir is one typeface. The game's headings, buttons and signs (`app/geo/fonts.js`). Cut on 2026-12-26 with fonttools from the TTFs in the npm package `@expo-google-fonts/overpass` 0.4.2.
 - `instrument-all-{400,500,600,700}.ttf`: Instrument Sans, every subset in one file (next/font/local has no unicode-range, so latin and latin-ext cannot be two files). The game's body face (`app/geo/fonts.js`).
 - `jetbrains-latin-{500,700}.woff2`: JetBrains Mono, latin. The game's mono face.
 - `noto-<script>-<subset>-var.woff2` (or `-400`, `-600` where Google publishes no variable font): one Noto family per script the game draws, the script's own subset only (`app/geo/script/fonts.js`).

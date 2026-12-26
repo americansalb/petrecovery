@@ -60,8 +60,8 @@ export default function KeyboardMap({ children, className = '', interactive, lab
       {children}
       {focused ? <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-[700] border-4 border-pe-accent-fg" /> : null}
       {focused && interactive ? <>
-        <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 z-[700] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-pe-canvas/90 p-1 text-white shadow-lg">＋</span>
-        <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-3 z-[700] w-max max-w-[90%] -translate-x-1/2 rounded-lg bg-pe-canvas/95 px-3 py-2 text-center text-xs text-white shadow-lg">Arrow keys move · + / − zoom · Enter places pin</span>
+        <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 z-[700] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-pe-fg bg-pe-surface p-1 text-pe-fg shadow-lg">＋</span>
+        <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-3 z-[700] w-max max-w-[90%] -translate-x-1/2 rounded-lg bg-pe-surface px-3 py-2 text-center text-xs text-pe-fg shadow-lg">Arrow keys move · + / − zoom · Enter places pin</span>
       </> : null}
       <span id={instructions} className="sr-only">Arrow keys move the map. Plus and minus zoom.{interactive ? ' Enter or Space places a pin at the centre. Tab to Guess to submit.' : ''}</span>
       <span role="status" className="sr-only">{interactive ? announcement : ''}</span>

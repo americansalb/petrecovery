@@ -85,7 +85,7 @@ export default function Tabs({
   return (
     <div
       ref={row}
-      className={`pe-tabs inline-flex flex-wrap gap-1 rounded-xl bg-white/5 p-1 ${className}`}
+      className={`pe-tabs inline-flex flex-wrap gap-1 rounded-xl p-1 ${className}`}
       role="tablist"
       aria-label={label}
     >

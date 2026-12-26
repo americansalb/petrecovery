@@ -1,11 +1,8 @@
 /*
  * The script round: the map, its labels, and the way things arrive.
  *
- * Light on purpose. Every other screen in the game is dark because a
- * panorama fills it and dark chrome gets out of the imagery's way. A
- * script round has no imagery: the map is the screen, and a map reads
- * better as paper than as a hole in the dark. Warm land, pale sea, and
- * type dark enough to read at arm's length on a phone outdoors.
+ * The map is the screen here, so it is drawn like a road atlas: blue sea,
+ * cream land, and names dark enough to read at arm's length outdoors.
  *
  * Imported by ScriptPlayClient, which is always mounted on this screen,
  * rather than by the map, which is loaded late: the panel and the
@@ -13,12 +10,12 @@
  */
 
 :root {
-  --wg-sea: #dce9f2;
-  --wg-land: #f7f2e7;
-  --wg-border: #cbbda6;
-  --wg-label: #7a6f5d;
-  --wg-ink: #2b2620;
-  --wg-paper: #fffdf8;
+  --wg-sea: #a9d9ec;
+  --wg-land: #fbf5e1;
+  --wg-border: #b8a987;
+  --wg-label: #5d5340;
+  --wg-ink: #16201b;
+  --wg-paper: #ffffff;
   --wg-answer: #16a34a;
   --wg-guess: #ea9a12;
 }
@@ -87,10 +84,9 @@
   position: absolute;
   transform: translate(-50%, -50%);
   color: var(--wg-label);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-family: var(--pe-font-display, inherit), system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
   white-space: nowrap;
   text-shadow:
     0 1px 0 rgba(255, 253, 248, 0.9),
@@ -98,8 +94,8 @@
   animation: wg-label-in 220ms ease-out both;
 }
 .wg-country-label--big {
-  font-size: 13px;
-  color: #6a6050;
+  font-size: 15px;
+  color: #40382a;
 }
 .wg-country-label--map {
   position: static;
@@ -122,7 +118,7 @@
   height: 26px;
   border: 2px solid #fffdf8;
   border-radius: 50%;
-  color: #08141c;
+  color: #16201b;
   font: 700 10px/1 var(--pe-font-body, ui-sans-serif), system-ui, sans-serif;
   box-shadow: 0 2px 8px rgba(43, 38, 32, 0.4);
   animation: wg-pin-drop 340ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
@@ -204,23 +200,23 @@ path.wg-line {
 }
 
 .wg-round-track { display: flex; gap: 4px; padding: 10px 16px 0; max-width: 896px; margin: auto; }
-.wg-round-track span { flex: 1; height: 3px; border-radius: 2px; background: #dfd7c7; }
-.wg-round-track span[data-current='true'] { background: #b66642; }
-.wg-round-track span[data-complete='true'] { background: #3c7456; }
+.wg-round-track span { flex: 1; height: 3px; border-radius: 2px; background: rgb(var(--pe-line)); }
+.wg-round-track span[data-current='true'] { background: rgb(var(--pe-accent)); }
+.wg-round-track span[data-complete='true'] { background: rgb(var(--pe-good)); }
 .wg-region-explorer { margin-top: 12px; }
-.wg-region-key { display: inline-block; width: 12px; height: 12px; margin-left: 4px; border: 2px solid #16783d; background: #b6dec5; }
+.wg-region-key { display: inline-block; width: 12px; height: 12px; margin-left: 4px; border: 2px solid rgb(var(--pe-good)); background: rgb(var(--pe-good) / 0.3); }
 /* Wrapped, not scrolled: a scrolled row cut "the Andes" and "lusophone
    Africa" off at the right edge with nothing to say there was more. */
 .wg-region-choices { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0; }
 /* Region names are written to sit mid-sentence ("the Cape and the Free
    State"); on a button of their own they start with a capital. */
 .wg-region-choices button::first-letter { text-transform: uppercase; }
-.wg-region-choices button { flex-shrink: 0; min-height: 44px; padding: 8px 12px; border: 1px solid #b9c9b9; border-radius: 10px; color: #254c37; background: #f1f6ed; font-size: 13px; font-weight: 600; }
-.wg-region-choices button[aria-pressed='true'] { background: #28523b; color: #fffdf8; border-color: #28523b; }
-.wg-region-choices button:focus-visible, .wg-clue-details summary:focus-visible { outline: 3px solid #ad5939; outline-offset: 2px; }
-.wg-region-caption { font-size: 12px; line-height: 1.5; color: #655d50; }
+.wg-region-choices button { flex-shrink: 0; min-height: 44px; padding: 8px 12px; border: 2px solid rgb(var(--pe-good)); border-radius: 9px; color: rgb(var(--pe-good)); background: rgb(var(--pe-surface)); font-size: 13px; font-weight: 600; }
+.wg-region-choices button[aria-pressed='true'] { background: rgb(var(--pe-good)); color: #fff; }
+.wg-region-choices button:focus-visible, .wg-clue-details summary:focus-visible { outline: 3px solid rgb(var(--pe-accent)); outline-offset: 2px; }
+.wg-region-caption { font-size: 12px; line-height: 1.5; color: rgb(var(--pe-muted)); }
 .wg-clue-details { margin-top: 12px; }
-.wg-clue-details summary { min-height: 44px; cursor: pointer; padding: 12px 0; color: #3a6046; font-size: 13px; font-weight: 600; }
+.wg-clue-details summary { min-height: 44px; cursor: pointer; padding: 12px 0; color: rgb(var(--pe-accent)); font-size: 13px; font-weight: 600; }
 @media (max-width: 640px) {
   .pe-script-reveal { padding: 12px; }
 }

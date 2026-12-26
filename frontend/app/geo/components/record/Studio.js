@@ -283,11 +283,11 @@ export default function Studio({ language, sentences, onChanged, onDone }) {
         ))}
       </div>
 
-      <div className="pe-paper mt-5 rounded-3xl bg-[#fffdf8] px-5 py-7 text-center shadow-[0_18px_40px_rgba(0,0,0,0.28)] sm:px-8">
+      <div className="pe-paper mt-5 rounded-3xl bg-pe-surface px-5 py-7 text-center border border-pe-line sm:px-8">
         <ScriptSample text={sentence.text} script={language.script} size="lg" />
       </div>
       {sentence.status === 'rejected' ? (
-        <p className="mt-3 text-center text-sm font-semibold text-red-400">Sent back: {sentence.reason || 'please read it again'}.</p>
+        <p className="mt-3 text-center text-sm font-semibold text-pe-bad">Sent back: {sentence.reason || 'please read it again'}.</p>
       ) : STATUS_LINE[sentence.status] ? (
         <p className={`mt-3 text-center text-sm ${sentence.status === 'approved' ? 'text-pe-good' : sentence.status === 'flagged' ? 'text-pe-warm' : 'text-pe-muted'}`}>
           {STATUS_LINE[sentence.status]}

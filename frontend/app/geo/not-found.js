@@ -18,20 +18,20 @@ import { Compass } from 'lucide-react';
 export default function GeoNotFound() {
   return (
     <main className="mx-auto max-w-md px-4 py-16 text-center sm:py-24">
-      <span className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full border border-white/15 text-white/70">
+      <span className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full border-2 border-pe-line-strong text-pe-muted">
         <Compass size={30} strokeWidth={1.5} aria-hidden="true" />
       </span>
       <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
         That page is not here
       </h1>
-      <p className="mt-3 text-sm text-white/70">
+      <p className="mt-3 text-sm text-pe-muted">
         Check the link, or start a game from the menu.
       </p>
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
         <Link href="/geo" className="ui-btn ui-btn--primary pe-button pe-button--primary">
           Play
         </Link>
-        <Link href="/geo/rooms" className="pe-button min-h-[44px] rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold">
+        <Link href="/geo/rooms" className="pe-button min-h-[44px] rounded-xl border-2 border-pe-fg px-5 py-3 text-sm font-semibold">
           Multiplayer
         </Link>
       </div>

@@ -207,7 +207,7 @@ function Review({ onCounts }) {
               </span>
               <Speaker speaker={item.speaker} />
             </div>
-            <div className="pe-paper mt-4 rounded-3xl bg-[#fffdf8] px-5 py-6 text-center">
+            <div className="pe-paper mt-4 rounded-3xl bg-pe-surface px-5 py-6 text-center">
               <ScriptSample text={item.text} script={item.language.script} size="lg" />
             </div>
             <div className="mt-4 flex items-center gap-3">
@@ -343,7 +343,7 @@ function SpeakerBar({ progress }) {
     <div className="flex h-2 overflow-hidden rounded-full bg-pe-canvas" aria-hidden="true">
       <div className="h-full bg-pe-good" style={{ width: width(approved) }} />
       <div className="h-full bg-pe-accent" style={{ width: width(pending) }} />
-      <div className="h-full bg-red-500" style={{ width: width(rejected) }} />
+      <div className="h-full bg-pe-bad" style={{ width: width(rejected) }} />
     </div>
   );
 }

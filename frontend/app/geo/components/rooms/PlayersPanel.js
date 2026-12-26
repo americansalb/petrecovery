@@ -21,10 +21,10 @@ const SIZES = {
 export function PlayerBadge({ player, size = "md", locked = false }) {
   return (
     <span
-      className={`relative inline-flex ${SIZES[size] || SIZES.md} shrink-0 items-center justify-center rounded-full font-bold leading-none text-pe-canvas ring-2 ring-pe-canvas`}
+      className={`relative inline-flex ${SIZES[size] || SIZES.md} shrink-0 items-center justify-center rounded-full font-bold leading-none text-pe-on-action ring-2 ring-white`}
       style={{
         backgroundColor: player.color,
-        opacity: player.eliminated ? 0.45 : 1,
+        filter: player.eliminated ? "grayscale(0.8)" : undefined,
         // A frame from the shop sits outside the ring.
         boxShadow: player.cosmetics?.frame
           ? `0 0 0 3px ${player.cosmetics.frame}`

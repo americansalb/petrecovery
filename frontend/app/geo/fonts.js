@@ -1,13 +1,13 @@
 /**
- * The game's own type (2026-10-09): a display face with some character
- * for headings and the brand, a plain sans for everything read, and a
- * monospace for numbers, so a score that counts up does not jitter
- * sideways and a coordinate reads as one.
+ * The game's own type (2026-12-26): Overpass, drawn from the lettering on
+ * American highway signs, for headings, buttons, boards and figures, and a
+ * plain sans for everything read. The game is about working out where you
+ * are, so it is lettered the way roads tell you.
  *
  * Bundled by next/font rather than linked, so the first paint already
  * has them and no third party is asked at runtime. The two faces every
- * page draws are preloaded; the monospace is not, because most pages
- * show only a few figures in it.
+ * page draws are preloaded; the monospace is not, because only a
+ * coordinate and a sign-in code are set in it.
  */
 
 import localFont from 'next/font/local';
@@ -17,11 +17,18 @@ import localFont from 'next/font/local';
 // Render deploy for two weeks.
 const display = localFont({
   src: [
-    { path: '../fonts/files/bricolage-latin-600.woff2', weight: '600', style: 'normal' },
-    { path: '../fonts/files/bricolage-latin-700.woff2', weight: '700', style: 'normal' },
-    { path: '../fonts/files/bricolage-latin-800.woff2', weight: '800', style: 'normal' },
+    { path: '../fonts/files/overpass-latin-600.woff2', weight: '600', style: 'normal' },
+    { path: '../fonts/files/overpass-latin-700.woff2', weight: '700', style: 'normal' },
+    { path: '../fonts/files/overpass-latin-800.woff2', weight: '800', style: 'normal' },
   ],
   display: 'swap',
+  // Overpass sits high in its line. Even space above and below the capitals
+  // is what centres a word in a button or on a sign.
+  declarations: [
+    { prop: 'ascent-override', value: '95%' },
+    { prop: 'descent-override', value: '24%' },
+    { prop: 'line-gap-override', value: '0%' },
+  ],
   variable: '--pe-font-display',
 });
 // Instrument Sans as four static TTFs with the whole character set (latin

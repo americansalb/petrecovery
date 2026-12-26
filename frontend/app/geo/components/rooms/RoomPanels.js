@@ -14,11 +14,14 @@ import {
   DEFAULT_PLAYER_NAME,
   MATCH_TYPES,
   VARIANTS,
+  initials,
   matchTypeOf,
 } from "@/app/lib/geo/rooms";
 import Card from "../ui/Card";
 import { nameList } from "../../lib/matchPresentation";
 import { PlayerBadge } from "./PlayersPanel";
+import Plate from "../signs/Plate";
+import Car from "../signs/Car";
 import LobbyPanel, { roomRules } from "./LobbyPanel";
 import RevealPanel from "./RevealPanel";
 import StandingsPanel from "./StandingsPanel";
@@ -26,7 +29,7 @@ import { ReactionsBar } from "./Reactions";
 
 export { LobbyPanel, RevealPanel, StandingsPanel, ReactionsBar };
 
-/** One card on the dark stage: joining a room, or a message about it. */
+/** One card on the stage: joining a room, or a message about it. */
 export function Panel({ children }) {
   return (
     <div className="pe-room-stage absolute inset-0 z-40 flex items-start justify-center overflow-y-auto bg-pe-canvas px-4 py-10 sm:items-center sm:py-16">
@@ -50,8 +53,8 @@ export function JoinPanel({ state, defaultName, onJoin, busy, error }) {
   const here = state.players.length;
   return (
     <Panel>
-      <p className="text-sm font-medium text-pe-muted">Room {room.code}</p>
-      <h1 className="ui-h1 mt-1 break-words">{room.name}</h1>
+      <Plate code={room.code} />
+      <h1 className="ui-h1 mt-4 break-words">{room.name}</h1>
       <p className="mt-3 font-semibold text-pe-fg">{type.label}</p>
       <p className="mt-1 text-sm leading-relaxed text-pe-muted">{type.description}</p>
       <p className="mt-2 text-sm text-pe-muted">{roomRules(room)}</p>
@@ -124,6 +127,16 @@ export function JoinPanel({ state, defaultName, onJoin, busy, error }) {
   );
 }
 
+/** Between rounds: your own car, on the way to the next place. */
+function OnTheWay({ state }) {
+  const me = state.players?.find((p) => p.you);
+  return (
+    <span className="pe-on-the-way" aria-hidden="true">
+      <Car color={me?.color || "#4da3ff"} label={me ? initials(me.name) : ""} width={62} />
+    </span>
+  );
+}
+
 export function LoadingPanel({ state }) {
   const next = Math.min(state.room.roundsTotal, state.room.roundIndex + 2);
   return (
@@ -132,10 +145,10 @@ export function LoadingPanel({ state }) {
       role="status"
       aria-live="polite"
     >
-      {/* The dark screen is there at once, so the last round does not
-          show through it; what it says rises in. */}
+      {/* The page is there at once, so the last round does not show
+          through it; what it says rises in. */}
       <div className="pe-swap flex flex-col items-center">
-        <RefreshCw className="h-9 w-9 animate-spin text-pe-accent-fg" aria-hidden="true" />
+        <OnTheWay state={state} />
         <p className="ui-h2 mt-5">
           Round {next} of {state.room.roundsTotal}
         </p>
@@ -156,7 +169,7 @@ export function LocatingPanel({ state, attempt = 0 }) {
       aria-live="polite"
     >
       <div className="pe-swap flex flex-col items-center">
-        <RefreshCw className="h-9 w-9 animate-spin text-pe-accent-fg" aria-hidden="true" />
+        <OnTheWay state={state} />
         <p className="ui-h2 mt-5">
           Round {state.room.roundIndex + 1} of {state.room.roundsTotal}
         </p>
@@ -206,15 +219,11 @@ export function ReactionToasts({ reactions, players }) {
         return (
           <div
             key={r.key}
-            className="pe-reaction flex items-center gap-1.5 rounded-full border border-white/15 bg-pe-canvas/85 px-3 py-1 text-sm shadow-lg backdrop-blur"
+            className="pe-reaction flex items-center gap-1.5 rounded-full border-2 border-pe-fg bg-pe-surface px-3 py-1 text-sm shadow-lg"
           >
             <span className="text-lg">{r.e}</span>
-            <span
-              className="font-semibold"
-              style={p?.color ? { color: p.color } : undefined}
-            >
-              {r.n}
-            </span>
+            {p?.color ? <i className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: p.color }} aria-hidden="true" /> : null}
+            <span className="font-semibold">{r.n}</span>
           </div>
         );
       })}

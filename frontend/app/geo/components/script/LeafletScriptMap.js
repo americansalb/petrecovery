@@ -45,11 +45,10 @@ import { chooseLabels } from '../../lib/countryLabels';
 import { revealMapPadding } from '../../lib/mapFit';
 import KeyboardMap from '../KeyboardMap';
 
-const ANSWER = '#16a34a';
-const GUESS = '#e08c0a';
-// Warm land on a pale sea, matching script-round.css. A map reads
-// better as paper than as a hole in the dark.
-const LAND = { fillColor: '#f7f2e7', fillOpacity: 1, color: '#cbbda6', weight: 0.7, opacity: 1 };
+const ANSWER = '#006a4e';
+const GUESS = '#ff8a3d';
+// A road atlas: cream land on a blue sea, matching script-round.css.
+const LAND = { fillColor: '#fbf5e1', fillOpacity: 1, color: '#b8a987', weight: 0.8, opacity: 1 };
 const MIN_ZOOM = 0;
 // 1:110m coastlines are simplified; past this they read as polygons
 // rather than coasts, and nothing in the round needs closer.
@@ -173,7 +172,7 @@ function splitAtAntimeridian(collection) {
 function dot(L, color, label) {
   return L.divIcon({
     className: '',
-    html: `<div class="wg-pin" style="width:18px;height:18px;border-radius:50%;background:${color};border:3px solid #fffdf8;box-shadow:0 2px 8px rgba(43,38,32,.35)" title="${label}"></div>`,
+    html: `<div class="wg-pin" style="width:18px;height:18px;border-radius:50%;background:${color};border:3px solid #fff;box-shadow:0 2px 6px rgba(22,32,27,.45)" title="${label}"></div>`,
     iconSize: [18, 18],
     iconAnchor: [9, 9],
   });
@@ -488,7 +487,7 @@ export default function LeafletScriptMap({ pin, onPin, answer = null, guess = nu
       onPinRef.current?.(point);
       return point;
     }}>
-    <div ref={hostRef} className="h-full w-full" style={{ background: '#dce9f2', '--wg-label': '#6a6050' }} data-script-map="leaflet" data-map-mode={mode} />
+    <div ref={hostRef} className="h-full w-full" data-script-map="leaflet" data-map-mode={mode} />
   </KeyboardMap>;
 }
 

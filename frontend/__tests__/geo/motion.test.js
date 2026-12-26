@@ -157,7 +157,6 @@ describe('the reveal map frame', () => {
 
 describe('the front door', () => {
   const home = sheets.find((s) => s.rel === 'home.css');
-  const experience = sheets.find((s) => s.rel === 'experience.css');
 
   test('the arrival does not pin the backdrop at full strength', () => {
     // With fill `both` the last keyframe held opacity 1 over Script
@@ -172,8 +171,8 @@ describe('the front door', () => {
   test("Script's shade fades in over Street's instead of replacing it", () => {
     // A gradient cannot interpolate, so replacing the background snapped
     // the whole scene between the two games.
-    expect(experience.css).toMatch(/\.pe-world-shade::after \{[^}]*opacity: 0;[^}]*transition: opacity/);
-    expect(experience.css).toMatch(/\.pe-world--script \.pe-world-shade::after \{\s*opacity: 1;/);
+    expect(home.css).toMatch(/\.pe-world-shade::after \{[^}]*opacity: 0;[^}]*transition: opacity/);
+    expect(home.css).toMatch(/\.pe-world--script \.pe-world-shade::after \{\s*opacity: 1;/);
   });
 });
 
@@ -215,10 +214,10 @@ describe('things that open over the page', () => {
     for (const panel of ['LoadingPanel', 'LocatingPanel']) {
       const body = panels.slice(panels.indexOf(`export function ${panel}`));
       const markup = body.slice(0, body.indexOf('\n}\n'));
-      // The spinner sits inside the arriving wrapper, never carrying
-      // the arrival itself: the arrival's `animation` would replace its
-      // spin and stop it.
-      expect({ panel, wrapped: /<div className="pe-swap flex flex-col items-center">\s*<RefreshCw className="h-9 w-9 animate-spin/.test(markup) })
+      // The car on its moving road sits inside the arriving wrapper,
+      // never carrying the arrival itself: the arrival's `animation`
+      // would replace the road's and stop it.
+      expect({ panel, wrapped: /<div className="pe-swap flex flex-col items-center">\s*<OnTheWay state=/.test(markup) })
         .toEqual({ panel, wrapped: true });
     }
   });

@@ -55,8 +55,8 @@ function loadLabels() {
   return labelsPromise;
 }
 
-const ANSWER = '#16a34a';
-const GUESS = '#e08c0a';
+const ANSWER = '#006a4e';
+const GUESS = '#ff8a3d';
 const FILL_OPACITY = 0.22;
 const STROKE_OPACITY = 0.95;
 

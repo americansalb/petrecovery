@@ -450,15 +450,15 @@ export default function RoomClient({ code }) {
   useOpenFrom(mapFrameRef, mapMode === 'result');
   let mapClass;
   if (mapMode === 'result') {
-    mapClass = 'pe-match-result-map absolute z-30 flex flex-col overflow-hidden rounded-2xl border border-white/10';
+    mapClass = 'pe-match-result-map absolute z-30 flex flex-col overflow-hidden rounded-2xl border-2 border-white';
   } else if (isScript && phase === 'guessing') {
     // The clue and geographic choice belong on one screen. Script has no
     // panorama to uncover, so it never needs Street's mobile map drawer.
-    mapClass = 'pe-room-script-map z-30 flex flex-col overflow-hidden rounded-2xl border border-white/15 bg-pe-surface';
+    mapClass = 'pe-room-script-map z-30 flex flex-col overflow-hidden rounded-2xl border-2 border-white bg-pe-surface';
   } else if (inRound && !iGuessed) {
     mapClass = mobileMapOpen
       ? 'pe-room-map-sheet fixed inset-x-0 bottom-0 z-40 flex flex-col overflow-hidden rounded-t-2xl border-t border-pe-line bg-pe-surface'
-      : `pe-room-map-dock invisible pointer-events-none absolute -left-[9999px] top-0 z-30 flex h-72 w-80 flex-col overflow-hidden rounded-2xl border border-white/15 bg-pe-surface shadow-2xl transition-all duration-200 sm:visible sm:pointer-events-auto sm:left-auto sm:top-auto sm:bottom-14 sm:right-4 ${DESKTOP_SIZE[mapSize]}`;
+      : `pe-room-map-dock invisible pointer-events-none absolute -left-[9999px] top-0 z-30 flex h-72 w-80 flex-col overflow-hidden rounded-2xl border-2 border-pe-fg bg-pe-surface shadow-lg transition-all duration-200 sm:visible sm:pointer-events-auto sm:left-auto sm:top-auto sm:bottom-14 sm:right-4 ${DESKTOP_SIZE[mapSize]}`;
   } else {
     mapClass = 'invisible pointer-events-none absolute -left-[9999px] top-0 flex h-64 w-64 flex-col';
   }

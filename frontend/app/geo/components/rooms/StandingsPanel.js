@@ -13,10 +13,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { Check, LogOut, RefreshCw, Share2 } from "lucide-react";
 import { formatScore, ordinal } from "@/app/lib/geo/distance";
-import { TEAMS, VARIANTS } from "@/app/lib/geo/rooms";
+import { TEAMS, VARIANTS, initials } from "@/app/lib/geo/rooms";
 import { PROVISIONAL_GAMES } from "@/app/lib/geo/rating";
 import PlayerName from "../PlayerName";
-import RankEmblem, { VictoryCrest } from "../RankEmblem";
+import RankEmblem from "../RankEmblem";
+import Car from "../signs/Car";
 import { matchStandings, nameList, placedLeague } from "../../lib/matchPresentation";
 import { shareOrCopy } from "../../lib/share";
 import { PlayerBadge, HpBar } from "./PlayersPanel";
@@ -168,14 +169,17 @@ export default function StandingsPanel({ state, onRematch, onLeave, busy, error 
   return (
     <div className="pe-room-stage pe-lobby absolute inset-0 z-40 bg-pe-canvas">
       <div className="pe-lobby-page pe-match-finish" data-won={won || undefined}>
-        <div className="pe-finish-hero">
-          <div className="pe-finish-crest">
-            {won ? <VictoryBurst /> : null}
-            <VictoryCrest />
-          </div>
-          <p className="text-sm font-medium text-pe-muted">{name}</p>
+        <div className="pe-finish-road" style={{ "--lanes": standings.length }} aria-hidden="true">
+          {standings.map((p) => (
+            <div key={p.id} className="pe-finish-lane" style={{ "--back": Math.min(3, p.placement - 1) }}>
+              <Car color={p.color} label={initials(p.name)} width={56} />
+            </div>
+          ))}
+          {won ? <VictoryBurst /> : null}
+        </div>
+        <div className="pe-finish-hero pe-board mb-5">
           <h1>{title}</h1>
-          {line ? <p className="text-pe-muted">{line}</p> : null}
+          {line ? <p>{line}</p> : null}
         </div>
 
         <section aria-labelledby="final-standings">
@@ -186,7 +190,8 @@ export default function StandingsPanel({ state, onRematch, onLeave, busy, error 
                   <li key={t.id} className="pe-finish-row pe-finish-row--team" data-you={t.members.some((p) => p.you) || undefined} style={{ "--side": t.color, "--arrival": `${120 + i * 80}ms` }}>
                     <div className="flex w-full items-center gap-3">
                       <span className="pe-finish-position">{t.members[0].placement}</span>
-                      <strong className="min-w-0 flex-1 truncate" style={{ color: t.color }}>{t.name}</strong>
+                      <strong className="pe-finish-team">{t.name}</strong>
+                      <span className="flex-1" />
                       <strong className="pe-finish-score">{formatScore(t.members[0].hp)}<small> HP</small></strong>
                     </div>
                     <HpBar hp={t.members[0].hp} color={t.color} label={`${t.name} team, health`} />

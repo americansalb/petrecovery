@@ -76,8 +76,8 @@ export default function ScriptLobby() {
             <p className="mt-2 text-center text-xs text-pe-subtle">Free to play.</p>
           </Card>
         </div>
-        <div className="relative hidden h-[330px] w-[420px] shrink-0 overflow-hidden md:block" aria-hidden="true">
-          <ScriptArtwork compact />
+        <div className="hidden shrink-0 pr-16 md:block" aria-hidden="true">
+          <ScriptArtwork />
         </div>
       </div>
     </main>

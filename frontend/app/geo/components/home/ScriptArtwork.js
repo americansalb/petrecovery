@@ -1,41 +1,35 @@
-/** Real writing systems, presented as a collection of field notes. */
+/** A signpost. Script's arms are lettered in real writing systems. */
 import { fontStackFor } from '../../script/fonts';
 
-export default function ScriptArtwork({ compact = false, className = '' }) {
+const ARMS = {
+  script: [
+    { board: 'brown', to: 'left', text: 'आज सुबह', lang: 'hi', script: 'deva' },
+    { board: 'blue', to: 'right', text: 'இன்று காலை', lang: 'ta', script: 'taml' },
+    { board: 'green', to: 'left', text: 'ዛሬ ጠዋት', lang: 'am', script: 'ethi' },
+  ],
+  street: [
+    { board: 'green', to: 'right', text: '? km' },
+    { board: 'blue', to: 'left', text: 'Here?' },
+    { board: 'brown', to: 'right', text: 'Or here?' },
+  ],
+};
+
+export default function ScriptArtwork({ game = 'script', className = '' }) {
   return (
-    <div
-      className={`pe-script-art ${compact ? 'pe-script-art--compact' : ''} ${className}`}
-      aria-label="Writing from around the world"
-    >
-      <div className="pe-script-orbit" aria-hidden="true" />
-      <div className="pe-script-paper pe-script-paper--back">
-        <span className="pe-paper-label">Tamil · தமிழ்</span>
-        <p lang="ta" style={{ fontFamily: fontStackFor('taml') }}>
-          இன்று காலை மிகவும் குளிராக இருந்தது
-        </p>
-        <span className="pe-paper-rule" />
-      </div>
-      <div className="pe-script-paper pe-script-paper--front">
-        <span className="pe-paper-label">Hindi · हिन्दी</span>
-        <p lang="hi" style={{ fontFamily: fontStackFor('deva') }}>
-          आज सुबह
-          <br />
-          बहुत ठंड थी
-        </p>
-        <span className="pe-paper-stamp" aria-hidden="true">
-          ✳
+    <div className={`pe-signpost ${className}`} aria-hidden="true">
+      <i className="pe-signpost-pole" />
+      {ARMS[game].map((arm) => (
+        <span
+          key={arm.text}
+          className="pe-arm"
+          data-board={arm.board}
+          data-to={arm.to}
+          lang={arm.lang}
+          style={arm.script ? { fontFamily: fontStackFor(arm.script) } : undefined}
+        >
+          <b>{arm.text}</b>
         </span>
-        <span className="pe-paper-coordinate">
-          “It was very cold this morning.”
-        </span>
-      </div>
-      <div
-        className="pe-script-slip"
-        lang="am"
-        style={{ fontFamily: fontStackFor('ethi') }}
-      >
-        ዛሬ ጠዋት
-      </div>
+      ))}
     </div>
   );
 }

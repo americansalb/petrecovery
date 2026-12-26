@@ -50,14 +50,14 @@ export default function ShareRounds({ rounds, isStreak, hideUntilPlayed = false,
               <span className={round.correct ? 'font-semibold text-pe-good' : 'font-semibold text-pe-bad'}>{round.correct ? 'Right' : 'Miss'}</span>
             ) : (
               <>
-                <span className="w-[4.75rem] shrink-0 text-right text-white/60 sm:w-24">{round.distanceKm === null ? 'no guess' : formatDistance(round.distanceKm)}</span>
+                <span className="w-[4.75rem] shrink-0 text-right text-pe-muted sm:w-24">{round.distanceKm === null ? 'no guess' : formatDistance(round.distanceKm)}</span>
                 <span className="w-12 shrink-0 text-right font-semibold tabular-nums sm:w-16">{formatScore(round.score)}</span>
               </>
             )}
           </li>
         ))}
       </Card>
-      {hideUntilPlayed && played ? <p className="mt-2 text-xs text-white/60">You have played this one, so the places are shown.</p> : null}
+      {hideUntilPlayed && played ? <p className="mt-2 text-xs text-pe-muted">You have played this one, so the places are shown.</p> : null}
     </>
   );
 }

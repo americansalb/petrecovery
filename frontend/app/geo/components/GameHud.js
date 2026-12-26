@@ -30,7 +30,7 @@ export function TimerRing({ secondsLeft, total }) {
   const fraction =
     total > 0 ? Math.max(0, Math.min(1, secondsLeft / total)) : 0;
   const urgent = secondsLeft <= 10;
-  const radius = 16;
+  const radius = 17;
   const circumference = 2 * Math.PI * radius;
   const minutes = Math.floor(secondsLeft / 60);
   const seconds = secondsLeft % 60;
@@ -39,35 +39,29 @@ export function TimerRing({ secondsLeft, total }) {
       ? `${minutes}:${String(seconds).padStart(2, '0')}`
       : `${seconds}`;
   return (
-    <div
-      className={`pe-timer flex items-center gap-2 ${urgent ? 'text-pe-bad' : 'text-pe-fg'}`} data-urgent={urgent || undefined}
-    >
-      <svg width="24" height="24" viewBox="0 0 40 40" aria-hidden="true">
+    <div className="pe-timer" data-urgent={urgent || undefined}>
+      <svg viewBox="0 0 40 40" aria-hidden="true">
         <circle
           cx="20"
           cy="20"
           r={radius}
-          stroke="rgba(255,255,255,0.15)"
-          strokeWidth="4"
+          stroke="rgb(var(--pe-line))"
+          strokeWidth="4.6"
           fill="none"
         />
         <circle
           cx="20"
           cy="20"
           r={radius}
-          stroke={urgent ? 'rgb(var(--pe-bad))' : 'rgb(var(--pe-good))'}
-          strokeWidth="4"
+          stroke="rgb(var(--pe-bad))"
+          strokeWidth="4.6"
           fill="none"
           strokeDasharray={circumference}
           strokeDashoffset={circumference * (1 - fraction)}
-          strokeLinecap="round"
           transform="rotate(-90 20 20)"
         />
       </svg>
-      <span
-        className="min-w-[2ch] text-sm font-semibold tabular-nums"
-        data-geo-clock={secondsLeft}
-      >
+      <span data-geo-clock={secondsLeft} data-long={label.length > 3 || undefined}>
         {label}
       </span>
     </div>
@@ -75,14 +69,14 @@ export function TimerRing({ secondsLeft, total }) {
 }
 
 const pill =
-  'pe-hud-pill rounded-full border border-white/15 bg-pe-canvas/75 shadow-lg backdrop-blur';
+  'pe-hud-pill';
 const iconButton = `${pill} flex h-11 w-11 items-center justify-center text-pe-fg transition hover:bg-pe-raised focus:outline-none focus-visible:ring-2 focus-visible:ring-pe-accent-fg disabled:opacity-40`;
 
 /** A small label above a value, which is the only shape the top row uses. */
 function Stat({ label, children, className = '' }) {
   return (
     <div className={`flex flex-col leading-tight ${className}`}>
-      <span className="text-[11px] font-medium uppercase tracking-wide text-pe-fg/60">
+      <span className="text-xs font-medium text-pe-muted">
         {label}
       </span>
       {children}
@@ -120,7 +114,7 @@ export default function GameHud({
       {/* Top left: what you are playing */}
       <div className="pointer-events-none absolute left-3 top-3 z-30 sm:left-4 sm:top-4">
         <div
-          className={`pointer-events-auto flex items-center gap-3 py-1.5 pl-4 pr-1.5 ${pill}`}
+          className={`pointer-events-auto flex items-center gap-3 whitespace-nowrap px-3.5 py-1.5 ${pill}`}
         >
           <Stat
             label={
@@ -138,7 +132,7 @@ export default function GameHud({
               )
             }
           >
-            <span className="text-sm font-semibold text-white">
+            <span className="text-sm font-semibold">
               {isStreak ? `Streak ${streak}` : playing}
             </span>
           </Stat>
@@ -150,7 +144,7 @@ export default function GameHud({
           short "1/5" in the pill on the left. */}
       {!isStreak && roundsTotal ? (
         <div className="pointer-events-none absolute left-1/2 top-3 z-30 hidden -translate-x-1/2 sm:top-4 sm:block">
-          <div className={`px-6 py-3 text-sm font-semibold text-white ${pill}`}>
+          <div className={`px-6 py-3 text-sm font-semibold ${pill}`}>
             Round {roundNumber} of {roundsTotal}
             <div className="pe-round-progress" aria-hidden="true">
               {Array.from({ length: roundsTotal }, (_, i) => (
@@ -174,21 +168,21 @@ export default function GameHud({
       <div className="pointer-events-none absolute right-14 top-3 z-30 flex items-center gap-2 sm:top-4">
         {!isStreak ? (
           <div
-            className={`pointer-events-auto flex items-center gap-4 px-5 py-2 ${pill}`}
+            className={`pointer-events-auto flex items-center gap-4 px-3.5 py-1.5 ${pill}`}
           >
             {/* On a phone with a clock, the clock alone: the row has
                 room for one of them beside the mode and the way out, and
                 the running total is on every reveal. */}
             <Stat label="Score" className={timed ? 'hidden sm:flex' : ''}>
               <span
-                className="text-lg font-semibold tabular-nums text-pe-warm"
+                className="text-sm font-semibold tabular-nums"
                 data-geo-score
               >
                 {formatScore(Math.round(shownScore))}
               </span>
             </Stat>
             {timed ? (
-              <div className="sm:border-l sm:border-white/15 sm:pl-4">
+              <div className="sm:border-l sm:border-pe-line sm:pl-4">
                 <TimerRing secondsLeft={secondsLeft} total={config.time} />
               </div>
             ) : null}
@@ -215,7 +209,7 @@ export default function GameHud({
 
       {/* A round with something to say about how it was found */}
       {notice ? (
-        <div className="pointer-events-none absolute left-1/2 top-20 z-30 max-w-[90vw] -translate-x-1/2 rounded-full border border-white/15 bg-pe-canvas/80 px-4 py-1.5 text-center text-xs text-pe-fg/85 shadow-lg backdrop-blur sm:top-24 sm:text-sm">
+        <div className="pointer-events-none absolute left-1/2 top-20 z-30 max-w-[90vw] -translate-x-1/2 rounded-lg border-2 border-pe-fg bg-pe-surface px-4 py-1.5 text-center text-xs text-pe-fg sm:top-24 sm:text-sm">
           {notice}
         </div>
       ) : null}

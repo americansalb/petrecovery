@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The lobby: four seats filling up on everybody's phone.
+ * The lobby: four bays filling up with cars on everybody's phone.
  *
  * Built for one thumb. The one thing to do next is always the button at
  * the bottom of the screen: invite friends while seats are empty, start
@@ -18,7 +18,6 @@ import {
   ArrowLeftRight,
   Check,
   Copy,
-  Crown,
   LogOut,
   Play,
   QrCode,
@@ -33,14 +32,15 @@ import {
   TEAM_SIZE,
   VARIANTS,
   describeRoomMode,
+  initials,
   matchTypeOf,
   startBlocker,
 } from "@/app/lib/geo/rooms";
-import Card from "../ui/Card";
 import PlayerName from "../PlayerName";
 import { nameList, teamMembers } from "../../lib/matchPresentation";
 import { canShare, copyText, shareOrCopy } from "../../lib/share";
-import { PlayerBadge } from "./PlayersPanel";
+import Car from "../signs/Car";
+import Plate from "../signs/Plate";
 import RoomDialog from "./RoomDialog";
 
 /** "Script, 5 rounds, 1 min each": what the room plays. */
@@ -53,25 +53,23 @@ export function roomRules(room) {
 
 /** One seat: whoever is in it, or room for somebody. */
 function Seat({ player, onPick, note }) {
-  const status = player.isHost ? "Host" : player.online === false ? "Away" : player.you ? "You" : "Here";
+  const away = player.online === false;
+  const status = [player.you ? "You" : "", player.isHost ? "host" : "", away ? "away" : ""].filter(Boolean).join(", ");
   const inside = (
     <>
-      <PlayerBadge player={player} />
-      <span className="min-w-0 flex-1 text-left">
-        <PlayerName name={player.name} cosmetics={{ color: player.cosmetics?.color }} className="pe-seat-name" />
-        <span className="pe-seat-note">
-          {player.isHost ? <Crown size={13} aria-hidden="true" className="text-pe-warm" /> : null}
-          {note || (player.you && player.isHost ? "You, host" : status)}
-        </span>
+      <Car color={player.color} label={initials(player.name)} />
+      <span className="w-full min-w-0">
+        <PlayerName name={player.name} cosmetics={{ color: "" }} className="pe-seat-name" />
+        <span className="pe-seat-note">{note || (status ? status[0].toUpperCase() + status.slice(1) : "Ready")}</span>
       </span>
     </>
   );
   return onPick ? (
-    <button type="button" className="pe-seat" style={{ "--side": player.color }} onClick={() => onPick(player)} data-you={player.you || undefined}>
+    <button type="button" className="pe-seat" onClick={() => onPick(player)} data-away={away || undefined}>
       {inside}
     </button>
   ) : (
-    <div className="pe-seat" style={{ "--side": player.color }} data-you={player.you || undefined}>
+    <div className="pe-seat" data-away={away || undefined}>
       {inside}
     </div>
   );
@@ -80,10 +78,14 @@ function Seat({ player, onPick, note }) {
 function OpenSeat({ onTake, busy }) {
   return onTake ? (
     <button type="button" className="pe-seat pe-seat--open" onClick={onTake} disabled={busy}>
-      Move here
+      <b aria-hidden="true">P</b>
+      <span className="pe-seat-label">Move here</span>
     </button>
   ) : (
-    <div className="pe-seat pe-seat--open">Open seat</div>
+    <div className="pe-seat pe-seat--open">
+      <b aria-hidden="true">P</b>
+      <span className="pe-seat-label">Open seat</span>
+    </div>
   );
 }
 
@@ -91,7 +93,7 @@ function Seats({ state, busy, onTeam, onPick, canHost }) {
   const { room, players, me } = state;
   if (room.config?.teams) {
     return (
-      <div className="pe-lobby-teams">
+      <div className="pe-lot pe-lobby-teams">
         {TEAMS.map((team) => {
           const members = teamMembers(players, team.id);
           return (
@@ -114,7 +116,7 @@ function Seats({ state, busy, onTeam, onPick, canHost }) {
   // empty chairs for those.
   const open = Math.max(0, Math.min(4, room.size || 4) - players.length);
   return (
-    <div className="pe-lobby-seats">
+    <div className="pe-lot pe-lobby-seats">
       {ordered.map((p) => (
         <Seat key={p.id} player={p} onPick={!p.you && canHost ? onPick : undefined} />
       ))}
@@ -252,7 +254,6 @@ export default function LobbyPanel({
             ) : (
               <h2 className="ui-h2">{type.label}</h2>
             )}
-            <p className="mt-2 text-sm leading-relaxed text-pe-muted">{type.description}</p>
           </section>
         ) : null}
 
@@ -266,23 +267,23 @@ export default function LobbyPanel({
           ) : null}
         </section>
 
-        <p className="mt-5 text-sm text-pe-muted">{roomRules(room)}</p>
-
         {seatsLeft && !room.config?.matchmaking ? (
-          <Card pad="sm" className="mt-5 flex items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <p className="text-sm text-pe-muted">Room code</p>
-              <strong className="pe-room-code">{room.code}</strong>
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <Plate code={room.code} />
+            <div className="flex flex-1 gap-2">
+              <button type="button" className="ui-btn ui-btn--secondary flex-1" aria-label="Copy invite link" title="Copy invite link" onClick={async () => { if (await copyText(link)) flash("link"); }}>
+                {copied === "link" ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}
+                {copied === "link" ? "Copied" : "Link"}
+              </button>
+              <button type="button" className="ui-btn ui-btn--secondary" aria-label="Show a QR code" title="Show a QR code" onClick={() => setShowQr(true)}>
+                <QrCode size={18} aria-hidden="true" />
+              </button>
             </div>
-            <button type="button" className="ui-btn ui-btn--secondary" aria-label="Copy invite link" title="Copy invite link" onClick={async () => { if (await copyText(link)) flash("link"); }}>
-              {copied === "link" ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}
-              {copied === "link" ? "Copied" : "Link"}
-            </button>
-            <button type="button" className="ui-btn ui-btn--secondary" aria-label="Show a QR code" title="Show a QR code" onClick={() => setShowQr(true)}>
-              <QrCode size={18} aria-hidden="true" />
-            </button>
-          </Card>
+          </div>
         ) : null}
+
+        <p className="mt-5 text-sm font-medium">{roomRules(room)}</p>
+        {duel ? <p className="mt-1 text-sm leading-relaxed text-pe-muted">{type.description}</p> : null}
 
         {error || room.lastError ? (
           <p role="alert" className="ui-error mt-4">{error || room.lastError}</p>

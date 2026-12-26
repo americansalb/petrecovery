@@ -24,7 +24,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ArrowRight, Clock, Flag, Loader2, MapPin, RotateCcw, X } from 'lucide-react';
+import { ArrowRight, Flag, Loader2, MapPin, RotateCcw, X } from 'lucide-react';
 import { formatDistance, formatScore } from '@/app/lib/geo/distance';
 import { randomSeedString } from '@/app/lib/geo/random';
 import {
@@ -49,6 +49,7 @@ import { takeRoundReply, ticketFor } from '../../lib/guestPass';
 import { ensureProfile, profileHeaders } from '../../lib/profile';
 import { loadName } from '../../lib/useRoom';
 import GuestLimit from '../guest/GuestLimit';
+import { TimerRing } from '../GameHud';
 import Card from '../ui/Card';
 // The screen's own stylesheet: the light palette the map is drawn in,
 // and the animations. Imported here rather than by the map, which is
@@ -70,8 +71,8 @@ const MAPKIT_LOAD_MS = 12000;
 // A script round is the one screen in the game with no imagery on it,
 // so it is the one screen that is light: a map reads better as paper
 // than as a hole in the dark, and the sentence is there to be read.
-const PILL = 'rounded-full border border-sand-200 bg-white/95 shadow-sm';
-const ICON_BUTTON = `${PILL} flex h-11 w-11 items-center justify-center text-sand-700 transition hover:bg-white hover:text-sand-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-pe-accent`;
+const PILL = 'pe-hud-pill';
+const ICON_BUTTON = `${PILL} flex h-11 w-11 items-center justify-center text-pe-fg transition hover:bg-pe-raised focus:outline-none focus-visible:ring-2 focus-visible:ring-pe-accent`;
 
 /**
  * A number that arrives rather than appears. Short enough that nobody
@@ -102,7 +103,7 @@ function useCountUp(value, duration = 650) {
 
 const LeafletScriptMap = dynamic(() => import('./LeafletScriptMap'), {
   ssr: false,
-  loading: () => <div className="h-full w-full bg-[#dce9f2]" />,
+  loading: () => <div className="h-full w-full bg-[#a9d9ec]" />,
 });
 
 export default function ScriptPlayClient() {
@@ -120,7 +121,7 @@ export default function ScriptPlayClient() {
     // link sat on "Opening game" for good. Next copies its state across.
     window.history.replaceState(null, '', `${window.location.pathname}?${canonical}${window.location.hash}`);
   }, [params, seed]);
-  if (!seed) return <div role="status" className="fixed inset-0 z-[60] flex items-center justify-center bg-[#f4efe4] text-sand-900">Opening game…</div>;
+  if (!seed) return <div role="status" className="fixed inset-0 z-[60] flex items-center justify-center bg-pe-canvas text-pe-fg">Opening game…</div>;
   return <ScriptPlayGame key={params.toString()} params={params} />;
 }
 
@@ -366,7 +367,7 @@ function ScriptPlayGame({ params }) {
 
   if (guestLimit) {
     return (
-      <div className="pe-paper fixed inset-0 z-[60] overflow-y-auto bg-[#f4efe4] p-4 text-sand-900">
+      <div className="pe-paper fixed inset-0 z-[60] overflow-y-auto bg-pe-canvas p-4 text-pe-fg">
         <div className="mx-auto max-w-4xl py-8 sm:py-16">
           <Card tone="panel">
             <GuestLimit
@@ -386,29 +387,29 @@ function ScriptPlayGame({ params }) {
   }
 
   return (
-    <div className="pe-script-round pe-paper fixed inset-0 z-[60] flex flex-col bg-[#f4efe4] text-sand-900">
+    <div className="pe-script-round pe-paper fixed inset-0 z-[60] flex flex-col bg-pe-canvas text-pe-fg">
       {/* The sentence gets the top of the screen and the map gets the
           rest of it. It used to float over the map, which put the thing
           you are reading on top of the thing you answer on. */}
-      <header className="pe-sentence-stage relative z-30 shrink-0 border-b border-sand-200 bg-[#fffdf8] shadow-sm" data-revealed={Boolean(result)}>
+      <header className="pe-sentence-stage relative z-30 shrink-0" data-revealed={Boolean(result)}>
         <div className="mx-auto flex max-w-4xl items-start justify-between gap-3 px-3 pt-3 sm:px-4">
-          <div className={`flex items-center gap-3 px-4 py-2 ${PILL}`}>
+          <div className={`flex items-center gap-3 whitespace-nowrap px-3.5 py-1.5 ${PILL}`}>
             <div className="flex flex-col leading-tight">
               {/* Which game this is. It used to name the set of
                   languages too, and there is one set now, which is not
                   named anywhere (app/lib/geo/script.js). */}
-              <span className="text-[11px] uppercase tracking-wide text-sand-500">
+              <span className="text-xs font-medium text-pe-muted">
                 Script
               </span>
               <span className="text-sm font-semibold">
                 {saveReady ? <>Round {Math.min(roundIndex + 1, config.rounds)} of {config.rounds}</> : 'Opening game…'}
               </span>
             </div>
-            <div className="flex flex-col border-l border-sand-200 pl-3 leading-tight">
-              <span className="text-[11px] uppercase tracking-wide text-sand-500">
+            <div className={`${config.timer ? 'hidden sm:flex' : 'flex'} flex-col border-l border-pe-line pl-3 leading-tight`}>
+              <span className="text-xs font-medium text-pe-muted">
                 Score
               </span>
-              <span className="text-sm font-semibold tabular-nums text-sand-900">
+              <span className="text-sm font-semibold tabular-nums text-pe-fg">
                 {saveReady ? formatScore(total) : '…'}
               </span>
             </div>
@@ -417,18 +418,7 @@ function ScriptPlayGame({ params }) {
             <GuestTag className="hidden sm:inline-flex" />
             <GuestTag compact className="inline-flex sm:hidden" />
             {config.timer ? (
-              <div
-                className={`flex items-center gap-2 px-3 py-2 ${secondsLeft <= 10 ? 'rounded-full border border-red-300 bg-red-50 shadow-sm' : PILL}`}
-              >
-                <Clock
-                  className={`h-4 w-4 ${secondsLeft <= 10 ? 'text-red-500' : 'text-sand-400'}`}
-                />
-                <span
-                  className={`min-w-[2ch] text-sm font-semibold tabular-nums ${secondsLeft <= 10 ? 'text-red-600' : ''}`}
-                >
-                  {secondsLeft}
-                </span>
-              </div>
+              <TimerRing secondsLeft={secondsLeft} total={config.timer} />
             ) : null}
             <Link
               href="/geo/script"
@@ -444,15 +434,15 @@ function ScriptPlayGame({ params }) {
           {Array.from({ length: config.rounds }, (_, index) => <span key={index} data-complete={index < history.length} data-current={index === roundIndex} />)}
         </div>
 
-        {saveError ? <p role="status" className="mx-auto max-w-4xl px-4 text-sm text-red-700">{saveError}</p> : null}
+        {saveError ? <p role="status" className="mx-auto max-w-4xl px-4 text-sm text-pe-bad">{saveError}</p> : null}
         <div className="mx-auto max-w-4xl px-3 pb-4 pt-3 text-center sm:px-4">
           {loading ? (
-            <p className="flex items-center justify-center gap-2 py-3 text-sand-500">
+            <p className="flex items-center justify-center gap-2 py-3 text-pe-muted">
               <Loader2 className="h-4 w-4 animate-spin" /> {!saveReady ? 'Loading your progress' : config.voice ? 'Loading the round' : 'Finding the text'}
             </p>
           ) : error ? (
             <div className="py-2 text-sm">
-              <p role="alert" className="text-red-700">{error}</p>
+              <p role="alert" className="text-pe-bad">{error}</p>
               <div className="mt-3 flex flex-wrap justify-center gap-2">
                 <button type="button" className="ui-btn ui-btn--primary" onClick={() => setAttempt((n) => n + 1)}>
                   Try again
@@ -463,7 +453,7 @@ function ScriptPlayGame({ params }) {
               </div>
             </div>
           ) : round ? (
-            <div key={roundIndex} className="wg-sentence-in">
+            <div key={roundIndex} className="wg-sentence-in pe-clue-sign pe-board" data-board="brown">
               {config.voice ? (
                 // Voices (beta): heard first, and the text shown with the answer.
                 <>
@@ -504,8 +494,8 @@ function ScriptPlayGame({ params }) {
             onMapTrouble={() => setMapTrouble(true)}
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center bg-[#dce9f2]">
-            <Loader2 className="h-5 w-5 animate-spin text-sand-400" />
+          <div className="flex h-full w-full items-center justify-center bg-[#a9d9ec]">
+            <Loader2 className="h-5 w-5 animate-spin text-pe-muted" />
           </div>
         )}
 
@@ -514,7 +504,7 @@ function ScriptPlayGame({ params }) {
             rectangle that looks like the game broke. */}
         {mapTrouble && !result ? (
           <div className="pointer-events-none absolute inset-x-0 bottom-24 z-20 flex justify-center px-3">
-            <p className="pointer-events-auto max-w-md rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-center text-xs text-amber-800 shadow-sm">
+            <p className="pointer-events-auto max-w-md rounded-xl border border-pe-warm bg-pe-surface px-3 py-2 text-center text-xs text-pe-warm shadow-sm">
               The world outline did not load on this network, so you are placing
               a pin on a bare grid. The round still scores.
             </p>
@@ -525,12 +515,12 @@ function ScriptPlayGame({ params }) {
           <div ref={controlsRef} className="pointer-events-none absolute inset-x-0 bottom-0 z-30 p-3 sm:p-4">
             <div className="mx-auto max-w-md">
               {guessError ? (
-                <p role="alert" className="mb-2 text-center text-sm font-medium text-red-700">
-                  <span className="inline-block rounded-2xl bg-[#fffdf8]/95 px-3 py-1 shadow-sm">{guessError}</span>
+                <p role="alert" className="mb-2 text-center text-sm font-medium text-pe-bad">
+                  <span className="inline-block rounded-2xl bg-pe-surface px-3 py-1 shadow-sm">{guessError}</span>
                 </p>
               ) : !pin && !loading && round ? (
-                <p className="mb-2 text-center text-sm font-medium text-sand-700">
-                  <span className="rounded-full bg-[#fffdf8]/90 px-3 py-1 shadow-sm">
+                <p className="mb-2 text-center text-sm font-medium text-pe-muted">
+                  <span className="rounded-full bg-pe-surface px-3 py-1 shadow-sm">
                     <span className="sm:hidden">Tap the map where that language is used</span>
                     <span className="hidden sm:inline">Click the map where that language is used</span>
                   </span>
@@ -582,16 +572,16 @@ function Reveal({ result, round, heard, last, onNext, selectedRegion, onRegion }
   const { answer } = result;
   const score = useCountUp(result.score);
   return (
-    <div className="pe-script-reveal wg-panel-in relative z-30 flex max-h-[50svh] shrink-0 flex-col overflow-hidden border-t border-sand-200 bg-[#fffdf8] p-4 shadow-[0_-12px_38px_rgba(43,38,32,0.18)]">
+    <div className="pe-script-reveal wg-panel-in relative z-30 flex max-h-[44svh] shrink-0 sm:max-h-[50svh] flex-col overflow-hidden p-4">
       <div className="mx-auto min-h-0 w-full max-w-2xl overflow-y-auto">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 className="text-xl font-bold">
+          <h2 className="ui-h1">
             {answer.name}
             {endonymOf(answer) ? (
-              <span className="font-normal text-sand-500"> {endonymOf(answer)}</span>
+              <span className="font-normal text-pe-muted"> {endonymOf(answer)}</span>
             ) : null}
           </h2>
-          <p className="text-lg font-semibold tabular-nums text-sand-900">
+          <p className="pe-num text-2xl font-extrabold">
             {formatScore(score)} {Math.round(result.score) === 1 ? 'point' : 'points'}
           </p>
         </div>
@@ -611,14 +601,14 @@ function Reveal({ result, round, heard, last, onNext, selectedRegion, onRegion }
               : `Your pin was ${formatDistance(result.distanceKm)} from the nearest place ${answer.name} is used.`}
         </p>
         {result.alsoSpokenHere?.length ? (
-          <p className="mt-2 text-sm text-sand-500">
+          <p className="mt-2 text-sm text-pe-muted">
             Where you pinned, people speak{' '}
             {result.alsoSpokenHere.map((l) => l.name).join(', ')}.
           </p>
         ) : null}
         <details className="wg-clue-details">
           <summary>Recognize it next time</summary>
-          <p className="mt-2 text-sm text-sand-600">{answer.scriptName} script · {answer.branch} · {answer.family}. About {answer.speakers} million speakers.</p>
+          <p className="mt-2 text-sm text-pe-muted">{answer.scriptName} script · {answer.branch} · {answer.family}. About {answer.speakers} million speakers.</p>
           <Tells answer={answer} text={round?.text ?? result.text} script={round?.script ?? answer.script} />
         </details>
         <ReportMistake key={round?.token || 'restored'} token={round?.token} answer={answer} guess={result.guess} heard={heard} />
@@ -661,7 +651,7 @@ function ReportMistake({ token, answer, guess, heard }) {
   if (!token) return null;
   if (sent) {
     return (
-      <p className="mt-3 text-sm text-sand-600" role="status">
+      <p className="mt-3 text-sm text-pe-muted" role="status">
         Thanks, sent.
       </p>
     );
@@ -671,7 +661,7 @@ function ReportMistake({ token, answer, guess, heard }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="mt-2 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-sand-500 underline decoration-sand-300 underline-offset-4 hover:text-sand-800"
+        className="mt-2 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-pe-muted underline decoration-pe-line-strong underline-offset-4 hover:text-pe-fg"
       >
         <Flag className="h-4 w-4" aria-hidden="true" />
         Something wrong?
@@ -707,7 +697,7 @@ function ReportMistake({ token, answer, guess, heard }) {
     }
   };
   return (
-    <div ref={formRef} className="mt-3 rounded-xl border border-sand-200 bg-white/70 p-3">
+    <div ref={formRef} className="mt-3 rounded-xl border border-pe-line bg-pe-surface p-3">
       <p className="text-sm font-semibold">What is wrong?</p>
       <div className="wg-region-choices" role="group" aria-label="What is wrong">
         {choices.map(([value, label]) => (
@@ -723,10 +713,10 @@ function ReportMistake({ token, answer, guess, heard }) {
         rows={2}
         placeholder="Add a detail (optional)"
         aria-label="Add a detail (optional)"
-        className="w-full rounded-lg border border-sand-200 bg-white p-2 text-sm"
+        className="w-full rounded-lg border border-pe-line bg-white p-2 text-sm"
       />
       {error ? (
-        <p className="mt-2 text-sm text-clay-600" role="alert">
+        <p className="mt-2 text-sm text-pe-bad" role="alert">
           {error}
         </p>
       ) : null}
@@ -765,8 +755,8 @@ function Tells({ answer, text, script }) {
   if (!markers.length) return null;
   const runs = highlightMarkers(text, markers);
   return (
-    <div className="pe-script-tells mt-4 rounded-xl border border-sand-200 bg-white/70 p-3">
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-sand-500">
+    <div className="pe-script-tells mt-4 rounded-xl border border-pe-line bg-pe-surface p-3">
+      <p className="text-sm font-semibold">
         What gave it away
       </p>
       {runs.length ? (
@@ -784,7 +774,7 @@ function Tells({ answer, text, script }) {
       ) : null}
       <ul className="mt-2 space-y-1.5">
         {markers.map((marker) => (
-          <li key={marker.text} className="text-sm text-sand-600">
+          <li key={marker.text} className="text-sm text-pe-muted">
             <span className="wg-tell rounded px-1 font-semibold" lang={script}>
               {marker.text}
             </span>{' '}
@@ -803,16 +793,16 @@ function Summary({ config, history, total, resumeUrl, saveError }) {
   // playthrough key, not the seed/rules, so replay starts at round one.
   const same = `/geo/script/play?${scriptConfigToQuery(config)}&replay=${randomSeedString()}`;
   return (
-    <div className="pe-script-summary pe-paper fixed inset-0 z-[60] overflow-y-auto bg-[#f4efe4] text-sand-900">
+    <div className="pe-script-summary pe-paper fixed inset-0 z-[60] overflow-y-auto bg-pe-canvas text-pe-fg">
       <div className="mx-auto max-w-2xl px-5 py-10">
-        <p className="text-sm uppercase tracking-wide text-sand-500">
+        <p className="text-sm font-medium text-pe-muted">
           Script
         </p>
         <h1 className="pe-script-total mt-2 text-3xl font-bold">
           {formatScore(total)}
           <span> points</span>
         </h1>
-        <p className="mt-1 text-sand-500">
+        <p className="mt-1 text-pe-muted">
           out of {formatScore(history.length * 5000)} across {history.length}{' '}
           {history.length === 1 ? 'round' : 'rounds'}
         </p>
@@ -842,7 +832,7 @@ function Summary({ config, history, total, resumeUrl, saveError }) {
         <SaveScore returnTo={resumeUrl} className="mt-6" />
         {saveError ? <p role="status" className="mt-3 text-sm text-pe-bad">{saveError}</p> : null}
 
-        <h2 className="mt-8 text-sm font-semibold uppercase tracking-wide text-sand-500">
+        <h2 className="mt-8 ui-h2">
           Your rounds
         </h2>
         <ol className="mt-3 space-y-3">
@@ -853,22 +843,22 @@ function Summary({ config, history, total, resumeUrl, saveError }) {
                into the metadata above it. */
             <li
               key={index}
-              className="wg-panel-in rounded-xl border border-sand-200 bg-[#fffdf8] p-4 shadow-sm"
+              className="wg-panel-in rounded-xl border border-pe-line bg-pe-surface p-4 shadow-sm"
               style={{ animationDelay: `${Math.min(index, 6) * 60}ms` }}
             >
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <p className="font-semibold">
                   {row.answer.name}
                   {endonymOf(row.answer) ? (
-                    <span className="font-normal text-sand-500"> {endonymOf(row.answer)}</span>
+                    <span className="font-normal text-pe-muted"> {endonymOf(row.answer)}</span>
                   ) : null}
                 </p>
                 <p className="text-sm font-semibold tabular-nums">
                   {formatScore(row.score)}{' '}
-                  <span className="font-normal text-sand-400">{row.score === 1 ? 'point' : 'points'}</span>
+                  <span className="font-normal text-pe-muted">{row.score === 1 ? 'point' : 'points'}</span>
                 </p>
               </div>
-              <p className="mt-1 text-sm text-sand-500">
+              <p className="mt-1 text-sm text-pe-muted">
                 {row.answer.scriptName} script.{' '}
                 {row.guess === null
                   ? 'No pin.'
@@ -876,7 +866,7 @@ function Summary({ config, history, total, resumeUrl, saveError }) {
                     ? 'You pinned inside it.'
                     : `You were ${formatDistance(row.distanceKm)} off.`}
               </p>
-              <div className="mt-3 border-t border-sand-200 pt-3">
+              <div className="mt-3 border-t border-pe-line pt-3">
                 <ScriptSample text={row.text} script={row.script} size="sm" />
               </div>
             </li>

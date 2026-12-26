@@ -1,15 +1,10 @@
 /**
- * The game's form fields, dark, because otherwise they are white on
- * white and you cannot see what you type.
+ * The game's form fields.
  *
  * app/globals.css styles the pet site's fields with
- * `input[type="text"] { background: white }`. An attribute selector
- * plus an element beats a Tailwind utility, so every `bg-ocean-900/60`
- * on an input in this game was silently discarded while the `text-white`
- * next to it applied: the Rooms page asked for your name in white ink
- * on white paper, and the room code box did the same. `<select>` came
- * out dark, because a bare element selector loses to a class, so half
- * the same form was one colour and half the other.
+ * `input[type="text"] { background: white }`, and an attribute selector
+ * plus an element beats a utility class, so a field here has to be set
+ * with at least that weight or the pet site's colours win.
  *
  * The honest fix is to make that global rule a default with `:where()`.
  * It is also a change to 437 fields across 55 pet-site pages, whose
@@ -18,8 +13,7 @@
  * scoped to the game instead, where the surface is known.
  *
  * `.geo-surface` is on the segment's layout, so these apply to every
- * field under /geo and to nothing else. A screen that wants paper
- * chrome puts `data-paper` on the field and keeps it.
+ * field under /geo and to nothing else.
  */
 
 .geo-surface input[type='text']:not([data-paper]),
@@ -31,7 +25,7 @@
 .geo-surface input[type='url']:not([data-paper]),
 .geo-surface textarea:not([data-paper]),
 .geo-surface select:not([data-paper]) {
-  background: rgb(var(--pe-canvas));
+  background: rgb(var(--pe-surface));
   border-color: rgb(var(--pe-line-strong));
   color: rgb(var(--pe-fg));
 }
@@ -42,16 +36,15 @@
 }
 
 /* The native dropdown list is painted by the OS, which does not inherit
-   the control's colour. Without this it opens as white rows of white
-   text. */
+   the control's colour. */
 .geo-surface select:not([data-paper]) option {
   background-color: rgb(var(--pe-surface));
   color: rgb(var(--pe-fg));
 }
 
 /* The pet site's focus ring is the indigo it uses everywhere else. In
-   the game it is the accent, the same blue as every primary action
-   (theme.css). It was clay, an orange ring on a blue page. */
+   the game it is the accent, the same blue as every selection
+   (theme.css). */
 .geo-surface input:not([data-paper]):focus,
 .geo-surface textarea:not([data-paper]):focus,
 .geo-surface select:not([data-paper]):focus {

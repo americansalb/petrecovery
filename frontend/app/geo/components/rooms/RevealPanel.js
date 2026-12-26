@@ -17,10 +17,10 @@ import { useCountUp } from "../../lib/countUp";
 import { PlayerBadge, HpBar } from "./PlayersPanel";
 import { ReactionsBar } from "./Reactions";
 
-const ROW = 48;
-const TEAM_HEAD = 36;
+const ROW = 52;
+const TEAM_HEAD = 44;
 const TEAM_ROW = 34;
-const HEAD = 72;
+const HEAD = 78;
 const FOOT = 60;
 
 /**
@@ -118,18 +118,20 @@ export default function RevealPanel({ state, secondsLeft, onNext, onReact, busy 
     >
       <div className="pe-reveal-inner">
         <div className="pe-reveal-heading">
-          <h2>{outcome.title}</h2>
+          <h2>
+            {outcome.title}
+            {duel && reveal?.multiplier > 1 ? <span> {reveal.multiplier}× damage.</span> : null}
+          </h2>
           <p className="pe-reveal-place">
             {reveal?.scriptAnswer ? (
               <>
-                <b>{reveal.scriptAnswer.name}</b> {reveal.scriptAnswer.endonym}
+                <b>{reveal.scriptAnswer.name}</b> <i>{reveal.scriptAnswer.endonym}</i>
               </>
             ) : (
               <>
                 {answer?.country?.flag} <b>{place || "Location revealed"}</b>
               </>
             )}
-            {duel && reveal?.multiplier > 1 ? <span> · {reveal.multiplier}× damage</span> : null}
           </p>
         </div>
         <ol className="pe-round-standings" aria-label="This round’s results">
