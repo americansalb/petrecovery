@@ -85,8 +85,8 @@ What that buys and what it costs, plainly:
 | `/geo/script` | The script game's lobby: read a sentence, pin where the language is spoken ("Script" below) | universal bar + game subtabs |
 | `/geo/script/play?...` | A script game. Settings are in the query string, so a link is a whole game | full screen; the X returns to `/geo/script` |
 | `/geo/share?s=<code>` | A finished game as a page with its own link preview (server page, `generateMetadata`) | universal bar + game subtabs |
-| `/geo/rooms` | Multiplayer: open a room, join by code, return to a room you were in, or pick a public room | universal bar + game subtabs |
-| `/geo/room/<code>` | A room: join, lobby, rounds on a shared clock, reveal with everyone's pins, standings, rematch. Link unfurls with the room's name and players | full screen; X leads to `/geo/rooms` |
+| `/geo/rooms` | Multiplayer: choose Free for all or 2v2 and open a room, join by code, return to a room you were in, or pick a public room | universal bar + game subtabs |
+| `/geo/room/<code>` | A room of up to four: join, lobby with its seats or teams, rounds on a shared clock, reveal with everyone's pins, standings, rematch. Link unfurls with the room's name and players | full screen; X leads to `/geo/rooms` |
 | `/geo/leaderboard` | The ladders (classic, duel, ranked solo) for the season and your own rating, plus every mode that is not the default: Ranked, the daily and the weekly cup with their boards, then country streak | universal bar + game subtabs |
 | `/geo/me` | Your profile: name, rating, points, country badges, today's meter, recent points, the cosmetics shop, and signing in ("Signing in" below) | universal bar + game subtabs |
 
@@ -110,7 +110,7 @@ API, all under `frontend/app/api/geo/`:
 | `guess` | POST `{ token, guess }` | Scores the guess against the token and reveals the answer. `guess` is `{lat,lng}`, `{countryCode}` for streaks, or `null` when the timer ran out. |
 | `og` | GET `?s=<code>` | The 1200x630 link-preview PNG for a share code (satori + resvg, same pipeline as the lost-pet social cards). |
 | `rooms` | GET / POST `{ name, hostName, settings }` | Public rooms active in the last 20 minutes / open a room (returns the host's player token). |
-| `rooms/:code` | GET / POST `{ action, ... }` | The room as you see it (`x-geo-player` header) / `join`, `start`, `guess`, `next`, `react`, `leave`, `rematch`. Every call moves the room's clock first. |
+| `rooms/:code` | GET / POST `{ action, ... }` | The room as you see it (`x-geo-player` header) / `join`, `setup`, `team`, `shuffle`, `remove`, `start`, `guess`, `next`, `react`, `leave`, `rematch`. Every call moves the room's clock first. |
 | `profile` | POST `{ name }` | Who you are across rooms, for ratings; mints an anonymous token on first call (`x-geo-profile`), binds to the account when signed in. |
 | `leaderboard` | GET `?ladder=classic\|duel` | The ladder plus your own row. |
 
@@ -797,16 +797,42 @@ same rounds on the same server clock.
   (`updateMany` on `(id, version)`), so two polls that see the deadline at
   once reveal it once. All of it is in `app/lib/geo/server/rooms.js`, tested
   against `memoryRoomStore.js`.
-- **Players are anonymous**: a token per room (stored hashed), a name, a
-  colour. The host starts, can cut a round short or skip the reveal, and
-  hands the room on if they leave. Up to 12 players; late joiners are fine
-  in classic, not in a duel.
-- **Variants**: classic totals points; duel starts everyone at 6,000 HP and
-  each round the best guess deals the point gap as damage to everyone else,
-  times a multiplier that climbs every three rounds. Last one standing wins.
+- **Four seats** (`ROOM_SIZE`). A room plays one of two match types, picked
+  on the setup page and changeable in the lobby (`setup {teams}`), because
+  how many friends turn up is only known there:
+  - **Free for all** (two to four players): everyone starts on 6,000 health.
+    Each round the best guess deals the point gap as damage to everyone else,
+    times a multiplier that climbs every three rounds. Last one standing wins.
+  - **2v2** (exactly four, two on each team, `need_teams` otherwise): a team
+    shares one 6,000 health bar and counts the better of its two guesses. The
+    difference between the teams' best guesses is the damage. Teammates see
+    each other's pin once it is locked in (`round.mates`); the other team's
+    is not sent before the reveal. A player who leaves does not take the
+    team with them. 2v2 is not rated: a rating is one person's.
+
+  A free place on a team is given to whoever joins; `team {team}` moves to
+  the other side while it has room, `team {with}` swaps with somebody on it,
+  and the host can `shuffle` or `remove` a player from the lobby.
+- **Classic** (points, up to twelve players) is the variant rooms had before
+  match types. Nothing opens one now; one that exists still plays and reads.
+- **Players** need an account to join. In the room they are a token (stored
+  hashed), a name and a colour. The host starts, can skip the reveal, and
+  hands the room on if they leave. A host whose phone has been gone for 45 s
+  (`HOST_AWAY_MS`) does not hold everyone up: any player can then start, skip
+  or change the match type.
+- **A pin that was placed counts.** The page sends it 1.5 s before the
+  deadline if the player never locked it in, as solo play does at zero.
+- **Rooms open by link only** unless the host picks "Anyone": with four seats
+  a stranger from the public list takes a friend's place.
 - **The answer stays on the server** until the reveal; the reveal map shows
   every pin in the player's colour. Reactions (six emoji) are broadcast
-  through the same poll.
+  through the same poll, and are offered once a player has locked in.
+- **The screen** is built for four phones. The bar over a round gives every
+  player (or team) an equal column, you first, in an order that never changes.
+  `match.css` works from two heights, `--hud-h` and `--reveal-h`, so the map
+  takes whatever the players leave it; a phone on its side has its own
+  layout. An answer that arrives out of order is dropped (`isOlderState` in
+  `useRoom.js`), so a screen never steps back a phase.
 - **Rematch** opens a new room with the same settings and links it from the
   old one; others follow with one click.
 - **Apple Look Around rooms** (the default; any mode the room form
@@ -825,7 +851,7 @@ same rounds on the same server clock.
 
 Finished rooms with two or more registered players are rated. The system is
 Glicko (`app/lib/geo/rating.js`): a rating and a deviation per ladder
-(classic, duel). A room is one rating period; every player is compared with
+(classic, duel). 2v2 games are not rated. A room is one rating period; every player is compared with
 every other player, the pair's result graded by margin (a rout counts more
 than a squeaker), and everyone updated from the pre-game numbers. Newcomers
 and long-absent players carry a large deviation, so they move fast and barely
@@ -1026,7 +1052,7 @@ all night gains nothing.
 |---|---|
 | A solo round | 2, plus up to 8 by accuracy; the daily pays double; a streak pays 3 per country named right |
 | A room round | 3, plus up to 8 by accuracy, for a guess that scored |
-| Finishing a room | 30, 20, 10 for the top three among those who stayed, 5 otherwise; a duel won adds 40 |
+| Finishing a room | 30, 20, 10 for the top three among those who stayed, 5 otherwise; a game won adds 40, to both players in a 2v2 |
 | A country badge | 25, once per country, for a guess within 100 km of the answer inside it |
 | The first round of the day | 10 |
 
@@ -1071,7 +1097,7 @@ The site's day is the only one that is not about abuse. Apple's quota is
 ReunitePets' shelter maps, so burning the day here would blank the maps
 there. The game stops first.
 
-**Rooms are not rationed.** A room holds twelve, so metering rooms taxes
+**Rooms are not rationed.** A room holds four, so metering rooms taxes
 the one thing that brings players in. A seat costs nothing and goes
 through the same door as a solo round: the ceiling and the site's day,
 and nothing else.
@@ -1436,10 +1462,10 @@ node scripts/geo-e2e/run.js                      # BASE_URL, CHROME_PATH, GEO_E2
 GEO_E2E_ONLY=pinGame node scripts/geo-e2e/run.js    # one scenario
 ```
 
-Fifteen scenarios: the cold open, the admin backend, a pin game with
+The scenarios include the cold open, the admin backend, a pin game with
 keyboard shortcuts, a country streak, a timed NMPZ round that runs out,
 the mobile map sheet, a two-browser room played to standings and a
-rematch, a solo game on Look Around, a room on it, a refused token, the
+rematch, a 2v2 on four phones (`fourPhones`), a solo game on Look Around, a room on it, a refused token, the
 first-run screen, the daily board, the ranked board, the profile and its
 shop, and a script game with and without a map key. The ones that
 write to the database need `DATABASE_URL`.

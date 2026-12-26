@@ -79,7 +79,7 @@ describe('RoomClient: the guess map is gated on the SDK the room is on', () => {
     // The player's own guess, only with real coordinates: worked out
     // above the block (kept the same object between polls) and passed in.
     expect(src).toContain('Number.isFinite(g.lat) && Number.isFinite(g.lng)');
-    expect(map).toContain('guess={scriptGuess}');
+    expect(map).toContain('pin={shownPin}');
     expect(map).toContain('onClick={submitGuess}');
     // The harness clicks this rather than the label, which now changes
     // with the pin ("Guess" / "Sending") while the hook does not.

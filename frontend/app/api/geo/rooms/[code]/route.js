@@ -4,6 +4,8 @@
  * POST /api/geo/rooms/:code      { action: 'join', name }
  *                                { action: 'start' | 'locate' | 'guess' | 'next' |
  *                                  'react' | 'leave' | 'rematch', ... }
+ *                                in the lobby: 'setup' { teams }, 'shuffle',
+ *                                'team' { team } or { with }, 'remove' { playerId }
  *
  * Every call moves the room's clock first (reveal on deadline, next round
  * after the reveal), so a room never depends on a background job.
@@ -22,7 +24,7 @@ import { roomTokenForAccount } from '@/app/lib/geo/server/roomAccess';
 
 export const dynamic = 'force-dynamic';
 
-const ACTIONS = new Set(['start', 'guess', 'locate', 'next', 'react', 'leave', 'rematch']);
+const ACTIONS = new Set(['start', 'guess', 'locate', 'next', 'react', 'leave', 'rematch', 'setup', 'shuffle', 'team', 'remove']);
 const errorResponse = roomErrorResponse;
 
 function playerToken(request, body) {

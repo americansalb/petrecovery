@@ -14,9 +14,12 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import ScriptSample from './script/ScriptSample';
 import { useSearchParams } from 'next/navigation';
-import { AlertTriangle, RotateCcw, X, Map as MapIcon } from 'lucide-react';
+import { AlertTriangle, Check, RotateCcw, X, Map as MapIcon } from 'lucide-react';
 import { DEFAULT_PLAYER_NAME, initials } from '@/app/lib/geo/rooms';
 import { useRoom, useNow, loadName, saveIdentity } from '../lib/useRoom';
+import { useFitClue } from '../lib/useFitClue';
+import { useWakeLock } from '../lib/useWakeLock';
+import { nameList } from '../lib/matchPresentation';
 import { ensureProfile } from '../lib/profile';
 import AppleLookAroundPane from './AppleLookAroundPane';
 import AppleGuessMap from './AppleGuessMap';
@@ -25,6 +28,8 @@ import { useOpenFrom } from '../lib/motion';
 import { mapKitAuth, mapKitRefusalMessage, onMapKitAuth } from '../lib/appleMapKit';
 import { configErrorMessage, loadGeoConfig } from '../lib/serverConfig';
 import MatchHud from './rooms/MatchHud';
+import RoomDialog from './rooms/RoomDialog';
+import { revealHeight } from './rooms/RevealPanel';
 import './round.css';
 import SetupNotice from './SetupNotice';
 import AccountDialog from './AccountDialog';
@@ -34,11 +39,14 @@ import { JoinPanel, LobbyPanel, LoadingPanel, Panel, ReactionToasts, ReactionsBa
 const MAP_SIZES = ['small', 'medium', 'large'];
 const ScriptMap = dynamic(() => import('./script/LeafletScriptMap'), { ssr: false });
 const DESKTOP_SIZE = {
-  small: 'sm:w-72 sm:h-56',
+  small: 'sm:w-80 sm:h-72',
   medium: 'sm:w-[30rem] sm:h-80',
   large: 'sm:w-[44rem] sm:h-[32rem]',
 };
-const pill = 'rounded-full border border-white/15 bg-pe-canvas/75 shadow-lg backdrop-blur';
+// A pin that was placed and never locked in is sent this long before the
+// clock runs out, so it still counts, as it does in solo play. The
+// server closes the round at zero, and the guess has to get there first.
+const AUTO_LOCK_MS = 1500;
 // One empty result list for every render that has none, so the map is
 // never handed a "new" one (see mapResults).
 const NO_RESULTS = [];
@@ -53,8 +61,6 @@ function useKeyed(value, key) {
   if (ref.current.key !== key) ref.current = { key, value };
   return ref.current.value;
 }
-const iconButton = `${pill} flex h-11 w-11 items-center justify-center text-pe-fg transition hover:bg-pe-raised focus:outline-none focus-visible:ring-2 focus-visible:ring-pe-accent-fg disabled:opacity-40`;
-
 function MessagePanel({ title, message, children }) {
   return (
     <Panel>
@@ -75,6 +81,35 @@ function MessagePanel({ title, message, children }) {
   );
 }
 
+/** The whole screen while something loads. */
+function Curtain({ children }) {
+  return (
+    <div className="absolute inset-0 z-40 flex items-center justify-center bg-pe-canvas text-pe-muted" role="status">
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Nothing left to do this round: who the room is waiting for, and
+ * something to do meanwhile. The reactions were on the screen for the
+ * whole round, over the map, before anybody had a use for them.
+ */
+function Waiting({ title, line, onReact, emoji, busy }) {
+  return (
+    <>
+      <p role="status">
+        <strong>
+          <Check size={16} strokeWidth={3} aria-hidden="true" />
+          {title}
+        </strong>{' '}
+        <span>{line}</span>
+      </p>
+      <ReactionsBar onReact={onReact} disabled={busy} emoji={emoji || undefined} />
+    </>
+  );
+}
+
 export default function RoomClient({ code }) {
   const params = useSearchParams();
   const presetName = params.get('name') || '';
@@ -90,37 +125,57 @@ export default function RoomClient({ code }) {
   const [pin, setPin] = useState(null);
   const [mapSize, setMapSize] = useState('small');
   const [mobileMapOpen, setMobileMapOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [defaultName, setDefaultName] = useState('');
   const [accountGate, setAccountGate] = useState(false);
-  const [signedIn, setSignedIn] = useState(false);
+  // null until the server has said. Join asks again rather than show the
+  // sign-up form to somebody who has an account and a slow connection.
+  const [signedIn, setSignedIn] = useState(null);
   const pendingJoinRef = useRef('');
+  /** true or false once the server has answered, null when it did not. */
+  const checkAccount = useCallback(async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch('/api/geo/auth/me', { cache: 'no-store', signal: controller.signal });
+      if (!response.ok) return null;
+      const known = Boolean((await response.json()).signedIn);
+      setSignedIn(known);
+      return known;
+    } catch {
+      return null; // Room polling displays connection failures.
+    } finally {
+      clearTimeout(timer);
+    }
+  }, []);
   useEffect(() => {
     let live = true;
+    let retry = 0;
     const check = async () => {
-      try {
-        const response = await fetch('/api/geo/auth/me', { cache: 'no-store' });
-        if (!response.ok) return;
-        const account = await response.json();
-        if (!live) return;
-        setSignedIn(Boolean(account.signedIn));
-        if (account.signedIn) {
-          const profile = await ensureProfile('').catch(() => null);
-          if (live && profile?.name) setDefaultName(profile.name);
-        }
-      } catch { /* Room polling displays connection failures and retries. */ }
+      clearTimeout(retry);
+      const known = await checkAccount();
+      if (!live) return;
+      // One lost answer used to leave a player who followed a rematch on
+      // the join page for good.
+      if (known === null) retry = setTimeout(check, 2000);
+      if (!known) return;
+      const profile = await ensureProfile('').catch(() => null);
+      if (live && profile?.name) setDefaultName(profile.name);
     };
     check();
     window.addEventListener('geo:session-changed', check);
     window.addEventListener('focus', check);
-    return () => { live = false; window.removeEventListener('geo:session-changed', check); window.removeEventListener('focus', check); };
-  }, []);
+    return () => { live = false; clearTimeout(retry); window.removeEventListener('geo:session-changed', check); window.removeEventListener('focus', check); };
+  }, [checkAccount]);
   const paneRef = useRef(null);
   const mapFrameRef = useRef(null);
+  const clueRef = useRef(null);
   const lastRoundRef = useRef(null);
   const myLocateRef = useRef(null);
   const candidatesCacheRef = useRef({ key: '', value: null });
   const autoJoinedRef = useRef(false);
   const zeroRef = useRef('');
+  const wasInRef = useRef(false);
   const liveRef = useRef({ pin: null, busy: false, phase: '' });
 
   const room = state?.room;
@@ -134,6 +189,7 @@ export default function RoomClient({ code }) {
   if (state?.round) lastRoundRef.current = state.round;
   const shownRound = state?.round || lastRoundRef.current;
   const locating = state?.locating || null;
+  useFitClue(clueRef, isScript && phase === 'guessing' && me ? shownRound?.text : '');
 
   // Apple rooms: the places the pane tries. Kept the same array across
   // polls (and, for the browser that found the place, across the change
@@ -207,14 +263,17 @@ export default function RoomClient({ code }) {
     const requestedName = pendingJoinRef.current || presetName;
     // Local storage may still hold another account's token after sign-out.
     // Only the server's account-bound seat proves that this player has joined.
-    if (!signedIn || !ready || !state || state.me || !requestedName || autoJoinedRef.current) return;
+    if (state?.me) wasInRef.current = true;
+    // Signed in is not finished: a new player is still being asked what to
+    // be called, and would walk into the room as "Player".
+    if (!signedIn || accountGate || !ready || !state || state.me || !requestedName || autoJoinedRef.current || wasInRef.current) return;
     if (state.room.status === 'finished') return;
     autoJoinedRef.current = true;
     ensureProfile('')
       .catch(() => null)
       .then((profile) => join(profile?.name || requestedName))
       .catch((e) => setActionError(e.message));
-  }, [ready, state, presetName, join, signedIn]);
+  }, [ready, state, presetName, join, signedIn, accountGate]);
 
   // A new round or phase clears the local guess.
   const roundIndex = state?.round?.index;
@@ -236,6 +295,8 @@ export default function RoomClient({ code }) {
     return () => clearTimeout(t);
   }, [secondsLeft, revealLeft, phase, roundIndex, room?.version, refresh]);
 
+  useWakeLock(Boolean(me) && (status === 'playing' || status === 'lobby'));
+
   const run = useCallback(async (fn) => {
     setBusy(true);
     setActionError('');
@@ -253,6 +314,20 @@ export default function RoomClient({ code }) {
     if (!live.pin || live.busy || live.phase !== 'guessing') return;
     run(() => act('guess', live.pin));
   }, [run, act]);
+
+  // Time nearly up with a pin on the map: that pin is the guess.
+  const deadline = phase === 'guessing' ? state?.round?.deadline || 0 : 0;
+  const alreadyIn = Boolean(state?.players?.find((p) => p.you)?.guessed);
+  useEffect(() => {
+    if (!pin || !deadline || alreadyIn || busy) return undefined;
+    // A send that fails comes back through here. It tries again until the
+    // round is over and no longer, with a pause: a phone with no signal
+    // would otherwise retry as fast as it can.
+    const left = deadline - serverNow();
+    if (left <= 0) return undefined;
+    const t = setTimeout(submitGuess, Math.max(250, left - AUTO_LOCK_MS));
+    return () => clearTimeout(t);
+  }, [pin, deadline, alreadyIn, busy, submitGuess, serverNow]);
 
   const onLeave = useCallback(() => {
     run(async () => {
@@ -326,29 +401,64 @@ export default function RoomClient({ code }) {
 
   const rawAnswer = state?.reveal?.scriptAnswer;
   const scriptAnswer = useKeyed(rawAnswer, rawAnswer ? `${room?.roundIndex}:${rawAnswer.name}:${rawAnswer.endonym}` : '');
-  const rawGuess = state?.reveal?.guesses?.find((g) => g.playerId === me?.id && Number.isFinite(g.lat) && Number.isFinite(g.lng)) || null;
-  const scriptGuess = useKeyed(rawGuess, rawGuess ? `${room?.roundIndex}:${rawGuess.lat},${rawGuess.lng}` : '');
+
+  // Everybody's pins for the Script map, which draws the answer as an
+  // area and so takes the guesses on their own.
+  const scriptResults = useMemo(
+    () => mapResults.filter((r) => r.guess).map((r) => ({ ...r.guess, color: r.color, label: r.label, title: r.title })),
+    [mapResults]
+  );
+
+  // 2v2: where your teammate has locked in, on your own map.
+  const rawMates = phase === 'guessing' ? state?.round?.mates || NO_RESULTS : NO_RESULTS;
+  const matesKey = JSON.stringify([roundIndex, rawMates]);
+  const mates = useMemo(() => {
+    if (!rawMates.length) return NO_RESULTS;
+    return rawMates.map((mate) => {
+      const p = state.players.find((q) => q.id === mate.playerId);
+      return { lat: mate.lat, lng: mate.lng, color: p?.color || '#facc15', label: initials(p?.name || '?'), title: p?.name || 'Teammate' };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matesKey]);
 
   const mine = state?.players?.find((p) => p.you);
   const iGuessed = Boolean(mine?.guessed);
   const inRound = phase === 'guessing' && me && !me.eliminated;
+  // The guess the server holds, so a reload in the middle of a round
+  // still shows where you put it.
+  const rawMine = iGuessed ? state?.round?.mine || pin : null;
+  const lockedPin = useKeyed(rawMine, rawMine ? `${roundIndex}:${rawMine.lat},${rawMine.lng}` : '');
+  const shownPin = inRound ? (iGuessed ? lockedPin : pin) : null;
+  const waitingFor = (state?.players || []).filter((p) => !p.you && !p.guessed && !p.eliminated);
+  const rivals = (state?.players || []).filter((p) => !p.you && !p.eliminated);
+  // What to say once there is nothing left for this player to do.
+  const waiting =
+    phase !== 'guessing' || !me
+      ? null
+      : me.eliminated
+        ? { title: 'You are out.', line: 'Watch the rest of the game here.' }
+        : iGuessed
+          ? {
+              title: 'Guess locked in.',
+              line: waitingFor.length ? `Waiting for ${nameList(waitingFor)}.` : 'Everyone is in.',
+            }
+          : null;
   const mapMode = phase === 'reveal' ? 'result' : 'guess';
   // The reveal opens out of the card the guess was made on, as it does in
   // solo play. Here the server starts it, seconds after the guess, so the
   // card's resting place is tracked rather than read at a click.
   useOpenFrom(mapFrameRef, mapMode === 'result');
-  const effectiveSize = mapSize;
   let mapClass;
   if (mapMode === 'result') {
-    mapClass = 'pe-match-result-map absolute inset-x-2 top-16 z-30 flex flex-col overflow-hidden rounded-2xl border border-white/10 shadow-2xl sm:top-24 bottom-[46%] sm:bottom-[40%]';
+    mapClass = 'pe-match-result-map absolute z-30 flex flex-col overflow-hidden rounded-2xl border border-white/10';
   } else if (isScript && phase === 'guessing') {
     // The clue and geographic choice belong on one screen. Script has no
     // panorama to uncover, so it never needs Street's mobile map drawer.
     mapClass = 'pe-room-script-map z-30 flex flex-col overflow-hidden rounded-2xl border border-white/15 bg-pe-surface';
   } else if (inRound && !iGuessed) {
     mapClass = mobileMapOpen
-      ? 'fixed inset-x-0 bottom-0 top-[26%] z-40 flex flex-col overflow-hidden rounded-t-2xl border-t border-pe-line bg-pe-surface'
-      : `invisible pointer-events-none absolute -left-[9999px] top-0 z-30 flex h-56 w-72 flex-col overflow-hidden rounded-2xl border border-white/15 bg-pe-surface shadow-2xl transition-all duration-200 sm:visible sm:pointer-events-auto sm:left-auto sm:top-auto sm:bottom-14 sm:right-4 ${DESKTOP_SIZE[effectiveSize]}`;
+      ? 'pe-room-map-sheet fixed inset-x-0 bottom-0 z-40 flex flex-col overflow-hidden rounded-t-2xl border-t border-pe-line bg-pe-surface'
+      : `pe-room-map-dock invisible pointer-events-none absolute -left-[9999px] top-0 z-30 flex h-72 w-80 flex-col overflow-hidden rounded-2xl border border-white/15 bg-pe-surface shadow-2xl transition-all duration-200 sm:visible sm:pointer-events-auto sm:left-auto sm:top-auto sm:bottom-14 sm:right-4 ${DESKTOP_SIZE[mapSize]}`;
   } else {
     mapClass = 'invisible pointer-events-none absolute -left-[9999px] top-0 flex h-64 w-64 flex-col';
   }
@@ -363,10 +473,14 @@ export default function RoomClient({ code }) {
   const showApple = !isScript && mapkit && joined && status === 'playing' && appleCandidates?.length > 0;
 
   return (
-    <div className={`fixed inset-0 z-[60] select-none overflow-hidden bg-pe-canvas text-pe-fg ${isScript && joined && phase === 'guessing' ? 'pe-room-script-round' : ''}`}>
+    <div
+      className={`pe-room fixed inset-0 z-[60] select-none overflow-hidden bg-pe-canvas text-pe-fg ${isScript && joined && phase === 'guessing' ? 'pe-room-script-round' : ''}`}
+      data-room-phase={phase || undefined}
+      style={phase === 'reveal' ? { '--reveal-h': `${revealHeight(state)}px` } : undefined}
+    >
       {isScript && joined && phase === 'guessing' && shownRound?.text ? (
-        <section className="pe-room-sentence" aria-label="Language clue">
-          <p>Where is this language spoken?</p>
+        <section ref={clueRef} className="pe-room-sentence pe-paper" aria-label="Language clue" tabIndex={0}>
+          <p className="pe-room-question">Where is this language spoken?</p>
           <ScriptSample text={shownRound.text} script={shownRound.script} />
         </section>
       ) : null}
@@ -391,60 +505,36 @@ export default function RoomClient({ code }) {
         />
       ) : null}
 
-      {mapMode === 'result' ? <div className="absolute inset-0 z-20 bg-pe-canvas/85" /> : null}
+      {mapMode === 'result' ? <div className="absolute inset-0 z-20 bg-pe-canvas" /> : null}
 
       {/* HUD during a round and the reveal */}
       {joined && (phase === 'guessing' || phase === 'reveal') ? (
         <>
-          <MatchHud state={state} secondsLeft={secondsLeft} onLeave={onLeave} />
+          <MatchHud state={state} secondsLeft={secondsLeft} onLeave={() => setLeaving(true)} />
 
+          {/* Street: looking around on the left, the map on the right,
+              clear of the imagery's own logo along the bottom edge. */}
           {phase === 'guessing' && !isScript ? (
-            <div className="pointer-events-none absolute bottom-16 left-3 z-30 flex flex-col items-start gap-2 sm:left-4">
-              <div className="pointer-events-auto flex items-center gap-2">
-                <button type="button" onClick={() => paneRef.current?.returnToStart?.()} className={iconButton} aria-label="Return to start" title="Return to start (R)">
-                  <RotateCcw className="h-5 w-5" />
+            <div className="pe-room-street-bar">
+              <button type="button" onClick={() => paneRef.current?.returnToStart?.()} className="pe-round-button" aria-label="Return to start" title="Return to start (R)">
+                <RotateCcw size={20} aria-hidden="true" />
+              </button>
+              {inRound && !iGuessed && !mobileMapOpen ? (
+                <button type="button" onClick={() => setMobileMapOpen(true)} className="ui-btn ui-btn--primary ui-btn--lg pe-room-open-map">
+                  <MapIcon size={20} aria-hidden="true" />
+                  {pin ? 'Back to the map' : 'Make a guess'}
                 </button>
-                {/* Look Around zooms by pinch and wheel only, so there
-                    is nothing for a zoom button to do in a room. */}
-              </div>
+              ) : null}
             </div>
           ) : null}
 
-          {phase === 'guessing' ? (
-            <div className={`pointer-events-auto absolute left-1/2 z-30 -translate-x-1/2 ${isScript ? 'bottom-3 sm:bottom-16 sm:left-[26%]' : 'bottom-32 sm:bottom-16'}`}>
-              <ReactionsBar onReact={(emoji) => act('react', { emoji })} disabled={busy} emoji={state.me?.reactions || undefined} />
+          {waiting && !isScript ? (
+            <div className="pe-room-waiting pe-room-waiting--over" data-out={me.eliminated || undefined}>
+              <Waiting {...waiting} onReact={(emoji) => act('react', { emoji })} emoji={me.reactions} busy={busy} />
             </div>
           ) : null}
           <ReactionToasts reactions={state.reactions || []} players={state.players} />
-
-          {inRound && !iGuessed && !isScript ? (
-            <div className="pointer-events-auto absolute bottom-16 right-3 z-30 sm:hidden">
-              <button type="button" onClick={() => setMobileMapOpen((o) => !o)} className={`${pill} flex h-12 items-center gap-2 px-4 text-sm font-semibold text-white`}>
-                <MapIcon className="h-5 w-5" />
-                {mobileMapOpen ? 'Hide map' : 'Map'}
-              </button>
-            </div>
-          ) : null}
-
-          {inRound && iGuessed && !isScript ? (
-            <div className="pointer-events-none absolute bottom-28 right-4 z-30 pe-guess-locked rounded-2xl border border-white/15 bg-pe-canvas/85 px-4 py-3 text-sm shadow-lg backdrop-blur">
-              <p className="font-semibold text-pe-good">Guess locked in.</p>
-              <p className="text-pe-fg/75">
-                {state.players.filter((p) => !p.guessed && !p.eliminated).length
-                  ? `Waiting for ${state.players.filter((p) => !p.guessed && !p.eliminated).map((p) => p.name).join(', ')}`
-                  : 'Everyone is in. Revealing.'}
-              </p>
-            </div>
-          ) : null}
-          {phase === 'guessing' && me?.eliminated ? (
-            <div className="pointer-events-none absolute bottom-28 right-4 z-30 rounded-2xl border border-pe-bad/40 bg-pe-canvas/85 px-4 py-3 text-sm shadow-lg backdrop-blur">
-              <p className="font-semibold text-pe-bad">You are out of this duel.</p>
-              <p className="text-pe-fg/75">Watch the rest play out.</p>
-            </div>
-          ) : null}
-          {actionError ? (
-            <div role="alert" className="absolute left-1/2 top-28 z-40 max-w-[92vw] -translate-x-1/2 rounded-xl border border-pe-bad/40 bg-pe-canvas/95 px-4 py-2 text-sm text-pe-fg shadow-lg">{actionError}</div>
-          ) : null}
+          {actionError ? <div role="alert" className="pe-room-notice" data-tone="bad">{actionError}</div> : null}
         </>
       ) : null}
 
@@ -457,55 +547,73 @@ export default function RoomClient({ code }) {
           a map every round. */}
       {imageryReady && joined && (status === 'playing' || phase === 'guessing' || phase === 'reveal') ? (
         <div ref={mapFrameRef} className={`geo-map-frame ${mapClass}`}>
-          {inRound && !iGuessed ? <div className="pe-map-toolbar"><span>Place your guess</span>{!isScript ? <div className="hidden sm:flex" role="group" aria-label="Map size">{MAP_SIZES.map(size => <button key={size} type="button" onClick={() => setMapSize(size)} aria-pressed={mapSize === size} aria-label={`${size} map`}>{size === 'small' ? 'S' : size === 'medium' ? 'M' : 'L'}</button>)}</div> : null}{mobileMapOpen ? <button type="button" onClick={() => setMobileMapOpen(false)} aria-label="Close map"><X size={18} /></button> : null}</div> : null}
+          {inRound && !iGuessed ? (
+            <div className="pe-map-toolbar">
+              <span>Place your guess</span>
+              {!isScript && !mobileMapOpen ? (
+                <div className="hidden sm:flex" role="group" aria-label="Map size">
+                  {MAP_SIZES.map((size) => (
+                    <button key={size} type="button" onClick={() => setMapSize(size)} aria-pressed={mapSize === size} aria-label={`${size} map`}>
+                      {size === 'small' ? 'S' : size === 'medium' ? 'M' : 'L'}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {mobileMapOpen ? (
+                <button type="button" onClick={() => setMobileMapOpen(false)} aria-label="Close map" className="pe-map-close">
+                  <X size={20} aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
+          ) : null}
           <div className="min-h-0 flex-1">
             {isScript ? (
-              <ScriptMap pin={inRound ? pin : null} onPin={inRound && !iGuessed ? setPin : undefined}
-                answer={scriptAnswer} mode={mapMode}
-                guess={scriptGuess} />
+              <ScriptMap pin={shownPin} onPin={inRound && !iGuessed ? setPin : undefined}
+                answer={scriptAnswer} mode={mapMode} mates={mates} results={scriptResults}
+                mark={mine ? { color: mine.color, label: initials(mine.name) } : null} />
             ) : (
-              <AppleGuessMap mapkit={mapkit} pin={inRound ? pin : null} onPin={setPin} results={mapResults} mode={mapMode} interactive={inRound && !iGuessed} />
+              <AppleGuessMap mapkit={mapkit} pin={shownPin} pinColor={mine?.color} mates={mates} onPin={setPin} results={mapResults} mode={mapMode} interactive={inRound && !iGuessed} />
             )}
           </div>
           {/* The same footer as a solo round: what to do on the left,
-              the one thing to press on the right. */}
+              the one thing to press on the right. On a phone the button
+              has the whole width, and says what to do itself. */}
           {inRound && !iGuessed ? (
-            <div className="flex shrink-0 items-center gap-3 border-t border-pe-line bg-pe-surface px-4 py-3">
-              <p className="min-w-0 flex-1 text-xs leading-snug text-pe-muted">
-                {pin ? (
-                  <>
-                    <span className="sm:hidden">Tap Lock in guess when you are sure.</span>
-                    <span className="hidden sm:inline">Space or Enter guesses too.</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="sm:hidden">Tap the map to drop your pin.</span>
-                    <span className="hidden sm:inline">Click the map to drop your pin.</span>
-                  </>
-                )}
-              </p>
+            <div className="pe-room-map-foot">
+              <p>{pin ? 'Space or Enter guesses too.' : null}</p>
               <button
                 type="button"
                 onClick={submitGuess}
                 disabled={!pin || busy}
                 data-geo-guess
-                className="ui-btn ui-btn--primary pe-button pe-button--primary shrink-0"
+                className="ui-btn ui-btn--primary ui-btn--lg"
               >
-                {busy ? 'Locking in…' : pin ? 'Lock in guess' : 'Place a pin'}
+                {busy ? 'Locking in…' : pin ? 'Lock in guess' : isScript ? 'Pin where this is spoken' : 'Place your pin on the map'}
               </button>
             </div>
           ) : null}
-          {isScript && inRound && iGuessed ? <div role="status" className="shrink-0 border-t border-pe-line px-4 py-3 text-sm text-pe-fg">Guess locked in. Waiting for the other player.</div> : null}
+          {isScript && waiting ? (
+            <div className="pe-room-waiting" data-out={me.eliminated || undefined}>
+              <Waiting {...waiting} onReact={(emoji) => act('react', { emoji })} emoji={me.reactions} busy={busy} />
+            </div>
+          ) : null}
         </div>
       ) : null}
 
       {/* Screens */}
       {accountGate ? <AccountDialog name={defaultName} onNameChange={setDefaultName} returnTo={`/geo/room/${code}?name=${encodeURIComponent(defaultName)}`} onClose={() => { pendingJoinRef.current = ''; setAccountGate(false); }} onAuthenticated={() => { setSignedIn(true); setAccountGate(false); }} /> : null}
-      {!ready || (!state && !error) ? <div className="absolute inset-0 z-40 flex items-center justify-center bg-pe-canvas text-pe-muted">Loading the room</div> : null}
+      {!ready || (!state && !error) ? <Curtain>Opening the room</Curtain> : null}
       {notFound ? <MessagePanel title="No room with that code" message="Codes are six letters and numbers. Check it with whoever sent it, or open a new room." /> : null}
-      {error?.code === 'connection' && state ? <div role="status" className="absolute inset-x-3 top-16 z-[80] mx-auto max-w-lg rounded-xl border border-pe-warm/50 bg-pe-canvas/95 px-4 py-3 text-center text-sm text-pe-fg shadow-lg">{error.message}</div> : null}
-      {error && !notFound && !(error.code === 'connection' && state) ? <MessagePanel title={error.code === 'connection' ? 'Reconnecting' : 'The room could not be loaded'} message={error.message} /> : null}
-      {state && !joined && !error ? (
+      {/* With a game on the screen, a poll that failed is a line over it.
+          It was a whole panel for anything but a dropped connection, so
+          one bad answer from the server covered the round. */}
+      {error && !notFound && state ? (
+        <div role="status" className="pe-room-notice">
+          {error.code === 'connection' ? error.message : 'The room did not answer. Trying again.'}
+        </div>
+      ) : null}
+      {error && !notFound && !state ? <MessagePanel title={error.code === 'connection' ? 'Reconnecting' : 'The room could not be loaded'} message={error.message} /> : null}
+      {state && !joined && !notFound ? (
         <JoinPanel
           state={state}
           defaultName={defaultName}
@@ -516,17 +624,29 @@ export default function RoomClient({ code }) {
               // profile takes any name it is sent: a player who cleared
               // the box and pressed Join had their account renamed
               // "Player".
-              if (!signedIn) { pendingJoinRef.current = defaultName || DEFAULT_PLAYER_NAME; setAccountGate(true); return; }
+              const known = signedIn ?? (await checkAccount());
+              if (known === null) throw new Error('No connection. Try again in a moment.');
+              if (!known) { pendingJoinRef.current = defaultName || DEFAULT_PLAYER_NAME; setAccountGate(true); return; }
               const profile = await ensureProfile('').catch(() => null);
               await join(profile?.name || defaultName || DEFAULT_PLAYER_NAME);
             })
           }
           busy={busy}
-          error={actionError}
+          error={actionError || (wasInRef.current && !busy && status === 'lobby' ? 'You are no longer in this room.' : '')}
         />
       ) : null}
       {joined && phase === 'lobby' ? (
-        <LobbyPanel state={state} onStart={() => run(() => act('start'))} onLeave={onLeave} busy={busy} error={actionError} />
+        <LobbyPanel
+          state={state}
+          onStart={() => run(() => act('start'))}
+          onLeave={onLeave}
+          onSetup={(setup) => run(() => act('setup', setup))}
+          onTeam={(team) => run(() => act('team', team))}
+          onShuffle={() => run(() => act('shuffle'))}
+          onRemove={(playerId) => run(() => act('remove', { playerId }))}
+          busy={busy}
+          error={actionError}
+        />
       ) : null}
       {joined && phase === 'loading' ? <LoadingPanel state={state} /> : null}
       {joined && phase === 'locating' ? <LocatingPanel state={state} attempt={locateAttempt} /> : null}
@@ -541,7 +661,26 @@ export default function RoomClient({ code }) {
       ) : null}
       {sdkError && !isScript ? <MessagePanel title="Apple Look Around did not load" message={sdkError} /> : null}
       {joined && status === 'playing' && !imageryReady && !sdkError && imageryConfigured && (phase === 'guessing' || phase === 'reveal' || phase === 'locating') ? (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-pe-canvas text-pe-muted">Loading Look Around</div>
+        <Curtain>Loading Look Around</Curtain>
+      ) : null}
+      {leaving && status === 'playing' ? (
+        <RoomDialog title="Leave this game?" onClose={() => setLeaving(false)}>
+          {(close) => (
+            <>
+              <p className="mt-2 text-pe-muted">
+                {room.config?.teams
+                  ? 'Your teammate plays on without you. You cannot come back into this game.'
+                  : rivals.length === 1
+                    ? `${rivals[0].name} wins if you leave.`
+                    : 'The others play on without you. You cannot come back into this game.'}
+              </p>
+              <div className="mt-5 grid gap-3">
+                <button type="button" onClick={close} className="ui-btn ui-btn--primary ui-btn--lg ui-btn--block">Keep playing</button>
+                <button type="button" onClick={onLeave} disabled={busy} className="ui-btn ui-btn--danger ui-btn--lg ui-btn--block">Leave game</button>
+              </div>
+            </>
+          )}
+        </RoomDialog>
       ) : null}
     </div>
   );

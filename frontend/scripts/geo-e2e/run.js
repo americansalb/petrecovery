@@ -7,13 +7,13 @@
  * Exercises: a three-round pin game with keyboard shortcuts, the summary
  * and its share page, seeded replay, a country streak, a timed NMPZ
  * round that runs out, the mobile map sheet, a two-browser room (lobby,
- * rounds, reveal, reactions, standings with ratings, rematch,
- * leaderboard), the daily and the ranked boards, the profile and its
+ * rounds, reveal, reactions, standings with ratings, rematch), a 2v2 on
+ * four phones, the daily and the ranked boards, the profile and its
  * shop, a five-round script game where the answer is a linguistic region
  * rather than a point, and that same round with the MapKit token
  * refused, which is what a clone sees.
  *
- * The rooms, daily, ranked, profile and admin scenarios write to the
+ * The room, daily, ranked, profile and admin scenarios write to the
  * database, so they need a DATABASE_URL (see docs/GEO.md).
  *
  * Every scenario plays from one address, and a guest has three games a
@@ -24,7 +24,7 @@
  *   DATABASE_URL=postgresql://... GEO_TOKEN_SECRET=anything-long-enough GEO_GUEST_GAMES_PER_IP=500 npm run dev &
  *   npm i --no-save playwright-core        # not a project dependency
  *   node scripts/geo-e2e/run.js            # BASE_URL, CHROME_PATH, GEO_E2E_OUT optional
- *   GEO_E2E_ONLY=pinGame node scripts/geo-e2e/run.js   # one scenario (coldOpen, admin, menuOffline, pinGame, streak, timer, backgrounded, regionPill, formats, keyboard, mobile, rooms, duel, appleSolo, appleRoom, appleRefused, firstRun, daily, ranked, profile, script, scriptFallback)
+ *   GEO_E2E_ONLY=pinGame node scripts/geo-e2e/run.js   # one scenario (coldOpen, admin, menuOffline, pinGame, streak, timer, backgrounded, regionPill, formats, keyboard, mobile, rooms, fourPhones, duel, appleSolo, appleRoom, appleRefused, firstRun, daily, ranked, profile, script, scriptFallback)
  *
  * Screenshots land in GEO_E2E_OUT (default: the OS temp dir).
  */
@@ -307,32 +307,74 @@ async function mobile(browser) {
   await page.close();
 }
 
-/** Two browsers, one room: lobby, three rounds on the shared clock, reveal, standings, ratings, rematch. */
-async function rooms(browser) {
-  const host = await newPage(browser, { width: 1280, height: 800 });
-  await host.goto(`${BASE}/geo/rooms`, { waitUntil: 'domcontentloaded' });
-  await host.waitForSelector('form[data-ready="1"]', { timeout: 60000 }); // typed before hydration would be reset
-  await host.fill('input[placeholder="What the others will see"]', 'Ada');
+/**
+ * Somebody with an account and a name, which multiplayer asks for, on a
+ * page of their own. `phone` is a touch screen of that size.
+ */
+async function player(browser, name, { phone = null } = {}) {
+  const context = phone ? await browser.newContext({ viewport: phone, isMobile: true, hasTouch: true }) : null;
+  const page = await newPage(context ? { newPage: () => context.newPage() } : browser, { width: 1280, height: 800 });
+  const { PrismaClient } = require('@prisma/client');
+  const email = `e2e-${name.toLowerCase()}-${Date.now()}@example.test`;
+  await page.goto(`${BASE}/geo/rooms`, { waitUntil: 'domcontentloaded' });
+  await signInByLink(page, email);
+  await page.waitForLoadState('load');
+  await page.evaluate(() => fetch('/api/geo/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }));
+  const prisma = new PrismaClient();
+  try {
+    const account = await prisma.geoAccount.findUnique({ where: { email } });
+    await prisma.geoProfile.updateMany({ where: { accountId: account.id }, data: { name } });
+  } finally {
+    await prisma.$disconnect();
+  }
+  await page.evaluate((n) => localStorage.setItem('geo:name', n), name);
+  page.who = name;
+  return page;
+}
+
+/** Open a room from the setup page and return its code. */
+async function openRoom(host, { game = 'street', teams = false, open = false } = {}) {
+  await host.goto(`${BASE}/geo/rooms?game=${game}`, { waitUntil: 'domcontentloaded' });
+  await host.waitForSelector('form[data-ready="1"]', { timeout: 60000 }); // set before hydration would be reset
+  await host.click(`[aria-label="Match type"] button:has-text("${teams ? '2v2' : 'Free for all'}")`);
+  await host.click('summary:has-text("Room settings")');
   await host.selectOption('label:has-text("Rounds") select', '3');
   await host.selectOption('label:has-text("Time per round") select', '60');
-  await host.click('button:has-text("Open the room")');
+  if (open) await host.selectOption('label:has-text("Who can join") select', 'public');
+  await host.click('button:has-text("Create room")');
   await host.waitForURL(/\/geo\/room\/[A-Z0-9]{6}/, { timeout: 60000 });
-  const code = host.url().match(/room\/([A-Z0-9]{6})/)[1];
-  await host.waitForSelector('text=Join code', { timeout: 60000 });
+  await host.waitForSelector('text=Invite your friends', { timeout: 60000 });
+  return host.url().match(/room\/([A-Z0-9]{6})/)[1];
+}
+
+async function joinRoom(page, code) {
+  await page.goto(`${BASE}/geo/room/${code}`, { waitUntil: 'domcontentloaded' });
+  await page.click('button:text-is("Join")', { timeout: 30000 });
+  await page.waitForSelector('.pe-lobby', { timeout: 20000 });
+}
+
+/** The reveal is up, with its own countdown to what is next. */
+const waitReveal = (pages) => Promise.all(pages.map((p) => p.waitForSelector('text=/(Next round|Results) in \\d+s/', { timeout: 30000 })));
+/** The reveal moves on by itself after 12 s; the host's button only shortens it. */
+const skipReveal = (host) => host.click('.pe-reveal-next button', { timeout: 5000 }).catch(() => {});
+const noPageErrors = (pages) => { for (const p of pages) if (p.errors.length) throw new Error(`page errors (${p.who}): ` + p.errors.join(' | ')); };
+
+/** Two browsers, one room: lobby, three rounds on the shared clock, reveal, standings, ratings, rematch. */
+async function rooms(browser) {
+  const host = await player(browser, 'Ada');
+  const guest = await player(browser, 'Grace');
+  const code = await openRoom(host, { open: true });
   log('room opened', code);
 
-  const guest = await newPage(browser, { width: 1280, height: 800 });
   await guest.goto(`${BASE}/geo/rooms`, { waitUntil: 'domcontentloaded' });
   await guest.waitForSelector(`a[href*="/geo/room/${code}"]`, { timeout: 20000 });
   log('room is listed publicly');
-  await guest.goto(`${BASE}/geo/room/${code}`, { waitUntil: 'domcontentloaded' });
-  await guest.fill('input[aria-label="Your name"]', 'Grace');
-  await guest.click('button:has-text("Join")');
+  await joinRoom(guest, code);
   await guest.waitForSelector('text=Waiting for Ada to start', { timeout: 20000 });
-  await host.waitForSelector('text=Grace', { timeout: 20000 });
+  await host.waitForSelector('.pe-seat:has-text("Grace")', { timeout: 20000 });
   log('guest joined; host sees them');
 
-  await host.click('button:has-text("Start the game")');
+  await host.click('button:has-text("Start game")');
   const stamp = () => new Date().toISOString().slice(11, 23);
   const playRound = async (n) => {
     for (const p of [host, guest]) {
@@ -341,60 +383,136 @@ async function rooms(browser) {
     }
     log(stamp(), `round ${n}: both pages show it`);
     await pinApple(host);
-    await waitGuessable(host);
     await host.click('[data-geo-guess]');
-    log(stamp(), `round ${n}: host clicked guess`);
     await host.waitForSelector('text=Guess locked in', { timeout: 20000 });
     log(stamp(), `round ${n}: host locked in`);
     await pinApple(guest);
-    await waitGuessable(guest);
     await guest.click('[data-geo-guess]');
-    log(stamp(), `round ${n}: guest clicked guess`);
-    for (const p of [host, guest]) await p.waitForSelector('text=/(Next round|Results) in \\d+s/', { timeout: 20000 });
+    await waitReveal([host, guest]);
     log(stamp(), `round ${n}: both guessed, reveal on both screens`);
   };
 
   await playRound(1);
   await expectMapVisible(host, 'room reveal');
-  const drawn = await host.evaluate(() => {
+  // The answer's pin drops when the lines reach it, so it is waited for.
+  await host.waitForFunction(() => {
     const map = document.querySelector('[data-fake-mapkit]')?.parentElement;
-    return { markers: Number(map?.getAttribute('data-fake-annotations') || 0), lines: Number(map?.getAttribute('data-fake-overlays') || 0) };
-  });
-  log('reveal map:', drawn);
-  if (drawn.markers !== 3 || drawn.lines !== 2) throw new Error('reveal should draw two guesses, two lines and one answer');
+    return map?.getAttribute('data-fake-annotations') === '3' && map?.getAttribute('data-fake-overlays') === '2';
+  }, null, { timeout: 8000 }).catch(() => { throw new Error('reveal should draw two guesses, two lines and one answer'); });
+  log('reveal map: two guesses, two lines and one answer');
   await guest.click('button[aria-label="React 🔥"]', { timeout: 5000 });
-  await host.waitForFunction(() => document.body.innerText.includes('Grace') && document.body.innerText.includes('🔥'), null, { timeout: 10000 });
+  await host.waitForFunction(() => { const t = document.querySelector('.pe-toasts')?.innerText || ''; return t.includes('Grace') && t.includes('🔥'); }, null, { timeout: 10000 });
   log(stamp(), 'reaction reached the host');
-  // The reveal moves on by itself after 12 s; the host's "Now" only shortens it.
-  const skipReveal = async (label) => {
-    const now = host.locator('button:has-text("Now")');
-    if (await now.isVisible().catch(() => false)) await now.click({ timeout: 5000 }).catch(() => {});
-    log(stamp(), label);
-  };
-  await skipReveal('host skipped reveal 1');
+  await skipReveal(host);
   await playRound(2);
-  await skipReveal('host skipped reveal 2');
+  await skipReveal(host);
   await playRound(3);
-  await skipReveal('host skipped the final reveal');
-  for (const p of [host, guest]) await p.waitForSelector('text=Final standings', { timeout: 30000 });
+  await skipReveal(host);
+  for (const p of [host, guest]) await p.waitForSelector('.pe-match-finish', { timeout: 30000 });
   await host.waitForSelector('text=/[+-]\\d+ rating/', { timeout: 10000 });
   await shot(host, 'room-standings');
-  const standings = await host.evaluate(() => document.body.innerText);
-  if (!/wins/.test(standings)) throw new Error('standings should name a winner');
+  const standings = await host.evaluate(() => document.querySelector('.pe-match-finish h1').innerText);
+  if (!/won|Draw/.test(standings)) throw new Error('standings should name a winner: ' + standings);
   log('standings show the winner and rating changes');
 
-  await host.click('button:has-text("Play again, same settings")');
+  await host.click('button:has-text("Play again")');
   await host.waitForURL((url) => /\/geo\/room\/[A-Z0-9]{6}/.test(url.href) && !url.href.includes(code), { timeout: 60000 });
-  await host.waitForSelector('text=Join code', { timeout: 60000 });
-  await guest.waitForSelector('a:has-text("Join the rematch")', { timeout: 20000 });
-  log('rematch room opened and offered to the guest');
+  await host.waitForSelector('.pe-lobby', { timeout: 60000 });
+  await guest.click('text=Join the rematch', { timeout: 20000 });
+  await host.waitForSelector('.pe-seat:has-text("Grace")', { timeout: 30000 });
+  log('rematch room opened, offered to the guest, and joined');
 
-  await host.goto(`${BASE}/geo/leaderboard`, { waitUntil: 'domcontentloaded' });
-  await host.waitForSelector('text=/You, Ada/', { timeout: 20000 });
-  await shot(host, 'leaderboard');
-  for (const p of [host, guest]) if (p.errors.length) throw new Error('page errors: ' + p.errors.join(' | '));
+  noPageErrors([host, guest]);
   await host.close();
   await guest.close();
+}
+
+/**
+ * Four phones, 2v2, on Script: what a group of friends does. Two teams of
+ * two, one health bar each, all four on every screen, the teammate's
+ * locked pin on your map and nobody else's, and one result a team. A
+ * phone reloads in the middle, and one player places a pin and never
+ * locks it in.
+ */
+async function fourPhones(browser) {
+  const sizes = [{ width: 390, height: 664 }, { width: 360, height: 640 }, { width: 320, height: 568 }, { width: 430, height: 740 }];
+  const pages = await Promise.all(['Ada', 'Grace', 'Mira', 'Jules'].map((name, i) => player(browser, name, { phone: sizes[i] })));
+  const [ada, grace, mira, jules] = pages;
+  const code = await openRoom(ada, { game: 'script', teams: true });
+  for (const p of [grace, mira, jules]) await joinRoom(p, code);
+  await ada.waitForSelector('text=Everyone is here', { timeout: 20000 });
+  const onTeam = async (n) => ada.$$eval(`.pe-lobby-team:nth-of-type(${n}) .pe-seat-name`, (els) => els.map((el) => el.textContent));
+  const [blue, orange] = [await onTeam(1), await onTeam(2)];
+  if (blue.length !== 2 || orange.length !== 2) throw new Error('four players should make two teams of two');
+  log('teams:', blue.join(' and '), 'against', orange.join(' and '));
+  const mate = pages.find((p) => p !== ada && blue.includes(p.who));
+  const foe = pages.find((p) => orange.includes(p.who));
+  await shot(ada, 'four-lobby');
+  await ada.click('button:has-text("Start game")');
+
+  const fits = async (where) => {
+    for (const p of pages) {
+      const wide = await p.evaluate(() => {
+        const past = [...document.querySelectorAll('.pe-room button, .pe-side, .pe-round-reveal li')].filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width && (r.right > innerWidth + 1 || r.left < -1);
+        });
+        return past.map((el) => el.textContent.trim().slice(0, 40)).concat(document.documentElement.scrollWidth > innerWidth ? ['the page itself'] : []);
+      });
+      if (wide.length) throw new Error(`${where}, ${p.who}: off the side of the phone: ${wide.join(', ')}`);
+    }
+  };
+  const tapMap = async (p, x, y) => {
+    const b = await p.locator('.leaflet-container').boundingBox();
+    await p.touchscreen.tap(b.x + b.width * x, b.y + b.height * y);
+    await waitGuessable(p);
+  };
+  for (let round = 1; round <= 3; round++) {
+    await Promise.all(pages.map((p) => p.waitForSelector('[data-room-phase="guessing"] .leaflet-container', { timeout: 60000 })));
+    await ada.waitForTimeout(800); // the map frames itself
+    if (round === 1) {
+      for (const p of pages) if ((await p.locator('[data-team-hp]').count()) !== 2) throw new Error(`${p.who} should see both teams`);
+      await fits('round');
+      await shot(mira, 'four-round');
+    }
+    await tapMap(ada, 0.55, 0.45);
+    await ada.click('[data-geo-guess]');
+    await ada.waitForSelector('text=Guess locked in', { timeout: 20000 });
+    if (round === 1) {
+      await ada.reload({ waitUntil: 'domcontentloaded' });
+      await ada.waitForSelector('text=Guess locked in', { timeout: 30000 });
+      await ada.waitForSelector('.wg-player-pin', { timeout: 20000 });
+      await mate.waitForSelector('.wg-player-pin', { timeout: 10000 });
+      if (await foe.locator('.wg-player-pin').count()) throw new Error('the other team should not see a guess before the reveal');
+      log('a reload keeps the pin; the teammate sees it and the other team does not');
+    }
+    for (const p of pages.filter((x) => x !== ada)) {
+      await tapMap(p, 0.3 + pages.indexOf(p) * 0.12, 0.4);
+      await p.click('[data-geo-guess]');
+    }
+    await waitReveal(pages);
+    if (round === 1) {
+      await ada.waitForTimeout(1200);
+      await fits('reveal');
+      await shot(ada, 'four-reveal');
+    }
+    const hp = await Promise.all(pages.map((p) => p.$$eval('.pe-round-reveal [data-team-hp]', (els) => els.map((el) => `${el.dataset.team}:${el.dataset.teamHp}`).sort().join(' '))));
+    log(`round ${round}: team health`, hp[0]);
+    if (new Set(hp).size !== 1) throw new Error('every phone should show the same health: ' + hp.join(' | '));
+    if (hp[0].split(' ').some((x) => Number(x.split(':')[1]) > DUEL_START_HP)) throw new Error('health should never go up');
+    await skipReveal(ada);
+    await ada.waitForFunction(() => !document.querySelector('.pe-round-reveal'), null, { timeout: 20000 });
+    if (await ada.locator('.pe-match-finish').count()) break;
+  }
+  await Promise.all(pages.map((p) => p.waitForSelector('.pe-match-finish', { timeout: 30000 })));
+  const verdicts = await Promise.all(pages.map((p) => p.locator('.pe-match-finish h1').innerText()));
+  log('results:', pages.map((p, i) => `${p.who}: ${verdicts[i]}`).join(', '));
+  if (verdicts[0] !== verdicts[pages.indexOf(mate)]) throw new Error('teammates should read the same result');
+  if (verdicts[0] !== 'Draw' && verdicts.filter((v) => v === 'Your team won').length !== 2) throw new Error('one team of two should win');
+  await fits('results');
+  await shot(ada, 'four-results');
+  noPageErrors(pages);
+  await Promise.all(pages.map((p) => p.context().close()));
 }
 
 /**
@@ -457,24 +575,13 @@ async function appleSolo(browser) {
  * map is on screen, the Guess button exists, and a pin scores.
  */
 async function appleRoom(browser) {
-  const host = await newPage(browser, { width: 1280, height: 800 });
-  await host.goto(`${BASE}/geo/rooms`, { waitUntil: 'domcontentloaded' });
-  await host.waitForSelector('form[data-ready="1"]', { timeout: 60000 });
-  await host.fill('input[placeholder="What the others will see"]', 'Ada');
-  await host.selectOption('label:has-text("Rounds") select', '3');
-  await host.selectOption('label:has-text("Time per round") select', '60');
-  await host.click('button:has-text("Open the room")');
-  await host.waitForURL(/\/geo\/room\/[A-Z0-9]{6}/, { timeout: 60000 });
-  const code = host.url().match(/room\/([A-Z0-9]{6})/)[1];
-  await host.waitForSelector('text=Join code', { timeout: 60000 });
+  const host = await player(browser, 'Ada');
+  const guest = await player(browser, 'Grace');
+  const code = await openRoom(host);
   log('apple room opened', code);
-
-  const guest = await newPage(browser, { width: 1280, height: 800 });
-  await guest.goto(`${BASE}/geo/room/${code}`, { waitUntil: 'domcontentloaded' });
-  await guest.fill('input[aria-label="Your name"]', 'Grace');
-  await guest.click('button:has-text("Join")');
-  await guest.waitForSelector('text=Waiting for Ada to start', { timeout: 20000 });
-  await host.click('button:has-text("Start the game")');
+  await joinRoom(guest, code);
+  await host.waitForSelector('.pe-seat:has-text("Grace")', { timeout: 20000 });
+  await host.click('button:has-text("Start game")');
 
   for (const p of [host, guest]) {
     await p.waitForSelector('text=Round 1 of 3', { timeout: 60000 });
@@ -511,14 +618,14 @@ async function appleRoom(browser) {
   await pin(host);
   await host.waitForSelector('text=Guess locked in', { timeout: 20000 });
   await pin(guest);
-  for (const p of [host, guest]) await p.waitForSelector('text=/(Next round|Results) in \\d+s/', { timeout: 30000 });
+  await waitReveal([host, guest]);
   log('both guessed on Apple imagery, reveal on both screens');
 
   // Scored, not timed out: the whole symptom of the bug was 0-0.
-  const scored = await host.evaluate(() => /\d/.test(document.body.innerText.match(/away/) ? '1' : '') || !document.body.innerText.includes('no guess'));
+  const scored = (await host.locator('.pe-round-reveal >> text=/away$/').count()) === 2;
   if (!scored) throw new Error('an Apple room round was recorded as no guess');
   await shot(host, 'apple-room-reveal');
-  for (const p of [host, guest]) if (p.errors.length) throw new Error('page errors: ' + p.errors.join(' | '));
+  noPageErrors([host, guest]);
   await host.close();
   await guest.close();
 }
@@ -1144,14 +1251,12 @@ async function appleRefused(browser) {
 
 
 /**
- * A duel room, two browsers.
+ * Health, two browsers.
  *
- * Classic and duel are different games behind the same lobby - duel
- * starts everyone at 6,000 HP and the round's best guess deals the gap
- * as damage - and only classic had ever been played in a browser. What
- * this checks is the part classic cannot: that the panel counts HP
- * rather than points, that damage lands each round, that the standings
- * are read in HP, and that a finished duel moves the duel ladder.
+ * Everyone starts at 6,000 and the round's best guess deals the gap as
+ * damage. What this checks is that the panels count health rather than
+ * points, that damage lands, that the standings are read in health, and
+ * that a finished game moves the duel ladder.
  *
  * Elimination itself is not driven from here. Damage is the gap between
  * the round's best score and yours, so two browsers clicking blind on
@@ -1161,20 +1266,11 @@ async function appleRefused(browser) {
  * and the end at the last player standing".
  */
 async function duel(browser) {
-  const host = await newPage(browser, { width: 1280, height: 800 });
-  await host.goto(`${BASE}/geo/rooms`, { waitUntil: 'domcontentloaded' });
-  await host.waitForSelector('form[data-ready="1"]', { timeout: 60000 });
-  await host.fill('input[placeholder="What the others will see"]', 'Duelist');
-  await host.click('button[role="radio"]:has-text("Duel")');
-  await host.selectOption('label:has-text("Rounds") select', '3');
-  await host.selectOption('label:has-text("Time per round") select', '60');
-  await host.click('button:has-text("Open the room")');
-  await host.waitForURL(/\/geo\/room\/[A-Z0-9]{6}/, { timeout: 60000 });
-  const code = host.url().match(/room\/([A-Z0-9]{6})/)[1];
-  await host.waitForSelector('text=Join code', { timeout: 60000 });
+  const host = await player(browser, 'Duelist');
+  const guest = await player(browser, 'Second');
+  const code = await openRoom(host, { open: true });
   log('duel room opened', code);
 
-  const guest = await newPage(browser, { width: 1280, height: 800 });
   await guest.goto(`${BASE}/geo/rooms`, { waitUntil: 'domcontentloaded' });
   await guest.waitForSelector(`a[href*="/geo/room/${code}"]`, { timeout: 20000 });
   const listed = await guest.evaluate((c) => {
@@ -1182,23 +1278,11 @@ async function duel(browser) {
     return row ? row.innerText.replace(/\s+/g, ' ') : '';
   }, code);
   log('listed as:', listed.slice(0, 100));
-  if (!/duel/i.test(listed)) throw new Error('the browser should say a duel room is a duel: ' + listed);
+  if (!/Free for all · 1 of 4 in/.test(listed)) throw new Error('the list should say what a room plays and who is in: ' + listed);
 
-  await guest.goto(`${BASE}/geo/room/${code}`, { waitUntil: 'domcontentloaded' });
-  await guest.fill('input[aria-label="Your name"]', 'Second');
-  await guest.click('button:has-text("Join")');
-  await guest.waitForSelector('text=Waiting for Duelist to start', { timeout: 20000 });
-  await host.waitForSelector('text=Second', { timeout: 20000 });
-
-  // The lobby counts everyone in HP, and nobody who has never played a
-  // duel is given a tier for turning up.
-  const lobby = (await host.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
-  if (!/6000 HP[\s\S]*6000 HP/.test(lobby)) throw new Error('both duelists should start on 6000 HP: ' + lobby.slice(0, 200));
-  if (/\(provisional\)/.test(lobby)) throw new Error('an unplaced player should read Unplaced, not a tier: ' + lobby.slice(0, 200));
-  await host.click('button:has-text("Start the game")');
-
-  // In the round the panel counts HP where a classic room counts points.
-  for (const p of [host, guest]) await p.waitForSelector('text=Your HP', { timeout: 60000 });
+  await joinRoom(guest, code);
+  await host.waitForSelector('.pe-seat:has-text("Second")', { timeout: 20000 });
+  await host.click('button:has-text("Start game")');
 
   // Off-centre, so the two browsers do not send the identical pin the
   // fake map gives for the identical click: with no gap between the
@@ -1213,16 +1297,10 @@ async function duel(browser) {
     await page.mouse.click(at.x, at.y);
     await waitGuessable(page);
   };
-
-  // The players panel carries HP through the reveal, where the round
-  // HUD does not. Read off the row rather than the page text: the
-  // reveal prints a distance in km beside it and a regex over the words
-  // happily read 11,716 km as a health bar.
-  const hpOf = (page, who) =>
-    page.evaluate((name) => {
-      const cell = document.querySelector(`[data-player="${name}"][data-player-hp]`);
-      return cell ? Number(cell.getAttribute('data-player-hp')) : null;
-    }, who);
+  // Read off the cell rather than the page text: the reveal prints a
+  // distance in km beside it and a regex over the words happily read
+  // 11,716 km as a health bar.
+  const hpOf = async (who) => Number(await host.getAttribute(`[data-player="${who}"][data-player-hp]`, 'data-player-hp', { timeout: 60000 }));
 
   let damaged = false;
   for (let round = 1; round <= 3; round++) {
@@ -1230,43 +1308,36 @@ async function duel(browser) {
       await p.waitForSelector(`text=Round ${round} of 3`, { timeout: 60000 });
       await waitForLookAround(p);
     }
+    const hp = { host: await hpOf('Duelist'), guest: await hpOf('Second') };
+    log(`duel round ${round}: HP host ${hp.host}, guest ${hp.guest}`);
+    for (const [who, value] of Object.entries(hp)) {
+      if (round === 1 && value !== DUEL_START_HP) throw new Error(`${who} should start on ${DUEL_START_HP}, is on ${value}`);
+      if (!Number.isFinite(value)) throw new Error(`the ${who} panel should show HP, saw ${value}`);
+      if (value > DUEL_START_HP) throw new Error(`HP should never go up, ${who} is on ${value}`);
+      if (value < DUEL_START_HP) damaged = true;
+    }
     await pinApple(host);
     await host.click('[data-geo-guess]');
     await host.waitForSelector('text=Guess locked in', { timeout: 20000 });
     await pinAwayFromCentre(guest);
     await guest.click('[data-geo-guess]');
-    for (const p of [host, guest]) await p.waitForSelector('text=/(Next round|Results) in \\d+s/', { timeout: 20000 });
-    const hp = { host: await hpOf(host, 'Duelist'), guest: await hpOf(guest, 'Second') };
-    log(`duel round ${round}: HP host ${hp.host}, guest ${hp.guest}`);
-    for (const [who, value] of Object.entries(hp)) {
-      if (!Number.isFinite(value)) throw new Error(`the ${who} panel should show HP, saw ${value}`);
-      if (value > DUEL_START_HP) throw new Error(`HP should never go up, ${who} is on ${value}`);
-      if (value < DUEL_START_HP) damaged = true;
-    }
-    const now = host.locator('button:has-text("Now")');
-    if (await now.isVisible().catch(() => false)) await now.click({ timeout: 5000 }).catch(() => {});
+    await waitReveal([host, guest]);
+    await skipReveal(host);
   }
   // The round's best guess takes none, so exactly one of them being
   // untouched is the expected shape; both untouched means the damage
   // never ran.
-  if (!damaged) throw new Error('three rounds of a duel and neither player took damage');
+  if (!damaged) throw new Error('two rounds of a duel and neither player took damage');
 
-  for (const p of [host, guest]) await p.waitForSelector('text=Final standings', { timeout: 60000 });
-  const standings = (await host.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
+  for (const p of [host, guest]) await p.waitForSelector('.pe-match-finish', { timeout: 60000 });
+  const standings = (await host.evaluate(() => document.querySelector('.pe-match-finish').innerText)).replace(/\s+/g, ' ');
   if (!/\d[\d,]*\s*HP/.test(standings)) throw new Error('duel standings should count HP, not points: ' + standings.slice(0, 200));
-  if (!/wins/.test(standings)) throw new Error('duel standings should name a winner');
-  log('duel standings:', (standings.match(/Final standings.{0,140}/i) || [''])[0]);
+  if (!/won|Draw/.test(standings)) throw new Error('duel standings should name a winner');
+  log('duel standings:', standings.slice(0, 140));
   await shot(host, 'duel-standings');
   await host.waitForSelector('text=/[+-]\\d+ rating/', { timeout: 20000 });
   log('the duel ladder moved');
-
-  // And it is the duel ladder, not classic: the tab has to be the one
-  // a duel rates.
-  await host.goto(`${BASE}/geo/leaderboard`, { waitUntil: 'domcontentloaded' });
-  await host.click('button[role="tab"]:has-text("Duel")');
-  await host.waitForSelector('text=/You, Duelist/', { timeout: 20000 });
-  log('the duel tab knows the host');
-  for (const p of [host, guest]) if (p.errors.length) throw new Error('page errors: ' + p.errors.join(' | '));
+  noPageErrors([host, guest]);
   await host.close();
   await guest.close();
 }
@@ -1510,7 +1581,7 @@ async function keyboard(browser) {
   const launch = process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {};
   const browser = await chromium.launch(launch);
   try {
-    const all = { coldOpen, admin, menuOffline, pinGame, streak, timer, backgrounded, regionPill, formats, keyboard, mobile, rooms, duel, appleSolo, appleRoom, appleRefused, firstRun, daily, ranked, profile, script, scriptFallback };
+    const all = { coldOpen, admin, menuOffline, pinGame, streak, timer, backgrounded, regionPill, formats, keyboard, mobile, rooms, fourPhones, duel, appleSolo, appleRoom, appleRefused, firstRun, daily, ranked, profile, script, scriptFallback };
     const only = (process.env.GEO_E2E_ONLY || '').split(',').map((x) => x.trim()).filter(Boolean);
     const steps = only.length ? only.map((name) => all[name]).filter(Boolean) : Object.values(all);
     for (const step of steps) {

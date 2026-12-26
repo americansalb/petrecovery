@@ -452,14 +452,15 @@ export default function SignInCard({
             placeholder="e.g. Ada"
           />
         </div>
-        <button type="submit" disabled={busy} className="ui-btn ui-btn--primary ui-btn--block">
-          {busy ? 'Saving…' : name.trim() ? 'Save and continue' : 'Continue'}
+        {/* Waits for a name. The sixth digit of the code sends itself, so
+            somebody reaching for Continue as it did landed on this button
+            instead, blank, and played as "Player". */}
+        <button type="submit" disabled={busy || !name.trim()} className="ui-btn ui-btn--primary ui-btn--block">
+          {busy ? 'Saving…' : 'Save and continue'}
         </button>
-        {name.trim() ? (
-          <button type="button" onClick={finish} className="ui-btn ui-btn--ghost ui-btn--block">
-            Skip for now
-          </button>
-        ) : null}
+        <button type="button" onClick={finish} className="ui-btn ui-btn--ghost ui-btn--block">
+          Skip for now
+        </button>
         {error ? <p role="alert" className="ui-error">{error}</p> : null}
       </form>
     );

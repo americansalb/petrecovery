@@ -276,7 +276,7 @@ export default function GameMenu() {
                 </Link>
               ) : null}
               <Link href={`/geo/rooms?game=${game}`} data-menu-friends>
-                <Users size={15} /> Play with a friend <ArrowRight size={14} />
+                <Users size={15} /> Play with friends <ArrowRight size={14} />
               </Link>
             </div>
           </section>

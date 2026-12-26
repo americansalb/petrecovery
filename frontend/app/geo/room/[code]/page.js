@@ -7,7 +7,7 @@
 
 import { Suspense } from 'react';
 import { buildShareMetadata, genericShareMetadata } from '@/app/lib/geo/meta';
-import { VARIANTS, describeRoomMode, describeRoomStatus, normalizeRoomCode } from '@/app/lib/geo/rooms';
+import { describeMatchType, describeRoomMode, describeRoomStatus, normalizeRoomCode, roomSize } from '@/app/lib/geo/rooms';
 import { prismaRoomStore } from '@/app/lib/geo/server/roomStore';
 import { geoMetadataBase } from '@/app/lib/geo/server/siteBase';
 import RoomClient from '@/app/geo/components/RoomClient';
@@ -26,8 +26,8 @@ export async function generateMetadata({ params }) {
     const players = room.players.filter((p) => !p.leftAt);
     const names = players.slice(0, 4).map((p) => p.name).join(', ');
     const description = [
-      `${VARIANTS[room.variant]?.label || room.variant}: ${describeRoomMode(room.config)}, ${room.config?.rounds || '?'} rounds, ${room.config?.time || '?'} seconds each.`,
-      players.length ? `${players.length} in${names ? ` (${names}${players.length > 4 ? ' and more' : ''})` : ''}.` : 'Nobody in yet.',
+      `${describeMatchType(room)}: ${describeRoomMode(room.config)}, ${room.config?.rounds || '?'} rounds, ${room.config?.time || '?'} seconds each.`,
+      players.length ? `${players.length} of ${roomSize(room.config)} in${names ? ` (${names}${players.length > 4 ? ' and more' : ''})` : ''}.` : 'Nobody in yet.',
       `${describeRoomStatus(room)}.`,
     ].join(' ');
     return {

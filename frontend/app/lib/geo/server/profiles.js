@@ -10,8 +10,8 @@
  */
 
 import { hashToken, newPlayerToken } from './rooms';
-import { sanitizeName, sortStandings } from '../rooms';
-import { LADDERS, PROVISIONAL_GAMES, RATING_DEFAULT, RD_DEFAULT, displayRating, isProvisional, placementsFrom, rateGame } from '../rating';
+import { outRoundOf, placeStandings, sanitizeName, sortStandings } from '../rooms';
+import { LADDERS, PROVISIONAL_GAMES, RATING_DEFAULT, RD_DEFAULT, displayRating, isProvisional, rateGame } from '../rating';
 import { rankingViews } from './rankings';
 import { MAX_ROUND_SCORE } from '../distance';
 import { equippedView } from '../items';
@@ -245,12 +245,15 @@ async function applyRoomRatingsLocked(store, room, now) {
 
   const ladder = room.config?.game === 'script' ? 'script' : room.variant === 'duel' ? 'duel' : 'classic';
   const isDuel = room.variant === 'duel';
-  const rated = room.players.filter((p) => p.profileId);
+  // A rating says how one person plays. In 2v2 half the result is your
+  // teammate's, so those games are for fun and move nobody's rating.
+  if (room.config?.teams === true) return [];
+  const rated = room.players.filter((p) => p.profileId).map((p) => ({ ...p, outRound: outRoundOf(p, room.rounds) }));
   if (rated.length < 2) return [];
 
   const stayed = sortStandings(rated.filter((p) => !p.leftAt), room.variant);
   const measureOf = (p) => (isDuel ? (p.eliminated ? 0 : p.hp || 0) : p.score || 0);
-  const placements = placementsFrom(stayed, measureOf);
+  const placements = placeStandings(stayed, { variant: room.variant });
   const rows = await ensureSeasonRows(store, rated.map((p) => p.profileId), ladder, now);
   const seasonKey = seasonFor(now).key;
   const byProfile = Object.fromEntries(rows.map((r) => [r.profileId, r]));

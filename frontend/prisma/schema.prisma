@@ -6126,7 +6126,7 @@ model GeoRoom {
   status       String    @default("lobby") // lobby | playing | finished
   phase        String    @default("lobby") // lobby | loading | locating | guessing | reveal | finished
   variant      String    @default("classic") // classic | duel
-  config       Json // normalized game config incl. seed
+  config       Json // normalized game config incl. seed, teams (2v2) and size (seats)
   roundIndex   Int       @default(-1)
   phaseEndsAt  DateTime?
   version      Int       @default(1)
@@ -6155,6 +6155,9 @@ model GeoRoomPlayer {
   isHost     Boolean   @default(false)
   score      Int       @default(0)
   hp         Int       @default(6000)
+  // 2v2 only: which side, 0 or 1. Both players on a side carry the
+  // team's shared health in hp.
+  team       Int?
   eliminated Boolean   @default(false)
   roundWins  Int       @default(0)
   joinedAt   DateTime  @default(now())

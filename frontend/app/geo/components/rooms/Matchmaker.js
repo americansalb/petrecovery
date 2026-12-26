@@ -145,7 +145,7 @@ export default function Matchmaker({ game, name, onNameChange, onGameChange, onA
   return <section className="ui-card flex flex-col p-5 sm:p-6" aria-labelledby="matchmaker-title" data-matchmaker>
     {gate ? <AccountDialog name={name} onNameChange={onNameChange} returnTo={`/geo/rooms?game=${game}`} onClose={() => setGate(false)} onAuthenticated={() => { setGate(false); runRef.current('join'); }} /> : null}
     <h2 id="matchmaker-title" className="ui-h2">Quick match</h2>
-    <p className="mt-1 text-sm text-pe-muted">Play one other person who is looking right now. Five rounds, one minute per guess.</p>
+    <p className="mt-1 text-sm text-pe-muted">One against one, with whoever is looking right now. Five rounds, one minute per guess.</p>
     <div className="pt-6">
       {active
         ? <Button variant="secondary" size="lg" block onClick={cancel} disabled={status !== 'waiting'}><LoaderCircle size={18} className="animate-spin" />{status === 'matched' ? 'Opening game' : 'Cancel search'}</Button>

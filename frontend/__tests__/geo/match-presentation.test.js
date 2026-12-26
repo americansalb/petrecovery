@@ -98,7 +98,7 @@ test("duel elimination takes precedence over ordinary round feedback", () => {
     },
   );
   expect(roundOutcome(s)).toMatchObject({
-    title: "Out of this duel.",
+    title: "You are out.",
     tone: "loss",
   });
 });

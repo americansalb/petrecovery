@@ -21,26 +21,36 @@ import {
   DUEL_START_HP,
   FINAL_REVEAL_SECONDS,
   GUESS_GRACE_MS,
+  HOST_AWAY_MS,
   LOADING_TIMEOUT_MS,
-  MAX_PLAYERS,
   MAX_REACTIONS_KEPT,
   ONLINE_WINDOW_MS,
   PLAYER_COLORS,
   REACTION_EMOJI,
   REVEAL_SECONDS,
   ROOM_LISTING_WINDOW_MS,
+  TEAMS,
+  TEAM_SIZE,
+  dealTeams,
+  describeMatchType,
   describeRoomMode,
   describeRoomRules,
   duelDamages,
   isGameOver,
   normalizeRoomConfig,
+  openTeam,
+  outRoundOf,
   pickColor,
   rankGuesses,
   roomCode,
+  roomSize,
   roundMultiplier,
   sanitizeName,
   sanitizeRoomName,
+  sidesStanding,
   sortStandings,
+  startBlocker,
+  teamDamages,
 } from '../rooms';
 import { APPLE_CANDIDATES_PER_ROUND, GeoGameError } from './game';
 import { createCandidateSource, GeoSamplerError } from './sampler';
@@ -78,6 +88,9 @@ const currentRound = (room) => room.rounds.find((r) => r.index === room.roundInd
 const present = (room) => room.players.filter((p) => !p.leftAt);
 const hasGuess = (round, playerId) => Boolean(round?.guesses?.some((g) => g.playerId === playerId));
 const isOnline = (player, now) => now - toMs(player.lastSeenAt) < ONLINE_WINDOW_MS;
+const isTeams = (room) => room.config?.teams === true;
+/** One more than whatever is stored, so writes that cross never lower it. */
+const BUMP = { increment: 1 };
 
 async function loadRoom(store, code) {
   const room = code ? await store.getRoomByCode(code) : null;
@@ -91,8 +104,21 @@ function findPlayer(room, token) {
   return room.players.find((p) => p.tokenHash === hash && !p.leftAt) || null;
 }
 
-function requireHost(player) {
-  if (!player?.isHost) throw new RoomError('not_host', 'Only the host can do that', 403);
+/** The host has not been seen for a while: a locked phone, or a closed tab. */
+function hostAway(room, now) {
+  const host = present(room).find((p) => p.isHost);
+  return !host || now - toMs(host.lastSeenAt) >= HOST_AWAY_MS;
+}
+
+/**
+ * The host, or anyone while the host is away. The room used to wait for
+ * the one browser that could press start, so a host whose phone had
+ * locked left everybody else sitting in the lobby. The host keeps the
+ * room: when they come back the buttons are theirs again.
+ */
+function requireHost(player, room, now) {
+  if (player?.isHost || (player && hostAway(room, now))) return;
+  throw new RoomError('not_host', 'Only the host can do that', 403);
 }
 
 function uniqueName(name, players) {
@@ -105,17 +131,47 @@ function uniqueName(name, players) {
   return `${name.slice(0, 15)} ${Math.floor(Math.random() * 1000)}`;
 }
 
-/** A plain bump: version + activity, no claim. */
+/**
+ * A plain bump: version + activity, no claim.
+ *
+ * The version is incremented in the database, never written from the
+ * snapshot this request read. With four people guessing at once, the
+ * slowest request used to put an older number back over a newer one.
+ * Browsers ignore a state older than the one they have, so everyone who
+ * had seen the newer number stopped updating until the count caught up.
+ */
 async function touchRoom(store, room, now, extra = {}) {
-  await store.updateRoom(room.id, { version: room.version + 1, lastActiveAt: new Date(now), ...extra });
+  await store.updateRoom(room.id, { version: BUMP, lastActiveAt: new Date(now), ...extra });
+}
+
+/**
+ * Read the room, change it, and write it only if nobody else did in
+ * between; otherwise read it again. `change` returns the room fields to
+ * write, or null when there is nothing left to do.
+ */
+async function claimChange(store, code, now, change) {
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const room = await loadRoom(store, code);
+    const data = await change(room);
+    if (!data) return room;
+    const claimed = await store.updateRoom(
+      room.id,
+      { lastActiveAt: new Date(now), ...data, version: room.version + 1 },
+      { expectVersion: room.version }
+    );
+    if (claimed) return room;
+  }
+  throw new RoomError('busy', 'The room changed just now, try again', 409);
 }
 
 // ---------------------------------------------------------------------------
 // Create, join, leave
 // ---------------------------------------------------------------------------
 
-export async function createRoom(store, { name, hostName, settings = {}, profileId = null, subjects = null, now = Date.now(), creationKey = null }) {
+export async function createRoom(store, { name, hostName, settings = {}, profileId = null, subjects = null, now = Date.now(), creationKey = null, teamSeats = null }) {
   const { config, variant, visibility } = normalizeRoomConfig(settings);
+  // A rematch keeps the teams: who sat where, by profile.
+  if (config.teams && teamSeats) config.teamSeats = teamSeats;
   // The play meter: a person at the day's ceiling, a site past its
   // budget, or on Google a player whose free room game is used and who
   // has no prepaid rounds, does not open a room. The solo allowance is
@@ -152,6 +208,7 @@ export async function createRoom(store, { name, hostName, settings = {}, profile
     color: pickColor(0),
     isHost: true,
     hp: DUEL_START_HP,
+    team: config.teams ? openTeam([], teamSeats?.[profileId]) : null,
     profileId: profileId || null,
     ipHash: subjects?.ipHash || null,
     entry: null,
@@ -184,7 +241,7 @@ export async function joinRoom(store, { code, name, profileId = null, subjects =
   if (room.status === 'finished') throw new RoomError('finished', 'This game is over', 409);
   if (subjects) await checkRoomEntry(store, { subjects, now });
   if (room.status === 'playing' && room.variant === 'duel') {
-    throw new RoomError('duel_in_progress', 'A duel is in progress. Ask the host for a rematch when it ends.', 409);
+    throw new RoomError('duel_in_progress', 'This game has already started. You can play in the next one.', 409);
   }
   // Claim the seat before taking it. Two joins used to read the same
   // snapshot, both pass the cap check, and both create a player: a
@@ -196,7 +253,8 @@ export async function joinRoom(store, { code, name, profileId = null, subjects =
   for (let attempt = 0; attempt < 4 && !seat; attempt++) {
     if (attempt) current = await loadRoom(store, code);
     const here = present(current);
-    if (here.length >= MAX_PLAYERS) throw new RoomError('room_full', `This room is full (${MAX_PLAYERS} players)`, 409);
+    const seats = roomSize(current.config);
+    if (here.length >= seats) throw new RoomError('room_full', `This room is full (${seats} players)`, 409);
     const claimed = await store.updateRoom(
       current.id,
       { version: current.version + 1, lastActiveAt: new Date(now) },
@@ -216,6 +274,7 @@ export async function joinRoom(store, { code, name, profileId = null, subjects =
     color,
     isHost: players.length === 0,
     hp: DUEL_START_HP,
+    team: isTeams(current) ? openTeam(players, current.config.teamSeats?.[profileId]) : null,
     profileId: profileId || null,
     ipHash: subjects?.ipHash || null,
     entry: null,
@@ -233,7 +292,8 @@ export async function joinRoom(store, { code, name, profileId = null, subjects =
 async function leaveRoom(store, room, me, now) {
   await store.updatePlayer(me.id, { leftAt: new Date(now), isHost: false });
   if (me.isHost) {
-    const heir = present(room).find((p) => p.id !== me.id);
+    const others = present(room).filter((p) => p.id !== me.id);
+    const heir = others.find((p) => isOnline(p, now)) || others[0];
     if (heir) await store.updatePlayer(heir.id, { isHost: true });
   }
   await touchRoom(store, room, now);
@@ -244,12 +304,22 @@ async function leaveRoom(store, room, me, now) {
 // ---------------------------------------------------------------------------
 
 export async function tick(store, room, now, fetchImpl) {
+  // Everyone on the other side left: there is nobody to play, so the
+  // game is over now, not after a round against an empty table.
+  if (room.status === 'playing' && room.variant === 'duel' && ['guessing', 'locating'].includes(room.phase) &&
+      room.players.some((p) => p.leftAt) && room.players.length >= 2 && sidesStanding(room.players, isTeams(room)) <= 1) {
+    return finishRoom(store, room, now);
+  }
   if (room.phase === 'guessing') {
     const round = currentRound(room);
+    // The browser that found this round's place has claimed the phase and
+    // is still writing the place down. If it never does, the room's own
+    // clock ends the round.
+    if (round && !round.deadline && !(room.phaseEndsAt && now >= toMs(room.phaseEndsAt))) return room;
     const deadline = toMs(round?.deadline);
     const online = present(room).filter((p) => !p.eliminated && isOnline(p, now));
     const everyoneGuessed = online.length > 0 && online.every((p) => hasGuess(round, p.id));
-    if (!round || (deadline && now >= deadline) || everyoneGuessed) {
+    if (!round || !deadline || now >= deadline || everyoneGuessed) {
       return revealRound(store, room, now);
     }
     return room;
@@ -275,6 +345,8 @@ export async function tick(store, room, now, fetchImpl) {
   }
   if (room.phase === 'loading' && room.phaseEndsAt && now >= toMs(room.phaseEndsAt)) {
     // The request that claimed the build died mid-probe. Hand it back.
+    // Claimed, like every other phase change: a second poll that noticed
+    // the same stall must not undo the build the first one restarted.
     const fallbackPhase = room.roundIndex < 0 ? 'lobby' : 'reveal';
     await store.updateRoom(room.id, {
       phase: fallbackPhase,
@@ -283,7 +355,7 @@ export async function tick(store, room, now, fetchImpl) {
       lastError: 'The round took too long to build. Trying again.',
       retries: (room.retries || 0) + 1,
       version: room.version + 1,
-    });
+    }, { expectVersion: room.version });
     return store.getRoomByCode(room.code);
   }
   return room;
@@ -305,10 +377,14 @@ async function revealRound(store, room, now) {
   });
 
   const isDuel = room.variant === 'duel';
+  const teams = isTeams(room);
+  const teamById = Object.fromEntries(players.map((p) => [p.id, p.team ?? 0]));
   let updates = [];
   function recomputeUpdates() {
     const scoresById = Object.fromEntries(guesses.map((g) => [g.playerId, g.score || 0]));
-    const { damages, best } = isDuel ? duelDamages(scoresById, round.index) : { damages: {}, best: Math.max(0, ...Object.values(scoresById)) };
+    const { damages, best } = !isDuel
+      ? { damages: {}, best: Math.max(0, ...Object.values(scoresById)) }
+      : teams ? teamDamages(scoresById, teamById, round.index) : duelDamages(scoresById, round.index);
     updates = players.map((p) => {
       const score = scoresById[p.id] || 0;
       const damage = isDuel ? damages[p.id] || 0 : 0;
@@ -327,11 +403,11 @@ async function revealRound(store, room, now) {
   }
   recomputeUpdates();
 
-  const after = present(room).map((p) => {
+  const after = room.players.map((p) => {
     const u = updates.find((x) => x.id === p.id);
     return u ? { ...p, ...u.data } : p;
   });
-  const last = isGameOver({ variant: room.variant, roundIndex: room.roundIndex, roundsTotal: room.config.rounds, players: after });
+  const last = isGameOver({ variant: room.variant, teams, roundIndex: room.roundIndex, roundsTotal: room.config.rounds, players: after });
   const phaseEndsAt = new Date(now + (last ? FINAL_REVEAL_SECONDS : REVEAL_SECONDS) * 1000);
 
   const claimed = await store.updateRoom(
@@ -396,34 +472,37 @@ function roomSafeError(error, tag) {
   return 'Could not find imagery for the next round. Trying again.';
 }
 
+/** The game is over: claim the ending once, then rate it and pay it out. */
+async function finishRoom(store, room, now) {
+  const claimed = await store.updateRoom(
+    room.id,
+    { status: 'finished', phase: 'finished', phaseEndsAt: null, lastActiveAt: new Date(now), version: room.version + 1 },
+    { expectVersion: room.version }
+  );
+  if (claimed) {
+    const finished = await store.getRoomByCode(room.code);
+    try {
+      await applyRoomRatings(store, finished, now);
+    } catch (error) {
+      console.error('[geo/rooms] rating failed', error?.message || error);
+    }
+    // Points for finishing, by placement among those who stayed.
+    try {
+      const earned = await awardRoomFinish(store, finished, now);
+      for (const p of finished.players) {
+        if (earned[p.id]) await store.updatePlayer(p.id, { pointsEarned: (p.pointsEarned || 0) + earned[p.id] });
+      }
+    } catch (error) {
+      console.error('[geo/rooms] finish points', error?.message || error);
+    }
+  }
+  return store.getRoomByCode(room.code);
+}
+
 /** After a reveal: finish, or claim the build of the next round. */
 async function advanceRound(store, room, now, fetchImpl) {
-  const over = isGameOver({ variant: room.variant, roundIndex: room.roundIndex, roundsTotal: room.config.rounds, players: room.players });
-  if (over) {
-    const claimed = await store.updateRoom(
-      room.id,
-      { status: 'finished', phase: 'finished', phaseEndsAt: null, lastActiveAt: new Date(now), version: room.version + 1 },
-      { expectVersion: room.version }
-    );
-    if (claimed) {
-      const finished = await store.getRoomByCode(room.code);
-      try {
-        await applyRoomRatings(store, finished, now);
-      } catch (error) {
-        console.error('[geo/rooms] rating failed', error?.message || error);
-      }
-      // Points for finishing, by placement among those who stayed.
-      try {
-        const earned = await awardRoomFinish(store, finished, now);
-        for (const p of finished.players) {
-          if (earned[p.id]) await store.updatePlayer(p.id, { pointsEarned: (p.pointsEarned || 0) + earned[p.id] });
-        }
-      } catch (error) {
-        console.error('[geo/rooms] finish points', error?.message || error);
-      }
-    }
-    return store.getRoomByCode(room.code);
-  }
+  const over = isGameOver({ variant: room.variant, teams: isTeams(room), roundIndex: room.roundIndex, roundsTotal: room.config.rounds, players: room.players });
+  if (over) return finishRoom(store, room, now);
   const claimed = await store.updateRoom(
     room.id,
     { status: 'playing', phase: 'loading', phaseEndsAt: new Date(now + LOADING_TIMEOUT_MS), lastActiveAt: new Date(now), version: room.version + 1 },
@@ -465,19 +544,22 @@ function appleCandidates(config, index, attempt = 0) {
 
 /** Offer the round's places and wait for a browser to find one. */
 async function buildRound(store, room, index, now, fetchImpl) {
+  // A build that died after writing its round left the row behind, and a
+  // second row for the same round is refused. Fill in the one there is.
+  const left = room.rounds.find((r) => r.index === index);
+  const writeRound = ({ roomId, ...data }) => (left ? store.updateRound(left.id, data) : store.createRound({ roomId, ...data }));
   try {
     if (room.config.game === 'script') {
       const sample = createScriptRound({ config: { rounds: room.config.rounds, seed: room.config.seed }, roundIndex: index, now });
-      await store.createRound({
+      await writeRound({
         roomId: room.id, index, panoId: '', heading: 0,
         lat: 0, lng: 0, sizeKm: 20000,
         stats: { script: sample },
         startedAt: new Date(now), deadline: new Date(now + room.config.time * 1000),
       });
-      const fresh = await store.getRoomById(room.id);
       await store.updateRoom(room.id, {
         status: 'playing', phase: 'guessing', roundIndex: index,
-        phaseEndsAt: null, lastError: null, lastActiveAt: new Date(now), version: fresh.version + 1,
+        phaseEndsAt: null, lastError: null, lastActiveAt: new Date(now), version: BUMP,
       });
       return store.getRoomByCode(room.code);
     }
@@ -487,7 +569,7 @@ async function buildRound(store, room, index, now, fetchImpl) {
       const candidates = appleCandidates(room.config, index, room.retries || 0);
       if (!candidates.length) throw new RoomError('no_candidates', 'No places to try for this mode', 422);
       const first = candidates[0];
-      await store.createRound({
+      await writeRound({
         roomId: room.id,
         index,
         panoId: '',
@@ -505,7 +587,6 @@ async function buildRound(store, room, index, now, fetchImpl) {
         startedAt: new Date(now),
         deadline: null,
       });
-      const fresh = await store.getRoomById(room.id);
       await store.updateRoom(room.id, {
         status: 'playing',
         phase: 'locating',
@@ -513,12 +594,10 @@ async function buildRound(store, room, index, now, fetchImpl) {
         phaseEndsAt: new Date(now + LOCATING_TIMEOUT_MS),
         lastError: null,
         lastActiveAt: new Date(now),
-        version: fresh.version + 1,
+        version: BUMP,
       });
       return store.getRoomByCode(room.code);
     }
-    // Every player present sees this panorama: one round each on the meter.
-    await recordRoomRound(store, fresh, now);
   } catch (error) {
     const fresh = await store.getRoomById(room.id);
     const backToLobby = index === 0;
@@ -533,7 +612,7 @@ async function buildRound(store, room, index, now, fetchImpl) {
       lastError: roomSafeError(error, '[geo/rooms] build'),
       retries: (fresh.retries || 0) + 1,
       lastActiveAt: new Date(now),
-      version: fresh.version + 1,
+      version: BUMP,
     });
   }
   return store.getRoomByCode(room.code);
@@ -549,6 +628,9 @@ async function startRoom(store, room, now, fetchImpl) {
   if (room.status !== 'lobby') throw new RoomError('already_started', 'The game has already started', 409);
   if (present(room).length < MIN_PLAYERS_TO_START) {
     throw new RoomError('need_players', 'A room needs at least two players to start. Share the code.', 409);
+  }
+  if (startBlocker(present(room), room.config) === 'need_teams') {
+    throw new RoomError('need_teams', '2v2 needs four players, two on each team.', 409);
   }
   const claimed = await store.updateRoom(
     room.id,
@@ -620,8 +702,125 @@ async function locateRound(store, room, me, body, now) {
 
 async function react(store, room, me, emoji, now) {
   if (!allReactionEmoji(REACTION_EMOJI).includes(emoji)) throw new RoomError('bad_reaction', 'Pick one of the offered reactions', 400);
-  const reactions = [...(Array.isArray(room.reactions) ? room.reactions : []), { p: me.id, n: me.name, e: emoji, at: now }].slice(-MAX_REACTIONS_KEPT);
-  await touchRoom(store, room, now, { reactions });
+  // Added to the list as it stands, so two people reacting in the same
+  // moment are both seen.
+  await claimChange(store, room.code, now, (current) => ({
+    reactions: [...(Array.isArray(current.reactions) ? current.reactions : []), { p: me.id, n: me.name, e: emoji, at: now }].slice(-MAX_REACTIONS_KEPT),
+  }));
+  return store.getRoomByCode(room.code);
+}
+
+// ---------------------------------------------------------------------------
+// The lobby: match type, teams, and an empty chair
+// ---------------------------------------------------------------------------
+
+/**
+ * These take the lock that joining takes (roomCreation.js): somebody
+ * sitting down while the teams are being dealt would otherwise be
+ * counted into a side that is about to change.
+ */
+const LOBBY_ACTIONS = {
+  setup: (store, room, me, body, now) => setMatchType(store, room, body, now),
+  team: (store, room, me, body, now) => changeTeam(store, room, me, body, now),
+  shuffle: (store, room, me, body, now) => shuffleTeams(store, room, now),
+  remove: (store, room, me, body, now) => removePlayer(store, room, me, body, now),
+};
+
+function requireLobby(room) {
+  if (room.status !== 'lobby') throw new RoomError('already_started', 'The game has already started', 409);
+  if (room.config?.matchmaking) throw new RoomError('matched_roster', 'Matched games keep their settings.', 409);
+}
+
+async function seatTeams(store, players, teamById) {
+  for (const p of players) {
+    if ((p.team ?? null) !== teamById[p.id]) await store.updatePlayer(p.id, { team: teamById[p.id] });
+  }
+}
+
+/** Free for all or 2v2, changed while everyone is still in the lobby. */
+async function setMatchType(store, room, body, now) {
+  requireLobby(room);
+  const teams = body?.teams === true;
+  let seated = null;
+  await claimChange(store, room.code, now, (current) => {
+    requireLobby(current);
+    if (current.variant !== 'duel') throw new RoomError('classic_room', 'This room cannot change its match type.', 409);
+    if (isTeams(current) === teams) return null;
+    if (present(current).length > TEAMS.length * TEAM_SIZE) throw new RoomError('too_many', '2v2 is for four players.', 409);
+    seated = present(current);
+    const { teamSeats, ...config } = current.config;
+    return { config: { ...config, teams, size: roomSize(teams ? { size: TEAMS.length * TEAM_SIZE } : config) } };
+  });
+  if (seated) {
+    const dealt = teams ? dealTeams(seated) : {};
+    await seatTeams(store, seated, Object.fromEntries(seated.map((p) => [p.id, teams ? dealt[p.id] : null])));
+    await touchRoom(store, room, now);
+  }
+  return store.getRoomByCode(room.code);
+}
+
+/**
+ * Change teams: into an open seat with { team }, or places swapped with
+ * somebody on the other side with { with: playerId }.
+ */
+async function changeTeam(store, room, me, body, now) {
+  requireLobby(room);
+  let moves = null;
+  await claimChange(store, room.code, now, (current) => {
+    requireLobby(current);
+    if (!isTeams(current)) throw new RoomError('no_teams', 'This room is not a 2v2.', 409);
+    const seated = present(current);
+    const mine = seated.find((p) => p.id === me.id);
+    const other = body?.with ? seated.find((p) => p.id === body.with) : null;
+    if (body?.with && !other) throw new RoomError('no_player', 'That player has left the room.', 409);
+    const wanted = other ? other.team : Number(body?.team);
+    if (!TEAMS.some((team) => team.id === wanted)) throw new RoomError('bad_team', 'Pick one of the two teams.', 400);
+    if (wanted === mine.team) return null;
+    if (other) moves = { [mine.id]: other.team, [other.id]: mine.team };
+    else {
+      if (openTeam(seated.filter((p) => p.id !== mine.id), wanted) !== wanted) throw new RoomError('team_full', 'That team already has two players.', 409);
+      moves = { [mine.id]: wanted };
+    }
+    return {};
+  });
+  if (moves) {
+    for (const [id, team] of Object.entries(moves)) await store.updatePlayer(id, { team });
+    await touchRoom(store, room, now);
+  }
+  return store.getRoomByCode(room.code);
+}
+
+/** Deal the teams again, to a split that is not the one on the table. */
+async function shuffleTeams(store, room, now, random = Math.random) {
+  requireLobby(room);
+  let seated = null;
+  await claimChange(store, room.code, now, (current) => {
+    requireLobby(current);
+    if (!isTeams(current)) throw new RoomError('no_teams', 'This room is not a 2v2.', 409);
+    seated = present(current);
+    return {};
+  });
+  const pairs = (teamById) => seated.map((p) => seated.map((q) => Number(teamById[p.id] === teamById[q.id])).join('')).join('|');
+  const before = pairs(Object.fromEntries(seated.map((p) => [p.id, p.team])));
+  let dealt = null;
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const order = seated.map((p) => [random(), p]).sort((a, b) => a[0] - b[0]).map(([, p]) => p);
+    dealt = dealTeams(order);
+    if (seated.length < 3 || pairs(dealt) !== before) break;
+  }
+  await seatTeams(store, seated, dealt);
+  await touchRoom(store, room, now);
+  return store.getRoomByCode(room.code);
+}
+
+/** The host frees a seat, for someone who joined and then wandered off. */
+async function removePlayer(store, room, me, body, now) {
+  requireLobby(room);
+  const target = present(room).find((p) => p.id === body?.playerId);
+  if (!target) return room;
+  if (target.id === me.id || target.isHost) throw new RoomError('bad_player', 'That player cannot be removed.', 400);
+  await store.updatePlayer(target.id, { leftAt: new Date(now) });
+  await touchRoom(store, room, now);
   return store.getRoomByCode(room.code);
 }
 
@@ -657,8 +856,9 @@ async function rematch(store, room, me, now) {
     profileId: me.profileId || null,
     subjects,
     now,
+    teamSeats: isTeams(room) ? Object.fromEntries(room.players.filter((p) => p.profileId).map((p) => [p.profileId, p.team])) : null,
   });
-  await touchRoom(store, { ...room, version: room.version + 1 }, now, { rematchCode: created.room.code });
+  await touchRoom(store, room, now, { rematchCode: created.room.code });
   return { rematch: { code: created.room.code, token: created.token, playerId: created.player.id } };
 }
 
@@ -673,15 +873,23 @@ export async function roomAction(store, { code, token, action, body = {}, now = 
   let extra = null;
   switch (action) {
     case 'start':
-      requireHost(me);
+      requireHost(me, room, now);
       room = await startRoom(store, room, now, fetchImpl);
       break;
     case 'guess':
       room = await submitGuess(store, room, me, body, now);
       room = await tick(store, room, now, fetchImpl);
       break;
+    case 'team':
+    case 'setup':
+    case 'shuffle':
+    case 'remove':
+      // Anybody may pick their own team; the rest is the host's.
+      if (action !== 'team') requireHost(me, room, now);
+      room = await store.withMatchmakingLock((locked) => LOBBY_ACTIONS[action](locked, room, me, body, now));
+      break;
     case 'next': {
-      requireHost(me);
+      requireHost(me, room, now);
       if (room.config?.matchmaking) throw new RoomError('automatic_match', 'Matched games advance automatically.', 403);
       // Skip what the host was actually looking at. roomAction ticks
       // first, so the clock can move the room inside this same request:
@@ -711,10 +919,10 @@ export async function roomAction(store, { code, token, action, body = {}, now = 
       break;
     case 'leave':
       await leaveRoom(store, room, me, now);
-      room = await store.getRoomByCode(code);
+      room = await tick(store, await store.getRoomByCode(code), now, fetchImpl);
       break;
     case 'rematch':
-      requireHost(me);
+      requireHost(me, room, now);
       extra = await rematch(store, room, me, now);
       room = await store.getRoomByCode(code);
       break;
@@ -768,8 +976,9 @@ export async function listRooms(store, { now = Date.now() } = {}) {
     provider: room.config?.provider || 'google',
     mode: describeRoomMode(room.config),
     rules: describeRoomRules(room.config),
+    match: describeMatchType(room),
     players: present(room).length,
-    maxPlayers: MAX_PLAYERS,
+    maxPlayers: roomSize(room.config),
     createdAt: toMs(room.createdAt),
   }));
 }
@@ -810,8 +1019,37 @@ function revealOf(round, room) {
   };
 }
 
-export function serialize(room, me, now = Date.now(), ratings = {}, extras = {}) {
+/**
+ * The phase as a browser should show it.
+ *
+ * A phase is claimed first and filled in after, and with four browsers
+ * polling somebody is always reading in between. Two of those gaps were
+ * visible: a round placed by one browser reached the others before its
+ * place did, so they opened Look Around at the wrong one; and a reveal
+ * arrived without its damage, so the bars moved a poll later than the
+ * scores. Until the details are written the room is still in the phase
+ * it is leaving. If they never are, the clock moves the room on.
+ */
+function shownPhase(room, now) {
   const current = currentRound(room);
+  if (room.phase === 'guessing' && current && !current.deadline) return 'locating';
+  if (room.phase === 'reveal' && current?.deadline && !current.revealedAt && now < toMs(room.phaseEndsAt)) return 'guessing';
+  return room.phase;
+}
+
+/** In 2v2 a team is one colour, in two shades so its two pins can be told apart. */
+function shownColor(room, player) {
+  const team = isTeams(room) ? TEAMS.find((t) => t.id === player.team) : null;
+  if (!team) return player.color;
+  const seat = room.players.filter((p) => p.team === player.team && !p.leftAt).findIndex((p) => p.id === player.id);
+  return team.shades[Math.max(0, seat) % team.shades.length];
+}
+
+export function serialize(stored, me, now = Date.now(), ratings = {}, extras = {}) {
+  const phase = shownPhase(stored, now);
+  const room = phase === stored.phase ? stored : { ...stored, phase };
+  const current = currentRound(room);
+  const teams = isTeams(room);
   const players = sortStandings(
     present(room).map((p) => {
       const rating = p.profileId ? ratings[p.profileId] || null : null;
@@ -819,11 +1057,13 @@ export function serialize(room, me, now = Date.now(), ratings = {}, extras = {})
       return {
         id: p.id,
         name: p.name,
-        color: p.color,
+        color: shownColor(room, p),
+        team: teams ? p.team ?? 0 : null,
         isHost: Boolean(p.isHost),
         score: p.score || 0,
         hp: p.hp ?? DUEL_START_HP,
         eliminated: Boolean(p.eliminated),
+        outRound: outRoundOf(p, room.rounds),
         roundWins: p.roundWins || 0,
         online: isOnline(p, now),
         guessed: room.phase === 'guessing' && hasGuess(current, p.id),
@@ -856,8 +1096,13 @@ export function serialize(room, me, now = Date.now(), ratings = {}, extras = {})
       rematchCode: room.rematchCode || null,
       lastError: room.lastError || null,
       hostId: present(room).find((p) => p.isHost)?.id || null,
+      // Anyone may do the host's job while the host is away.
+      hostAway: hostAway(room, now),
+      match: describeMatchType(room),
+      size: roomSize(config),
       config: {
         matchmaking: Boolean(config.matchmaking),
+        teams,
         game: config.game || 'street',
         provider: config.provider || 'google',
         mode: config.mode,
@@ -875,7 +1120,8 @@ export function serialize(room, me, now = Date.now(), ratings = {}, extras = {})
       ? {
           id: me.id,
           name: me.name,
-          color: me.color,
+          color: shownColor(room, me),
+          team: teams ? me.team ?? 0 : null,
           isHost: Boolean(me.isHost),
           eliminated: Boolean(me.eliminated),
           score: me.score || 0,
@@ -905,6 +1151,18 @@ export function serialize(room, me, now = Date.now(), ratings = {}, extras = {})
             text: me && config.game === 'script' ? current.stats?.script?.text : null,
             script: me && config.game === 'script' ? current.stats?.script?.script : null,
             stats: config.game === 'script' ? null : current.stats || null,
+            // 2v2: where your teammate has locked in. Theirs only, and
+            // only once it can no longer change.
+            mates: teams && me
+              ? current.guesses
+                  .filter((g) => g.playerId !== me.id && !g.timedOut && Number.isFinite(g.lat) &&
+                    present(room).some((p) => p.id === g.playerId && p.team === me.team))
+                  .map((g) => ({ playerId: g.playerId, lat: g.lat, lng: g.lng }))
+              : [],
+            // Your own locked pin, so a reloaded page still shows it.
+            mine: me
+              ? current.guesses.filter((g) => g.playerId === me.id && Number.isFinite(g.lat)).map((g) => ({ lat: g.lat, lng: g.lng }))[0] || null
+              : null,
           }
         : null,
     locating:
@@ -916,7 +1174,7 @@ export function serialize(room, me, now = Date.now(), ratings = {}, extras = {})
             endsAt: toMs(room.phaseEndsAt),
           }
         : null,
-    reveal: current && (room.phase === 'reveal' || room.phase === 'finished') ? revealOf(current, room) : null,
+    reveal: current && (room.phase === 'reveal' || room.phase === 'finished') && (room.phase === 'reveal' || current.revealedAt) ? revealOf(current, room) : null,
     history: room.rounds.filter((r) => r.revealedAt).map((r) => revealOf(r, room)),
     reactions: (Array.isArray(room.reactions) ? room.reactions : []).slice(-12),
   };

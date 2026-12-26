@@ -8,6 +8,12 @@
  * Everyone plays the same rounds on the same clock. Classic totals points;
  * duel starts everyone at 6,000 HP and the round's best guess deals the
  * difference as damage, with a multiplier that climbs every three rounds.
+ *
+ * New rooms are duels for up to four, in one of two match types:
+ *   Free for all   everyone for themselves; last one standing wins
+ *   2v2            two teams of two. A team shares one 6,000 HP bar, and
+ *                  the better of its two guesses is the team's guess
+ * The match type is `config.teams`; the seat limit is `config.size`.
  */
 
 import { MAX_ROUND_SCORE } from './distance';
@@ -16,6 +22,9 @@ import { MODES, PRIMARY_PROVIDER, PROVIDERS, formatLabel, formatOf, normalizeCon
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const ROOM_CODE_LENGTH = 6;
 export const MAX_PLAYERS = 12;
+/** What a new room seats. Rooms opened before this had MAX_PLAYERS seats. */
+export const ROOM_SIZE = 4;
+export const TEAM_SIZE = 2;
 export const MAX_NAME_LENGTH = 20;
 export const MAX_ROOM_NAME_LENGTH = 40;
 
@@ -46,11 +55,38 @@ export const VARIANTS = {
   },
 };
 
+/**
+ * The two match types a host picks between. Both are duels underneath;
+ * the numbers in the copy are the rules below.
+ */
+export const MATCH_TYPES = {
+  ffa: {
+    id: 'ffa',
+    label: 'Free for all',
+    summary: '2 to 4 players, everyone for themselves.',
+    description: 'Everyone starts on 6,000 health. The best guess each round costs the others health. Last one standing wins.',
+  },
+  teams: {
+    id: 'teams',
+    label: '2v2',
+    summary: '4 players in two teams of two.',
+    description: 'Each team shares 6,000 health, and the better of its two guesses counts. Last team standing wins.',
+  },
+};
+
+/** The two sides of a 2v2. Every player on a side gets a shade of it. */
+export const TEAMS = [
+  { id: 0, name: 'Blue', color: '#4da3ff', shades: ['#4da3ff', '#a3d0ff'] },
+  { id: 1, name: 'Orange', color: '#ff8a3d', shades: ['#ff8a3d', '#ffc794'] },
+];
+
 export const DUEL_START_HP = 6000;
 export const REVEAL_SECONDS = 12;
 export const FINAL_REVEAL_SECONDS = 8;
 export const GUESS_GRACE_MS = 2500;
 export const ONLINE_WINDOW_MS = 30 * 1000;
+/** A host unseen for this long no longer holds up the room: any player may act for them. */
+export const HOST_AWAY_MS = 45 * 1000;
 export const LOADING_TIMEOUT_MS = 25 * 1000;
 export const ROOM_LISTING_WINDOW_MS = 20 * 60 * 1000;
 export const REACTION_EMOJI = ['🔥', '😂', '🎯', '😱', '👏', '🤔'];
@@ -146,6 +182,9 @@ export function normalizeRoomConfig(input = {}) {
   config.time = ROOM_TIME_OPTIONS.includes(Number(raw.time)) ? Number(raw.time) : DEFAULT_ROOM_TIME;
   config.game = raw.game === 'script' ? 'script' : 'street';
   const variant = VARIANTS[raw.variant] ? raw.variant : 'classic';
+  // 2v2 is a duel between two teams. There are no classic teams.
+  config.teams = variant === 'duel' && raw.teams === true;
+  config.size = config.teams || Number(raw.size) === ROOM_SIZE ? ROOM_SIZE : MAX_PLAYERS;
   const visibility = raw.visibility === 'private' ? 'private' : 'public';
   return { config, variant, visibility };
 }
@@ -170,6 +209,73 @@ export function duelDamages(scoresById, index) {
   return { damages: out, best, multiplier };
 }
 
+/** Seats in a room. A room opened before rooms had a size keeps the old limit. */
+export function roomSize(config) {
+  const size = Number(config?.size);
+  return Number.isInteger(size) && size >= 2 && size <= MAX_PLAYERS ? size : MAX_PLAYERS;
+}
+
+/** 'teams' or 'ffa', the key into MATCH_TYPES. */
+export function matchTypeOf(config) {
+  return config?.teams ? 'teams' : 'ffa';
+}
+
+/** "2v2", "Free for all", "1v1", or "Classic" for a room from before match types. */
+export function describeMatchType({ variant = 'duel', config } = {}) {
+  if (variant !== 'duel') return VARIANTS.classic.label;
+  if (config?.matchmaking) return '1v1';
+  return MATCH_TYPES[matchTypeOf(config)].label;
+}
+
+/**
+ * Which side a player is on, as a key: a team in 2v2, themselves
+ * otherwise. Everything that asks "who is still in" or "who placed
+ * where" counts sides, so the two match types share their rules.
+ */
+export function sideOf(player, teams = false) {
+  return teams && (player.team === 0 || player.team === 1) ? `team:${player.team}` : `player:${player.id}`;
+}
+
+/**
+ * The open team for someone sitting down: the one they asked for if it
+ * has a seat, otherwise the emptier one, blue first.
+ */
+export function openTeam(players, wanted = null) {
+  const counts = TEAMS.map((team) => players.filter((p) => p.team === team.id).length);
+  if ((wanted === 0 || wanted === 1) && counts[wanted] < TEAM_SIZE) return wanted;
+  if (Math.min(...counts) >= TEAM_SIZE) return null;
+  return counts[0] <= counts[1] ? 0 : 1;
+}
+
+/** Teams for a room that just became a 2v2: alternate by who joined first. */
+export function dealTeams(players) {
+  return Object.fromEntries(players.map((p, i) => [p.id, i % TEAMS.length]));
+}
+
+/** What still stands between this lobby and a start, or '' when it can go. */
+export function startBlocker(players, config) {
+  if (config?.teams) {
+    const even = TEAMS.every((team) => players.filter((p) => p.team === team.id).length === TEAM_SIZE);
+    if (!even) return 'need_teams';
+  }
+  return players.length < 2 ? 'need_players' : '';
+}
+
+/**
+ * 2v2 damage: a team is as good as its better guess, and both players
+ * lose what the team loses. Same gap and multiplier as duelDamages.
+ */
+export function teamDamages(scoresById, teamById, index) {
+  const bestByTeam = {};
+  for (const [id, score] of Object.entries(scoresById)) {
+    const key = teamById[id];
+    bestByTeam[key] = Math.max(bestByTeam[key] ?? 0, score || 0);
+  }
+  const { damages, best, multiplier } = duelDamages(bestByTeam, index);
+  const out = Object.fromEntries(Object.keys(scoresById).map((id) => [id, damages[teamById[id]] || 0]));
+  return { damages: out, best, multiplier, bestByTeam };
+}
+
 /** Rank guesses by score; equal scores share a rank. */
 export function rankGuesses(guesses) {
   const sorted = guesses
@@ -190,7 +296,24 @@ export function medal(rank) {
   return rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : '';
 }
 
-/** Standings for the scoreboard: classic by points, duel by HP. */
+/**
+ * The round a player was knocked out in: the last one they have a row
+ * for, because a player who is out is not in the next. Null while they
+ * are still standing.
+ */
+export function outRoundOf(player, rounds = []) {
+  if (!player?.eliminated) return null;
+  const played = rounds.filter((r) => r.revealedAt && (r.guesses || []).some((g) => g.playerId === player.id));
+  return played.length ? Math.max(...played.map((r) => r.index)) : null;
+}
+
+const outRound = (p) => (Number.isInteger(p.outRound) ? p.outRound : -1);
+
+/**
+ * Standings for the scoreboard: classic by points, duel by HP. Players
+ * who are out of a duel come after everyone still standing, the last
+ * one knocked out first (`outRound`, see outRoundOf).
+ */
 export function sortStandings(players, variant = 'classic') {
   const list = players.slice();
   if (variant === 'duel') {
@@ -198,6 +321,8 @@ export function sortStandings(players, variant = 'classic') {
       (a, b) =>
         Number(Boolean(a.eliminated)) - Number(Boolean(b.eliminated)) ||
         (b.hp || 0) - (a.hp || 0) ||
+        (a.eliminated && b.eliminated ? outRound(b) - outRound(a) : 0) ||
+        (Number.isInteger(a.team) && Number.isInteger(b.team) ? a.team - b.team : 0) ||
         (b.score || 0) - (a.score || 0) ||
         String(a.name).localeCompare(String(b.name))
     );
@@ -212,11 +337,46 @@ export function sortStandings(players, variant = 'classic') {
   return list;
 }
 
-/** True when the game has no more rounds to play. */
-export function isGameOver({ variant, roundIndex, roundsTotal, players }) {
-  const present = players.filter((p) => !p.leftAt);
-  const alive = present.filter((p) => !p.eliminated);
-  if (variant === 'duel' && present.length >= 2 && alive.length <= 1) return true;
+/**
+ * Places from standings order. A duel is placed by side: health while
+ * standing, then who lasted longer, and equals share a place, so two
+ * people knocked out by the same round tie and teammates always do.
+ */
+export function placeStandings(sorted, { variant = 'classic', teams = false } = {}) {
+  const measure = (p) => {
+    if (variant !== 'duel') return `points:${p.score || 0}`;
+    return p.eliminated ? `out:${outRound(p)}` : `hp:${p.hp || 0}`;
+  };
+  const places = [];
+  const sides = new Set();
+  let place = 0;
+  let last = null;
+  for (const player of sorted) {
+    const mine = measure(player);
+    const side = sideOf(player, teams);
+    // In 2v2 the second teammate is the same finisher, not another one.
+    if (mine !== last && !sides.has(side)) {
+      place = sides.size + 1;
+      last = mine;
+    }
+    sides.add(side);
+    places.push(place);
+  }
+  return places;
+}
+
+/** How many sides are still in it: players, or teams in 2v2. */
+export function sidesStanding(players, teams = false) {
+  const standing = players.filter((p) => !p.leftAt && !p.eliminated);
+  return teams ? new Set(standing.map((p) => sideOf(p, true))).size : standing.length;
+}
+
+/**
+ * True when the game has no more rounds to play. Pass everyone who ever
+ * had a seat: a duel whose other side walked out is over.
+ */
+export function isGameOver({ variant, teams = false, roundIndex, roundsTotal, players }) {
+  if (variant === 'duel' && players.length >= 2 && sidesStanding(players, teams) <= 1) return true;
   return roundIndex + 1 >= roundsTotal;
 }
 

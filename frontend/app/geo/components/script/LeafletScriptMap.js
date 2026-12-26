@@ -63,6 +63,29 @@ function showWorld(map) {
 }
 
 /**
+ * Take a map down with nothing left running.
+ *
+ * remove() deletes the panes but not what is still moving them, and each
+ * of these threw afterwards, reading a pane that was gone: a zoom ending
+ * on its own timer; a flick, which starts its glide a frame after the
+ * finger lifts; and the pan back inside maxBounds, which stop() itself
+ * sets going again by firing moveend, leaving a frame loop nothing can
+ * cancel. They happen when a round ends under a map that is moving.
+ */
+export function closeMap(map) {
+  try {
+    map.setMaxBounds(null);
+    map.stop();
+    map.remove();
+  } catch {
+    /* already gone */
+  }
+  map._panAnim?.off();
+  map._animatingZoom = false;
+  map.panBy = () => map;
+}
+
+/**
  * The world's outline and the names on it, loaded once per page. The
  * outline is the same polygon set the server scores with, so what the
  * player pins on is what the answer is measured against.
@@ -157,6 +180,20 @@ function dot(L, color, label) {
 }
 
 /**
+ * A player's pin in a room: their colour, with their initials in it.
+ * Built as an element rather than a string of markup, because a player's
+ * name is whatever they typed.
+ */
+function playerDot(L, { color, label, title }) {
+  const node = document.createElement('div');
+  node.className = 'wg-player-pin';
+  node.style.backgroundColor = color;
+  node.textContent = label || '';
+  node.title = title || '';
+  return L.divIcon({ className: '', html: node, iconSize: [26, 26], iconAnchor: [13, 13] });
+}
+
+/**
  * Country names, shown from the zoom Natural Earth's cartographers set,
  * and only where there is room for them (app/geo/lib/countryLabels.js).
  *
@@ -219,7 +256,18 @@ function addLabels(L, map, rows) {
   };
 }
 
-export default function LeafletScriptMap({ pin, onPin, answer = null, guess = null, nearestPoint = null, selectedRegion = null, mode = 'guess', className = '', onMapTrouble }) {
+// One empty list for every render that has none, so the effects below are
+// never handed a "new" one.
+const NOBODY = [];
+
+/**
+ * `mates` are a room's teammates who have locked in, shown while you are
+ * still choosing. `results` are everybody's guesses at a room's reveal,
+ * and take the place of the single `guess` of a solo round. Both are
+ * `{ lat, lng, color, label, title }`; results may carry `nearestPoint`.
+ * `mark` is `{ color, label }`, and puts your own pin in those too.
+ */
+export default function LeafletScriptMap({ pin, onPin, answer = null, guess = null, nearestPoint = null, selectedRegion = null, mode = 'guess', className = '', onMapTrouble, mates = NOBODY, results = NOBODY, mark = null }) {
   const hostRef = useRef(null);
   const mapRef = useRef(null);
   const leafletRef = useRef(null);
@@ -234,6 +282,8 @@ export default function LeafletScriptMap({ pin, onPin, answer = null, guess = nu
   // already at its reveal, when Apple refuses mid-game, and the answer
   // still has to be drawn.
   const [ready, setReady] = useState(false);
+  const markColor = mark?.color || '';
+  const markLabel = mark?.label || '';
   const interactiveRef = useRef(mode === 'guess');
   onPinRef.current = onPin;
   onTroubleRef.current = onMapTrouble;
@@ -304,17 +354,7 @@ export default function LeafletScriptMap({ pin, onPin, answer = null, guess = nu
     return () => {
       cancelled = true;
       stopLabels?.();
-      try {
-        // stop() before remove(): a pan, zoom or fly still animating
-        // will fire its transitionend after the panes are gone and throw
-        // reading _leaflet_pos off an undefined pane. Reproduced by
-        // finishing a game, where the reveal's fit was still running
-        // when the summary replaced the map.
-        mapRef.current?.stop();
-        mapRef.current?.remove();
-      } catch {
-        /* already gone */
-      }
+      if (mapRef.current) closeMap(mapRef.current);
       mapRef.current = null;
       setReady(false);
     };
@@ -344,8 +384,20 @@ export default function LeafletScriptMap({ pin, onPin, answer = null, guess = nu
       pinRef.current = null;
     }
     if (!pin || mode !== 'guess') return;
-    pinRef.current = L.marker([pin.lat, pin.lng], { icon: dot(L, GUESS, 'Your guess'), keyboard: false }).addTo(map);
-  }, [pin, mode, ready]);
+    pinRef.current = L.marker([pin.lat, pin.lng], { icon: markColor ? playerDot(L, { color: markColor, label: markLabel, title: 'Your guess' }) : dot(L, GUESS, 'Your guess'), keyboard: false }).addTo(map);
+  }, [pin, mode, ready, markColor, markLabel]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const L = leafletRef.current;
+    if (!map || !L || mode !== 'guess') return undefined;
+    const markers = mates.map((mate) =>
+      L.marker([mate.lat, mate.lng], { icon: playerDot(L, mate), keyboard: false, interactive: false }).addTo(map)
+    );
+    return () => {
+      if (mapRef.current === map) markers.forEach((marker) => map.removeLayer(marker));
+    };
+  }, [mates, mode, ready]);
 
   // The reveal: where the language is spoken, and how far off the pin was.
   useEffect(() => {
@@ -377,7 +429,14 @@ export default function LeafletScriptMap({ pin, onPin, answer = null, guess = nu
       drawn.push(shape.addTo(map).bindTooltip(`${region.name} (${answer.name})`));
       if (answer.regions.indexOf(region) === selectedRegion) focusedShape = shape;
     }
-    if (guess) {
+    for (const g of results) {
+      const nearest = g.nearestPoint || nearestRegion(g, answer.regions || []);
+      if (nearest) {
+        drawn.push(L.polyline([[g.lat, g.lng], [nearest.lat, nearest.lng]], { color: g.color, weight: 2.5, dashArray: '6 6', className: 'wg-line' }).addTo(map));
+      }
+      drawn.push(L.marker([g.lat, g.lng], { icon: playerDot(L, g), keyboard: false }).addTo(map));
+    }
+    if (guess && !results.length) {
       drawn.push(L.marker([guess.lat, guess.lng], { icon: dot(L, GUESS, 'Your guess'), keyboard: false }).addTo(map));
       // To the nearest point on the region's edge when the server
       // measured one, which is where the language actually starts;
@@ -417,7 +476,7 @@ export default function LeafletScriptMap({ pin, onPin, answer = null, guess = nu
     } catch (error) {
       console.warn('[Script map] Could not frame the answer', error?.message || error);
     }
-  }, [answer, guess, nearestPoint, selectedRegion, mode, ready]);
+  }, [answer, guess, results, nearestPoint, selectedRegion, mode, ready]);
 
   return <KeyboardMap className={className} interactive={mode === 'guess' && Boolean(onPin)} label={mode === 'guess' ? 'Guess map' : 'Answer map'}
     pan={(x, y) => mapRef.current?.panBy([x * 80, y * 80], { animate: false })}

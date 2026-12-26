@@ -82,7 +82,7 @@ describe('the front door', () => {
 
   test('the way to play with somebody is named for what it does, and keeps the game', async () => {
     await act(async () => { render(<GameMenu />); });
-    const link = screen.getByRole('link', { name: /Play with a friend/ });
+    const link = screen.getByRole('link', { name: /Play with friends/ });
     expect(link).toHaveAttribute('href', '/geo/rooms?game=script');
     fireEvent.click(screen.getByRole('button', { name: /Street Street views/ }));
     expect(link).toHaveAttribute('href', '/geo/rooms?game=street');

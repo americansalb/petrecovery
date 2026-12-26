@@ -551,7 +551,7 @@ export default function ProfileClient() {
               </Link>
               <Link href="/geo/rooms" className="ui-btn ui-btn--secondary">
                 <Users className="h-4 w-4" aria-hidden="true" />
-                Play with a friend
+                Play with friends
               </Link>
             </div>
           </Card>

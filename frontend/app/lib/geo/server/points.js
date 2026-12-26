@@ -12,8 +12,8 @@ import { profileSubject } from './meter';
 import { dayKey } from '../meter';
 import { POINTS, badgeEarned, earningAllowed, roomFinishPoints, roomRoundPoints, roundPoints } from '../points';
 import { ITEMS, canBuy, canUse, equippedView, itemById, normalizeEquipped, reactionsFor, SLOTS } from '../items';
-import { REACTION_EMOJI, sortStandings } from '../rooms';
-import { LADDERS, placementsFrom, TIERS } from '../rating';
+import { REACTION_EMOJI, outRoundOf, placeStandings, sortStandings } from '../rooms';
+import { LADDERS, TIERS } from '../rating';
 import { rankingViews } from './rankings';
 
 /** Add points for an event. Returns the ledger row, or null when the event was already paid. */
@@ -150,11 +150,18 @@ export async function awardRoomRound(store, room, round, guesses, now = Date.now
   return out;
 }
 
-/** Points for finishing a room, by placement among those who stayed. Returns { [playerId]: points }. */
+/**
+ * Points for finishing a room, by placement among those who stayed. In
+ * 2v2 both players on a team are paid for the team's place. Returns
+ * { [playerId]: points }.
+ */
 export async function awardRoomFinish(store, room, now = Date.now()) {
   const isDuel = room.variant === 'duel';
-  const stayed = sortStandings(room.players.filter((p) => !p.leftAt), room.variant);
-  const placements = placementsFrom(stayed, (p) => (isDuel ? (p.eliminated ? 0 : p.hp || 0) : p.score || 0));
+  const stayed = sortStandings(
+    room.players.filter((p) => !p.leftAt).map((p) => ({ ...p, outRound: outRoundOf(p, room.rounds) })),
+    room.variant
+  );
+  const placements = placeStandings(stayed, { variant: room.variant, teams: room.config?.teams === true });
   const out = {};
   for (let i = 0; i < stayed.length; i++) {
     const p = stayed[i];

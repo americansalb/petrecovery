@@ -102,7 +102,9 @@ export function createMemoryRoomStore() {
       const room = rooms.get(roomId);
       if (!room) return false;
       if (expectVersion !== undefined && room.version !== expectVersion) return false;
-      Object.assign(room, data);
+      // The one database operation rooms use: { version: { increment } }.
+      const version = Number.isInteger(data.version?.increment) ? room.version + data.version.increment : data.version;
+      Object.assign(room, data, data.version === undefined ? null : { version });
       return true;
     },
     async createPlayer(data) {

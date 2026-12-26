@@ -10,7 +10,7 @@ const state = { room: { code: 'ABC123', name: 'Test', status: 'lobby', phase: 'l
 jest.mock('next/navigation', () => ({ useSearchParams: () => ({ get: () => preset }) }));
 jest.mock('next/dynamic', () => () => function Empty() { return null; });
 jest.mock('@/app/geo/lib/useRoom', () => ({ useRoom: () => ({ state, error: null, identity, ready: true, refresh: jest.fn(), act: jest.fn(), join, serverNow: () => Date.now() }), useNow: jest.fn(), loadName: () => 'Old browser name', saveIdentity: jest.fn() }));
-jest.mock('@/app/geo/lib/profile', () => ({ ensureProfile: jest.fn(async () => ({ name: 'Account name' })) }));
+jest.mock('@/app/geo/lib/profile', () => ({ ensureProfile: jest.fn(async () => ({ name: 'Account name' })), profileHeaders: () => ({}) }));
 jest.mock('@/app/geo/lib/serverConfig', () => ({ loadGeoConfig: async () => ({ countries: [], providers: { apple: { configured: true } } }), configErrorMessage: (e) => e.message }));
 jest.mock('@/app/geo/components/AccountDialog', () => function Gate({ onAuthenticated, onClose }) {
   return <div role="dialog"><button onClick={onAuthenticated}>Finish signup</button><button onClick={onClose}>Cancel signup</button></div>;
@@ -49,4 +49,37 @@ test('a previous account token does not block automatic join after signup', asyn
   await act(async () => render(<RoomClient code="ABC123" />));
   expect(join).toHaveBeenCalledTimes(1);
   expect(join).toHaveBeenCalledWith('Account name');
+});
+test('one lost answer about the account does not show a member the sign-up form', async () => {
+  fetch.mockRejectedValue(new Error('no signal'));
+  await act(async () => render(<RoomClient code="ABC123" />));
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Join room' })));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(join).not.toHaveBeenCalled();
+  fetch.mockResolvedValue({ ok: true, json: async () => ({ signedIn: true }) });
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Join room' })));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(join).toHaveBeenCalledWith('Account name');
+});
+test('a rematch link still joins when the first answer is lost', async () => {
+  jest.useFakeTimers();
+  try {
+    preset = 'Ada';
+    fetch.mockRejectedValue(new Error('no signal'));
+    await act(async () => render(<RoomClient code="ABC123" />));
+    expect(join).not.toHaveBeenCalled();
+    fetch.mockResolvedValue({ ok: true, json: async () => ({ signedIn: true }) });
+    await act(async () => { await jest.advanceTimersByTimeAsync(2100); });
+    expect(join).toHaveBeenCalledTimes(1);
+  } finally { jest.useRealTimers(); }
+});
+test('a new player is not in the room until the sign-up form is finished', async () => {
+  await act(async () => render(<RoomClient code="ABC123" />));
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Join room' })));
+  // The code was right, so there is a session, and the form now asks for a name.
+  fetch.mockResolvedValue({ ok: true, json: async () => ({ signedIn: true }) });
+  await act(async () => { window.dispatchEvent(new Event('geo:session-changed')); });
+  expect(join).not.toHaveBeenCalled();
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finish signup' })));
+  expect(join).toHaveBeenCalledTimes(1);
 });

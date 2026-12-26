@@ -15,7 +15,15 @@ import { regionAround } from '../lib/mapRegion';
 
 export { regionAround, MAPKIT_WORLD_PX } from '../lib/mapRegion';
 
-export default function AppleGuessMap({ mapkit, pin, onPin, results = [], mode = 'guess', interactive = true, className = '' }) {
+// One empty list for every render that has none (see `mates` below).
+const NOBODY = [];
+
+/**
+ * `mates` are a room's teammates who have locked in, shown while you are
+ * still choosing: `{ lat, lng, color, label, title }`. `pinColor` is your
+ * own colour in a room, so your pin matches your badge.
+ */
+export default function AppleGuessMap({ mapkit, pin, onPin, results = [], mode = 'guess', interactive = true, className = '', mates = NOBODY, pinColor = '#facc15' }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   // Every programmatic move goes through here: MapKit drops a move made
@@ -75,9 +83,21 @@ export default function AppleGuessMap({ mapkit, pin, onPin, results = [], mode =
       pinRef.current = null;
     }
     if (!pin || mode !== 'guess') return;
-    pinRef.current = new mapkit.MarkerAnnotation(new mapkit.Coordinate(pin.lat, pin.lng), { color: '#facc15', title: 'Your guess' });
+    pinRef.current = new mapkit.MarkerAnnotation(new mapkit.Coordinate(pin.lat, pin.lng), { color: pinColor, title: 'Your guess' });
     map.addAnnotation(pinRef.current);
-  }, [mapkit, pin, mode]);
+  }, [mapkit, pin, mode, pinColor]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapkit || !map || mode !== 'guess' || !mates.length) return undefined;
+    const markers = mates.map(
+      (mate) => new mapkit.MarkerAnnotation(new mapkit.Coordinate(mate.lat, mate.lng), { color: mate.color, glyphText: mate.label, title: mate.title })
+    );
+    map.addAnnotations(markers);
+    return () => {
+      if (mapRef.current === map) map.removeAnnotations(markers);
+    };
+  }, [mapkit, mates, mode]);
 
   /*
    * The frame the map sits in changes size after the camera has been
