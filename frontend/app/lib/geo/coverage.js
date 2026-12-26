@@ -7,6 +7,11 @@
  * opening a view, so a wrong entry costs a few retries, never a wrong
  * answer. Edit freely as coverage changes.
  *
+ * Checked 2026-12-26 against Apple's feature availability list as
+ * reported that month: thirteen countries had opened since the list was
+ * written and none of them were being played, which is a good part of why
+ * players asked if Street was only the USA.
+ *
  * The matching Google list was here until 2026-09-16 and went with
  * Google.
  *
@@ -17,14 +22,20 @@
 export const APPLE_COVERAGE = new Set([
   'US', 'CA', 'GB', 'IE', 'JP', 'AU', 'NZ', 'SG', 'HK', 'FR', 'DE', 'IT', 'ES', 'PT',
   'NL', 'BE', 'AT', 'CH', 'SE', 'NO', 'DK', 'FI', 'IL',
+  'PL', 'CZ', 'HU', 'SI', 'HR', 'GR', 'TW', 'LU', 'LI', 'AD', 'MC', 'SM', 'GI',
 ]);
+
+/** The list as it stood before 2026-12-26, for boards already being played (sampler.js). */
+export const APPLE_COVERAGE_2026 = new Set([...APPLE_COVERAGE].slice(0, 23));
 
 /** The Apple list in plain words, for the lobby: where the free tier plays. */
 export const APPLE_COVERAGE_NAMES = {
   US: 'the United States', CA: 'Canada', GB: 'the UK', IE: 'Ireland', JP: 'Japan', AU: 'Australia', NZ: 'New Zealand',
   SG: 'Singapore', HK: 'Hong Kong', FR: 'France', DE: 'Germany', IT: 'Italy', ES: 'Spain', PT: 'Portugal',
   NL: 'the Netherlands', BE: 'Belgium', AT: 'Austria', CH: 'Switzerland', SE: 'Sweden', NO: 'Norway', DK: 'Denmark',
-  FI: 'Finland', IL: 'Israel',
+  FI: 'Finland', IL: 'Israel', PL: 'Poland', CZ: 'Czechia', HU: 'Hungary', SI: 'Slovenia', HR: 'Croatia',
+  GR: 'Greece', TW: 'Taiwan', LU: 'Luxembourg', LI: 'Liechtenstein', AD: 'Andorra', MC: 'Monaco',
+  SM: 'San Marino', GI: 'Gibraltar',
 };
 
 /** "the United States, Canada, ... and Israel" */
@@ -150,6 +161,34 @@ const CITY_ROWS = [
   // Israel
   ['Tel Aviv', 'IL', 32.0853, 34.7818, 8], ['Jerusalem', 'IL', 31.7683, 35.2137, 6],
   ['Haifa', 'IL', 32.794, 34.9896, 6],
+  // Central Europe
+  ['Warsaw', 'PL', 52.2297, 21.0122, 10], ['Krakow', 'PL', 50.0647, 19.945, 8],
+  ['Wroclaw', 'PL', 51.1079, 17.0385, 7], ['Gdansk', 'PL', 54.352, 18.6466, 7],
+  ['Poznan', 'PL', 52.4064, 16.9252, 7], ['Lodz', 'PL', 51.7592, 19.456, 7],
+  ['Lublin', 'PL', 51.2465, 22.5684, 5], ['Bialystok', 'PL', 53.1325, 23.1688, 5],
+  ['Prague', 'CZ', 50.0755, 14.4378, 10], ['Brno', 'CZ', 49.1951, 16.6068, 6],
+  ['Ostrava', 'CZ', 49.8209, 18.2625, 6], ['Plzen', 'CZ', 49.7384, 13.3736, 5],
+  ['Olomouc', 'CZ', 49.5938, 17.2509, 4],
+  ['Budapest', 'HU', 47.4979, 19.0402, 10], ['Debrecen', 'HU', 47.5316, 21.6273, 5],
+  ['Szeged', 'HU', 46.253, 20.1414, 5], ['Pecs', 'HU', 46.0727, 18.2323, 4],
+  ['Gyor', 'HU', 47.6875, 17.6504, 4],
+  ['Ljubljana', 'SI', 46.0569, 14.5058, 6], ['Maribor', 'SI', 46.5547, 15.6459, 4],
+  ['Koper', 'SI', 45.5481, 13.7302, 3],
+  ['Zagreb', 'HR', 45.815, 15.9819, 8], ['Split', 'HR', 43.5081, 16.4402, 5],
+  ['Rijeka', 'HR', 45.3271, 14.4422, 4], ['Osijek', 'HR', 45.555, 18.6955, 4],
+  ['Zadar', 'HR', 44.1194, 15.2314, 4],
+  // Greece and Taiwan
+  ['Athens', 'GR', 37.9838, 23.7275, 9], ['Thessaloniki', 'GR', 40.6401, 22.9444, 6],
+  ['Patras', 'GR', 38.2466, 21.7346, 4], ['Heraklion', 'GR', 35.3387, 25.1442, 4],
+  ['Larissa', 'GR', 39.639, 22.4191, 4],
+  ['Taipei', 'TW', 25.033, 121.5654, 9], ['Kaohsiung', 'TW', 22.6273, 120.3014, 8],
+  ['Taichung', 'TW', 24.1477, 120.6736, 8], ['Tainan', 'TW', 22.9997, 120.227, 6],
+  ['Hualien', 'TW', 23.9872, 121.6016, 4],
+  // The small ones
+  ['Luxembourg', 'LU', 49.6116, 6.1319, 5], ['Esch-sur-Alzette', 'LU', 49.4958, 5.9806, 3],
+  ['Vaduz', 'LI', 47.141, 9.5209, 2], ['Andorra la Vella', 'AD', 42.5063, 1.5218, 2],
+  ['Monaco', 'MC', 43.7384, 7.4246, 1], ['San Marino', 'SM', 43.9424, 12.4578, 2],
+  ['Gibraltar', 'GI', 36.1408, -5.3536, 1],
 
   // Cities in countries Google never drove. These are the "Everywhere"
   // mode (docs/GEO.md): no official Street View exists in any of them, so
@@ -210,8 +249,8 @@ export const CITIES = CITY_ROWS.map(([name, country, lat, lng, radiusKm]) => ({
  * because every caller passes one and there is exactly one to pass; it
  * is the seam where a second imagery would come back.
  */
-export function citiesFor() {
-  return CITIES.filter((city) => APPLE_COVERAGE.has(city.country));
+export function citiesFor(provider = 'apple', covered = APPLE_COVERAGE) {
+  return CITIES.filter((city) => covered.has(city.country));
 }
 
 export function hasAppleCoverage(cca2) {
