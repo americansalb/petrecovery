@@ -1,13 +1,14 @@
 /**
  * The front door (docs/LAUNCH_PLAN_2026-12.md).
  *
- * The site exists to connect people who need help with people who want to
- * help. Until 2026-12 the first screen had two doors (lost, found), the
- * person who wanted to help had none, Rescue Forces had no tab on a phone,
- * and the phone's Home tab sent a signed-out person to the sign-in page.
- * These checks hold the three doors, Rescue Forces' own seat in both bars,
- * the live numbers, and the plumbing that came with them. Static source
- * checks, like the other chrome tests.
+ * What stands of the first step of that plan. Rescue Forces has a seat of
+ * its own in both bars (it had no tab on a phone), the phone's Home tab no
+ * longer sends a signed-out person to the sign-in page, there is a page for
+ * a person who wants to help, the old global styles can no longer override
+ * a utility class, and Node's crypto stays out of the browser. The homepage
+ * itself is the founder's own: a redrawn one was built, he rejected it on
+ * sight, and it was put back. Static source checks, like the other chrome
+ * tests.
  */
 
 const fs = require('fs');
@@ -16,31 +17,30 @@ const path = require('path');
 const read = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
 const hrefs = (src) => [...src.matchAll(/href: '([^']+)'/g)].map((m) => m[1]);
 
-describe('the homepage offers three doors', () => {
+describe("the homepage is the founder's own", () => {
   const home = read('app/page.js');
 
-  test('lost, found and help, in that order, and only the first is yellow', () => {
-    const doors = home.slice(home.indexOf('const DOORS = ['), home.indexOf('function Doors('));
-    expect(hrefs(doors)).toEqual(['/report/new', '/report/found', '/volunteer']);
-    // One yellow thing on a screen, and it is the next step for the person in the most trouble.
-    expect(doors.match(/primary: true/g)).toHaveLength(1);
-    expect(doors.indexOf('primary: true')).toBeLessThan(doors.indexOf("'/report/found'"));
-  });
-
-  test('it shows the visitor their own town and keeps its live numbers', () => {
-    expect(home).toMatch(/<TownLine /);
-    expect(home).toMatch(/<NearYou /);
-    // Founder, 2026-12-26: "Don't get rid of it just because it's a test count." The site is still being
-    // tested, so today's numbers are test numbers; the count of pets waiting and of neighbors ready stay.
-    expect(home).toMatch(/fetch\('\/api\/public\/metrics'\)/);
+  test('it keeps its two doors, its live numbers and its picture of the search', () => {
+    // Founder, 2026-12-26, on the first built redesign of this page: "seems like a massive downgrade",
+    // "my home page is better". It was put back as it was. A new one is built only from a design he has
+    // seen and picked (CLAUDE.md).
+    expect(home).toMatch(/Lost or found a pet\?/);
+    expect(home).toMatch(/title="My pet is lost"/);
+    expect(home).toMatch(/title="I found a pet"/);
     expect(home).toMatch(/waiting to come home/);
     expect(home).toMatch(/neighbors ready to search/);
-    // The town's list shows every open search, newest first: nothing is hidden for having no photo or for its age.
+    expect(home).toMatch(/src="\/landing\/mission-control\.jpg"/);
+  });
+});
+
+describe('the page for a person who wants to help', () => {
+  test('its list shows every open search, newest first: nothing is hidden for its age, photo or name', () => {
+    // Founder, 2026-12-26: "Don't get rid of it just because it's a test count." Today's data is test data.
     expect(read('app/components/home/Town.js')).not.toMatch(/worthShowing|FRESH_DAYS|\/test\|/);
   });
 
   test('no em dashes in what was written for it', () => {
-    for (const file of ['app/page.js', 'app/volunteer/page.js', 'app/components/home/Town.js', 'app/components/home/MissingCard.js', 'app/components/home/FindYourForce.js']) {
+    for (const file of ['app/volunteer/page.js', 'app/components/home/Town.js', 'app/components/home/MissingCard.js', 'app/components/home/FindYourForce.js']) {
       expect(read(file)).not.toContain('\u2014');
     }
   });

@@ -76,19 +76,6 @@ describe('the home page holds still', () => {
     expect(hero.slice(0, slot)).not.toMatch(/\{openCount > 0 && \(\s*$/);
     expect(hero).toMatch(/className="inline-flex h-9 md:h-10 items-center[^"]*whitespace-nowrap/);
   });
-
-  test('the doors come before the list that waits for data, and what waits holds its height', () => {
-    const home = read('app/page.js');
-    const hero = home.slice(home.indexOf('function Hero('), home.indexOf('function HowItWorks('));
-    // The three doors are static and are drawn before the panel that loads the pets near the visitor.
-    expect(hero.indexOf('<Doors />')).toBeGreaterThan(-1);
-    expect(hero.indexOf('<Doors />')).toBeLessThan(hero.indexOf('<NearYou '));
-    // The town is read from the browser after the first paint: its line is 44px tall with or without it.
-    const town = read('app/components/home/Town.js');
-    expect(town).toMatch(/<p className=\{`flex h-11 items-center/);
-    // The list holds the height of its three rows while it loads.
-    expect(town).toMatch(/min-h-\[264px\]/);
-  });
 });
 
 describe('the account menu names each place once', () => {

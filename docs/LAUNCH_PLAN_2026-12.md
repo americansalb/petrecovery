@@ -4,6 +4,28 @@ The founder's brief: get reunitepets.org launch ready with a true redesign, beca
 "people WANT to help and people NEED help but none of them are easily able to
 connect nor do they know what to do."
 
+## 0. Status, 2026-12-26
+
+A first step was built from section 4 and shown to the founder the same day.
+
+- **The homepage was rejected on sight** ("seems like a massive downgrade",
+  "my home page is better"). The built page had dropped the map, Sarama and the
+  large colored cards for a white page with a list. His homepage is back exactly
+  as it was. A new one is built only from a design he has seen and picked; the
+  four drawn directions are in `docs/design/redesign-2026-12/`.
+- **Rescue Forces inside a Volunteer page was rejected** as added friction. It
+  has its own link in the top bar, as before, and now its own tab on a phone.
+- **Removing the homepage's counts was rejected**: today's numbers are test
+  numbers because the site is being tested. They stay.
+- **What stands:** the reordered top bar (the same five places), the tab for
+  Rescue Forces, a Home tab that never lands on the sign-in page, one heading
+  face on every page, the stylesheet fix, a page for a person who wants to help
+  (`/volunteer`, linked from the footer), the dependency audit passing again,
+  and the crypto library out of the browser.
+
+Sections 3 to 7 are the analysis and the proposal as first written. Read
+section 4 as a proposal that still needs his pick, screen by screen.
+
 ## 1. What this plan rests on
 
 - A first-hand review of the live site on a phone (390 px) and a computer (1440 px):

@@ -73,7 +73,13 @@ Moving anything a person reaches in one tap to where it takes two is adding
 friction. The site is still being tested, so the searches, the counts and
 the forum on the live site are test data: judge a feature by what it does
 once real people use it, never by how today's data makes it look ("unless
-you think it's actually worth getting rid of"). Enforced by
+you think it's actually worth getting rid of"). The same day he saw the
+homepage that redesign had built, a white page with a list where the map,
+Sarama and the large colored cards had been: "seems like a massive
+downgrade", "my home page is better". It was put back as it was. Show a
+design to him as screenshots or mockups and get his pick before building or
+merging any change to how a page looks, and never ship a page with less on
+it than the one it replaces. Enforced by
 `frontend/__tests__/front-door.test.js`.
 
 ### Site copy is written plain, never "AI slop"

@@ -192,7 +192,7 @@ export default function Navigation() {
                   onClick={() => toggleDropdown('report')}
                   aria-haspopup="true"
                   aria-expanded={activeDropdown === 'report'}
-                  className="flex items-center gap-2 px-4 py-2 bg-white hover:bg-midnight-100 text-midnight-900 font-bold text-sm rounded-xl transition-colors whitespace-nowrap"
+                  className="flex items-center gap-2 px-4 py-2 bg-flash-400 hover:bg-flash-500 text-midnight-900 font-bold text-sm rounded-xl transition-all whitespace-nowrap"
                 >
                   <Megaphone className="w-4 h-4" />
                   Report Pet
@@ -324,13 +324,8 @@ export default function Navigation() {
                       Sign in
                     </Button>
                   </Link>
-                  {/* An outline, not yellow: yellow is kept for the one next step on a page. */}
-                  <Link
-                    href="/register"
-                    prefetch={false}
-                    className="inline-flex items-center rounded-xl border border-white/40 px-3 py-1.5 text-sm font-semibold text-white hover:bg-midnight-800 whitespace-nowrap"
-                  >
-                    Sign up
+                  <Link href="/register" prefetch={false}>
+                    <Button size="sm" className="whitespace-nowrap">Sign up</Button>
                   </Link>
                 </div>
               )}

@@ -83,11 +83,10 @@ export default function GlobalBottomNav() {
           aria-haspopup="dialog"
           aria-expanded={chooser}
           aria-label="Report a lost or found pet"
-          className="flex flex-col items-center justify-center flex-1 h-full"
+          className="flex flex-col items-center justify-center flex-1 h-full -mt-6"
         >
-          {/* Navy, flat, in line with the tabs. Yellow is kept for the one next step on a page. */}
-          <span className="flex h-8 w-14 items-center justify-center rounded-lg bg-midnight-900 text-white active:scale-95 transition-transform">
-            <Plus className="w-5 h-5 stroke-[2.5]" />
+          <span className="w-14 h-14 rounded-full bg-flash-400 bg-gradient-to-b from-flash-300 to-flash-400 border-4 border-white shadow-lg shadow-flash-400/40 flex items-center justify-center text-midnight-900 active:scale-95 transition-transform">
+            <Plus className="w-7 h-7 stroke-[2.5]" />
           </span>
           <span className="text-[11px] mt-0.5 font-semibold text-midnight-900">Report</span>
         </button>
