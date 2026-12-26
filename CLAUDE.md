@@ -61,26 +61,26 @@ the same test and `frontend/__tests__/owner-search-strip.test.js`.
 Related trap: `overflow-x` on `html`/`body` must stay `clip` — `hidden`
 silently breaks `position: sticky` site-wide, including the navbar.
 
-### Rescue Forces keeps its own seat, and test data is no reason to remove anything
+### A redesign is shown before it is built, and test data is no reason to remove anything
 
 Founder, 2026-12-26, on a redesign that had moved Rescue Forces inside a new
-Volunteer page and taken the counts off the homepage: "Rescue force is just
-sitting inside of volunteer is a ... place for it to sit. You're trying to
-add friction?" and "Don't get rid of it just because it's a test count."
-Rescue Forces is a place of its own in the top bar and in the phone's tab
-bar, one tap from every page; never put it under another page or menu.
-Moving anything a person reaches in one tap to where it takes two is adding
+Volunteer page, taken the counts off the homepage and redrawn the homepage as
+a white page with a list: "Rescue force is just sitting inside of volunteer
+is a ... place for it to sit. You're trying to add friction?", "Don't get
+rid of it just because it's a test count", and on seeing the homepage,
+"seems like a massive downgrade", "my home page is better". All of it was
+taken back out. Rescue Forces stays a link of its own in the top bar; moving
+anything a person reaches in one tap to where it takes two is adding
 friction. The site is still being tested, so the searches, the counts and
 the forum on the live site are test data: judge a feature by what it does
 once real people use it, never by how today's data makes it look ("unless
-you think it's actually worth getting rid of"). The same day he saw the
-homepage that redesign had built, a white page with a list where the map,
-Sarama and the large colored cards had been: "seems like a massive
-downgrade", "my home page is better". It was put back as it was. Show a
-design to him as screenshots or mockups and get his pick before building or
-merging any change to how a page looks, and never ship a page with less on
-it than the one it replaces. Enforced by
-`frontend/__tests__/front-door.test.js`.
+you think it's actually worth getting rid of"). Show a design to him as
+screenshots or mockups (he asks for Claude Design) and get his pick before
+building or merging any change to how a page looks, and never ship a page
+with less on it than the one it replaces. The bars, the type and the colors
+are fixed by the ReunitePets design system in Claude Design: the phone's tab
+bar is Home, Pet Care, Report, Lost & Found, Shelters, and the display face
+is for the homepage alone. Enforced by `frontend/__tests__/front-door.test.js`.
 
 ### Site copy is written plain, never "AI slop"
 

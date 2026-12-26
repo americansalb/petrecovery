@@ -61,20 +61,14 @@ import { isImmersiveRoute } from '@/app/lib/navChrome';
 /**
  * The universal center link set: one home per domain, in one order, for
  * everyone. /care sends signed-in people to /pets (app/care/CareGate.js),
- * so a single Pet care link lands each visitor in the right place without
+ * so a single Pet Care link lands each visitor in the right place without
  * the bar itself changing.
- *
- * Reordered 2026-12 (docs/LAUNCH_PLAN_2026-12.md) so the search and the
- * people who help come first. The same five places as before: Rescue
- * Forces keeps a seat of its own (founder, 2026-12-26: putting it inside
- * another page is adding friction). It is still one constant for every
- * person on every route.
  */
 const CENTER_LINKS = [
-  { href: '/lost-and-found', label: 'Lost & Found', icon: Search, activePrefixes: ['/cases', '/lost-pet'] },
-  { href: '/rescue-forces', label: 'Rescue Forces', icon: Shield, activePrefixes: ['/rescue-forces', '/divisions', '/volunteer', '/patrol'] },
-  { href: '/shelters', label: 'Shelters', icon: MapPin, activePrefixes: ['/for-shelters', '/shelter/', '/my-shelter'] },
   { href: '/care', label: 'Pet Care', icon: Heart, activePrefixes: ['/pets'] },
+  { href: '/lost-and-found', label: 'Lost & Found', icon: Search, activePrefixes: ['/cases'] },
+  { href: '/rescue-forces', label: 'Rescue Forces', icon: Shield, activePrefixes: ['/rescue-forces', '/divisions'] },
+  { href: '/shelters', label: 'Shelters', icon: MapPin, activePrefixes: ['/for-shelters', '/shelter/', '/my-shelter'] },
   { href: '/hub', label: 'Hub', icon: Sparkles, activePrefixes: [] },
 ];
 
@@ -317,14 +311,14 @@ export default function Navigation() {
                   </div>
                 </>
               ) : (
-                /* Guest: Sign in + Sign up */
+                /* Guest: Sign in + Sign up. The same width as the placeholder above, so nothing in the bar moves. */
                 <div className="hidden lg:flex w-[156px] items-center justify-end gap-2">
                   <Link href="/login">
                     <Button variant="ghost" size="sm" className="text-white hover:bg-midnight-800 whitespace-nowrap">
                       Sign in
                     </Button>
                   </Link>
-                  <Link href="/register" prefetch={false}>
+                  <Link href="/register">
                     <Button size="sm" className="whitespace-nowrap">Sign up</Button>
                   </Link>
                 </div>

@@ -7,24 +7,32 @@ connect nor do they know what to do."
 ## 0. Status, 2026-12-26
 
 A first step was built from section 4 and shown to the founder the same day.
+He rejected what it looked like, and every visible part was taken back out.
 
-- **The homepage was rejected on sight** ("seems like a massive downgrade",
-  "my home page is better"). The built page had dropped the map, Sarama and the
-  large colored cards for a white page with a list. His homepage is back exactly
-  as it was. A new one is built only from a design he has seen and picked; the
-  four drawn directions are in `docs/design/redesign-2026-12/`.
-- **Rescue Forces inside a Volunteer page was rejected** as added friction. It
-  has its own link in the top bar, as before, and now its own tab on a phone.
-- **Removing the homepage's counts was rejected**: today's numbers are test
-  numbers because the site is being tested. They stay.
-- **What stands:** the reordered top bar (the same five places), the tab for
-  Rescue Forces, a Home tab that never lands on the sign-in page, one heading
-  face on every page, the stylesheet fix, a page for a person who wants to help
-  (`/volunteer`, linked from the footer), the dependency audit passing again,
-  and the crypto library out of the browser.
+- **The homepage** ("seems like a massive downgrade", "my home page is
+  better"): his is back as it was.
+- **Rescue Forces inside a Volunteer page**: rejected as added friction. The
+  Volunteer page is gone and the bars are his.
+- **Removing the homepage's counts**: rejected. Today's numbers are test
+  numbers because the site is being tested.
+- **One heading face on every page, and the stylesheet fix**: taken out too.
+  The first contradicts the ReunitePets design system (the display face is for
+  the homepage alone) and the second changes spacing on pages he is happy with.
+  The stylesheet finding in section 3 stands and is still worth fixing, with
+  before-and-after pictures.
+- **What stands (nothing anyone sees):** the phone's Home tab no longer lands
+  a signed-out person on the sign-in page, the dependency audit passes again,
+  the crypto library is out of the browser, the app manifest names files that
+  exist, and the bar's links no longer prefetch.
 
-Sections 3 to 7 are the analysis and the proposal as first written. Read
-section 4 as a proposal that still needs his pick, screen by screen.
+His direction after that: most pages are fine as they are. The work is the
+Rescue Force page, then a community page that takes in the forces'
+discussions, larger rescue groups and a forum. Both are drawn in Claude
+Design first and built only from a design he has picked. Mission Control is
+being redesigned in another session.
+
+Sections 3 to 7 are the analysis and the proposal as first written. Section 4
+was not adopted.
 
 ## 1. What this plan rests on
 
