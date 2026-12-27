@@ -20,8 +20,8 @@
  *   raised   #202434   a hover, a track, a quiet control
  *   line     #2B2F3F   every hairline
  *   fg       #F6F7FA   text
- *   muted    #B0B5C2   secondary text (9.9:1 on canvas)
- *   subtle   #8B91A0   hints and placeholders (5.9:1 on surface)
+ *   muted    #B0B5C2   secondary text (9.7:1 on canvas)
+ *   subtle   #9AA0B0   hints and placeholders (7.0:1 on surface)
  *   action   #FFFFFF   the one thing to press, lettered in black
  *   accent   #2563CD   a selection behind white; accent-fg #84BAFF is the
  *                      same blue as text and links
@@ -43,7 +43,7 @@
   --pe-line-strong: 104 109 124;
   --pe-fg: 246 247 250;
   --pe-muted: 176 181 194;
-  --pe-subtle: 139 145 160;
+  --pe-subtle: 154 160 176;
   --pe-action: 255 255 255;
   --pe-action-hover: 214 220 232;
   --pe-on-action: 8 9 13;
@@ -66,7 +66,8 @@ body:has(.geo-surface) {
   background: rgb(6 8 17);
 }
 /* Behind every page: the Milky Way in Cygnus, taken from the sky the Earth
-   is in (public/geo/sky). It is turned down to be read over. */
+   is in (public/geo/sky). It is turned down until the faintest grey reads
+   over the brightest cloud in it. */
 .geo-surface .pe-space {
   background:
     linear-gradient(rgb(var(--pe-canvas) / 0.42), rgb(var(--pe-canvas) / 0.42)),
@@ -74,7 +75,7 @@ body:has(.geo-surface) {
 }
 @media (min-aspect-ratio: 1 / 1) {
   .geo-surface .pe-space {
-    background-image: linear-gradient(rgb(var(--pe-canvas) / 0.34), rgb(var(--pe-canvas) / 0.34)), url("/geo/sky/page-wide.webp");
+    background-image: linear-gradient(rgb(var(--pe-canvas) / 0.42), rgb(var(--pe-canvas) / 0.42)), url("/geo/sky/page-wide.webp");
   }
 }
 

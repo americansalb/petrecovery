@@ -122,9 +122,9 @@ const nextConfig = {
         ],
       },
       {
-        // The game's Earth: megabytes of pictures that do not change. A new
-        // one is a new file name.
-        source: '/geo/earth/:path*',
+        // The game's Earth and the sky behind it: megabytes of pictures that
+        // do not change. A new one is a new file name.
+        source: '/geo/:what(earth|sky)/:path*',
         headers: [
           {
             key: 'Cache-Control',

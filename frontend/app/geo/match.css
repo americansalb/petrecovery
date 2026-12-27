@@ -804,6 +804,10 @@
   --swell: 1.08;
   --tall: 1.35;
 }
+/* The results are a list down to the button, so the Earth is behind that. */
+.geo-surface .pe-room[data-room-phase="finished"] > .pe-earth[data-pose="horizon"] {
+  --crest: 0.91;
+}
 
 /* Between rounds: the next one, over the edge of the Earth. */
 .geo-surface .pe-between {

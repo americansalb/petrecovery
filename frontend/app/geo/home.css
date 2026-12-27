@@ -29,7 +29,7 @@
   background: linear-gradient(rgb(var(--pe-canvas)), rgb(var(--pe-canvas) / 0.55) 45%, transparent);
   pointer-events: none;
 }
-.geo-surface .pe-world ~ * {
+.geo-surface .pe-home-more {
   position: relative;
 }
 /* The Earth goes into the dark behind the buttons and under the lists. */

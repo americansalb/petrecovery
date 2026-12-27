@@ -174,10 +174,19 @@ describe('a language round always has a map it can be played on', () => {
     ]);
   });
 
-  test('every picture of the ground comes from this site', () => {
+  test('every picture of the ground and the sky comes from this site', () => {
     const engine = read('app/geo/components/earth/engine.js');
+    const heavens = read('app/geo/components/earth/heavens.js');
     expect(engine).toContain('/geo/earth/');
-    expect(`${engine}${earth}${borders}`).not.toMatch(/https?:\/\//);
+    expect(heavens).toContain('/geo/sky/');
+    expect(`${engine}${heavens}${earth}${borders}`).not.toMatch(/https?:\/\//);
+  });
+
+  test('the photograph of the sky is credited, as its licence asks', () => {
+    // ESO's pictures are CC BY 4.0: the credit is the price of using it.
+    const footer = read('app/geo/components/GeoFooter.js');
+    expect(footer).toMatch(/ESO\/S\. Brunier/);
+    expect(footer).toMatch(/CC BY 4\.0/);
   });
 });
 

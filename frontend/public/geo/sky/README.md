@@ -14,7 +14,8 @@ from here.
   byte of brightness, (magnitude + 2) times 10.
 - `page-tall.webp`, `page-wide.webp`: stills of the same sky, looking into the
   Milky Way in Cygnus, behind the lists and pages (`.pe-space` in
-  `app/geo/theme.css`). Take them again if the sky's colours change.
+  `app/geo/theme.css`). Take them again if the sky's colours change,
+  under a new name: browsers keep these files for a month (`next.config.js`).
 
 The glow is ESO's photograph of the whole sky by S. Brunier (eso0932a,
 https://www.eso.org/public/images/eso0932a/), CC BY 4.0, from the copy in the
