@@ -10,10 +10,17 @@
  * sighting as one line that jumps to the map, and the page's buttons.
  *
  * OwnerTop, for the owner: the photo small, how the search stands in plain
- * words (how long, who was alerted, sightings, who is out now), the newest
- * sighting, and the owner's one row of buttons. Their tools follow it.
+ * words (how long, who was alerted, sightings, how many areas are taken and
+ * searched), the newest sighting, and the owner's one row of buttons. Their
+ * tools follow it.
  *
- * Computers and tablets keep the page's own header (../CasePageClient.js).
+ * Computers keep the page's own card (../CasePageClient.js).
+ *
+ * The page is a sheet over the map now (founder, 2026-12-27: the pet's page
+ * and its Rescue Force's page are one), so the photo that led the page is
+ * a small one beside the name (`compact`): the map has the top of the
+ * screen, with the pet's photo as its pin, and a tap on the small photo
+ * opens it full size.
  */
 
 import { useState } from 'react';
@@ -60,6 +67,39 @@ function Photo({ src, alt, species, badge, statusKey }) {
   );
 }
 
+/** The photo beside the name, 64px, with LOST or FOUND stamped on it; a tap opens it full size. */
+function Small({ src, alt, species, statusKey }) {
+  const [failed, setFailed] = useState(false);
+  const stamp = statusKey === 'lost' ? 'LOST' : statusKey === 'found' ? 'FOUND' : '';
+  const shown = src && !failed;
+  const face = shown ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt={alt} fetchPriority="high" onError={() => setFailed(true)} className="h-16 w-16 rounded-xl bg-midnight-100 object-cover" />
+  ) : (
+    <span className="flex h-16 w-16 items-center justify-center rounded-xl bg-midnight-100 text-midnight-400">
+      <SpeciesIcon species={String(species || '').toUpperCase()} size={30} />
+    </span>
+  );
+  const mark = stamp && (
+    <span
+      className={`pointer-events-none absolute left-1 top-1 -rotate-2 rounded px-1.5 py-px font-mono text-[11px] font-extrabold leading-[15px] tracking-[0.18em] text-white ${statusKey === 'lost' ? 'bg-red-600' : 'bg-sky-600'}`}
+    >
+      {stamp}
+    </span>
+  );
+  return shown ? (
+    <a href={src} target="_blank" rel="noopener noreferrer" aria-label="Open the full-size photo" className="relative block h-16 min-h-0 w-16 min-w-0 shrink-0">
+      {face}
+      {mark}
+    </a>
+  ) : (
+    <span className="relative block h-16 w-16 shrink-0">
+      {face}
+      {mark}
+    </span>
+  );
+}
+
 /** The owner's small photo. */
 function Thumb({ src, alt, species }) {
   const [failed, setFailed] = useState(false);
@@ -77,7 +117,10 @@ function Thumb({ src, alt, species }) {
   );
 }
 
-/** "Seen 9 minutes ago near Barton Springs Rd", one line, to the map. Never a house number. */
+/**
+ * "Seen 9 minutes ago near Barton Springs Rd", to the map. Never a house number. The street is the part someone
+ * can act on, so on a narrow phone the words take a second line: cut to one, they read "near Congre...".
+ */
 export function LatestSighting({ s, mapHref = '#pet-map' }) {
   const where = placeOnly(s.address);
   const hot = Date.now() - new Date(s.sightedAt).getTime() <= HOT_MS;
@@ -86,19 +129,55 @@ export function LatestSighting({ s, mapHref = '#pet-map' }) {
     <a
       href={mapHref}
       aria-label={`${words}. Show it on the map`}
-      className="flex min-h-[48px] items-center gap-3 rounded-xl bg-flash-50 px-3 ring-1 ring-flash-300"
+      className="flex min-h-[48px] items-center gap-3 rounded-xl bg-flash-50 px-3 py-1.5 ring-1 ring-flash-300"
     >
       <span className="relative flex h-3 w-3 shrink-0" aria-hidden="true">
         {hot && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-flash-400 opacity-75" />}
         <span className="relative inline-flex h-3 w-3 rounded-full bg-flash-500" />
       </span>
-      <span className="min-w-0 flex-1 truncate text-base font-semibold text-midnight-900">{words}</span>
+      <span className="line-clamp-2 min-w-0 flex-1 text-base font-semibold leading-snug text-midnight-900">{words}</span>
       <MapPin size={18} className="shrink-0 text-midnight-600" aria-hidden="true" />
     </a>
   );
 }
 
-export default function PhoneTop({ c, title, alt, badge, statusKey, looks, lines, sighting, actionsId, children }) {
+export default function PhoneTop({ c, title, alt, badge, statusKey, looks, lines, sighting, actionsId, children, compact = false }) {
+  if (compact) {
+    return (
+      <header>
+        <div className="flex items-center gap-3">
+          <Small src={c.petPhotoUrl} alt={alt} species={c.petSpecies} statusKey={statusKey} />
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-[22px] font-bold leading-7 tracking-tight text-midnight-900">{title}</h1>
+            {looks && <p className="truncate text-sm leading-5 text-midnight-600">{looks}</p>}
+            {/* The status in words where the photo carries no stamp: a pet home, a search closed. */}
+            {statusKey !== 'lost' && statusKey !== 'found' && (
+              <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-midnight-700">
+                <PetStatusDot status={statusKey} />
+                {badge}
+              </p>
+            )}
+          </div>
+        </div>
+        <ul className="mt-2 space-y-1">
+          {lines.map((line) => (
+            <li key={line.text} className="flex items-start gap-2 text-[15px] leading-snug text-midnight-800">
+              <line.icon size={17} className="mt-0.5 shrink-0 text-midnight-400" aria-hidden="true" />
+              <span className="min-w-0 break-words">{line.text}</span>
+            </li>
+          ))}
+        </ul>
+        {sighting && (
+          <div className="mt-2.5">
+            <LatestSighting s={sighting} />
+          </div>
+        )}
+        <div id={actionsId} className="mt-3">
+          {children}
+        </div>
+      </header>
+    );
+  }
   return (
     <header className="pt-3">
       <Photo src={c.petPhotoUrl} alt={alt} species={c.petSpecies} badge={badge} statusKey={statusKey} />

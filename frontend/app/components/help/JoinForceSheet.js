@@ -3,7 +3,7 @@
 /**
  * "Join {force}" in a sheet: the force's rules, then the join form
  * (app/rescue-forces/[id]/JoinForcePanel.js: one tap when signed in, sign
- * up or sign in otherwise). The force's page opens it from "Join to help";
+ * up or sign in otherwise). The force's page opens it from "Join the force";
  * a pet's page opens it when someone who is not a member tries to help.
  * `onJoined` runs once the membership starts.
  */

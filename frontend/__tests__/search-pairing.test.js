@@ -50,7 +50,11 @@ describe('every way into the search screen asks it for something it does', () =>
     // JoinRedirect passes on whatever the share link carried; the screen ignores anything it does not know.
     const literal = asked.filter((a) => !a.action.startsWith('$'));
     // The third "sighting" is the older report page (/sightings/report), which now opens the screen's form.
+    // There was a fourth, "I've seen {name}" on a Rescue Force's page: since 2026-12-27 that opens the pet in
+    // place with the sighting's card on the pet's own page (sighting-in-page.test.js), and the force's page has
+    // no link to the search screen left.
     expect(literal.map((a) => a.action).sort()).toEqual(['sighting', 'sighting', 'sighting', 'walk']);
+    expect(literal.map((a) => a.file)).not.toContain('app/rescue-forces/[id]/(tabs)/PetsTab.js');
     expect(literal.map((a) => a.file)).toContain('app/sightings/report/route.js');
     expect(read('app/mission-control/SearchScreen.js')).toMatch(/if \(action === 'sighting'\) openSeen\(\);\s*else if \(action === 'walk' && /);
   });

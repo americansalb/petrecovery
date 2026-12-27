@@ -87,7 +87,7 @@ export default function MembersSheet({ open, onClose, force, members, onJoin }) 
           onClick={onJoin}
           className="mt-6 flex h-[52px] w-full items-center justify-center rounded-[14px] bg-flash-400 text-base font-extrabold text-midnight-900"
         >
-          Join to help
+          Join the force
         </button>
       )}
     </Modal>

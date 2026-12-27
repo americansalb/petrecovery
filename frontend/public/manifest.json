@@ -15,77 +15,33 @@
   ],
   "icons": [
     {
-      "src": "https://petrescue.b-cdn.net/ReunitePets%20Official%20Logo%20Final%202025%20(8).svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/brand/logo-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "https://petrescue.b-cdn.net/ReunitePets%20Official%20Logo%20Final%202025%20(1).png",
+      "src": "/brand/logo-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ],
   "shortcuts": [
     {
-      "name": "Report Lost Pet",
-      "short_name": "Report",
-      "description": "Report a lost pet",
-      "url": "/cases/new?type=lost",
-      "icons": [
-        {
-          "src": "/icons/report-shortcut.png",
-          "sizes": "96x96"
-        }
-      ]
+      "name": "Report a lost pet",
+      "short_name": "Lost pet",
+      "url": "/report/new"
     },
     {
-      "name": "Search Cases",
-      "short_name": "Search",
-      "description": "Search for lost pets",
-      "url": "/cases",
-      "icons": [
-        {
-          "src": "/icons/search-shortcut.png",
-          "sizes": "96x96"
-        }
-      ]
+      "name": "Report a found pet",
+      "short_name": "Found pet",
+      "url": "/report/found"
     },
     {
-      "name": "My Dashboard",
-      "short_name": "Dashboard",
-      "description": "View your dashboard",
-      "url": "/dashboard",
-      "icons": [
-        {
-          "src": "/icons/dashboard-shortcut.png",
-          "sizes": "96x96"
-        }
-      ]
-    }
-  ],
-  "screenshots": [
-    {
-      "src": "/screenshots/home.png",
-      "sizes": "1280x720",
-      "type": "image/png",
-      "form_factor": "wide",
-      "label": "Home page showing recent lost pets"
-    },
-    {
-      "src": "/screenshots/case-detail.png",
-      "sizes": "1280x720",
-      "type": "image/png",
-      "form_factor": "wide",
-      "label": "Lost pet case detail page"
-    },
-    {
-      "src": "/screenshots/mobile-home.png",
-      "sizes": "750x1334",
-      "type": "image/png",
-      "form_factor": "narrow",
-      "label": "Mobile home page"
+      "name": "Lost and found pets",
+      "short_name": "Lost & found",
+      "url": "/lost-and-found"
     }
   ],
   "related_applications": [],

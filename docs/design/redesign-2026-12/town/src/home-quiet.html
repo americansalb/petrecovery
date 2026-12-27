@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ReunitePets: Austin, nothing missing</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<style>
+
+.only-desk{display:none}
+.town-head{padding:12px 16px 16px}
+.place{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:-2px 0 0 -2px;font:600 15px/1 var(--f-head);text-decoration:none}
+.place .ic{width:18px;height:18px}
+.place u{margin-left:4px;font-weight:500;color:var(--ink-2);text-decoration-color:var(--line-2);text-underline-offset:3px}
+.town-head h1{margin-top:0}
+.town-head p{margin-top:8px;max-width:48ch}
+.town-map .map{height:244px}
+.map-when{position:absolute;z-index:3;left:12px;top:12px;transform:none}
+.map-key{padding:10px 16px 0}
+.doors{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:14px 16px 0}
+.doors .btn-next{grid-column:1/-1}
+.doors small{grid-column:1/-1;font:400 13px/18px var(--f-text);color:var(--ink-2)}
+.map-filter,.map-first{display:none}
+.jobs h2{margin-bottom:12px}
+.jobs-more{display:flex;align-items:center;gap:6px;min-height:48px;padding:0 14px;border-top:var(--hair);font:600 15px/1 var(--f-head);text-decoration:none}
+.jobs-more .ic{width:18px;height:18px}
+
+/* get told: the helper's standing door, on midnight */
+.band{margin-top:32px;padding:32px 16px 36px;background:var(--paper);color:var(--ink)}
+.band .t-body{color:var(--ink-2)}
+.told-map{height:236px;margin-top:16px;border-color:var(--line)!important}
+.told-form{display:grid;gap:12px;margin-top:16px}
+.told-fact{display:flex;gap:8px;align-items:flex-start;font:400 14px/20px var(--f-text);color:var(--ink-2)}
+.told-fact .ic{width:18px;height:18px;margin-top:1px;color:var(--ink-3)}
+.sms{margin-top:12px;padding:12px 14px}
+.sms header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.sms b{font:600 13px/18px var(--f-head)}
+.sms time{font:400 13px/18px var(--f-text);color:var(--ink-3)}
+.sms p{margin-top:4px;font:400 15px/22px var(--f-text)}
+.sms u{text-decoration-color:var(--line-2);text-underline-offset:3px}
+
+/* how a search works */
+.how-map{height:348px}
+.how-key{display:grid;gap:0;margin-top:4px}
+.how-key li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;padding:14px 0}
+.how-key li+li{border-top:var(--hair)}
+.how-key b{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--paper);font:700 13px/1 var(--f-head)}
+.how-key h3{font:600 16px/22px var(--f-head)}
+.how-key p{margin-top:2px;font:400 15px/22px var(--f-text);color:var(--ink-2)}
+.num{position:absolute;z-index:2;display:grid;place-items:center;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:var(--ink);color:#fff;font:700 13px/1 var(--f-head);box-shadow:0 0 0 2.5px #fff}
+.screens{display:grid;gap:12px;margin-top:20px}
+.screens figure{border:var(--hair);border-radius:var(--r);overflow:hidden;background:var(--surface)}
+.screens img{width:100%}
+.screens .is-phone{display:grid;grid-template-columns:132px minmax(0,1fr);align-items:center}
+.screens .is-phone img{border-right:var(--hair)}
+.screens figcaption{padding:12px 14px;font:400 14px/20px var(--f-text);color:var(--ink-2)}
+.screens figcaption b{display:block;font:600 15px/20px var(--f-head);color:var(--ink)}
+.screens .is-desk figcaption{border-top:var(--hair)}
+
+/* before it happens, and shelters */
+.book{margin-top:16px;display:grid;grid-template-columns:96px minmax(0,1fr)}
+.book img{width:96px;height:100%;min-height:150px;object-fit:cover;border-radius:var(--r) 0 0 var(--r)}
+.book .facts{padding:4px 14px}
+.book .facts>div{padding:8px 0}
+.shel{margin-top:16px}
+.shel a{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;min-height:64px;padding:8px 8px 8px 14px;text-decoration:none}
+.shel a+a{border-top:var(--hair)}
+.shel h3{font:600 16px/20px var(--f-head)}
+.shel p{font:400 13px/18px var(--f-text);color:var(--ink-2)}
+.shel .call{display:grid;place-items:center;width:44px;height:44px;border-radius:var(--r);color:var(--ink)}
+.portal{margin-top:12px;font:400 15px/22px var(--f-text);color:var(--ink-2)}
+
+@media(min-width:1024px){
+  .only-phone{display:none!important}
+  .only-desk{display:block}
+  .town{display:grid;grid-template-columns:560px minmax(0,1fr);grid-template-rows:auto auto auto 1fr;border-bottom:var(--hair)}
+  .town>*{grid-column:1}
+  .town-head{padding:22px 32px 0}
+  .town-head h1{font-size:38px;line-height:42px;margin-top:4px}
+  .town-head p{margin-top:10px;font-size:16px;line-height:24px}
+  .town-map{grid-column:2;grid-row:1/span 5;position:relative;min-height:calc(100vh - 64px);border-left:var(--hair);overflow:hidden}
+  .town-map .map{position:absolute;inset:0;height:auto;border:0}
+  .doors{padding:20px 32px 0}
+  .town .sect{padding:26px 32px 0}
+  .town .sect.is-last{padding-bottom:32px}
+  .town .sect-head{margin-bottom:12px}
+  .town .t-h2{font-size:20px;line-height:26px}
+  .jobs{grid-column:2;grid-row:1/span 5;z-index:4;align-self:start;justify-self:end;width:340px;margin:16px;padding:0!important;background:var(--surface);border-radius:var(--r);box-shadow:var(--float)}
+  .jobs h2{margin:0;padding:14px 14px 10px;font-size:17px!important;line-height:22px!important}
+  .jobs .card{border:0;border-top:var(--hair);border-radius:0 0 var(--r) var(--r)}
+  .map-filter{position:absolute;z-index:3;left:16px;top:16px;display:flex;gap:8px}
+  .map-filter a{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 12px;border-radius:var(--r);background:var(--surface);box-shadow:var(--float);font:600 14px/1 var(--f-head);text-decoration:none}
+  .map-filter a.is-off{color:var(--ink-3);background:rgba(255,255,255,.88)}
+  .map-filter em{font:600 14px/1 var(--f-head);font-style:normal;color:var(--ink-3)}
+  .map-filter .ic{width:15px;height:15px;color:var(--home)}
+  .map-when{left:16px;top:64px}
+  .map-first{display:block;position:absolute;z-index:3;left:0;right:0;top:0;height:calc(100vh - 64px);pointer-events:none}
+  .map-first>*{pointer-events:auto}
+  .map-legend{left:16px;bottom:16px}
+  .map-tools{right:16px;bottom:16px}
+
+  .band{margin-top:0;padding:64px 0 72px}
+  .told{display:grid;grid-template-columns:420px minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 64px}
+  .told-text{grid-column:1;grid-row:1}
+  .told-side{grid-column:2;grid-row:1/span 2;position:relative}
+  .told-form{grid-column:1;grid-row:2;margin-top:24px;align-content:start}
+  .told-map{height:100%;min-height:460px;margin-top:0}
+  .sms{position:absolute;right:20px;bottom:20px;width:330px;margin:0;box-shadow:var(--float);border:0}
+  .how{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:56px;align-items:start}
+  .how-map{height:520px}
+  .how-key{margin-top:-14px}
+  .screens{grid-template-columns:minmax(0,1fr) minmax(0,2.62fr);gap:24px;margin-top:40px;align-items:stretch}
+  .screens .is-phone{grid-template-columns:200px minmax(0,1fr)}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:56px}
+  .book{grid-template-columns:150px minmax(0,1fr)}
+  .book img{width:150px}
+}
+
+</style>
+</head>
+<body id="full" class="has-tabs ">
+<header class="bar">
+  <a class="bar-brand" href="#"><img src="/tmp/claude-0/s/133163079455/scratchpad/mock-assets/logo-192.png" alt=""><span>ReunitePets</span></a>
+  <nav class="bar-links" aria-label="Main"><a class="bar-link" href="#" aria-current="page">Near me</a><a class="bar-link" href="#">Help</a><a class="bar-link" href="#">Lost &amp; found</a><span class="bar-sep"></span><a class="bar-link" href="#">Shelters</a><a class="bar-link" href="#">Pet care</a></nav>
+  <div class="bar-right"><a class="bar-report" href="#"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="2.25"><path d="M12 5v14M5 12h14"/></svg>Report a pet</a><a class="bar-signin" href="#">Sign in</a></div>
+</header>
+
+<main>
+<div class="town">
+  <header class="town-head">
+    <a class="place" href="#"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M12 21s6.5-6 6.5-11a6.5 6.5 0 1 0-13 0c0 5 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>Austin, TX<u>Change</u></a>
+    <h1 class="t-h1">No pets are reported missing in Austin</h1><p class="t-body muted">When one is, neighbors each search one area of ground round where it was lost. This map shows what has been searched.</p>
+  </header>
+  <div class="town-map"><div class="map only-phone"><img class="map-base" src="maps/home-phone-quiet.svg" alt="" style="object-position:50% 50%"><div class="map-canvas" style="width:390px;height:244px;left:calc(50% - 195px);top:calc(50% - 122px)"><svg class="map-over" width="390" height="244" viewBox="0 0 390 244" aria-hidden="true"><circle cx="49.4" cy="154.6" r="87.5" fill="var(--ink)" fill-opacity=".045" stroke="var(--ink)" stroke-width="1.6" stroke-dasharray="2 5" stroke-linecap="round"/><path d="M49.4 72.1L49.4 62.1M131.9 154.6L141.9 154.6M49.4 237.1L49.4 247.1M-33.1 154.6L-43.1 154.6" stroke="var(--ink)" stroke-width="1.6" stroke-linecap="round"/><text class="map-road" transform="translate(274.6 115.7) rotate(-72.5)" text-anchor="middle" dy="4.5">N Lamar Blvd</text><text class="map-road" transform="translate(332.3 89.9) rotate(9.9)" text-anchor="middle" dy="4.5">W 45th St</text><text class="map-road" transform="translate(163.9 191.1) rotate(11)" text-anchor="middle" dy="4.5">W 38th St</text><text class="map-park" transform="translate(176.4 113.4) rotate(0)" text-anchor="middle" dy="4.5">Ramsey Park</text><circle cx="49.4" cy="154.6" r="16.799999999999997" fill="var(--ink)" fill-opacity=".1"/><circle cx="49.4" cy="154.6" r="6" fill="var(--ink)" stroke="var(--dial-ground)" stroke-width="2.5"/></svg><span class="mchip mchip-quiet" style="left:49.4px;top:154.6px;--dx:-50%;--dy:14px">You</span><span class="mchip mchip-quiet" style="left:49.4px;top:67.1px;--dx:-50%;--dy:calc(-100% - -14px)">Half a mile</span></div><span class="mchip mchip-quiet map-when"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><circle cx="12" cy="12" r="3.6"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.5 1.5M16.9 16.9l1.5 1.5M5.6 18.4l1.5-1.5M16.9 7.1l1.5-1.5"/></svg>5:52 pm · light until 8:31 pm</span></div><div class="map only-desk"><img class="map-base" src="maps/home-desk-quiet.svg" alt="" style="object-position:50% 0px"><div class="map-canvas" style="width:880px;height:836px;left:calc(50% - 440px);top:0"><svg class="map-over" width="880" height="836" viewBox="0 0 880 836" aria-hidden="true"><circle cx="223.4" cy="447.1" r="230" fill="var(--ink)" fill-opacity=".045" stroke="var(--ink)" stroke-width="1.6" stroke-dasharray="2 5" stroke-linecap="round"/><path d="M223.4 222.1L223.4 212.1M448.4 447.1L458.4 447.1M223.4 672.1L223.4 682.1M-1.6 447.1L-11.6 447.1" stroke="var(--ink)" stroke-width="1.6" stroke-linecap="round"/><text class="map-hood" transform="translate(387.2 303.2) rotate(0)" text-anchor="middle" dy="4.5">ROSEDALE</text><text class="map-hood" transform="translate(650.5 359.1) rotate(0)" text-anchor="middle" dy="4.5">HYDE PARK</text><text class="map-hood" transform="translate(167.7 576.8) rotate(0)" text-anchor="middle" dy="4.5">BRYKER WOODS</text><text class="map-hood" transform="translate(742.4 248.1) rotate(0)" text-anchor="middle" dy="4.5">NORTH LOOP</text><text class="map-hood" transform="translate(727.2 615.3) rotate(0)" text-anchor="middle" dy="4.5">HANCOCK</text><text class="map-hood" transform="translate(528.1 253.3) rotate(0)" text-anchor="middle" dy="4.5">BRENTWOOD</text><text class="map-hood" transform="translate(777.2 93.1) rotate(0)" text-anchor="middle" dy="4.5">HIGHLAND</text><text class="map-hood" transform="translate(467.6 733.5) rotate(0)" text-anchor="middle" dy="4.5">WEST CAMPUS</text><text class="map-road" transform="translate(55.8 659.1) rotate(-77.9)" text-anchor="middle" dy="4.5">MoPac Expy</text><text class="map-road" transform="translate(519.3 395.9) rotate(-72.5)" text-anchor="middle" dy="4.5">N Lamar Blvd</text><text class="map-road" transform="translate(286.7 302.4) rotate(11)" text-anchor="middle" dy="4.5">W 45th St</text><text class="map-road" transform="translate(373.8 495.1) rotate(11)" text-anchor="middle" dy="4.5">W 38th St</text><text class="map-road" transform="translate(614.3 540.8) rotate(10.1)" text-anchor="middle" dy="4.5">W 38th St</text><text class="map-road" transform="translate(90.7 477.6) rotate(8.5)" text-anchor="middle" dy="4.5">W 35th St</text><text class="map-road" transform="translate(692.1 196.9) rotate(13.2)" text-anchor="middle" dy="4.5">Koenig Ln</text><text class="map-road" transform="translate(826.8 297.7) rotate(61.2)" text-anchor="middle" dy="4.5">Airport Blvd</text><text class="map-road" transform="translate(422.2 425.2) rotate(-75.6)" text-anchor="middle" dy="4.5">Medical Pkwy</text><text class="map-road" transform="translate(687.6 494) rotate(-79)" text-anchor="middle" dy="4.5">Duval St</text><text class="map-road" transform="translate(763.9 679.8) rotate(-79)" text-anchor="middle" dy="4.5">Red River St</text><text class="map-road" transform="translate(423.6 648.9) rotate(14.2)" text-anchor="middle" dy="4.5">W 29th St</text><text class="map-road" transform="translate(292.6 392.5) rotate(-79)" text-anchor="middle" dy="4.5">Shoal Creek Blvd</text><text class="map-inst" transform="translate(605.3 760.3) rotate(0)" text-anchor="middle" dy="4.5">UT Austin</text><circle cx="165.7" cy="539" r="9" fill="var(--home)" stroke="var(--dial-ground)" stroke-width="2.5"/><path d="M161.9 539.1l2.7 2.9l5 -5.6" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="223.4" cy="447.1" r="19.599999999999998" fill="var(--ink)" fill-opacity=".1"/><circle cx="223.4" cy="447.1" r="7" fill="var(--ink)" stroke="var(--dial-ground)" stroke-width="2.5"/></svg><a class="mchip" href="#" style="left:165.7px;top:539px;--dx:16px;--dy:-50%">Pepper is home <em>Mon</em></a><span class="mchip mchip-quiet" style="left:223.4px;top:447.1px;--dx:-50%;--dy:16px">You</span><span class="mchip mchip-quiet" style="left:223.4px;top:217.1px;--dx:-50%;--dy:calc(-100% - -14px)">1 mile</span></div><nav class="map-filter" aria-label="Show on the map"><a href="#" class="is-off"><i class="dot dot-lost"></i>Missing <em>0</em></a><a href="#" class="is-off"><i class="dot dot-found"></i>Found <em>0</em></a><a href="#"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="2.25"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Home again <em>1</em></a><a href="#" class="is-off">Shelters</a></nav>
+  <span class="mchip mchip-quiet map-when"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><circle cx="12" cy="12" r="3.6"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.5 1.5M16.9 16.9l1.5 1.5M5.6 18.4l1.5-1.5M16.9 7.1l1.5-1.5"/></svg>Sat 5:52 pm · light until 8:31 pm</span>
+  <div class="map-first"><div class="map-legend"><div class="legend"><span><i class="sw" style="box-shadow:inset 0 0 0 1.5px var(--ink);background:rgba(11,23,48,.06)"></i>1 mile round you</span><span><i class="sw" style="background:var(--home)"></i>Home again</span></div></div>
+  <div class="map-tools"><a class="map-tool" href="#" aria-label="Go to where I am"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M20.5 3.5L3.5 10.6l6.8 3.1 3.1 6.8z"/></svg></a><a class="map-tool" href="#" aria-label="Closer"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="2.25"><path d="M12 5v14M5 12h14"/></svg></a></div></div></div></div>
+  <div class="map-key only-phone"><div class="legend"><span><i class="sw" style="box-shadow:inset 0 0 0 1.5px var(--ink);background:rgba(11,23,48,.06)"></i>1 mile round you</span><span><i class="sw" style="background:var(--home)"></i>Home again</span></div></div>
+  <div class="doors">
+    <a class="btn btn-next btn-lg" href="#">My pet is lost</a>
+    <a class="btn btn-line" href="#"><i class="dot dot-found"></i>I found a pet</a>
+    <a class="btn btn-solid" href="help-quiet.html">I want to help</a>
+    <small>Reporting is 7 short steps. No account needed.</small>
+  </div>
+  <section class="sect"><div class="card"><div class="empty"><svg class="dial" width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><g fill="none" stroke="var(--dial-line)" stroke-width="1.25" stroke-dasharray="3 3"><circle cx="28" cy="28" r="25.5"/><circle cx="28" cy="28" r="9.6"/><path d="M34.8 21.2L46 10M34.8 34.8L46 46M21.2 34.8L10 46M21.2 21.2L10 10"/></g></svg><h3>No search is open within 5 miles of you</h3><p>Turn on alerts and we text you the day one opens.</p><a class="link-row" href="#told">Turn on alerts<svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M6 9l6 6 6-6"/></svg></a></div></div></section>
+<section class="sect"><div class="sect-head"><h2 class="t-h2">The nearest search</h2></div><div class="card"><a class="prow" href="#"><img src="/tmp/claude-0/s/133163079455/scratchpad/mock-assets/dog-boxer.jpg" alt="Rocky, a boxer"><div><h3><span class="chip chip-lost"><i></i>Lost 2 days</span>Rocky</h3><p>Boxer · Round Rock · 18 mi north of you</p></div><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M9 5l7 7-7 7"/></svg></a></div></section>
+<section class="sect is-last"><div class="sect-head"><h2 class="t-h2">Home again</h2></div><div class="card"><a class="prow" href="#"><img src="/tmp/claude-0/s/133163079455/scratchpad/mock-assets/dog-terrier-border.jpg" alt="Pepper, a border terrier"><div><h3><span class="chip chip-home"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="2.25"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Home</span>Pepper</h3><p>Found Monday in a garage on W 34th St, after 2 days.</p></div><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M9 5l7 7-7 7"/></svg></a></div></section>
+</div>
+
+<section class="band navy" id="told"><div class="page"><div class="told">
+  <div class="told-text">
+    <h2 class="t-h2">Get told when a pet is lost near you</h2>
+    <p class="t-body" style="margin-top:8px">Pick a place and a distance. When a pet is lost inside the circle, we text you its page and the area that needs someone.</p>
+  </div>
+  <div class="told-side"><div class="map is-framed told-map only-phone"><img class="map-base" src="maps/told-phone-quiet-navy.svg" alt="" style="object-position:50% 50%"><div class="map-canvas" style="width:358px;height:236px;left:calc(50% - 179px);top:calc(50% - 118px)"><svg class="map-over" width="358" height="236" viewBox="0 0 358 236" aria-hidden="true"><circle cx="179" cy="118" r="100" fill="var(--ink)" fill-opacity=".045" stroke="var(--ink)" stroke-width="1.6" stroke-dasharray="2 5" stroke-linecap="round"/><path d="M179 23L179 13M274 118L284 118M179 213L179 223M84 118L74 118" stroke="var(--ink)" stroke-width="1.6" stroke-linecap="round"/><text class="map-hood" transform="translate(250.2 55.4) rotate(0)" text-anchor="middle" dy="4.5">ROSEDALE</text><text class="map-road" transform="translate(244.4 138.9) rotate(11)" text-anchor="middle" dy="4.5">W 38th St</text><text class="map-road" transform="translate(266.1 205.7) rotate(14.2)" text-anchor="middle" dy="4.5">W 29th St</text><text class="map-road" transform="translate(94.1 207.3) rotate(7.1)" text-anchor="middle" dy="4.5">Windsor Rd</text><circle cx="179" cy="118" r="16.799999999999997" fill="var(--ink)" fill-opacity=".1"/><circle cx="179" cy="118" r="6" fill="var(--ink)" stroke="var(--dial-ground)" stroke-width="2.5"/></svg><span class="mchip mchip-quiet" style="left:179px;top:218px;--dx:-50%;--dy:calc(-100% - -14px)">1 mile</span><span class="mchip mchip-quiet" style="left:179px;top:118px;--dx:-50%;--dy:14px">You</span></div></div><div class="map is-framed told-map only-desk"><img class="map-base" src="maps/told-desk-quiet-navy.svg" alt="" style="object-position:50% 50%"><div class="map-canvas" style="width:692px;height:460px;left:calc(50% - 346px);top:calc(50% - 230px)"><svg class="map-over" width="692" height="460" viewBox="0 0 692 460" aria-hidden="true"><circle cx="182.6" cy="230" r="172" fill="var(--ink)" fill-opacity=".045" stroke="var(--ink)" stroke-width="1.6" stroke-dasharray="2 5" stroke-linecap="round"/><path d="M182.6 63L182.6 53M349.6 230L359.6 230M182.6 397L182.6 407M15.6 230L5.6 230" stroke="var(--ink)" stroke-width="1.6" stroke-linecap="round"/><text class="map-hood" transform="translate(305.1 122.4) rotate(0)" text-anchor="middle" dy="4.5">ROSEDALE</text><text class="map-hood" transform="translate(502 164.2) rotate(0)" text-anchor="middle" dy="4.5">HYDE PARK</text><text class="map-hood" transform="translate(141 327) rotate(0)" text-anchor="middle" dy="4.5">BRYKER WOODS</text><text class="map-hood" transform="translate(570.7 81.2) rotate(0)" text-anchor="middle" dy="4.5">NORTH LOOP</text><text class="map-hood" transform="translate(410.5 85.1) rotate(0)" text-anchor="middle" dy="4.5">BRENTWOOD</text><text class="map-road" transform="translate(57.3 388.5) rotate(-77.9)" text-anchor="middle" dy="4.5">MoPac Expy</text><text class="map-road" transform="translate(403.9 191.7) rotate(-72.5)" text-anchor="middle" dy="4.5">N Lamar Blvd</text><text class="map-road" transform="translate(295.1 265.9) rotate(11)" text-anchor="middle" dy="4.5">W 38th St</text><text class="map-road" transform="translate(83.4 252.8) rotate(8.5)" text-anchor="middle" dy="4.5">W 35th St</text><text class="map-road" transform="translate(533.1 42.9) rotate(13.2)" text-anchor="middle" dy="4.5">Koenig Ln</text><text class="map-road" transform="translate(234.3 189.2) rotate(-79)" text-anchor="middle" dy="4.5">Shoal Creek Blvd</text><text class="map-park" transform="translate(307.4 189.4) rotate(0)" text-anchor="middle" dy="4.5">Ramsey Park</text><text class="map-park" transform="translate(587.3 275.4) rotate(0)" text-anchor="middle" dy="4.5">Hancock Golf Course</text><circle cx="182.6" cy="230" r="16.799999999999997" fill="var(--ink)" fill-opacity=".1"/><circle cx="182.6" cy="230" r="6" fill="var(--ink)" stroke="var(--dial-ground)" stroke-width="2.5"/></svg><span class="mchip mchip-quiet" style="left:182.6px;top:58px;--dx:-50%;--dy:calc(-100% - -14px)">1 mile</span><span class="mchip mchip-quiet" style="left:182.6px;top:230px;--dx:-50%;--dy:14px">You</span></div></div><div class="card sms"><header><b>The text you get</b><time>Last Saturday, 8:22 am</time></header><p>ReunitePets: Pepper, a border terrier, was lost at 8:10 am on W 34th St, 0.4 mi from you. The middle needs someone first. <u>reunitepets.org/p/4TR9XK</u></p></div></div>
+  <div class="told-form">
+    <label class="field"><b>Home address or ZIP</b><span class="input"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M12 21s6.5-6 6.5-11a6.5 6.5 0 1 0-13 0c0 5 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>78756</span></label>
+    <div class="field"><b>How far</b><div class="seg"><a href="#">Half a mile</a><a href="#" class="is-on">1 mile</a><a href="#">2 miles</a></div></div>
+    <a class="btn btn-solid btn-block" href="#">Turn on alerts</a>
+    <p class="told-fact"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><circle cx="12" cy="8.5" r="3.7"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg><span>6 people within a mile of here get these alerts now.</span></p>
+  </div>
+</div></div></section>
+
+<div class="page">
+<section class="sect">
+  <div class="sect-head"><h2 class="t-h2">How a search works</h2></div>
+  <div class="how">
+    <div class="map is-framed how-map only-phone"><img class="map-base" src="maps/how-phone.svg" alt="" style="object-position:50% 50%"><div class="map-canvas" style="width:358px;height:348px;left:calc(50% - 179px);top:calc(50% - 174px)"><svg class="map-over" width="358" height="348" viewBox="0 0 358 348" aria-hidden="true"><circle cx="179" cy="174" r="124.3" fill="var(--dial-ground)" fill-opacity="0.45"/><path d="M266.9 86.1A124.3 124.3 0 0 1 266.9 261.9L212 207A46.6 46.6 0 0 0 212 141Z" fill="var(--home)" fill-opacity="0.5"/><circle cx="179" cy="174" r="46.6" fill="var(--home)" fill-opacity="0.6"/><path d="M212 141L266.9 86.1M212 207L266.9 261.9M146 207L91.1 261.9M146 141L91.1 86.1" fill="none" stroke="var(--dial-line)" stroke-width="1.25"/><circle cx="179" cy="174" r="46.6" fill="none" stroke="var(--dial-line)" stroke-width="1.25"/><circle cx="179" cy="174" r="124.3" fill="none" stroke="var(--dial-edge)" stroke-width="1.6"/><path d="M95.4 85.5A121.8 121.8 0 0 1 262.6 85.5L212.7 138.3A49.1 49.1 0 0 0 145.3 138.3Z" fill="var(--home)" fill-opacity=".1" stroke="var(--home)" stroke-width="2.5" stroke-dasharray="7 5" stroke-linejoin="round" class="dial-now"/><path d="M266.9 261.9A124.3 124.3 0 0 1 91.1 261.9L146 207A46.6 46.6 0 0 0 212 207Z" fill="none" stroke="var(--dial-next)" stroke-width="3" stroke-linejoin="round"/><text class="map-road" transform="translate(160.1 43) rotate(11)" text-anchor="middle" dy="4.5">W 45th St</text><text class="map-road" transform="translate(298.8 108.1) rotate(-79)" text-anchor="middle" dy="4.5">Rosedale Ave</text><text class="map-road" transform="translate(320.6 284.3) rotate(-79)" text-anchor="middle" dy="4.5">Bellvue Ave</text><text class="map-road" transform="translate(105.2 312.5) rotate(11)" text-anchor="middle" dy="4.5">W 40th St</text><text class="map-park" transform="translate(305.5 224.1) rotate(0)" text-anchor="middle" dy="4.5">Ramsey Park</text><text class="map-area" x="179" y="88.6" text-anchor="middle" dy="4.5">North</text><text class="map-area" x="264.4" y="174" text-anchor="middle" dy="4.5">East</text><text class="map-area" x="179" y="259.4" text-anchor="middle" dy="4.5">South</text><text class="map-area" x="93.6" y="174" text-anchor="middle" dy="4.5">West</text><text class="map-area" x="179" y="200.1" text-anchor="middle" dy="4.5">Middle</text><circle cx="204.1" cy="280.7" r="46.6" fill="var(--seen)" fill-opacity=".1" stroke="var(--seen)" stroke-width="1.5" stroke-dasharray="3 3"/><circle cx="204.1" cy="280.7" r="7" fill="var(--seen)" stroke="var(--dial-ground)" stroke-width="2.5"/><circle cx="179" cy="174" r="7" fill="var(--lost)" stroke="var(--dial-ground)" stroke-width="2.5"/></svg><span class="mchip" style="left:179px;top:174px;--dx:-50%;--dy:calc(-100% - 12px)">Lost here 2:40 pm</span><b class="num" style="left:95.9px;top:81.7px">1</b><b class="num" style="left:142.2px;top:252.8px">2</b><b class="num" style="left:261.9px;top:140.5px">3</b><b class="num" style="left:224.1px;top:262.7px">4</b></div></div><div class="map is-framed how-map only-desk"><img class="map-base" src="maps/how-desk.svg" alt="" style="object-position:50% 50%"><div class="map-canvas" style="width:720px;height:520px;left:calc(50% - 360px);top:calc(50% - 260px)"><svg class="map-over" width="720" height="520" viewBox="0 0 720 520" aria-hidden="true"><circle cx="360" cy="260" r="188.9" fill="var(--dial-ground)" fill-opacity="0.45"/><path d="M493.5 126.5A188.9 188.9 0 0 1 493.5 393.5L410.1 310.1A70.8 70.8 0 0 0 410.1 209.9Z" fill="var(--home)" fill-opacity="0.5"/><circle cx="360" cy="260" r="70.8" fill="var(--home)" fill-opacity="0.6"/><path d="M410.1 209.9L493.5 126.5M410.1 310.1L493.5 393.5M309.9 310.1L226.5 393.5M309.9 209.9L226.5 126.5" fill="none" stroke="var(--dial-line)" stroke-width="1.25"/><circle cx="360" cy="260" r="70.8" fill="none" stroke="var(--dial-line)" stroke-width="1.25"/><circle cx="360" cy="260" r="188.9" fill="none" stroke="var(--dial-edge)" stroke-width="1.6"/><path d="M230.7 125.8A186.4 186.4 0 0 1 489.3 125.8L410.9 207.2A73.3 73.3 0 0 0 309.1 207.2Z" fill="var(--home)" fill-opacity=".1" stroke="var(--home)" stroke-width="2.5" stroke-dasharray="7 5" stroke-linejoin="round" class="dial-now"/><path d="M493.5 393.5A188.9 188.9 0 0 1 226.5 393.5L309.9 310.1A70.8 70.8 0 0 0 410.1 310.1Z" fill="none" stroke="var(--dial-next)" stroke-width="3" stroke-linejoin="round"/><text class="map-road" transform="translate(331.3 60.9) rotate(11)" text-anchor="middle" dy="4.5">W 45th St</text><text class="map-road" transform="translate(664.7 415.5) rotate(-75.6)" text-anchor="middle" dy="4.5">Medical Pkwy</text><text class="map-road" transform="translate(452.5 142.5) rotate(-79)" text-anchor="middle" dy="4.5">Ramsey Ave</text><text class="map-road" transform="translate(498.5 383.7) rotate(-79)" text-anchor="middle" dy="4.5">Rosedale Ave</text><text class="map-road" transform="translate(602.4 287.8) rotate(-79)" text-anchor="middle" dy="4.5">Bellvue Ave</text><text class="map-road" transform="translate(312.8 483.1) rotate(11)" text-anchor="middle" dy="4.5">W 40th St</text><text class="map-road" transform="translate(543.6 450.5) rotate(11)" text-anchor="middle" dy="4.5">W 41st St</text><text class="map-road" transform="translate(558.1 375.9) rotate(11)" text-anchor="middle" dy="4.5">W 42nd St</text><text class="map-road" transform="translate(568.4 207.6) rotate(11)" text-anchor="middle" dy="4.5">W 44th St</text><text class="map-road" transform="translate(661.5 63.1) rotate(-79)" text-anchor="middle" dy="4.5">Woodview Ave</text><text class="map-road" transform="translate(66.3 177.7) rotate(-79)" text-anchor="middle" dy="4.5">Jefferson St</text><text class="map-road" transform="translate(77.7 360) rotate(11)" text-anchor="middle" dy="4.5">W 41st St</text><text class="map-road" transform="translate(93.7 277.9) rotate(11)" text-anchor="middle" dy="4.5">W 42nd St</text><text class="map-road" transform="translate(131.6 200.1) rotate(11)" text-anchor="middle" dy="4.5">W 43rd St</text><text class="map-road" transform="translate(103.6 109.5) rotate(11)" text-anchor="middle" dy="4.5">W 44th St</text><text class="map-area" x="360" y="130.2" text-anchor="middle" dy="4.5">North</text><text class="map-area" x="489.8" y="260" text-anchor="middle" dy="4.5">East</text><text class="map-area" x="360" y="389.8" text-anchor="middle" dy="4.5">South</text><text class="map-area" x="230.2" y="260" text-anchor="middle" dy="4.5">West</text><text class="map-area" x="360" y="299.7" text-anchor="middle" dy="4.5">Middle</text><circle cx="398.1" cy="422.3" r="70.8" fill="var(--seen)" fill-opacity=".1" stroke="var(--seen)" stroke-width="1.5" stroke-dasharray="3 3"/><circle cx="398.1" cy="422.3" r="7" fill="var(--seen)" stroke="var(--dial-ground)" stroke-width="2.5"/><circle cx="360" cy="260" r="7" fill="var(--lost)" stroke="var(--dial-ground)" stroke-width="2.5"/></svg><span class="mchip" style="left:360px;top:260px;--dx:-50%;--dy:calc(-100% - 12px)">Lost here 2:40 pm</span><b class="num" style="left:233.6px;top:119.6px">1</b><b class="num" style="left:304.1px;top:379.8px">2</b><b class="num" style="left:486.1px;top:209.1px">3</b><b class="num" style="left:418.1px;top:404.3px">4</b></div></div>
+    <ol class="how-key">
+      <li><b>1</b><div><h3>A circle of ground</h3><p>A quarter mile round where a dog was lost, less for a cat. Five areas.</p></div></li>
+      <li><b>2</b><div><h3>One area each</h3><p>A helper gets one area to search on foot. About 30 to 45 minutes.</p></div></li>
+      <li><b>3</b><div><h3>Green fades</h3><p>Searched ground goes green, then fades over 24 hours. A pet can walk back.</p></div></li>
+      <li><b>4</b><div><h3>A sighting goes to the owner</h3><p>With its time and place. One person goes there, never a group.</p></div></li>
+    </ol>
+  </div>
+  
+</section>
+
+<div class="two">
+<section class="sect">
+  <div class="sect-head"><h2 class="t-h2">Save your pet's profile before you need it</h2></div>
+  <p class="t-body muted">A photo, the chip number, how your pet is with strangers. If your pet goes missing, the report starts already filled in.</p>
+  <div class="card book"><img src="/tmp/claude-0/s/133163079455/scratchpad/mock-assets/cat-1.jpg" alt="Luna, a cream cat">
+    <dl class="facts"><div><dt>Luna</dt><dd>Cat, 6 years</dd></div><div><dt>Microchip</dt><dd class="t-data">985112004771203</dd></div><div><dt>With strangers</dt><dd>Hides</dd></div><div><dt>Collar</dt><dd>None</dd></div></dl>
+  </div>
+  <a class="link-row" href="#" style="margin-top:8px">Start a Health Book<svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+  <p class="t-small">It also keeps medications, vaccines and weight. Free, no card.</p>
+</section>
+<section class="sect">
+  <div class="sect-head"><h2 class="t-h2">Shelters near Austin</h2><a href="#">All 12</a></div>
+  <p class="t-body muted">A lost pet is often taken to a shelter. Call the nearest ones on the first day.</p>
+  <div class="card shel">
+    <a href="#"><div><h3>Austin Pets Alive</h3><p>1156 W Cesar Chavez St</p></div><span class="fig">2.7<i> mi</i></span><span class="call"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M6.6 3.5h2.6l1.5 4-2 1.5a12 12 0 0 0 6.3 6.3l1.5-2 4 1.5v2.6A2.1 2.1 0 0 1 18.4 19.5 15 15 0 0 1 4.5 5.6 2.1 2.1 0 0 1 6.6 3.5z"/></svg></span></a>
+    <a href="#"><div><h3>Austin Humane Society</h3><p>124 W Anderson Ln</p></div><span class="fig">3.0<i> mi</i></span><span class="call"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M6.6 3.5h2.6l1.5 4-2 1.5a12 12 0 0 0 6.3 6.3l1.5-2 4 1.5v2.6A2.1 2.1 0 0 1 18.4 19.5 15 15 0 0 1 4.5 5.6 2.1 2.1 0 0 1 6.6 3.5z"/></svg></span></a>
+    <a href="#"><div><h3>Austin Animal Center</h3><p>7201 Levander Loop</p></div><span class="fig">6.4<i> mi</i></span><span class="call"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M6.6 3.5h2.6l1.5 4-2 1.5a12 12 0 0 0 6.3 6.3l1.5-2 4 1.5v2.6A2.1 2.1 0 0 1 18.4 19.5 15 15 0 0 1 4.5 5.6 2.1 2.1 0 0 1 6.6 3.5z"/></svg></span></a>
+  </div>
+  <p class="portal">Run a shelter or rescue? The shelter portal costs $0. <a class="link" href="#">See the portal</a></p>
+</section>
+</div>
+</div>
+</main>
+<footer class="foot"><div class="foot-in">
+  <div><div class="foot-brand"><img src="/tmp/claude-0/s/133163079455/scratchpad/mock-assets/logo-192.png" alt="">ReunitePets</div><p>Search and rescue for lost pets, done by the people who live nearby. Free to use.</p></div>
+  <div><h4>Do something</h4><ul><li><a href="#">Report a lost pet</a></li><li><a href="#">Report a found pet</a></li><li><a href="#">Help near you</a></li><li><a href="#">Get alerts near home</a></li></ul></div>
+  <div><h4>Places</h4><ul><li><a href="#">Austin, TX</a></li><li><a href="#">Find another town</a></li><li><a href="#">Shelters near you</a></li><li><a href="#">Lost &amp; found, everywhere</a></li></ul></div>
+  <div><h4>More</h4><ul><li><a href="#">Pet care and the Health Book</a></li><li><a href="#">For shelters and rescues</a></li><li><a href="#">The Hub</a></li><li><a href="#">About</a></li></ul></div>
+  <div class="foot-legal"><span>2026 ReunitePets</span><a href="#">Privacy</a><a href="#">Terms</a><a href="#">Contact</a></div>
+</div></footer>
+<nav class="tabs" aria-label="Main"><a class="tab" href="#" aria-current="page"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.4"/><path d="M14.4 9.6l4-4M9.6 9.6l-4-4M14.4 14.4l4 4M9.6 14.4l-4 4"/></svg><span>Near me</span></a><a class="tab" href="#"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M9 21h6v-9.5l2.2-3V5.5H6.8v3l2.2 3z"/><path d="M6.8 8.5h10.4"/><path d="M12 13.2v2.6"/><path d="M12 1.2v1.6M6.2 2.4l.9 1.4M17.8 2.4l-.9 1.4"/></svg><span>Help</span></a><a class="tab tab-report" href="#"><span class="tab-plus"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="2.25"><path d="M12 5v14M5 12h14"/></svg></span><span>Report</span></a><a class="tab" href="#"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="1.5"><ellipse cx="6.1" cy="10.6" rx="1.6" ry="2.2" transform="rotate(-18 6.1 10.6)"/><ellipse cx="10" cy="6.6" rx="1.6" ry="2.3" transform="rotate(-6 10 6.6)"/><ellipse cx="14.4" cy="6.6" rx="1.6" ry="2.3" transform="rotate(6 14.4 6.6)"/><ellipse cx="18.2" cy="10.6" rx="1.6" ry="2.2" transform="rotate(18 18.2 10.6)"/><path d="M12.2 12c-2.5 0-4.7 2.4-4.7 4.7 0 1.5 1.1 2.4 2.6 2.4.9 0 1.4-.4 2.1-.4s1.2.4 2.1.4c1.5 0 2.6-.9 2.6-2.4 0-2.3-2.2-4.7-4.7-4.7z"/></svg><span>Pet care</span></a><a class="tab" href="#"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>More</span></a></nav>
+</body>
+</html>

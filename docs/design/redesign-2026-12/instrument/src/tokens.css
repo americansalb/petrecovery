@@ -1,0 +1,104 @@
+/* ReunitePets, direction "Field instrument": design tokens.
+   Day is the public site and the phone search screen. Night is the control-room desk.
+   Both read the same names, so one component draws in either. */
+
+@font-face { font-family: "Bricolage Grotesque"; src: url("/tmp/claude-0/s/133163079455/scratchpad/mock-assets/fonts/bricolage-latin-700.woff2") format("woff2"); font-weight: 200 800; font-display: block; }
+@font-face { font-family: "Instrument Sans"; src: url("/tmp/claude-0/s/133163079455/scratchpad/mock-assets/fonts/instrument-all-400.ttf") format("truetype"); font-weight: 400; font-display: block; }
+@font-face { font-family: "Instrument Sans"; src: url("/tmp/claude-0/s/133163079455/scratchpad/mock-assets/fonts/instrument-all-500.ttf") format("truetype"); font-weight: 500; font-display: block; }
+@font-face { font-family: "Instrument Sans"; src: url("/tmp/claude-0/s/133163079455/scratchpad/mock-assets/fonts/instrument-all-600.ttf") format("truetype"); font-weight: 600; font-display: block; }
+@font-face { font-family: "Instrument Sans"; src: url("/tmp/claude-0/s/133163079455/scratchpad/mock-assets/fonts/instrument-all-700.ttf") format("truetype"); font-weight: 700; font-display: block; }
+@font-face { font-family: "JetBrains Mono"; src: url("/tmp/claude-0/s/133163079455/scratchpad/mock-assets/fonts/jetbrains-latin-500.woff2") format("woff2"); font-weight: 100 800; font-display: block; }
+
+:root {
+  /* Type */
+  --f-display: "Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif;
+  --f-text: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Identity */
+  --midnight: #0A1A33;       /* the bar, ink buttons, all text */
+  --midnight-2: #13294B;     /* a pressed or raised midnight surface */
+  --flash: #FFD12E;          /* the next step. One to a screen. */
+  --flash-press: #F2C10F;
+
+  /* Day: paper and ink */
+  --paper: #FAF9F6;          /* the page */
+  --sheet: #FFFFFF;          /* a panel, a field, a row that lifts off the page */
+  --wash: #F2F0EA;           /* a quiet band, a pressed row */
+  --ink: #0A1A33;            /* text */
+  --ink-2: #3D4B63;          /* second line of text */
+  --ink-3: #5E6B82;          /* labels, mono facts */
+  --line: rgba(10, 26, 51, 0.13);        /* every hairline */
+  --line-2: rgba(10, 26, 51, 0.30);      /* the edge of a control */
+  --on-ink: #FFFFFF;
+
+  /* Meaning. Each color says one thing, on every screen. */
+  --lost: #D7261E;   --lost-ink: #B42318;   --lost-wash: #FDF1EF;
+  --found: #1A6DDB;  --found-ink: #1757B8;  --found-wash: #EEF5FE;
+  --home: #0A8754;   --home-ink: #067647;   --home-wash: #EAF7F0;
+  --seen: #E4570F;   --seen-ink: #B54708;   --seen-wash: #FDF3EA;
+  --on: #0E7C72;     --on-ink: #0B655D;     --on-wash: #E8F4F2;   /* being searched now */
+  --done: #2F9E73;   --done-ink: #067647;                         /* searched ground. It fades over 24 hours. */
+
+  /* The chart */
+  --chart-ground: #F5F3EC;
+  --chart-block: rgba(10, 26, 51, 0.055);
+  --chart-road: #FFFFFF;
+  --chart-road-edge: #CFCFCB;
+  --chart-hwy: #76808F;
+  --chart-water: #CFE0EA;
+  --chart-water-edge: #8FB1C6;
+  --chart-water-ink: #47708A;
+  --chart-label: rgba(10, 26, 51, 0.62);
+
+  /* Shape */
+  --r-1: 2px;    /* chips, tags, ticks */
+  --r-2: 4px;    /* buttons, fields, photos */
+  --r-3: 6px;    /* panels */
+  --lift: 0 1px 2px rgba(10, 26, 51, 0.06), 0 14px 32px -10px rgba(10, 26, 51, 0.22);   /* only for what floats: a menu, a sheet, a label on the map */
+
+  /* Space: a 4 px step */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px; --s-8: 64px; --s-9: 96px;
+
+  /* Motion */
+  --t-fast: 120ms;   /* color on hover and press */
+  --t-move: 200ms;   /* a sheet, a menu, a row opening */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  --bar-h: 56px;
+  --tabs-h: 64px;
+  --gutter: 16px;
+}
+
+@media (min-width: 1024px) {
+  :root { --bar-h: 64px; --gutter: 72px; }
+}
+
+/* Night: the control-room desk. Same names, the desk's own values (app/globals.css, .mc-console). */
+.night {
+  --paper: #07090C;
+  --sheet: #0D1014;
+  --wash: #161A20;
+  --ink: #E9EDF2;
+  --ink-2: #B7C0CC;
+  --ink-3: #8D98A6;
+  --line: rgba(255, 255, 255, 0.10);
+  --line-2: rgba(255, 255, 255, 0.24);
+  --on-ink: #07090C;
+  --lost: #EF4444;   --lost-ink: #FCA5A5;   --lost-wash: #2A1414;
+  --found: #5AA2F5;  --found-ink: #93C0F8;  --found-wash: #101C2C;
+  --home: #34D399;   --home-ink: #6EE7B7;   --home-wash: #0E2219;
+  --seen: #FB923C;   --seen-ink: #FDBA74;   --seen-wash: #2A1C10;
+  --on: #2DD4BF;     --on-ink: #5EEAD4;     --on-wash: #0C2220;
+  --done: #34916D;   --done-ink: #6EE7B7;
+  --chart-ground: #0B0E12;
+  --chart-block: rgba(255, 255, 255, 0.05);
+  --chart-road: #151A21;
+  --chart-road-edge: #2A313B;
+  --chart-hwy: #7E8896;
+  --chart-water: #0F2230;
+  --chart-water-edge: #2B4A5E;
+  --chart-water-ink: #6C93AD;
+  --chart-label: rgba(233, 237, 242, 0.62);
+  --lift: 0 0 0 1px rgba(255, 255, 255, 0.05), 0 10px 28px rgba(0, 0, 0, 0.6);
+}

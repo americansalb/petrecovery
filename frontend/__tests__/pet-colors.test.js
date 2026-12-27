@@ -42,7 +42,8 @@ test('the Report menu offers a found pet in blue', () => {
 });
 
 test('maps take their pet colors from the one file', () => {
-  for (const file of ['app/lost-and-found/BrowseMap.js', 'app/cases/[caseNumber]/components/LastSeenMap.js']) {
+  // A pet's page is drawn on its Rescue Force's map since 2026-12-27 (it had a map of its own, LastSeenMap.js).
+  for (const file of ['app/lost-and-found/BrowseMap.js', 'app/rescue-forces/[id]/(tabs)/ForceMap.js']) {
     const source = read(file);
     expect(source).toMatch(/from '@\/app\/lib\/petColors'/);
     expect(source).not.toMatch(/#ef4444|#0ea5e9|#10b981|#f59e0b/i);

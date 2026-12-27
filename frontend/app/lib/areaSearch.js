@@ -1,0 +1,163 @@
+/**
+ * Searching a pet's ground from the pet's own page.
+ *
+ * Founder, 2026-12-27, having tapped "Help search" and landed on another
+ * screen: "It feels too much like I'm going onto a different platform when
+ * I begin searching for a single pet. I don't understand why I can't just
+ * do it within the carpenter pet rescue", and when the map had been fixed
+ * and the button still left the page, "it still seems to take us to a
+ * different page when I try to help for a dog". So someone helping picks
+ * an area, takes it and says it is searched without leaving the pet's
+ * page. The board is the search's own (GET and PATCH
+ * /api/mission/[id]/board): one record of who took what and when,
+ * whichever screen it was done from.
+ *
+ * These are that flow's words and choices, with nothing of the screen in
+ * them. An area is never called searched without when, and nobody is said
+ * to be on one: it was taken so long ago (founder, 2026-12-26).
+ */
+import { RING, inWords, rankAreas } from '@/app/lib/searchCircle';
+import { timeAgo } from '@/app/lib/caseLabels';
+import { hazardLines, searchStrength } from '@/app/mission-control/lib/ground';
+
+/** The debrief's answer to "How much of it did you cover?", as the search keeps it (app/lib/searchZones.js, COVERED). */
+export const COVER_CHOICES = [
+  ['ALL', 'All of it'],
+  ['MOST', 'Most of it'],
+  ['PART', 'Part of it'],
+];
+
+/**
+ * Someone out on an area sees their own place on the pet's map only this
+ * near the pet, in metres. Further off it would be a dot on another map,
+ * and the card says so instead.
+ */
+export const ME_NEAR_M = 20000;
+/**
+ * And the map moves to take them in only when they are this near the pet
+ * or the area they took, in metres. From further off, showing them would
+ * mean zooming out until the search could not be read.
+ */
+export const ME_VIEW_M = 1500;
+
+/**
+ * Where someone's own place stands to a search: 'near' (the map shows
+ * them with it), 'away' (their dot is drawn, off the view the map keeps)
+ * or 'far' (not drawn). `spots`: the pet's place and the heart of the
+ * area they took, as { lat, lng }; `apart(a, b)` gives metres.
+ */
+export function placeToSearch(me, spots = [], apart = () => Infinity) {
+  if (!me) return null;
+  const off = Math.min(...spots.filter((p) => p && typeof p.lat === 'number' && typeof p.lng === 'number').map((p) => apart(p, me)));
+  if (!(off <= ME_NEAR_M)) return 'far';
+  return off <= ME_VIEW_M ? 'near' : 'away';
+}
+
+const isSeen = (area) => area?.ring === RING.SEEN;
+
+/** The area this person is on, if they took one. */
+export const heldArea = (areas = []) => areas.find((a) => a.mine) || null;
+
+/** The area the next person who asks is given: the first in the order ground is given out in (rankAreas). */
+export function nextArea(areas = []) {
+  return rankAreas(areas)[0] || null;
+}
+
+/** The area with this key, as the map names it when it is tapped. */
+export const areaByKey = (areas = [], key = '') => areas.find((a) => a.key === key) || null;
+
+/**
+ * The areas in an order someone can find their way in: the middle, the
+ * sides round from north, the outer areas the same way, then the circles
+ * round sightings, the latest sighting first.
+ */
+export function inOrder(areas = []) {
+  const turn = (a) => ((Number(a.a) || 0) + 45) % 360;
+  const seenAt = (a) => (a.sightingAt ? new Date(a.sightingAt).getTime() : 0);
+  return [...areas].sort((x, y) => Number(isSeen(x)) - Number(isSeen(y)) || (isSeen(x) ? seenAt(y) - seenAt(x) : x.ring - y.ring || turn(x) - turn(y)));
+}
+
+/** What the main button says: the ground it leads to. "Search the south side", "Go to where Max was seen". */
+export function searchLabel(area) {
+  if (!area) return '';
+  return `${isSeen(area) ? 'Go to' : 'Search'} ${inWords(area.name)}`;
+}
+
+/** The button that takes an area: "I'll search the south side", "I'll go to where Max was seen". */
+export function takeLabel(area) {
+  if (!area) return '';
+  return `I'll ${isSeen(area) ? 'go to' : 'search'} ${inWords(area.name)}`;
+}
+
+/** Whether this person can take the area: not theirs already, and not the circle round a sighting that has its one person. */
+export const canTake = (area) => Boolean(area) && !area.mine && !area.full;
+
+/**
+ * How an area stands, in one line for its card: taken and when, searched
+ * and when, down for another look, or not searched. "Searched" holds while
+ * the search still counts (it fades over a day); after that it is "last
+ * searched".
+ */
+export function areaLine(area, now = Date.now()) {
+  if (!area) return '';
+  // Every circle round a sighting is "Where Max was seen": when it was seen tells one from another.
+  const seen = isSeen(area) && area.sightingAt ? `Seen ${timeAgo(area.sightingAt, now)}. ` : '';
+  const people = area.on || 0;
+  if (people > 0) {
+    const first = timeAgo(area.claimedAt, now);
+    if (people === 1) return `${seen}${first ? `Taken ${first}` : 'Taken'}`;
+    return `${seen}${first ? `${people} people have taken it, the first ${first}` : `${people} people have taken it`}`;
+  }
+  const when = area.searchedAt ? timeAgo(area.searchedAt, now) : '';
+  if (area.again) return `${seen}${when ? `Down for another look. Last searched ${when}` : 'Down for another look'}`;
+  if (area.searchCount > 0 && when) return `${seen}${searchStrength(area, now) > 0 ? 'Searched' : 'Last searched'} ${when}`;
+  return `${seen}${isSeen(area) ? 'Nobody has gone there yet' : 'Not searched yet'}`;
+}
+
+/**
+ * When this person took the area they are on: "You took it 3 minutes ago".
+ * Said only while they are the one person on it, since the board keeps
+ * when the first person took an area and not each one after.
+ */
+export function mineLine(area, now = Date.now()) {
+  if (!area?.mine || (area.on || 0) !== 1) return '';
+  const when = timeAgo(area.claimedAt, now);
+  return when ? `You took it ${when}` : '';
+}
+
+/** Why the circle round a sighting cannot be taken: it has its one person. */
+export function fullLine(area, now = Date.now()) {
+  if (!area?.full) return '';
+  const when = timeAgo(area.claimedAt, now);
+  return `One person goes to a sighting, and someone took it${when ? ` ${when}` : ''}.`;
+}
+
+/** Where an area is: how far it reaches and which way, and the streets to find it by. Streets are landmarks, never a route. */
+export function whereLine(area) {
+  if (!area?.reach) return '';
+  const marks = (area.landmarks || []).slice(0, 2);
+  return `${area.reach}${marks.length ? `, around ${marks.join(' and ')}` : ''}.`;
+}
+
+/** How long the area takes: "About 30 minutes". */
+export function minutesLine(area) {
+  const minutes = Number(area?.minutes);
+  return Number.isFinite(minutes) && minutes > 0 ? `About ${minutes} minutes` : '';
+}
+
+/**
+ * The one caution an area's card carries: what the map shows in it that
+ * someone on foot should know of, each with what to do (the search's own
+ * words, app/mission-control/lib/ground.js). Empty where the map shows
+ * nothing, and the card then says nothing: it never says an area is safe.
+ */
+export function cautionLines(area) {
+  return hazardLines(area, { advice: true });
+}
+
+/** Which area the address asks for: `?search=1` is the next one, `?search=<key>` that area. Null: no search asked for. */
+export function searchAsked(query = '') {
+  const value = new URLSearchParams(query).get('search');
+  if (!value) return null;
+  return value === '1' ? { key: null } : { key: value };
+}

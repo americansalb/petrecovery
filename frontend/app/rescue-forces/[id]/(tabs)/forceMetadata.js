@@ -9,6 +9,11 @@ import prisma from '@/app/lib/prisma';
 import { SITE_NAME, shareImage, buildShareMetadata, genericShareMetadata } from '@/app/lib/shareMetadata';
 
 const TAB_TITLE = { needs: 'Needs', discussion: 'Discussion' };
+// What forces made automatically were once given as a description: "The official rescue squad for Carpentersville.
+// Auto-created to help reunite pets with their families. Join to help coordinate local pet searches!" Nobody
+// wrote it, it calls a force a squad, and it was the first thing a pasted link said about the force. Forces that
+// still hold it are described as one with no description is.
+const MACHINE_WORDS = /Auto-created to help reunite pets/i;
 
 export async function forceMetadata(id, { tab } = {}) {
   try {
@@ -34,8 +39,8 @@ export async function forceMetadata(id, { tab } = {}) {
     const reunions = force.successfulReunions
       ? ` ${force.successfulReunions} pet${force.successfulReunions === 1 ? '' : 's'} reunited.`
       : '';
-    const description =
-      (force.slogan || force.description || `Volunteers who search for lost pets${place ? ` in ${place}` : ''}.`) + reunions;
+    const own = force.description && !MACHINE_WORDS.test(force.description) ? force.description : '';
+    const description = (force.slogan || own || `Volunteers who search for lost pets${place ? ` in ${place}` : ''}.`) + reunions;
 
     return buildShareMetadata({
       title,

@@ -14,6 +14,11 @@
  * (app/lib/petRoom.js). Taking a need posts to the force's needs route.
  * Someone who is not a member is asked to join first (`onJoin`), and the
  * need they tapped (or "I am going") goes through once they are in.
+ *
+ * Nothing here says where a person is (founder, 2026-12-26: "Don't say
+ * they are there now FYI unless we are literally tracking its gps"). The
+ * site knows that someone took an area, and what the owner last said they
+ * were doing and when; it says those.
  */
 
 import { useState } from 'react';
@@ -27,9 +32,10 @@ import WaysToHelp from './WaysToHelp';
 import HelpIntake from './HelpIntake';
 
 const DONE_SHOWN = 5;
-const OWNER_STATUS_WORDS = { SEARCHING: 'out searching', AT_HOME: 'at home', AT_SHELTER: 'at a shelter', MAKING_FLYERS: 'making flyers', SETTING_TRAP: 'setting a trap' };
+// What the owner last said they were doing (the "Where you are" buttons in OwnerPanel.js), as they said it.
+const OWNER_STATUS_WORDS = { SEARCHING: 'going out to search', AT_HOME: 'staying at home', AT_SHELTER: 'going to a shelter', MAKING_FLYERS: 'making flyers', SETTING_TRAP: 'setting a trap' };
 
-export default function HowToHelp({ name, caseId, caseNumber, signedIn, isOwner = false, lost, room, searchHref, ways, onJoin, onChanged }) {
+export default function HowToHelp({ name, caseId, caseNumber, signedIn, isOwner = false, lost, room, searchHref, onSearch = null, ways, onJoin, onChanged }) {
   const [active, setActive] = useState(null); // `${needId}:${action}` while it goes through
   const [errors, setErrors] = useState({});
   const [adding, setAdding] = useState(false);
@@ -75,6 +81,22 @@ export default function HowToHelp({ name, caseId, caseNumber, signedIn, isOwner 
 
   if (!lost && !party && !needs.length && !ways.length) return null;
 
+  // The way to the search, as a row: the same words whether it opens the search here or on its own screen.
+  const searchRow = (
+    <>
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/10 text-flash-400">
+        <MapIcon size={22} aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-bold">Search on the map</span>
+        <span className="block text-sm text-midnight-200">
+          {searching > 0 ? `${searching} ${searching === 1 ? 'person has' : 'people have'} taken an area` : 'See which areas still need searching'}
+        </span>
+      </span>
+      <ChevronRight size={20} className="shrink-0 text-midnight-300" aria-hidden="true" />
+    </>
+  );
+
   return (
     <section aria-labelledby="help-heading" className="rounded-2xl bg-white p-5 ring-1 ring-midnight-200 sm:p-6">
       <h2 id="help-heading" className="text-lg font-semibold text-midnight-900">
@@ -82,8 +104,8 @@ export default function HowToHelp({ name, caseId, caseNumber, signedIn, isOwner 
       </h2>
       {room?.owner && (
         <p className="mt-1 text-sm font-semibold text-midnight-800">
-          {room.owner.name} is {OWNER_STATUS_WORDS[room.owner.status] || 'out there'}
-          {room.owner.since ? `, since ${timeAgo(room.owner.since)}` : ''}.
+          {room.owner.name}
+          {room.owner.since ? `, ${timeAgo(room.owner.since)}` : ''}: {OWNER_STATUS_WORDS[room.owner.status] || 'helping with the search'}.
         </p>
       )}
       {force && (
@@ -110,27 +132,23 @@ export default function HowToHelp({ name, caseId, caseNumber, signedIn, isOwner 
               member={member}
               force={force}
               missionHref={searchHref}
+              onSearch={onSearch}
               onJoin={onJoin}
               onChanged={onChanged}
             />
           )}
-          {lost && (
+          {/* On the pet's own page the search opens here, in place (`onSearch`). The owner's is the search screen. */}
+          {lost && onSearch && (
+            <button type="button" onClick={() => onSearch()} className="flex items-center gap-3 rounded-2xl bg-midnight-900 p-4 text-white shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-flash-400 w-full text-left">
+              {searchRow}
+            </button>
+          )}
+          {lost && !onSearch && (
             <Link
               href={searchHref}
               className="flex items-center gap-3 rounded-2xl bg-midnight-900 p-4 text-white shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-flash-400"
             >
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/10 text-flash-400">
-                <MapIcon size={22} aria-hidden="true" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-base font-bold">Search on the map</span>
-                <span className="block text-sm text-midnight-200">
-                  {searching > 0
-                    ? `${searching} ${searching === 1 ? 'person is' : 'people are'} searching right now`
-                    : 'See which areas still need searching'}
-                </span>
-              </span>
-              <ChevronRight size={20} className="shrink-0 text-midnight-300" aria-hidden="true" />
+              {searchRow}
             </Link>
           )}
 

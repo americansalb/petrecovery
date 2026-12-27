@@ -61,6 +61,251 @@ the same test and `frontend/__tests__/owner-search-strip.test.js`.
 Related trap: `overflow-x` on `html`/`body` must stay `clip` — `hidden`
 silently breaks `position: sticky` site-wide, including the navbar.
 
+### A redesign is shown before it is built, and test data is no reason to remove anything
+
+Founder, 2026-12-26, on a redesign that had moved Rescue Forces inside a new
+Volunteer page, taken the counts off the homepage and redrawn the homepage as
+a white page with a list: "Rescue force is just sitting inside of volunteer
+is a ... place for it to sit. You're trying to add friction?", "Don't get
+rid of it just because it's a test count", and on seeing the homepage,
+"seems like a massive downgrade", "my home page is better". All of it was
+taken back out. Rescue Forces stays a link of its own in the top bar; moving
+anything a person reaches in one tap to where it takes two is adding
+friction. The site is still being tested, so the searches, the counts and
+the forum on the live site are test data: judge a feature by what it does
+once real people use it, never by how today's data makes it look ("unless
+you think it's actually worth getting rid of"). Show a design to him as
+screenshots or mockups (he asks for Claude Design) and get his pick before
+building or merging any change to how a page looks, and never ship a page
+with less on it than the one it replaces. The bars, the type and the colors
+are fixed by the ReunitePets design system in Claude Design, and the display
+face is for the homepage alone. The phone's tab bar is Home, Lost & Found,
+Report, Rescue Forces, Pet Care. Rescue Forces took its tab on 2026-12-27
+(founder: "in the phone in the bottom, I think rescue forces needs to be
+more visible, because right now it takes way too many clicks to get to the
+rescue forces page"); the bar holds four, so Shelters is in the phone's menu
+and in the top bar. The tab goes to `/rescue-forces/mine`, which lands a
+member on their own force's page and anyone else on the list. Enforced by
+`frontend/__tests__/front-door.test.js`.
+
+The first page built this way is a Rescue Force's own (`/rescue-forces/[id]`,
+the Pets tab). He asked for it to "feel like an EXPERIENCE"; the canvas is
+"Rescue Force page redesign" in Claude Design, and on 2026-12-26 he said of
+it "Oh wow, now we are talking!", then "start replacing the rescue forces
+with this design, I love it". The map is the page, and what a member can do
+today floats over it (`frontend/app/rescue-forces/[id]/(tabs)/PetsTab.js`,
+`docs/APP_MAP.md`). Its main button
+(`frontend/app/rescue-forces/[id]/(tabs)/kit.js`, `force.css`) has been
+three things. A flat yellow slab, which he called "clip-art looking" beside
+the rest ("it should look more.. Interactive/futuristic"). Dark glass with
+a lit edge, lit harder at his word ("I like the button but make it more
+highlighted"), of which he then said, using the built page on 2026-12-27:
+"a little too highlighted. It's hard to read almost. I like the tracking
+of the mouse and all that", and "the arrow still looks like clip art". So
+it is solid with depth now, yellow on a navy card and navy on white, its
+words plain on it, a light that follows the pointer, and no arrow. He was
+shown it on the canvas as A, beside a navy one with a yellow rim as B, and
+had not picked between them when it was built: if he picks B, it is a
+change to `.rf-beam` alone. Nothing glows behind a button's words, and no
+icon sits in a coloured disc on the main button. That is this page's;
+Report Pet in the top bar and the phone's Report button are the design
+system's and were not changed. Enforced by
+`frontend/__tests__/force-today.test.js`.
+
+A pet's page is that same page flown in to the pet. Founder, 2026-12-27:
+"the rescue forces page and the individual pet page have to be integrated
+into a single thing. It has to be a seamless experience. They have to be
+like a part of one." He picked the design on the same canvas ("New: the
+force and the pet are one page") with "Build as drawn". So there is one
+screen, and which pet is open is the address:
+
+- `/cases/[caseNumber]` renders the pet's force's page around the pet
+  (`frontend/app/cases/[caseNumber]/page.js` asks `findPetForce` in
+  `frontend/app/lib/petRoom.js`, then renders the same `ForceShell` and
+  `PetsTab`). The link preview stays the pet's own.
+- From the force's page a pet opens in place: the address changes with
+  `history.pushState` (`pet.open` in `ForceShell.js`), nothing is loaded,
+  the same map flies in and the panels become the pet's (`usePetView` in
+  `CasePageClient.js`, on the shared `Stage.js`). "The whole area", the
+  force's name and the browser's Back fly out. Never send the browser to a
+  pet's page from the force's page with `router.push` or a plain link.
+- The Pets tab, the top bar's Rescue Forces link and the phone's Rescue
+  Forces tab stay lit through both.
+- A pet no force has yet is the same screen on its own, with the way back
+  to Lost & Found.
+- Everything the pet's page had is in it, and the owner's number is always
+  digits (eight of ten people in the 2026-11-09 walks looked for the digits
+  and found an icon). A member's way to a lost pet's search is still one
+  tap: the main button on its card and the search button on its row, and
+  the search they open is on the pet's page (below).
+
+Enforced by `frontend/__tests__/pet-in-force.test.js` and
+`frontend/__tests__/pet-page-phone.test.js`.
+
+The map draws one search at a time, and pets on one spot are one pin.
+Founder, 2026-12-27, of six pets lost on one street: "the circles, when we
+have pets overlapping, the circles are extremely confusing. I don't know
+what's going on there. You have to have a more elegant way to display it",
+and of the live map with four searches drawn across each other, "thsi is
+unnaceptable". So the ground drawn is the open pet's, or else the pet the
+card is about, never every search at once. And pins that would cover each
+other at the zoom the map is at are one pin with a count
+(`frontend/app/lib/pinStacks.js`): on a computer a click lists the pets
+and a row opens one in place, on a phone a tap opens the pet that leads
+the stack. Those six are test pets, but two pets lost from one home share
+a spot for real. Enforced by `frontend/__tests__/lib/pin-stacks.test.js`.
+
+The forces around a force are on its map, and the page says where to
+search next. Founder, 2026-12-27: "we should be showing adjacent rescue
+forces as well when people are looking at this, but highlighting ours ...
+since pets don't respect boundaries, of course, and some boundaries are
+quite bordering, we should show all of them", and of the page as a whole,
+"where recommended searches are". He picked both on the canvas ("Build as
+drawn").
+
+- A neighbour is an active force whose area comes within a few miles of
+  ours (`frontend/app/lib/forceAround.js`). Its ground is drawn in a quiet
+  line under our yellow one, and its name, with how many lost pets it is
+  looking for, is a link to its page. What is read of a neighbour is what
+  the directory shows anyone: never its members or its searches.
+- On a computer the name is on the map, kept to the room the panels
+  leave, on the side its force is on (`frontend/app/lib/nearNames.js`). A
+  phone's map is too small to hold names clear of our own area and the
+  pets' pins, so a phone lists the forces under the map and draws only
+  their ground. That is the one place the build leaves the drawing.
+- "Where to search next" is one row a lost pet, the area that most needs
+  someone first (`whereNext` in `frontend/app/lib/forceToday.js`): a place
+  the pet was seen lately that nobody has gone to, then a pet nobody has
+  searched for, then ground nobody has searched, then the ground searched
+  longest ago. The area is the one the search's own order gives next
+  (`next` in `frontend/app/lib/forceGround.js`), so a row opens the card
+  it names, on the pet's page.
+- The card's main button names that area too ("Search the south side"),
+  and says "Help search for Max" only where the search has no areas yet.
+
+Enforced by `frontend/__tests__/lib/force-around.test.js`,
+`frontend/__tests__/lib/near-names.test.js`,
+`frontend/__tests__/lib/force-ground.test.js` and
+`frontend/__tests__/force-today.test.js`.
+
+Searching happens on the pet's page, never on another screen. Founder,
+2026-12-27, having tapped "Help search" on the live site: "It feels too
+much like I'm going onto a different platform when I begin searching for a
+single pet. I don't understand why I can't just do it within the carpenter
+pet rescue", "I don't even know how to mark it as search ... It should be
+simple. I thought you made this simple, like I can click here", and when
+the map had been fixed and the button had not: "it still seems to take us
+to a different page when I try to help for a dog". He picked the design on
+the canvas ("Next, not built yet: search without leaving the page") with "Build as
+drawn", and of the first card drawn for someone out searching: "I feel
+this is a bit too cluttered", "when actively sarchign it needs to be
+simple with option for more info", "i just need quick access to my
+controls and see my location etc". So:
+
+- The main button of a lost pet names the area to search next ("Search the
+  south side") and opens its card in place; an area tapped on the map, or
+  its row in "The search for Max", does the same. The main button on the
+  force's page opens the pet in place with that card (`?search=1` in the
+  address, which a link someone was sent carries too).
+- An area's card is its name, how it stands, what the map shows in it,
+  and one button. Where it is and where to look are folded under it.
+- Someone out on an area has two controls, "I've seen Max" and "I searched
+  it". The caution, where to look, the owner's number, the flyer and "I
+  can't go after all" are under More.
+- It is the search's own board (`/api/mission/[id]/board`), so an area
+  taken here is taken on the search screen too, and someone who joined
+  there is known here (`frontend/app/lib/areaSearch.js`,
+  `frontend/app/cases/[caseNumber]/components/useAreaSearch.js`,
+  `AreaSteps.js`).
+- Nothing the search asks of everyone was made simpler away: the tick in
+  the waiver's own sentence with the text one tap away, "Before you go
+  out" after it with one button (and before the first area of anyone who
+  agreed without it, which the search's picture says: the board never
+  reads the training), the one caution from the map on the card that
+  gives an area, and the debrief after "I searched it". The rules
+  below on the waiver, on danger and on "searched" hold on this card as
+  they do on the search screen.
+- Looking at a pet's page starts nothing. A search that has its areas is
+  read when the page opens, to name the area to search next. A search
+  nobody has opened is set out by its first read (its areas are made, and
+  the map server is asked once for its streets), so that read waits for
+  someone to ask to search: a visitor or a crawler must not start it.
+- The owner's desk is still the search screen (`/mission-control`). Do not
+  add a new link from a helper's button to `/mission-control`.
+
+"Join to help" is "Join the force", and quiet beside the main button: he
+could not tell the two apart ("Now, how do I help? Do I join that, or do I
+click the help button"). Enforced by `frontend/__tests__/area-search.test.js`
+and `frontend/__tests__/lib/area-search.test.js`.
+
+A sighting is sent from the pet's page too. Asked on 2026-12-27 what to
+build next, he answered "Sighting in page": until then "I've seen Max"
+opened a sheet whose way to send one was a link to the search screen. The
+card stands where the search's cards stand
+(`frontend/app/cases/[caseNumber]/components/SeenSteps.js`,
+`useSighting.js`, words in `frontend/app/lib/sightingWords.js`). He chose
+it as the next thing to build and was not shown a drawing of it first: it
+is built in the search card's own language, and what he thinks of it was
+not known when this was written.
+
+- Where is a tap on the page's map, and the pin can be dragged. On a phone
+  the phone's own reading can be the place, when its owner asks for it
+  ("Use where I am"), held to the search's rule on a rough one. A street
+  can be typed instead. A computer's position is never asked for.
+- When is the search screen's four choices. One button sends it, to the
+  route that screen's form sends to, and the card says what goes: the
+  place and the time, never a number.
+- A street is named by its street, never by a house number. What the
+  owner did about a sighting is said as what they did and when ("Avery
+  said they are going, at 3:45 pm"), never as where they are.
+- The card writes no advice. How to behave near a pet is the owner's own
+  answer, shown on the page as "If you see Max".
+- "I've seen" on the force's page opens the pet in place with the card
+  (`?seen=1`). Where a page has no map to tap (a found pet, a report with
+  no place) the older sheet still leads to the search screen's form.
+
+Enforced by `frontend/__tests__/sighting-in-page.test.js` and
+`frontend/__tests__/lib/sighting-words.test.js`.
+
+### Nobody is said to be somewhere unless the site is tracking them
+
+Founder, 2026-12-26, on a Rescue Force page drawn with "Dana is here now"
+and "Sarah is there now" on its map: "Don't say they are there now FYI
+unless we are literally tracking its gps". The site tracks nobody. Mission
+Control takes one reading of a phone's place when a searcher asks for the
+nearest area (`frontend/app/mission-control/hooks/useSearch.js`) and keeps
+nothing running. What it knows about a person is that they took an area and
+when, that they finished one, and that they said they are going to a search
+party. So say that: "Dana took it 12 minutes ago", "Taken 12 minutes ago"
+to someone who is not a member, "2 areas taken". Never "is there", "is here
+now", "is out" or "is searching it", and never another person's face or dot
+at a place on a map: a map marks pets, sightings and areas. The force's page
+reads its ground from `frontend/app/lib/forceGround.js`, which has no place
+for a person in it.
+Mission Control's own words from before this rule
+("is searching it", "is there", "out looking") are that screen's to change.
+A pet's page follows the rule too: an area was searched or taken so long
+ago, people are counted by the areas they took, and what the owner last
+said they were doing is given as what they said and when ("Avery, 2 hours
+ago: going out to search").
+
+One dot on a map is a person, and it is the reader's own. Founder,
+2026-12-27, of the screen someone has while they are out on an area: "i
+just need quick access to my controls and see my location etc". So someone
+who has taken an area can see where they are on that pet's map: their own
+browser's reading, drawn on their own screen while they hold the area and
+no longer, sent nowhere and kept nowhere
+(`frontend/app/cases/[caseNumber]/components/useMyPlace.js`, which makes no
+request and writes to no storage; `ForceMap.js` draws the dot it is handed
+and reads no position). The card says "The blue dot is you. Only you see
+it." That is all it changes: the site still tracks nobody, nobody else's
+place is shown to anyone, and nothing says where a person is. Enforced by
+`frontend/__tests__/area-search.test.js`.
+
+The rule itself is enforced on the force's page and the pet's by
+`frontend/__tests__/force-today.test.js` and
+`frontend/__tests__/lib/force-ground.test.js`.
+
 ### Site copy is written plain, never "AI slop"
 
 Founder rule. Headlines name the thing ("Medical records"); bodies say
@@ -164,8 +409,9 @@ sits under a card's own heading, and appears only where she says
 something the card does not (founder, 2026-11-17, on the phone:
 "saRama keeps getting in the way"): never a greeting, never what the
 heading or the map already says, not on joining or "Before you go out". Her
-lines are all in `frontend/app/mission-control/lib/sarama.js`: short, warm
-and plain, no puns, no promise that a search works, nobody hurried. What
+lines are all in `frontend/app/mission-control/lib/sarama.js`, and the ones
+she says on a Rescue Force's page in `frontend/app/lib/forceGuide.js`: short,
+warm and plain, no puns, no promise that a search works, nobody hurried. What
 she says must be useful (founder, 2026-11-13: "seems like you designed her
 to get in the way ... make the text actually useful and teaches people
 where to look"): to a newcomer their own home first and what to do on
