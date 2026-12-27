@@ -231,7 +231,12 @@ describe('out on an area: two controls, and the rest under More', () => {
       expect(more).toContain(words);
     }
     expect(top).toMatch(/aria-expanded=\{more\} aria-controls="rf-area-more"/);
-    expect(more).toMatch(/hidden=\{!more\}/);
+    // Closed means not shown. The `hidden` attribute does not close a block whose class sets its display, and
+    // on 2026-12-27 everything under More showed while it was closed.
+    expect(more).toMatch(/^ className=\{more \? 'flex flex-col gap-2\.5' : 'hidden'\}>/);
+    expect(taken).not.toMatch(/hidden=\{/);
+    // Nothing else on these cards is closed by an attribute that a display class would beat.
+    for (const tag of steps.match(/<[a-z0-9]+[^<>]*\bhidden=\{[^<>]*>/g) || []) expect(tag).not.toMatch(/className="[^"]*\b(flex|grid|block|inline-flex|inline-block)\b/);
     // The owner's number is digits someone can read and tap.
     expect(more).toMatch(/<span className="ml-auto shrink-0 whitespace-nowrap tabular-nums">\{phone\.display\}<\/span>/);
     // Giving the area back records no search.

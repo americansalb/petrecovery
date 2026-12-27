@@ -389,7 +389,9 @@ function TakenStep({ flow, t, dark, seenName, lines, phone, callWho, kitReady, o
       </Lit>
       <Problem t={t}>{flow.problem}</Problem>
       <PlaceLine place={place} t={t} />
-      <div id="rf-area-more" hidden={!more} className="flex flex-col gap-2.5">
+      {/* Closed by its class, not by the `hidden` attribute: a class that sets the display (`flex`) wins over
+          `hidden`, and the block then showed when it was closed. */}
+      <div id="rf-area-more" className={more ? 'flex flex-col gap-2.5' : 'hidden'}>
         <Caution lines={caution} t={t} />
         <div className={`flex flex-col gap-1.5 rounded-xl px-3 py-2.5 text-[13px] font-medium leading-[19px] ${t.well} ${t.body}`}>
           {whereLine(area) && <p>{whereLine(area)}</p>}
