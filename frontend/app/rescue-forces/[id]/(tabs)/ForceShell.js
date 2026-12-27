@@ -17,13 +17,23 @@
  * app/lib/duty.js). The Lost / Found / Reunited filters live here too,
  * because the map and the list both follow them; reunited pets are hidden
  * until asked for.
+ *
+ * A pet's page is this page flown in to the pet (founder, 2026-12-27: "the
+ * rescue forces page and the individual pet page have to be integrated
+ * into a single thing. It has to be a seamless experience"). Which pet is
+ * open is the address: /cases/[caseNumber] is this shell with that pet
+ * open, whether the person came from the force's page or straight from a
+ * link (app/cases/[caseNumber]/page.js renders this same shell). Opening a
+ * pet from the force's page changes the address in place
+ * (history.pushState, which Next.js follows), so the map and the page stay
+ * where they are and only fly in; the browser's Back flies out again.
  */
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import nextDynamic from 'next/dynamic';
 import { usePathname, useRouter } from 'next/navigation';
-import { Check, ChevronLeft, Loader2, Lock, Share2, Shield, UserPlus } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Loader2, Lock, Share2, Shield, UserPlus } from 'lucide-react';
 import { getBaseUrl } from '@/app/lib/config';
 import ShareSheet from '@/app/cases/[caseNumber]/components/ShareSheet';
 import JoinForceSheet from '@/app/components/help/JoinForceSheet';
@@ -31,7 +41,7 @@ import MembersSheet, { Avatar } from './MembersSheet';
 import MemberMenu from './MemberMenu';
 import { DutyInline } from './Duty';
 import { Lit, Line } from './kit';
-import { ForceContext, useForce } from './forceContext';
+import { ForceContext, useForce, petInPath, petPath, plainClick } from './forceContext';
 
 export { useForce };
 import './force.css';
@@ -43,7 +53,6 @@ const ForceMap = nextDynamic(() => import('./ForceMap'), {
 
 
 const LEADER_ROLES = ['FOUNDER', 'LEADER', 'ADMINISTRATOR'];
-
 /** Whether the computer layout is showing: null until the browser says. */
 function useWide() {
   const [wide, setWide] = useState(null);
@@ -101,12 +110,13 @@ function MembersLink({ withLeader = false, faces = 'h-[26px] w-[26px] text-[11px
 
 /** The three tabs. Under the navbar on a computer; where the Pets tab puts them on a phone. */
 export function ForceTabs({ className = '' }) {
-  const { force, needsCount, viewer } = useForce();
+  const { force, needsCount, viewer, pet } = useForce();
   const pathname = usePathname() || '';
   const base = `/rescue-forces/${force.id}`;
   const canReadDiscussion = viewer.isMember || viewer.isAdmin;
   const tabs = [
-    { href: base, label: 'Pets', active: pathname === base },
+    // A pet's page is the Pets tab flown in to that pet: the tab stays the open one, and a tap on it flies back out.
+    { href: base, label: 'Pets', active: pathname === base || Boolean(pet.ref), onClick: pet.ref ? (e) => plainClick(e) && (e.preventDefault(), pet.close()) : undefined },
     { href: `${base}/needs`, label: 'Needs', count: needsCount, active: pathname.startsWith(`${base}/needs`) },
     { href: `${base}/discussion`, label: 'Discussion', locked: !canReadDiscussion, active: pathname.startsWith(`${base}/discussion`) },
   ];
@@ -116,6 +126,7 @@ export function ForceTabs({ className = '' }) {
         <Link
           key={t.href}
           href={t.href}
+          onClick={t.onClick}
           aria-current={t.active ? 'page' : undefined}
           className={`relative inline-flex flex-1 items-center justify-center gap-1.5 border-y-[3px] border-t-transparent text-[15px] transition lg:flex-none lg:px-5 ${
             t.active ? 'border-b-midnight-900 font-extrabold text-midnight-900' : 'border-b-transparent font-semibold text-midnight-500 hover:text-midnight-800'
@@ -207,11 +218,33 @@ export default function ForceShell({ data, children }) {
   useEffect(() => setDutyUntil(viewer.onDutyUntil || null), [viewer.onDutyUntil]);
 
   const base = `/rescue-forces/${force.id}`;
-  const onPets = pathname === base;
+  // The pet that is open, if the address is a pet's (see the note at the top).
+  const petRef = petInPath(pathname);
+  const [petTitle, setPetTitle] = useState('');
+  const onPets = pathname === base || Boolean(petRef);
   const shareUrl = `${getBaseUrl()}${base}`;
   const shareText = `${force.name}: neighbors who help find lost pets${force.city ? ` in ${force.city}` : ''}.`;
   // The count the page was read with, moved by this person's own switch until the next read.
   const onDutyNow = Math.max(0, onDuty - (viewer.onDutyUntil ? 1 : 0) + (dutyUntil ? 1 : 0));
+
+  // Open a pet in place. From the force's own view that is a new step in the browser's history, marked so
+  // "The whole area" can step back over it; from one pet to the next it replaces the step, so Back still
+  // leaves for the force.
+  const openPet = useCallback(
+    (caseNumber) => {
+      if (!caseNumber || typeof window === 'undefined') return;
+      const url = petPath(caseNumber);
+      if (petInPath(window.location.pathname)) window.history.replaceState({ rfFromForce: Boolean(window.history.state?.rfFromForce) }, '', url);
+      else window.history.pushState({ rfFromForce: true }, '', url);
+    },
+    []
+  );
+  const closePet = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    if (window.history.state?.rfFromForce) window.history.back();
+    else window.history.pushState(null, '', base);
+  }, [base]);
+  const petName = petRef ? petTitle || pets.find((p) => p.caseNumber === petRef)?.name || '' : '';
 
   const toggle = (status) =>
     setShown((prev) => {
@@ -300,6 +333,7 @@ export default function ForceShell({ data, children }) {
     openSheet: setSheet,
     onDutyNow,
     duty: { until: dutyUntil, on: Boolean(dutyUntil), busy: dutyBusy, error: dutyError, toggle: toggleDuty },
+    pet: { ref: petRef, open: openPet, close: closePet, setTitle: setPetTitle },
   };
 
   return (
@@ -307,12 +341,43 @@ export default function ForceShell({ data, children }) {
       <div className="min-h-screen bg-white">
         {/* Computer: the force, its tabs and its one action in a single row under the navbar. */}
         <div className="sticky top-16 z-30 hidden h-14 items-center gap-3 border-b border-midnight-200 bg-white px-6 lg:flex">
-          <Link href="/rescue-forces" aria-label="All Rescue Forces" title="All Rescue Forces" className="-ml-2 flex h-9 min-h-0 w-9 min-w-0 shrink-0 items-center justify-center rounded-lg text-midnight-500 hover:bg-midnight-50 hover:text-midnight-900">
-            <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-          </Link>
+          {petRef ? (
+            <Link
+              href={base}
+              prefetch={false}
+              onClick={(e) => plainClick(e) && (e.preventDefault(), closePet())}
+              aria-label={`Back to ${force.name}`}
+              title={`Back to ${force.name}`}
+              className="-ml-2 flex h-9 min-h-0 w-9 min-w-0 shrink-0 items-center justify-center rounded-lg text-midnight-500 hover:bg-midnight-50 hover:text-midnight-900"
+            >
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+            </Link>
+          ) : (
+            <Link href="/rescue-forces" aria-label="All Rescue Forces" title="All Rescue Forces" className="-ml-2 flex h-9 min-h-0 w-9 min-w-0 shrink-0 items-center justify-center rounded-lg text-midnight-500 hover:bg-midnight-50 hover:text-midnight-900">
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+            </Link>
+          )}
           <ForceBadge force={force} className="h-9 w-9 rounded-[10px]" />
-          <h1 className="min-w-0 truncate text-[21px] font-bold leading-7 tracking-tight text-midnight-900">{force.name}</h1>
-          <span className="ml-2 min-w-0">
+          {petRef ? (
+            // The pet is inside the force's page: the force's name is the way back, and the pet's name the place.
+            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2">
+              <Link
+                href={base}
+                prefetch={false}
+                onClick={(e) => plainClick(e) && (e.preventDefault(), closePet())}
+                className="min-h-0 min-w-0 truncate text-[21px] font-bold leading-7 tracking-tight text-midnight-500 hover:text-midnight-900"
+              >
+                {force.name}
+              </Link>
+              <ChevronRight className="h-[18px] w-[18px] shrink-0 text-midnight-400" aria-hidden="true" />
+              <span aria-current="page" className="min-w-0 max-w-[14rem] truncate text-[21px] font-bold leading-7 tracking-tight text-midnight-900">
+                {petName}
+              </span>
+            </nav>
+          ) : (
+            <h1 className="min-w-0 truncate text-[21px] font-bold leading-7 tracking-tight text-midnight-900">{force.name}</h1>
+          )}
+          <span className={`ml-2 min-w-0 ${petRef ? 'hidden xl:block' : ''}`}>
             <MembersLink withLeader />
           </span>
           {!force.isActive && <span className="shrink-0 rounded-full bg-midnight-100 px-3 py-1 text-sm font-medium text-midnight-700">Waiting to be activated</span>}

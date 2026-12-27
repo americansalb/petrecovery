@@ -2,13 +2,21 @@
  * A pet's page (app/cases/[caseNumber]) is the one place where everyone
  * helping with that pet meets. This reads what the Rescue Force looking for
  * the pet has for it: the force, the pet's open needs and the ones already
- * done, the next search party, how many people are out searching now, and
- * the force's other pets. GET /api/public/missions/[caseNumber]/help serves
- * it to the page and to the phone apps.
+ * done, the next search party, how many people have an area of the search
+ * now, the ground of the search (which areas were searched and when,
+ * app/lib/forceGround.js), and the force's other pets.
+ * GET /api/public/missions/[caseNumber]/help serves it to the page and to
+ * the phone apps.
  *
  * Public, like the force's own page. Need notes, where the viewer stands on
- * each need, and where a search party meets are for members of the force:
- * a post can hold an address (SEC-12, the rule the Discussion follows).
+ * each need, where a search party meets and who took an area are for
+ * members of the force: a post can hold an address (SEC-12, the rule the
+ * Discussion follows).
+ *
+ * The pet's page is the force's page flown in to one pet (founder,
+ * 2026-12-27: "the rescue forces page and the individual pet page have to
+ * be integrated into a single thing"), so the server page asks here which
+ * force that is (`findPetForce`) and draws that force's page around the pet.
  */
 
 import prisma from '@/app/lib/prisma';
@@ -16,6 +24,7 @@ import { listNeeds, recentNeedActivity } from '@/app/lib/forceNeeds';
 import { caseStatus, caseTitle } from '@/app/lib/caseLabels';
 import { isCaseOpen } from '@/app/lib/caseStatus';
 import { whenText } from '@/app/lib/forcePage';
+import { readForceGround } from '@/app/lib/forceGround';
 
 const LIVE_ASSIGNMENTS = ['ACCEPTED', 'ACTIVE', 'STANDBY'];
 const OPEN_CASES = ['ACTIVE', 'IN_PROGRESS', 'SIGHTING_REPORTED'];
@@ -122,41 +131,18 @@ async function otherPets(forceId, caseId) {
 }
 
 /**
- * Everything the pet's page shows about the force looking for it, or null
- * when there is no such pet. `caseRef` is a case number or a case id.
+ * The force looking for a pet, as this viewer sees it: their own force when
+ * they are in one, else the first to take the pet on. `{ force: null }`
+ * when no force has it.
  */
-export async function getPetRoom(caseRef, { userId = null, now = new Date() } = {}) {
-  const pet = await prisma.case.findUnique({
-    where: CASE_ID.test(String(caseRef)) ? { id: caseRef } : { caseNumber: String(caseRef) },
-    select: {
-      id: true,
-      status: true,
-      reporter: { select: { firstName: true } },
-      missionControl: { select: { ownerStatus: true, ownerLastUpdate: true } },
-    },
+export async function forceOfPet(petId, userId = null) {
+  const assignments = await prisma.caseAssignment.findMany({
+    where: { missionId: petId, status: { not: 'WITHDRAWN' }, rescueSquad: { is: { isDeleted: false } } },
+    orderBy: { acceptedAt: 'asc' },
+    select: { rescueSquad: { select: { id: true, name: true } } },
   });
-  if (!pet) return null;
-  // Where the owner is, as they last said it (Mission Control's owner
-  // status): the team sees "Avery is out searching" beside the needs.
-  const owner = pet.missionControl?.ownerStatus
-    ? { name: (pet.reporter?.firstName || '').trim() || 'The owner', status: pet.missionControl.ownerStatus, since: pet.missionControl.ownerLastUpdate?.toISOString() || null }
-    : null;
-
-  const open = isCaseOpen(pet.status);
-  const [assignments, searching] = await Promise.all([
-    prisma.caseAssignment.findMany({
-      where: { missionId: pet.id, status: { not: 'WITHDRAWN' }, rescueSquad: { is: { isDeleted: false } } },
-      orderBy: { acceptedAt: 'asc' },
-      select: { rescueSquad: { select: { id: true, name: true } } },
-    }),
-    open ? searchingNow(pet.id, now) : 0,
-  ]);
-
-  const empty = { force: null, member: false, needs: [], done: [], party: null, searchingNow: searching, others: [], owner };
   const forces = assignments.map((a) => a.rescueSquad).filter(Boolean);
-  if (!forces.length) return empty;
-
-  // The viewer's own force when they are in one, else the first to take the pet on.
+  if (!forces.length) return { force: null, member: false };
   const memberships = userId
     ? await prisma.rescueForceMember.findMany({
         where: { userId, isActive: true, rescueSquadId: { in: forces.map((f) => f.id) } },
@@ -165,14 +151,73 @@ export async function getPetRoom(caseRef, { userId = null, now = new Date() } = 
     : [];
   const mine = new Set(memberships.map((m) => m.rescueSquadId));
   const force = forces.find((f) => mine.has(f.id)) || forces[0];
-  const member = mine.has(force.id);
+  return { force: { id: force.id, name: force.name }, member: mine.has(force.id) };
+}
 
-  const [needs, done, party, others] = await Promise.all([
+const petWhere = (caseRef) => (CASE_ID.test(String(caseRef)) ? { id: caseRef } : { caseNumber: String(caseRef) });
+
+/**
+ * Which force's page a pet's page is drawn inside, for the server page
+ * (app/cases/[caseNumber]/page.js): `{ caseNumber, forceId }`, with
+ * `forceId` null when no force has the pet, or null when there is no such
+ * pet. `caseRef` is a case number or a case id.
+ */
+export async function findPetForce(caseRef, { userId = null } = {}) {
+  const pet = await prisma.case.findUnique({ where: petWhere(caseRef), select: { id: true, caseNumber: true } });
+  if (!pet) return null;
+  const { force } = await forceOfPet(pet.id, userId);
+  return { caseNumber: pet.caseNumber, forceId: force ? force.id : null };
+}
+
+/**
+ * Everything the pet's page shows about the force looking for it, or null
+ * when there is no such pet. `caseRef` is a case number or a case id.
+ */
+export async function getPetRoom(caseRef, { userId = null, now = new Date() } = {}) {
+  const pet = await prisma.case.findUnique({
+    where: petWhere(caseRef),
+    select: {
+      id: true,
+      caseNumber: true,
+      status: true,
+      reportType: true,
+      petName: true,
+      petSpecies: true,
+      lastSeenLatitude: true,
+      lastSeenLongitude: true,
+      reporter: { select: { firstName: true } },
+      missionControl: { select: { ownerStatus: true, ownerLastUpdate: true } },
+    },
+  });
+  if (!pet) return null;
+  // What the owner last said they are doing (Mission Control's owner status), with when they said it.
+  const owner = pet.missionControl?.ownerStatus
+    ? { name: (pet.reporter?.firstName || '').trim() || 'The owner', status: pet.missionControl.ownerStatus, since: pet.missionControl.ownerLastUpdate?.toISOString() || null }
+    : null;
+
+  const open = isCaseOpen(pet.status);
+  const [{ force, member }, searching] = await Promise.all([forceOfPet(pet.id, userId), open ? searchingNow(pet.id, now) : 0]);
+
+  // The ground of the search, for a pet still lost with a place on the map. Read only (app/lib/forceGround.js):
+  // it never starts a search's areas. Who took an area goes to members of the force, as on the force's page.
+  const lost = open && pet.reportType !== 'FOUND' && pet.lastSeenLatitude != null && pet.lastSeenLongitude != null;
+  const ground = () =>
+    lost
+      ? readForceGround([{ id: pet.id, caseNumber: pet.caseNumber, name: caseTitle(pet), lat: pet.lastSeenLatitude, lng: pet.lastSeenLongitude }], { withNames: member, now: now.getTime() })
+          .then((g) => g.searches[0] || null)
+          .catch(() => null)
+      : null;
+
+  const empty = { force: null, member: false, needs: [], done: [], party: null, searchingNow: searching, others: [], owner, search: null };
+  if (!force) return { ...empty, search: await ground() };
+
+  const [needs, done, party, others, search] = await Promise.all([
     open ? listNeeds(force.id, { userId: member ? userId : null, member, caseId: pet.id }) : [],
     recentNeedActivity(force.id, { userId, caseId: pet.id, take: 10 }),
     open ? nextParty(force.id, pet.id, { userId: member ? userId : null, member, now }) : null,
     otherPets(force.id, pet.id),
+    ground(),
   ]);
 
-  return { ...empty, force: { id: force.id, name: force.name }, member, needs, done, party, others };
+  return { ...empty, force, member, needs, done, party, others, search };
 }

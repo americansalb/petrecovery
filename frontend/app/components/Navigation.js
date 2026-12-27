@@ -66,8 +66,9 @@ import { isImmersiveRoute } from '@/app/lib/navChrome';
  */
 const CENTER_LINKS = [
   { href: '/care', label: 'Pet Care', icon: Heart, activePrefixes: ['/pets'] },
-  { href: '/lost-and-found', label: 'Lost & Found', icon: Search, activePrefixes: ['/cases'] },
-  { href: '/rescue-forces', label: 'Rescue Forces', icon: Shield, activePrefixes: ['/rescue-forces', '/divisions'] },
+  { href: '/lost-and-found', label: 'Lost & Found', icon: Search, activePrefixes: [] },
+  // A pet's page (/cases/...) is its Rescue Force's page flown in to the pet: the same link stays lit.
+  { href: '/rescue-forces', label: 'Rescue Forces', icon: Shield, activePrefixes: ['/rescue-forces', '/divisions', '/cases'] },
   { href: '/shelters', label: 'Shelters', icon: MapPin, activePrefixes: ['/for-shelters', '/shelter/', '/my-shelter'] },
   { href: '/hub', label: 'Hub', icon: Sparkles, activePrefixes: [] },
 ];

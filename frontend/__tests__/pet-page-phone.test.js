@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 /**
- * A pet's page on a phone (under md). The founder, 2026-11-17: "Terrible UX
+ * A pet's page on a phone. The founder, 2026-11-17: "Terrible UX
  * over the phone wow ... Phone experience should be for the phone". At 393px
  * the page was 6.2 screens long, the real place was 3,300px down, the newest
  * sighting under a 680px box, and the pinned bar wrapped "I've seen Max" onto
@@ -11,6 +11,13 @@
  * house; the pinned bar on a phone is one row that never wraps; the flyers
  * are folded and absent when there are none; and the page gives a visitor
  * who is not signed in the two ways to help, the owner their own page.
+ *
+ * Since 2026-12-27 the pet's page is its Rescue Force's page flown in to the
+ * pet (the founder: "They have to be like a part of one"), so on a phone it
+ * is a sheet over the map, under lg as the force's page is. Every rule above
+ * holds in the sheet. What changed: the photo is a small one beside the
+ * name, with the map over it; the lit "Help search" button leads, as on the
+ * force's page, with "I've seen" under it; and tablets get the sheet too.
  */
 import React from 'react';
 import fs from 'fs';
@@ -33,7 +40,7 @@ import RecoveryKitPanel from '@/app/cases/[caseNumber]/components/RecoveryKitPan
 const dir = path.join(__dirname, '..', 'app', 'cases', '[caseNumber]');
 const page = fs.readFileSync(path.join(dir, 'CasePageClient.js'), 'utf8');
 const sticky = fs.readFileSync(path.join(dir, 'components', 'StickyActions.js'), 'utf8');
-const phoneBranch = page.slice(page.indexOf('if (narrow) {'), page.indexOf('Tablets and computers'));
+const phoneBranch = page.slice(page.indexOf('if (narrow) {'), page.indexOf('--- Computers ---'));
 
 const guide = {
   approach: "Don't chase, call out or stare. Max will run.",
@@ -106,15 +113,19 @@ describe('the flyers on a phone', () => {
 });
 
 describe("the phone's page", () => {
-  test('is its own branch, under md, and tablets and computers keep theirs', () => {
-    expect(page).toMatch(/const narrow = useMedia\('\(max-width: 767\.98px\)'\);/);
+  test('is its own branch, under lg where the panels are a sheet over the map, and computers keep theirs', () => {
+    expect(page).toMatch(/const narrow = useMedia\('\(max-width: 1023\.98px\)'\);/);
+    expect(page.indexOf('if (narrow) {')).toBeGreaterThan(0);
+    expect(page.indexOf('--- Computers ---')).toBeGreaterThan(page.indexOf('if (narrow) {'));
     expect(phoneBranch.length).toBeGreaterThan(1000);
+    // The photo is the small one beside the name: the map has the top of the screen.
+    expect(phoneBranch).toMatch(/<PhoneTop [^>]*actionsId=\{ACTIONS_ID\} compact>/);
   });
 
   test('a visitor who is not signed in gets the two ways to help, and no job picker or force needs', () => {
     expect(phoneBranch).toMatch(/\{signedIn && !isOwner && help\}/);
-    expect(phoneBranch).toMatch(/Help search/);
-    expect(phoneBranch).toMatch(/href=\{missionHref\} className=\{PHONE_DARK\}/);
+    expect(phoneBranch).toMatch(/<Lit href=\{missionHref\} size="md" align="start">\s*<span className="truncate">Help search for \{seenName\}<\/span>/);
+    expect(phoneBranch).toMatch(/<Ghost onClick=\{\(\) => setSheet\('sighting'\)\}/);
   });
 
   test('the owner\'s number shows whole: it never truncates, only the name before it does', () => {

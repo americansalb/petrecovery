@@ -28,7 +28,10 @@ describe('the bars are the design system\'s own', () => {
     const start = tabs.indexOf('const LEFT_TABS = [');
     expect(hrefs(tabs.slice(start, tabs.indexOf('export default function')))).toEqual(['/home', '/lost-and-found', '/rescue-forces/mine', '/care']);
     expect(tabs).toMatch(/Report: the one action that matters most/);
-    expect(tabs).toMatch(/href: '\/rescue-forces\/mine', icon: Shield, label: 'Rescue Forces', alsoActive: \['\/rescue-forces', '\/divisions'\]/);
+    // The tab stays lit on a pet's page, which is its force's page flown in to the pet (founder, 2026-12-27).
+    expect(tabs).toMatch(/href: '\/rescue-forces\/mine', icon: Shield, label: 'Rescue Forces', alsoActive: \['\/rescue-forces', '\/divisions', '\/cases'\]/);
+    expect(tabs).toMatch(/\{ href: '\/lost-and-found', icon: Search, label: 'Lost & Found' \},/);
+    expect(nav).toMatch(/href: '\/rescue-forces', label: 'Rescue Forces', icon: Shield, activePrefixes: \['\/rescue-forces', '\/divisions', '\/cases'\]/);
     // Shelters is still one of the five links the phone's menu lists.
     expect(nav).toMatch(/\{CENTER_LINKS\.map\(\(\{ href, label, icon, activePrefixes \}\) => \(\s*<MobileNavLink/);
   });

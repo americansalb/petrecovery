@@ -14,6 +14,11 @@
  * (app/lib/petRoom.js). Taking a need posts to the force's needs route.
  * Someone who is not a member is asked to join first (`onJoin`), and the
  * need they tapped (or "I am going") goes through once they are in.
+ *
+ * Nothing here says where a person is (founder, 2026-12-26: "Don't say
+ * they are there now FYI unless we are literally tracking its gps"). The
+ * site knows that someone took an area, and what the owner last said they
+ * were doing and when; it says those.
  */
 
 import { useState } from 'react';
@@ -27,7 +32,8 @@ import WaysToHelp from './WaysToHelp';
 import HelpIntake from './HelpIntake';
 
 const DONE_SHOWN = 5;
-const OWNER_STATUS_WORDS = { SEARCHING: 'out searching', AT_HOME: 'at home', AT_SHELTER: 'at a shelter', MAKING_FLYERS: 'making flyers', SETTING_TRAP: 'setting a trap' };
+// What the owner last said they were doing (the "Where you are" buttons in OwnerPanel.js), as they said it.
+const OWNER_STATUS_WORDS = { SEARCHING: 'going out to search', AT_HOME: 'staying at home', AT_SHELTER: 'going to a shelter', MAKING_FLYERS: 'making flyers', SETTING_TRAP: 'setting a trap' };
 
 export default function HowToHelp({ name, caseId, caseNumber, signedIn, isOwner = false, lost, room, searchHref, ways, onJoin, onChanged }) {
   const [active, setActive] = useState(null); // `${needId}:${action}` while it goes through
@@ -82,8 +88,8 @@ export default function HowToHelp({ name, caseId, caseNumber, signedIn, isOwner 
       </h2>
       {room?.owner && (
         <p className="mt-1 text-sm font-semibold text-midnight-800">
-          {room.owner.name} is {OWNER_STATUS_WORDS[room.owner.status] || 'out there'}
-          {room.owner.since ? `, since ${timeAgo(room.owner.since)}` : ''}.
+          {room.owner.name}
+          {room.owner.since ? `, ${timeAgo(room.owner.since)}` : ''}: {OWNER_STATUS_WORDS[room.owner.status] || 'helping with the search'}.
         </p>
       )}
       {force && (
@@ -126,7 +132,7 @@ export default function HowToHelp({ name, caseId, caseNumber, signedIn, isOwner 
                 <span className="block text-base font-bold">Search on the map</span>
                 <span className="block text-sm text-midnight-200">
                   {searching > 0
-                    ? `${searching} ${searching === 1 ? 'person is' : 'people are'} searching right now`
+                    ? `${searching} ${searching === 1 ? 'person has' : 'people have'} taken an area`
                     : 'See which areas still need searching'}
                 </span>
               </span>

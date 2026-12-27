@@ -19,26 +19,37 @@
  * under the navbar and the panels ride up over it as a sheet, the pets as
  * cards to swipe through.
  *
- * A pet still opens in one tap, as before: a row or a pin goes to its
- * page (for a member, a lost pet's row goes to its search). Pointing at a
- * row or a pin on a computer shows that pet on the card and the map first.
+ * A pet opens in one tap, in place: a row, a pin or the card's photo flies
+ * the map in to that pet and the panels become the pet's page
+ * (app/cases/[caseNumber]/CasePageClient.js, `usePetView`), with no page
+ * loaded. The address becomes the pet's (/cases/[caseNumber]), which is
+ * also how a link to a pet opens: on this same screen, already flown in
+ * (founder, 2026-12-27: "the rescue forces page and the individual pet
+ * page have to be integrated into a single thing. It has to be a seamless
+ * experience. They have to be like a part of one"). "The whole area", the
+ * force's name and the browser's Back fly out again. A member's way to a
+ * lost pet's search is still one tap: the lit button on its card, and the
+ * search button on its row. Pointing at a row or a pin on a computer shows
+ * that pet on the card and the map first.
  *
  * Nothing here says where a person is. The site knows who took an area
  * and when, and says that (founder, 2026-12-26: "Don't say they are there
  * now FYI unless we are literally tracking its gps").
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import nextDynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Check, ChevronLeft, ChevronRight, Eye, Loader2, Lock, MapPin, Maximize2, PawPrint, Plus, Send, Share2 } from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Eye, Loader2, Lock, Map as MapIcon, MapPin, Maximize2, PawPrint, Plus, Send, Share2 } from 'lucide-react';
 import { SpeciesIcon } from '@/app/components/icons/SpeciesIcons';
 import { SaramaPose } from '@/app/mission-control/components/Sarama';
 import { PET_COLOR, PET_TEXT } from '@/app/lib/petColors';
 import { speciesLabel } from '@/app/lib/species';
-import { useForce } from './forceContext';
+import { usePetView } from '@/app/cases/[caseNumber]/CasePageClient';
+import { useForce, petPath, plainClick } from './forceContext';
 import { ForceIdentity, ForceTabs, JoinButton } from './ForceShell';
+import Stage from './Stage';
 import { DutyPill } from './Duty';
 import { Ghost, Key, Line, Lit } from './kit';
 
@@ -96,11 +107,18 @@ const animal = (pet) => (speciesLabel(pet.species) || 'pet').toLowerCase();
  * One pet as the page leads with it: who it is, what is known about its
  * search, what Sarama would add, and the one thing to do.
  */
-function PetCard({ pet, card, lead, count = '', compact = false, onShow = null, className = '' }) {
+function PetCard({ pet, card, lead, count = '', compact = false, onShow = null, onOpen, className = '' }) {
   const lost = pet.status === 'lost';
   const found = pet.status === 'found';
   const photo = compact ? 'h-[72px] w-[72px]' : 'h-24 w-24';
   const map = `/mission-control?mission=${ref(pet)}`;
+  // The pet's own address, for a new tab; a plain click opens the pet here.
+  const open = (e) => {
+    if (plainClick(e)) {
+      e.preventDefault();
+      onOpen(pet.caseNumber);
+    }
+  };
   return (
     <article className={`flex flex-col gap-3 rounded-2xl bg-midnight-900 p-4 shadow-[0_10px_15px_-3px_rgba(15,23,42,0.25)] ${className}`}>
       <div className="flex items-center justify-between gap-3">
@@ -108,7 +126,7 @@ function PetCard({ pet, card, lead, count = '', compact = false, onShow = null, 
         {count && <span className="whitespace-nowrap text-[13px] font-semibold leading-[19px] tabular-nums text-midnight-400">{count}</span>}
       </div>
       <div className="flex gap-3.5">
-        <Link href={`/cases/${ref(pet)}`} className={`relative block shrink-0 ${photo}`} aria-label={`${pet.name}'s page`}>
+        <Link href={petPath(pet.caseNumber)} prefetch={false} onClick={open} className={`relative block shrink-0 ${photo}`} aria-label={`Open ${pet.name}`}>
           <PetPhoto pet={pet} className={`${photo} rounded-xl`} icon={34} />
           {(lost || found) && (
             <span
@@ -120,7 +138,13 @@ function PetCard({ pet, card, lead, count = '', compact = false, onShow = null, 
           )}
         </Link>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2 className="truncate text-[21px] font-bold leading-7 tracking-tight text-white">{pet.name}</h2>
+          <Link href={petPath(pet.caseNumber)} prefetch={false} onClick={open} className="flex min-h-0 min-w-0 items-baseline justify-between gap-2">
+            <h2 className="truncate text-[21px] font-bold leading-7 tracking-tight text-white">{pet.name}</h2>
+            <span className="flex shrink-0 items-center gap-0.5 whitespace-nowrap text-[13px] font-bold leading-[19px] text-flash-300">
+              Open
+              <ChevronRight className="h-[15px] w-[15px]" strokeWidth={2.5} aria-hidden="true" />
+            </span>
+          </Link>
           <p className="text-[13px] font-medium leading-[19px] text-midnight-200">
             {[compact ? null : card?.what, pet.when].filter(Boolean).join('. ')}
             {found && pet.near ? ` ${pet.near.charAt(0).toLowerCase()}${pet.near.slice(1)}` : ''}.
@@ -155,7 +179,7 @@ function PetCard({ pet, card, lead, count = '', compact = false, onShow = null, 
             </Ghost>
           </>
         ) : (
-          <Lit href={`/cases/${ref(pet)}`} size={compact ? 'md' : 'lg'} align={compact ? 'start' : 'center'}>
+          <Lit href={petPath(pet.caseNumber)} onClick={open} size={compact ? 'md' : 'lg'} align={compact ? 'start' : 'center'}>
             {found ? `See the found ${animal(pet)}` : `See ${pet.name}'s page`}
           </Lit>
         )}
@@ -165,19 +189,27 @@ function PetCard({ pet, card, lead, count = '', compact = false, onShow = null, 
 }
 
 /**
- * A row of the list. A member's tap on a lost pet opens its search, where
- * the searching happens; anyone else, and a found or reunited pet, opens
- * the pet's page. Both are one tap, as before.
+ * A row of the list. A tap opens the pet in place: the map flies in and the
+ * panels become its page. For a member, a lost pet's row also carries the
+ * way straight into its search, where the searching happens, so that is
+ * still one tap.
  */
-function PetRow({ pet, card, toMap, on, onPoint }) {
+function PetRow({ pet, card, toMap, on, onPoint, onOpen }) {
   const detail = pet.status !== 'lost' ? pet.near : card?.taken ? (card.taken === 1 ? '1 area taken.' : `${card.taken} areas taken.`) : card?.started ? `${card.searched} of ${card.total} searched in 12 h.` : '';
   return (
-    <li>
+    <li className={`mx-1 flex items-center gap-1 rounded-xl pr-2 transition hover:bg-midnight-100 ${on ? 'bg-midnight-100' : ''}`}>
       <Link
-        href={toMap ? `/mission-control?mission=${ref(pet)}` : `/cases/${ref(pet)}`}
+        href={petPath(pet.caseNumber)}
+        prefetch={false}
+        onClick={(e) => {
+          if (plainClick(e)) {
+            e.preventDefault();
+            onOpen(pet.caseNumber);
+          }
+        }}
         onMouseEnter={onPoint}
         onFocus={onPoint}
-        className={`mx-1 flex items-center gap-3 rounded-xl py-1.5 pl-3 pr-2 transition hover:bg-midnight-100 ${on ? 'bg-midnight-100' : ''}`}
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-1.5 pl-3"
       >
         <PetPhoto pet={pet} className="h-11 w-11 rounded-lg" icon={22} />
         <span className="min-w-0 flex-1">
@@ -189,8 +221,19 @@ function PetRow({ pet, card, toMap, on, onPoint }) {
         {pet.needs > 0 && pet.status !== 'home' && (
           <span className="shrink-0 rounded-full bg-flash-200 px-2 py-0.5 text-[12px] font-extrabold text-flash-900">{pet.needs === 1 ? '1 needed' : `${pet.needs} needed`}</span>
         )}
-        <ChevronRight className="h-[18px] w-[18px] shrink-0 text-midnight-400" aria-hidden="true" />
+        {!toMap && <ChevronRight className="h-[18px] w-[18px] shrink-0 text-midnight-400" aria-hidden="true" />}
       </Link>
+      {toMap && (
+        <Link
+          href={`/mission-control?mission=${ref(pet)}`}
+          prefetch={false}
+          aria-label={`Help search for ${pet.name}`}
+          title={`Help search for ${pet.name}`}
+          className="rf-key flex h-9 min-h-0 w-9 min-w-0 shrink-0 items-center justify-center !rounded-[10px] !p-0"
+        >
+          <MapIcon className="h-4 w-4" aria-hidden="true" />
+        </Link>
+      )}
     </li>
   );
 }
@@ -459,11 +502,18 @@ function TalkCard({ posts }) {
 }
 
 /** A pet that came home in the last two days: said once, at the top. */
-function HomeNews({ pet, small = false, className = '' }) {
+function HomeNews({ pet, small = false, className = '', onOpen }) {
   const face = small ? 'h-11 w-11' : 'h-16 w-16';
   return (
     <Link
-      href={`/cases/${ref(pet)}`}
+      href={petPath(pet.caseNumber)}
+      prefetch={false}
+      onClick={(e) => {
+        if (plainClick(e)) {
+          e.preventDefault();
+          onOpen(pet.caseNumber);
+        }
+      }}
       className={`rf-arrive pointer-events-auto flex items-center rounded-2xl border-2 border-emerald-600 bg-emerald-100 shadow-[0_10px_15px_-3px_rgba(15,23,42,0.16)] ${small ? 'gap-3 py-2 pl-2 pr-3' : 'gap-3.5 py-3 pl-3 pr-4'} ${className}`}
     >
       <span className={`relative block shrink-0 ${face}`}>
@@ -481,9 +531,8 @@ function HomeNews({ pet, small = false, className = '' }) {
   );
 }
 
-export default function PetsTab({ justCreated, today }) {
-  const { force, pets, shown, toggle, viewer, wide, duty, share } = useForce();
-  const router = useRouter();
+export default function PetsTab({ justCreated = false, today }) {
+  const { force, pets, shown, toggle, viewer, wide, duty, share, pet: opened } = useForce();
   const live = pets.filter((p) => p.status !== 'home');
   const homes = pets.filter((p) => p.status === 'home');
   const lead = live.find((p) => p.id === today.pick) || live[0] || null;
@@ -495,6 +544,43 @@ export default function PetsTab({ justCreated, today }) {
   const [close, setClose] = useState(false);
   const cardsRef = useRef(null);
   const frame = useRef(0);
+
+  // The pet the address names, open in place: its panels, what goes on the map for it, and its sheets.
+  const view = usePetView(opened.ref, { deck, ground: today.ground });
+  const inPet = Boolean(opened.ref);
+  const setTitle = opened.setTitle;
+  // On a phone the page scrolls under the map. A pet opens at its top, and flying back out returns to where
+  // the person was in the force's page.
+  const scrolledTo = useRef(0);
+  const wasOpen = useRef(opened.ref);
+  const openIn = opened.open;
+  const openPet = (caseNumber) => {
+    if (!opened.ref) scrolledTo.current = window.scrollY;
+    openIn(caseNumber);
+  };
+  useEffect(() => {
+    const before = wasOpen.current;
+    wasOpen.current = opened.ref;
+    if (before === opened.ref) return;
+    if (opened.ref) window.scrollTo(0, 0);
+    else {
+      const y = scrolledTo.current;
+      requestAnimationFrame(() => window.scrollTo(0, y));
+    }
+  }, [opened.ref]);
+  useEffect(() => setTitle(view.title || ''), [setTitle, view.title]);
+  // The pet that was open is the one the card and the map are about once the page flies back out.
+  useEffect(() => {
+    const now = opened.ref ? pets.find((p) => p.caseNumber === opened.ref) : null;
+    if (now) setSel(now.id);
+  }, [opened.ref, pets]);
+  // The map draws the ground the page was read with. A pet whose search is not among those (the force has
+  // more open searches than the map draws, or the search began a moment ago) brings its own.
+  const mapGround = useMemo(() => {
+    const own = view.search;
+    if (!own || today.ground.searches.some((s) => s.caseId === own.caseId)) return today.ground;
+    return { ...today.ground, searches: [...today.ground.searches, own] };
+  }, [today.ground, view.search]);
 
   const counts = { lost: 0, found: 0, home: 0 };
   pets.forEach((p) => {
@@ -536,146 +622,160 @@ export default function PetsTab({ justCreated, today }) {
     </button>
   );
 
-  return (
-    <div className="lg:relative lg:h-[calc(100vh-121px)] lg:min-h-[600px] lg:overflow-hidden">
-      {/* The map: the whole stage on a computer, held under the navbar on a phone while the sheet rides over it. */}
-      <div className="sticky top-16 isolate h-[40vh] min-h-[290px] bg-midnight-100 lg:absolute lg:inset-0 lg:top-0 lg:h-auto lg:min-h-0">
-        {wide !== null && (
-          <ForceMap
-            force={force}
-            pets={pets}
-            shown={shown}
-            wide={wide}
-            stage
-            ground={today.ground}
-            selected={sel}
-            onSelect={wide ? setSel : null}
-            lit={duty.on}
-            focus={focus}
-            home={whole}
-            follow={!wide}
-            onClose={setClose}
-            onOpen={(caseNumber) => router.push(`/cases/${encodeURIComponent(caseNumber)}`)}
-          />
+  // The force's own view: what floats on the map, and the two columns of panels.
+  const forceOver = (
+    <>
+      <Link href="/rescue-forces" className="absolute left-2.5 top-2.5 z-[1000] flex h-10 items-center gap-0.5 rounded-full bg-white pl-2 pr-3.5 text-sm font-bold text-midnight-900 shadow-[0_2px_8px_rgba(15,23,42,0.25)] lg:hidden">
+        <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+        All Rescue Forces
+      </Link>
+      <button type="button" onClick={share} aria-label={`Share ${force.name}`} className="absolute right-2.5 top-2.5 z-[1000] flex h-10 w-10 items-center justify-center rounded-full bg-white text-midnight-900 shadow-[0_2px_8px_rgba(15,23,42,0.25)] lg:hidden">
+        <Share2 className="h-[18px] w-[18px]" aria-hidden="true" />
+      </button>
+      <div className="pointer-events-none absolute inset-x-3 bottom-7 z-[1000] flex flex-col items-center gap-2 lg:inset-x-auto lg:bottom-auto lg:left-[416px] lg:right-4 lg:top-4 xl:right-[372px]">
+        <DutyPill onDutyIds={today.onDuty} className="flex w-full flex-col items-stretch lg:w-auto lg:items-center" />
+        {today.home && <HomeNews pet={today.home} onOpen={openPet} className="hidden w-full max-w-[452px] lg:flex" />}
+      </div>
+      <div className="pointer-events-none absolute bottom-[92px] left-1/2 z-[1000] flex -translate-x-1/2 flex-col items-center gap-2 lg:bottom-4 lg:left-[416px] lg:right-4 lg:translate-x-0 xl:right-[372px]">
+        {close && (
+          <button type="button" onClick={() => setWhole((n) => n + 1)} className="rf-line pointer-events-auto flex h-10 min-h-0 items-center gap-2 border border-midnight-300 px-3.5 text-sm shadow-[0_4px_12px_rgba(15,23,42,0.2)]">
+            <Maximize2 className="h-4 w-4" aria-hidden="true" />
+            Show the whole area
+          </button>
         )}
-        <Link href="/rescue-forces" className="absolute left-2.5 top-2.5 z-[1000] flex h-10 items-center gap-0.5 rounded-full bg-white pl-2 pr-3.5 text-sm font-bold text-midnight-900 shadow-[0_2px_8px_rgba(15,23,42,0.25)] lg:hidden">
-          <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-          All Rescue Forces
+        <span className="hidden lg:block">{shelf}</span>
+      </div>
+    </>
+  );
+  const forceLeft = (
+    <>
+      <div className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-midnight-300 lg:hidden" aria-hidden="true" />
+      <ForceIdentity className="lg:hidden" />
+      {!viewer.isMember && (
+        <div className="lg:hidden">
+          <p className="mb-2.5 text-[15px] leading-[23px] text-midnight-600">
+            Neighbors{force.city ? ` in ${force.city}` : ''} who look for lost pets. Join and you are told when one goes missing near you.
+          </p>
+          <JoinButton className="w-full" />
+        </div>
+      )}
+      {justCreated && (
+        <p role="status" className="rounded-2xl bg-flash-50 px-4 py-3 text-midnight-900 ring-1 ring-flash-300">
+          Your Rescue Force is set up. Share this page with neighbors so they can join.
+        </p>
+      )}
+
+      {/* The pet the page leads with. On a phone, every lost and found pet as a card to swipe to. */}
+      {deck.length === 0 ? (
+        <div className="rounded-2xl bg-midnight-900 p-5 text-white shadow-[0_10px_15px_-3px_rgba(15,23,42,0.25)]">
+          <p className={`${EYEBROW} text-flash-300`}>Quiet right now</p>
+          <p className="mt-2 text-[15px] leading-[23px] text-midnight-100">No pets are reported lost or found in this area right now.</p>
+        </div>
+      ) : wide === false ? (
+        <div ref={cardsRef} onScroll={onCards} className="rf-cards -mx-4 flex shrink-0 gap-2.5 overflow-x-auto px-4" style={{ scrollPaddingLeft: 16 }}>
+          {deck.map((pet, i) => (
+            <PetCard
+              key={pet.id}
+              pet={pet}
+              card={today.cards[pet.id]}
+              lead={pet.id === lead.id && pet.status === 'lost'}
+              count={deck.length > 1 ? `${i + 1} of ${deck.length}` : ''}
+              compact
+              onShow={searchOf(pet)?.started ? show(pet) : null}
+              onOpen={openPet}
+              className={deck.length > 1 ? 'w-[calc(100%-34px)] shrink-0' : 'w-full shrink-0'}
+            />
+          ))}
+        </div>
+      ) : (
+        picked && <PetCard pet={picked} card={today.cards[picked.id]} lead={picked.id === lead.id && picked.status === 'lost'} onShow={searchOf(picked)?.started ? show(picked) : null} onOpen={openPet} className="shrink-0" />
+      )}
+
+      {today.home && <HomeNews pet={today.home} small onOpen={openPet} className="lg:hidden" />}
+
+      <ForceTabs className="sticky top-16 z-30 -mx-4 h-12 shrink-0 border-b border-midnight-200 bg-white lg:hidden" />
+
+      {/* Every pet, with the filters the map follows. */}
+      <section aria-label="Pets" className="flex min-h-0 flex-col lg:rounded-2xl lg:bg-white lg:pt-3 lg:shadow-[0_10px_15px_-3px_rgba(15,23,42,0.16),0_4px_6px_-4px_rgba(15,23,42,0.1)] xl:flex-1">
+        <div className="flex flex-wrap gap-2 pb-2 lg:px-3">
+          {CHIPS.map((c) => {
+            const on = shown.has(c.key);
+            return (
+              <button
+                key={c.key}
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggle(c.key)}
+                className={`rf-chip inline-flex h-9 items-center gap-[7px] rounded-full border-[1.5px] px-3 text-[13px] font-bold text-midnight-900 lg:h-8 lg:min-h-0 ${on ? c.on : 'border-midnight-200 bg-white'}`}
+              >
+                <span className="rf-led" style={{ background: PET_COLOR[c.key], boxShadow: on ? c.halo : 'none' }} aria-hidden="true" />
+                {c.label} {counts[c.key]}
+              </button>
+            );
+          })}
+        </div>
+        {pets.length === 0 ? (
+          <p className="px-1 py-4 text-sm text-midnight-600 lg:px-4">No pets are reported lost or found in this area right now.</p>
+        ) : list.length === 0 ? (
+          <p className="px-1 py-4 text-sm text-midnight-600 lg:px-4">Nothing to show. Tap Lost or Found above.</p>
+        ) : (
+          <ul className="-mx-1 min-h-0 flex-1 lg:mx-0 lg:overflow-y-auto">
+            {list.map((pet) => (
+              <PetRow key={pet.id} pet={pet} card={today.cards[pet.id]} toMap={Boolean(viewer.isMember) && pet.status === 'lost'} on={wide === true && pet.id === sel} onPoint={wide ? () => setSel(pet.id) : undefined} onOpen={openPet} />
+            ))}
+          </ul>
+        )}
+        {/* An owner can land here first (a search, a flyer, a neighbor's link). A report inside the force's area is assigned to it. */}
+        <Link href="/report/new" className="mt-2 flex shrink-0 items-center justify-between gap-3 border-t border-midnight-200 px-1 py-2.5 text-sm font-bold leading-5 text-midnight-900 lg:mt-auto lg:px-4">
+          {force.city ? `Pet missing near ${force.city}? Report it` : 'Pet missing? Report it'}
+          <ArrowRight className="h-[18px] w-[18px] shrink-0 text-midnight-500" aria-hidden="true" />
         </Link>
-        <button type="button" onClick={share} aria-label={`Share ${force.name}`} className="absolute right-2.5 top-2.5 z-[1000] flex h-10 w-10 items-center justify-center rounded-full bg-white text-midnight-900 shadow-[0_2px_8px_rgba(15,23,42,0.25)] lg:hidden">
-          <Share2 className="h-[18px] w-[18px]" aria-hidden="true" />
-        </button>
-        <div className="pointer-events-none absolute inset-x-3 bottom-7 z-[1000] flex flex-col items-center gap-2 lg:inset-x-auto lg:bottom-auto lg:left-[416px] lg:right-4 lg:top-4 xl:right-[372px]">
-          <DutyPill onDutyIds={today.onDuty} className="flex w-full flex-col items-stretch lg:w-auto lg:items-center" />
-          {today.home && <HomeNews pet={today.home} className="hidden w-full max-w-[452px] lg:flex" />}
-        </div>
-        <div className="pointer-events-none absolute bottom-[92px] left-1/2 z-[1000] flex -translate-x-1/2 flex-col items-center gap-2 lg:bottom-4 lg:left-[416px] lg:right-4 lg:translate-x-0 xl:right-[372px]">
-          {close && (
-            <button type="button" onClick={() => setWhole((n) => n + 1)} className="rf-line pointer-events-auto flex h-10 min-h-0 items-center gap-2 border border-midnight-300 px-3.5 text-sm shadow-[0_4px_12px_rgba(15,23,42,0.2)]">
-              <Maximize2 className="h-4 w-4" aria-hidden="true" />
-              Show the whole area
-            </button>
-          )}
-          <span className="hidden lg:block">{shelf}</span>
-        </div>
-      </div>
+        <div className="mt-1 flex justify-center pb-1 lg:hidden">{shelf}</div>
+      </section>
+    </>
+  );
+  const forceRight = (
+    <>
+      <GoalCard goal={today.ground.goal} hours={today.freshHours} />
+      <NeedsCard needs={today.needs} more={today.needsMore} />
+      {today.party && <PartyCard party={today.party} />}
+      <TalkCard posts={today.posts} />
+      <p className="px-1 text-center text-[13px] leading-[19px] text-midnight-600 lg:rounded-xl lg:bg-white/90 lg:px-3 lg:py-2">Inside the yellow line: {force.name}&apos;s area.</p>
+    </>
+  );
 
-      {/* The panels: a sheet on a phone, one column on a narrow computer, left and right of the map on a wide one. */}
-      <div className="relative z-10 -mt-4 rounded-t-[20px] bg-white pb-28 shadow-[0_-6px_20px_rgba(15,23,42,0.16)] lg:absolute lg:bottom-4 lg:left-4 lg:top-4 lg:mt-0 lg:flex lg:w-[384px] lg:flex-col lg:gap-3 lg:overflow-y-auto lg:rounded-none lg:bg-transparent lg:pb-0 lg:shadow-none xl:static xl:contents">
-        <div className="rf-from-left flex flex-col gap-3 px-4 lg:px-0 xl:absolute xl:bottom-4 xl:left-4 xl:top-4 xl:z-10 xl:w-[384px]">
-          <div className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-midnight-300 lg:hidden" aria-hidden="true" />
-          <ForceIdentity className="lg:hidden" />
-          {!viewer.isMember && (
-            <div className="lg:hidden">
-              <p className="mb-2.5 text-[15px] leading-[23px] text-midnight-600">
-                Neighbors{force.city ? ` in ${force.city}` : ''} who look for lost pets. Join and you are told when one goes missing near you.
-              </p>
-              <JoinButton className="w-full" />
-            </div>
-          )}
-          {justCreated && (
-            <p role="status" className="rounded-2xl bg-flash-50 px-4 py-3 text-midnight-900 ring-1 ring-flash-300">
-              Your Rescue Force is set up. Share this page with neighbors so they can join.
-            </p>
-          )}
-
-          {/* The pet the page leads with. On a phone, every lost and found pet as a card to swipe to. */}
-          {deck.length === 0 ? (
-            <div className="rounded-2xl bg-midnight-900 p-5 text-white shadow-[0_10px_15px_-3px_rgba(15,23,42,0.25)]">
-              <p className={`${EYEBROW} text-flash-300`}>Quiet right now</p>
-              <p className="mt-2 text-[15px] leading-[23px] text-midnight-100">No pets are reported lost or found in this area right now.</p>
-            </div>
-          ) : wide === false ? (
-            <div ref={cardsRef} onScroll={onCards} className="rf-cards -mx-4 flex shrink-0 gap-2.5 overflow-x-auto px-4" style={{ scrollPaddingLeft: 16 }}>
-              {deck.map((pet, i) => (
-                <PetCard
-                  key={pet.id}
-                  pet={pet}
-                  card={today.cards[pet.id]}
-                  lead={pet.id === lead.id && pet.status === 'lost'}
-                  count={deck.length > 1 ? `${i + 1} of ${deck.length}` : ''}
-                  compact
-                  onShow={searchOf(pet)?.started ? show(pet) : null}
-                  className={deck.length > 1 ? 'w-[calc(100%-34px)] shrink-0' : 'w-full shrink-0'}
-                />
-              ))}
-            </div>
-          ) : (
-            picked && <PetCard pet={picked} card={today.cards[picked.id]} lead={picked.id === lead.id && picked.status === 'lost'} onShow={searchOf(picked)?.started ? show(picked) : null} className="shrink-0" />
-          )}
-
-          {today.home && <HomeNews pet={today.home} small className="lg:hidden" />}
-
-          <ForceTabs className="sticky top-16 z-30 -mx-4 h-12 shrink-0 border-b border-midnight-200 bg-white lg:hidden" />
-
-          {/* Every pet, with the filters the map follows. */}
-          <section aria-label="Pets" className="flex min-h-0 flex-col lg:rounded-2xl lg:bg-white lg:pt-3 lg:shadow-[0_10px_15px_-3px_rgba(15,23,42,0.16),0_4px_6px_-4px_rgba(15,23,42,0.1)] xl:flex-1">
-            <div className="flex flex-wrap gap-2 pb-2 lg:px-3">
-              {CHIPS.map((c) => {
-                const on = shown.has(c.key);
-                return (
-                  <button
-                    key={c.key}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => toggle(c.key)}
-                    className={`rf-chip inline-flex h-9 items-center gap-[7px] rounded-full border-[1.5px] px-3 text-[13px] font-bold text-midnight-900 lg:h-8 lg:min-h-0 ${on ? c.on : 'border-midnight-200 bg-white'}`}
-                  >
-                    <span className="rf-led" style={{ background: PET_COLOR[c.key], boxShadow: on ? c.halo : 'none' }} aria-hidden="true" />
-                    {c.label} {counts[c.key]}
-                  </button>
-                );
-              })}
-            </div>
-            {pets.length === 0 ? (
-              <p className="px-1 py-4 text-sm text-midnight-600 lg:px-4">No pets are reported lost or found in this area right now.</p>
-            ) : list.length === 0 ? (
-              <p className="px-1 py-4 text-sm text-midnight-600 lg:px-4">Nothing to show. Tap Lost or Found above.</p>
-            ) : (
-              <ul className="-mx-1 min-h-0 flex-1 lg:mx-0 lg:overflow-y-auto">
-                {list.map((pet) => (
-                  <PetRow key={pet.id} pet={pet} card={today.cards[pet.id]} toMap={Boolean(viewer.isMember) && pet.status === 'lost'} on={wide === true && pet.id === sel} onPoint={wide ? () => setSel(pet.id) : undefined} />
-                ))}
-              </ul>
-            )}
-            {/* An owner can land here first (a search, a flyer, a neighbor's link). A report inside the force's area is assigned to it. */}
-            <Link href="/report/new" className="mt-2 flex shrink-0 items-center justify-between gap-3 border-t border-midnight-200 px-1 py-2.5 text-sm font-bold leading-5 text-midnight-900 lg:mt-auto lg:px-4">
-              {force.city ? `Pet missing near ${force.city}? Report it` : 'Pet missing? Report it'}
-              <ArrowRight className="h-[18px] w-[18px] shrink-0 text-midnight-500" aria-hidden="true" />
-            </Link>
-            <div className="mt-1 flex justify-center pb-1 lg:hidden">{shelf}</div>
-          </section>
-        </div>
-
-        {/* What is needed, the next search party and the discussion: each with its one action. */}
-        <div className="rf-from-right mt-3 flex flex-col gap-3 px-4 lg:mt-0 lg:px-0 xl:absolute xl:bottom-4 xl:right-4 xl:top-4 xl:z-10 xl:w-[340px] xl:overflow-y-auto">
-          <GoalCard goal={today.ground.goal} hours={today.freshHours} />
-          <NeedsCard needs={today.needs} more={today.needsMore} />
-          {today.party && <PartyCard party={today.party} />}
-          <TalkCard posts={today.posts} />
-          <p className="px-1 text-center text-[13px] leading-[19px] text-midnight-600 lg:rounded-xl lg:bg-white/90 lg:px-3 lg:py-2">Inside the yellow line: {force.name}&apos;s area.</p>
-        </div>
-      </div>
-    </div>
+  // One stage for the force and for a pet: the map stays where it is and flies, the panels change.
+  return (
+    <>
+      <Stage
+        scene={inPet ? view.scene : 'force'}
+        scrollLeft={inPet}
+        map={
+          wide !== null && (
+            <ForceMap
+              force={force}
+              pets={pets}
+              shown={shown}
+              wide={wide}
+              stage
+              ground={mapGround}
+              selected={sel}
+              onSelect={wide && !inPet ? setSel : null}
+              lit={duty.on && !inPet}
+              focus={focus}
+              home={whole}
+              follow={!wide && !inPet}
+              onClose={setClose}
+              pet={inPet ? view.map : null}
+              onOpen={openPet}
+            />
+          )
+        }
+        over={inPet ? view.over : forceOver}
+        left={inPet ? view.left : forceLeft}
+        right={inPet ? view.right : forceRight}
+      />
+      {inPet && view.outside}
+    </>
   );
 }
