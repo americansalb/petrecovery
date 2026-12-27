@@ -83,7 +83,7 @@ import { speciesLabel } from '@/app/lib/species';
 import { getBaseUrl } from '@/app/lib/config';
 import { RING } from '@/app/lib/searchCircle';
 import { distanceMeters } from '@/app/lib/searchGrid';
-import { placeToSearch, searchAsked, searchLabel } from '@/app/lib/areaSearch';
+import { myTrailLine, placeToSearch, searchAsked, searchLabel, teamTrailLine } from '@/app/lib/areaSearch';
 import { FRESH_HOURS } from '@/app/lib/trail';
 import JoinForceSheet from '@/app/components/help/JoinForceSheet';
 import Stage from '@/app/rescue-forces/[id]/(tabs)/Stage';
@@ -286,7 +286,20 @@ function HotSighting({ s }) {
  * was last searched, or that someone has taken it and when. The count is of
  * areas anyone can check; the green is shading and no number is made of it.
  */
-function SearchCard({ search, name, onPick = null }) {
+function SearchCard({ search, name, onPick = null, trail = null }) {
+  // The game: the reader's own paw prints and rank on this search, and the team's (app/lib/trail.js). The search
+  // screen showed them; they came onto the pet's page with the search. Nothing before the first print.
+  const mine = myTrailLine(trail, name);
+  const team = teamTrailLine(trail);
+  const game = (mine || team) && (
+    <div className="mt-2.5 flex items-start gap-2 rounded-xl bg-emerald-50 px-3 py-2 ring-1 ring-emerald-200" aria-label="Paw prints on this search">
+      <PawPrint className="mt-0.5 h-[18px] w-[18px] shrink-0 text-emerald-700" aria-hidden="true" />
+      <div className="min-w-0">
+        {mine && <p className="text-sm font-bold leading-5 text-midnight-900">{mine}</p>}
+        {team && <p className="text-[13px] font-medium leading-[19px] text-midnight-600">{team}</p>}
+      </div>
+    </div>
+  );
   // The search's own areas in an order someone can find their way in: the middle, then the sides round from
   // north, then the outer areas the same way.
   const own = (search?.areas || [])
@@ -319,6 +332,7 @@ function SearchCard({ search, name, onPick = null }) {
           </p>
         </div>
       </div>
+      {game}
       <ul className="mt-2.5 border-t border-midnight-200 pt-1.5">
         {own.map((area) => {
           const state = area.taken ? takenWords(area) : area.searchedAt ? `${area.strength > 0 ? 'Searched' : 'Last searched'} ${timeAgo(area.searchedAt)}` : 'Not searched yet';
@@ -1036,7 +1050,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
       emptyText={open ? 'No sightings reported yet.' : 'No sightings were reported.'}
     />
   );
-  const searchCard = status.key === 'lost' && hasCoords ? <SearchCard search={search} name={name} onPick={pickArea} /> : null;
+  const searchCard = status.key === 'lost' && hasCoords ? <SearchCard search={search} name={name} onPick={pickArea} trail={flow.trail} /> : null;
   const kit = open ? <RecoveryKitPanel caseNumber={caseRefNumber} petName={petName || title} onEmptyChange={onKitChange} folded /> : null;
   const sheets = (
     <>

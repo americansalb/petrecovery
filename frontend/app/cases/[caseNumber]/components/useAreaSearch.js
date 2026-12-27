@@ -326,6 +326,8 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
     has,
     areas,
     viewer,
+    // The paw prints on this search, the team's and the reader's own, as the board counts them (app/lib/trail.js).
+    trail: board?.trail || null,
     guest: !signedIn,
     held,
     next,

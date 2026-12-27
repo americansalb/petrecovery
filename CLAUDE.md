@@ -424,7 +424,12 @@ brief's and the training's. The game is
 debrief, ranks, and one goal the whole team sees, keeping the map green.
 It pays only for what helps a search: nothing for speed, for the answer
 given in a debrief, or for going near the animal, and there is no board of
-who has the most. To the person running the search she is calm and nothing
+who has the most. The game is on the pet's page too, since the search moved onto it
+(2026-12-27): the debrief card shows the prints a search left and the one
+its debrief adds, and "The search for Max" says the reader's own count and
+rank and the team's, in the search screen's words (`pawsLeft`,
+`myTrailLine` and `teamTrailLine` in `frontend/app/lib/areaSearch.js`,
+from the board's own count). To the person running the search she is calm and nothing
 cheers, because their pet is missing. She is drawn in poses, one for each thing she does
 (`frontend/app/mission-control/lib/saramaArt.js`; founder, 2026-11-13: "You
 can redraw her using claude design and make dynamic images"): sitting when
