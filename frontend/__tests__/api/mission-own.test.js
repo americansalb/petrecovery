@@ -22,7 +22,7 @@ jest.mock('@/app/lib/rateLimit', () => {
 import { NextRequest } from 'next/server';
 import prisma from '@/app/lib/prisma';
 import { withRateLimitAsync } from '@/app/lib/rateLimit';
-import { mintOwnerKey } from '@/app/lib/ownerKey';
+import { mintOwnerKey, mintOwnerLink } from '@/app/lib/ownerKey';
 import { getBaseUrl } from '@/app/lib/config';
 import { GET } from '@/app/api/mission/[missionId]/own/route';
 
@@ -90,6 +90,70 @@ test('it is rate limited, and past the limit nothing is looked up', async () => 
   withRateLimitAsync.mockResolvedValue({ success: false });
   expect((await open(mine.key)).status).toBe(429);
   expect(prisma.case.findFirst).not.toHaveBeenCalled();
+});
+
+describe('the owner\'s link from a later email (?t=)', () => {
+  // The email that says a pet was seen carries it (app/lib/witness.js), so the owner lands in their own search
+  // on any browser. Founder, 2026-12-27: "Shouldn't it recognize the email that I'm the owner? ... Even if I'm
+  // not signed in, it should know that."
+  const DAY = 24 * 60 * 60;
+  const link = () => mintOwnerLink('case-1');
+  const openLink = (t, cookie = '') =>
+    GET(new NextRequest(`https://evil.example/api/mission/AUS-2026-AAAAAA/own?t=${t}`, { headers: cookie ? { cookie } : {} }), { params: Promise.resolve({ missionId: 'AUS-2026-AAAAAA' }) });
+
+  test('a good link is kept as the cookie until it ends, and the way on is Mission Control at the site\'s own address', async () => {
+    const t = link();
+    const res = await openLink(t);
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe(`${getBaseUrl()}/mission-control?mission=AUS-2026-AAAAAA`);
+    const cookie = res.headers.get('set-cookie');
+    expect(cookie.startsWith(`rp_owner_case-1=${t};`)).toBe(true);
+    expect(cookie).toMatch(/HttpOnly/i);
+    expect(cookie).toMatch(/SameSite=lax/i);
+    const age = Number(cookie.match(/Max-Age=(\d+)/)[1]);
+    expect(age).toBeGreaterThan(7 * DAY - 60);
+    expect(age).toBeLessThanOrEqual(7 * DAY);
+    expect(cookie).not.toMatch(/rp_made_/);
+    expect(res.headers.get('referrer-policy')).toBe('no-referrer');
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.headers.get('location')).not.toContain(t);
+  });
+
+  test('it opens a search whose owner has an account and so never had a key', async () => {
+    prisma.case.findFirst.mockResolvedValue({ ...PET, ownerKeyHash: null, ownerKeyAt: null });
+    expect((await openLink(link())).headers.get('set-cookie')).toMatch(/^rp_owner_case-1=l1\./);
+  });
+
+  test('the browser that made the report keeps its key: a week\'s link does not replace sixty days', async () => {
+    const res = await openLink(link(), `rp_owner_case-1=${mine.key}`);
+    expect(res.status).toBe(303);
+    expect(res.headers.get('set-cookie')).toBeNull();
+  });
+
+  test('a link for another search, a changed one or an old one sets nothing, and is answered exactly as a good one is', async () => {
+    const right = await openLink(link());
+    const good = link();
+    const [, exp, signature] = good.split('.');
+    const old = mintOwnerLink('case-1', Date.now() - 8 * DAY * 1000);
+    for (const t of [mintOwnerLink('case-2'), `l1.${Number(exp) + 99999}.${signature}`, `l1.${exp}.${'A'.repeat(43)}`, old, 'l1.', '', mine.key]) {
+      const res = await openLink(t);
+      expect(res.status).toBe(right.status);
+      expect(res.headers.get('location')).toBe(right.headers.get('location'));
+      expect(res.headers.get('set-cookie')).toBeNull();
+    }
+    prisma.case.findFirst.mockResolvedValue(null);
+    expect((await openLink(good)).headers.get('set-cookie')).toBeNull();
+  });
+
+  test('the link is read only from the address: a form or a typed email opens nothing', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const route = fs.readFileSync(path.join(__dirname, '..', '..', 'app/api/mission/[missionId]/own/route.js'), 'utf8');
+    expect(route).toMatch(/const link = asked\.get\('t'\);/);
+    expect(route).not.toMatch(/export async function POST|request\.json\(|formData\(/);
+    // Nor is anyone looked up by an address they typed.
+    expect(route).not.toMatch(/reporter\.email|where: \{ email/);
+  });
 });
 
 describe('what the owner does from the search screen, with the key and no session', () => {

@@ -139,7 +139,8 @@ describe('recordWitnessSighting', () => {
     expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: 'avery@example.test', subject: 'Max was just seen near Zilker Park' }));
     // And a text, for an owner who chose to be texted: the wizard promises "We text you when someone reports a
     // sighting" (2026-11-16: nothing sent one). Whether to text, and the limit, are app/lib/sms.js's.
-    expect(textOwnerAboutSighting).toHaveBeenCalledWith({ caseId: 'case-max', title: 'Max was just seen', place: 'Zilker Park', url: '/mission-control?mission=AUS-2026-0001' });
+    // The text's link is the owner's own, as the email's is (app/lib/ownerKey.js): it goes to the number on the report.
+    expect(textOwnerAboutSighting).toHaveBeenCalledWith({ caseId: 'case-max', title: 'Max was just seen', place: 'Zilker Park', url: expect.stringMatching(/^\/api\/mission\/AUS-2026-0001\/own\?t=l1\.\d{10}\.[A-Za-z0-9_-]{43}$/) });
     expect(out).toEqual({ sighting: { id: 'sight-1', sightedAt: NOW }, place: 'Zilker Park', told: { owner: true, bell: 3, pushed: 1 }, caseNumber: 'AUS-2026-0001', ownerName: 'Avery' });
   });
 
@@ -513,8 +514,44 @@ describe('what a stranger types never reaches other people as written', () => {
     const html = sendEmail.mock.calls[0][0].html;
     expect(html).not.toMatch(/<img|<b>|<a href="https:\/\/evil/);
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt; by the creek');
-    // The one link in it is the site's own.
-    expect(html.match(/<a href="([^"]+)"/g)).toEqual(['<a href="https://reunitepets.test/mission-control?mission=AUS-2026-0001"']);
+    // The one link in it is the site's own: the owner's link to this one search (app/lib/ownerKey.js).
+    const links = html.match(/<a href="([^"]+)"/g);
+    expect(links).toHaveLength(1);
+    expect(links[0]).toMatch(/^<a href="https:\/\/reunitepets\.test\/api\/mission\/AUS-2026-0001\/own\?t=l1\.\d{10}\.[A-Za-z0-9_-]{43}"$/);
+  });
+
+  test('the owner\'s email opens the search as the owner: its link is theirs alone, and the email says so', async () => {
+    // Founder, 2026-12-27, having opened his search from this email: "it's asking me to sign in and things like
+    // that. Shouldn't it recognize the email that I'm the owner? ... Even if I'm not signed in, it should know that."
+    const { linkMatches } = require('@/app/lib/ownerKey');
+    await recordWitnessSighting('case-max', checkWitnessSighting({ lat: 1, lng: 1, name: 'Jo' }).value, { now: NOW });
+    const { html, to } = sendEmail.mock.calls[0][0];
+    const token = html.match(/own\?t=([^"]+)"/)[1];
+    // It is good for the search the email is about, from the moment it is sent, and for no other.
+    expect(linkMatches(token, 'case-max', new Date(NOW).getTime())).toBe(true);
+    expect(linkMatches(token, 'case-other', new Date(NOW).getTime())).toBe(false);
+    expect(html).toContain('The link opens the search as you, the owner, on any phone or computer for 7 days. Keep it to yourself.');
+    // It goes to the address on the report, and to the number on it for an owner who asked for texts, and to
+    // nobody else: not the bell, the push, the force or anyone watching.
+    expect(to).toBe('avery@example.test');
+    expect(textOwnerAboutSighting.mock.calls[0][0].url).toBe(`/api/mission/AUS-2026-0001/own?t=${token}`);
+    const elsewhere = JSON.stringify([prisma.notification.create.mock.calls, sendPushToUser.mock.calls, wakeForces.mock.calls, broadcast.mock.calls, postToForces.mock.calls]);
+    expect(elsewhere).not.toContain(token);
+    expect(elsewhere).not.toContain('/own?');
+  });
+
+  test('where the site has no secret to sign with, the email keeps its plain link', async () => {
+    const secret = process.env.NEXTAUTH_SECRET;
+    delete process.env.NEXTAUTH_SECRET;
+    try {
+      await recordWitnessSighting('case-max', checkWitnessSighting({ lat: 1, lng: 1, name: 'Jo' }).value, { now: NOW });
+      const { html } = sendEmail.mock.calls[0][0];
+      expect(html.match(/<a href="([^"]+)"/g)).toEqual(['<a href="https://reunitepets.test/mission-control?mission=AUS-2026-0001"']);
+      expect(html).not.toContain('as you, the owner');
+      expect(textOwnerAboutSighting.mock.calls[0][0].url).toBe('/mission-control?mission=AUS-2026-0001');
+    } finally {
+      process.env.NEXTAUTH_SECRET = secret;
+    }
   });
 
   test('everyone watching hears the place and the time, never who sent it or what they wrote', async () => {
