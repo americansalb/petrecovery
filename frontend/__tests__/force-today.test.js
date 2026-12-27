@@ -67,6 +67,9 @@ describe('nobody is said to be anywhere', () => {
   test('a sighting is said with its age and the street, never a house number', () => {
     expect(seenWords({ at: min(40), address: '4100 Burnet Rd, Austin, TX' }, NOW)).toBe('Seen 40 min ago near Burnet Rd');
     expect(seenWords({ at: min(180), address: null }, NOW)).toBe('Seen 3 h ago');
+    // A sighting the search no longer follows is the last time the pet was seen, not news.
+    expect(seenWords({ at: min(39 * 24 * 60), address: 'Pine Ln and Pine Hollow Rd, Carpentersville, IL', fresh: false }, NOW)).toBe('Last seen 39 days ago near Pine Ln and Pine Hollow Rd');
+    expect(seenWords({ at: min(40), address: null, fresh: true }, NOW)).toBe('Seen 40 min ago');
     expect(seenWords(null, NOW)).toBe('');
   });
 });

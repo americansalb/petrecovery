@@ -125,7 +125,7 @@ function PetCard({ pet, card, lead, count = '', compact = false, onShow = null, 
             {[compact ? null : card?.what, pet.when].filter(Boolean).join('. ')}
             {found && pet.near ? ` ${pet.near.charAt(0).toLowerCase()}${pet.near.slice(1)}` : ''}.
           </p>
-          {lost && <p className={`text-[15px] font-bold leading-[21px] ${card?.seen ? 'text-orange-300' : 'text-white'}`}>{card?.seen || 'No sightings yet'}</p>}
+          {lost && <p className={`text-[15px] font-bold leading-[21px] ${card?.seenFresh ? 'text-orange-300' : 'text-white'}`}>{card?.seen || 'No sightings yet'}</p>}
           {found && <p className="text-[15px] font-bold leading-[21px] text-sky-300">Someone found this {animal(pet)} and reported it.</p>}
           {lost && card?.facts && <p className="text-[13px] font-medium leading-[19px] text-midnight-200">{compact ? shortFacts(card) : card.facts}</p>}
           {found && <p className="text-[13px] font-medium leading-[19px] text-midnight-200">Is it one of the pets this force is looking for?</p>}
