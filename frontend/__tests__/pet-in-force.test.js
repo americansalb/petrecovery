@@ -104,6 +104,8 @@ describe('one screen for the force and the pet', () => {
     expect(map).toMatch(/if \(first\?\.near && first\.lat != null && first\.lng != null\) \{\s*map\.fitBounds\(petBounds\(first\)/);
     // Each side of the open pet's search says its name and when it was searched, on the ground.
     expect(map).toMatch(/groundFor\(search, group, search\.caseId === pet\?\.id\)/);
+    // And only that pet's ground is drawn while its page is open: a neighbour's search can lie across it.
+    expect(map).toMatch(/const drawn = pet\?\.near \? ground\.searches\.filter\(\(search\) => search\.caseId === pet\.id\) : ground\.searches;/);
     // Leaflet keeps its own classes on the map's node: the pet's class is set by hand.
     expect(map).toMatch(/classList\.toggle\('is-pet', Boolean\(pet\)\)/);
     expect(map).not.toMatch(/className=\{`force-map[^`]*\$\{pet/);

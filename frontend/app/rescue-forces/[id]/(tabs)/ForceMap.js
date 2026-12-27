@@ -201,7 +201,7 @@ function groundFor(search, group, named = false) {
       ? { color: TAKEN, opacity: 1, weight: 3, dashArray: '8 5', fillColor: TAKEN, fillOpacity: 0.18, className: 'rf-taken' }
       : seen
         ? { color: PET_COLOR.seen, opacity: 0.9, weight: 1.5, fillColor: PET_COLOR.seen, fillOpacity: 0.14 }
-        : { color: '#0f172a', opacity: 0.4, weight: 1, fillColor: area.strength > 0 ? GREEN : '#ffffff', fillOpacity: area.strength > 0 ? 0.16 + 0.5 * area.strength : 0.5 };
+        : { color: '#0f172a', opacity: named ? 0.6 : 0.4, weight: named ? 1.5 : 1, fillColor: area.strength > 0 ? GREEN : '#ffffff', fillOpacity: area.strength > 0 ? 0.16 + 0.5 * area.strength : 0.5 };
     const shape = L.polygon(outlineOf(area, center), { ...style, lineJoin: 'round' });
     shape.bindTooltip(areaWords(area), { sticky: true, className: 'rf-tip', direction: 'top' });
     group.addLayer(shape);
@@ -402,11 +402,14 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
     groundRef.current = null;
     if (!ground?.searches?.length || !shown.has('lost')) return;
     const group = L.layerGroup();
-    ground.searches.forEach((search) => groundFor(search, group, search.caseId === pet?.id));
+    // While a pet's page is open the ground drawn is that pet's alone: its neighbours' searches, which can lie
+    // across it, are for the force's own view (seen on the live page, 2026-12-27, with six pets on one street).
+    const drawn = pet?.near ? ground.searches.filter((search) => search.caseId === pet.id) : ground.searches;
+    drawn.forEach((search) => groundFor(search, group, search.caseId === pet?.id));
     groundRef.current = group;
     map.rfNear?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ground, shown, pet?.id]);
+  }, [ground, shown, pet?.id, pet?.near]);
 
   // The pet that is open: the map flies to it, and back out to the whole area when it closes.
   useEffect(() => {
