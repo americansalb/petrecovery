@@ -221,6 +221,12 @@ now", "is out" or "is searching it", and never another person's face or dot
 at a place on a map: a map marks pets, sightings and areas. The force's page
 reads its ground from `frontend/app/lib/forceGround.js`, which has no place
 for a person in it.
+Mission Control's own words from before this rule
+("is searching it", "is there", "out looking") are that screen's to change.
+A pet's page follows the rule too: an area was searched or taken so long
+ago, people are counted by the areas they took, and what the owner last
+said they were doing is given as what they said and when ("Avery, 2 hours
+ago: going out to search").
 
 One dot on a map is a person, and it is the reader's own. Founder,
 2026-12-27, of the screen someone has while they are out on an area: "i
@@ -233,13 +239,9 @@ request and writes to no storage; `ForceMap.js` draws the dot it is handed
 and reads no position). The card says "The blue dot is you. Only you see
 it." That is all it changes: the site still tracks nobody, nobody else's
 place is shown to anyone, and nothing says where a person is. Enforced by
-`frontend/__tests__/area-search.test.js`. Mission Control's own words from before this rule
-("is searching it", "is there", "out looking") are that screen's to change.
-A pet's page follows the rule too: an area was searched or taken so long
-ago, people are counted by the areas they took, and what the owner last
-said they were doing is given as what they said and when ("Avery, 2 hours
-ago: going out to search").
-Enforced on the force's page and the pet's by
+`frontend/__tests__/area-search.test.js`.
+
+The rule itself is enforced on the force's page and the pet's by
 `frontend/__tests__/force-today.test.js` and
 `frontend/__tests__/lib/force-ground.test.js`.
 
