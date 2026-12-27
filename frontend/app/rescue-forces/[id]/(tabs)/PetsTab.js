@@ -94,7 +94,6 @@ function PetPhoto({ pet, className, icon = 26 }) {
   );
 }
 
-const ref = (pet) => encodeURIComponent(pet.caseNumber);
 /** What is known about a search in one short line, for a phone's card: "1 area taken. 3 of 5 searched in 12 h." */
 function shortFacts(card) {
   if (!card.started || !card.total) return 'No area has been searched yet.';
@@ -117,7 +116,6 @@ function PetCard({ pet, card, lead, count = '', compact = false, steady = false,
   const lost = pet.status === 'lost';
   const found = pet.status === 'found';
   const photo = compact ? 'h-[72px] w-[72px]' : 'h-24 w-24';
-  const map = `/mission-control?mission=${ref(pet)}`;
   // The pet's own address, for a new tab; a plain click opens the pet here.
   const open = (e) => {
     if (plainClick(e)) {
@@ -130,6 +128,13 @@ function PetCard({ pet, card, lead, count = '', compact = false, steady = false,
     if (plainClick(e)) {
       e.preventDefault();
       onOpen(pet.caseNumber, { search: '1' });
+    }
+  };
+  // And with a sighting started: where and when, on the pet's own page.
+  const seen = (e) => {
+    if (plainClick(e)) {
+      e.preventDefault();
+      onOpen(pet.caseNumber, { seen: true });
     }
   };
   return (
@@ -188,7 +193,7 @@ function PetCard({ pet, card, lead, count = '', compact = false, steady = false,
             <Lit href={`${petPath(pet.caseNumber)}?search=1`} onClick={search} size={compact ? 'md' : 'lg'} align={compact ? 'start' : 'center'}>
               <span className="truncate">Help search for {pet.name}</span>
             </Lit>
-            <Ghost href={`${map}&action=sighting`} tint="seen" icon={<Eye className="h-[18px] w-[18px] text-orange-400" aria-hidden="true" />}>
+            <Ghost href={`${petPath(pet.caseNumber)}?seen=1`} onClick={seen} tint="seen" icon={<Eye className="h-[18px] w-[18px] text-orange-400" aria-hidden="true" />}>
               <span className="truncate">I&apos;ve seen {pet.name}</span>
             </Ghost>
           </>
@@ -803,6 +808,7 @@ export default function PetsTab({ justCreated = false, today }) {
               onClose={setClose}
               pet={inPet ? view.map : null}
               onArea={inPet ? view.onArea || null : tapArea}
+              onPlace={inPet ? view.onPlace || null : null}
               onOpen={openPet}
             />
           )

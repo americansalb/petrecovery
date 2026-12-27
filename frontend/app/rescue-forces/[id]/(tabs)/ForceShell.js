@@ -235,11 +235,12 @@ export default function ForceShell({ data, children }) {
   // "The whole area" can step back over it; from one pet to the next it replaces the step, so Back still
   // leaves for the force.
   // `search`: open the pet with its search started, on the page ('1': the area to search next; an area's key:
-  // that area). The pet's page reads it from the address (app/lib/areaSearch.js, searchAsked).
+  // that area). `seen`: open it with a sighting started. The pet's page reads both from the address
+  // (app/lib/areaSearch.js, searchAsked; ?seen=1).
   const openPet = useCallback(
-    (caseNumber, { search = '' } = {}) => {
+    (caseNumber, { search = '', seen = false } = {}) => {
       if (!caseNumber || typeof window === 'undefined') return;
-      const url = `${petPath(caseNumber)}${search ? `?search=${encodeURIComponent(search)}` : ''}`;
+      const url = `${petPath(caseNumber)}${seen ? '?seen=1' : search ? `?search=${encodeURIComponent(search)}` : ''}`;
       if (petInPath(window.location.pathname)) window.history.replaceState({ rfFromForce: Boolean(window.history.state?.rfFromForce) }, '', url);
       else window.history.pushState({ rfFromForce: true }, '', url);
     },

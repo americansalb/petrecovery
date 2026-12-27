@@ -38,8 +38,9 @@ const PAGE = [
   `${TABS}/PetsTab.js`, `${TABS}/ForceMap.js`, `${TABS}/ForceShell.js`, `${TABS}/Stage.js`, `${TABS}/Duty.js`, `${TABS}/kit.js`,
   'app/lib/forceGround.js', 'app/lib/forceGuide.js', 'app/lib/forceToday.js',
   `${PET}/CasePageClient.js`, `${PET}/components/HowToHelp.js`, `${PET}/components/PhoneTop.js`, `${PET}/components/OtherPets.js`, 'app/lib/petRoom.js',
-  // The search on the pet's page (2026-12-27): its words, its steps and its card.
-  'app/lib/areaSearch.js', `${PET}/components/useAreaSearch.js`, `${PET}/components/AreaSteps.js`,
+  // The search on the pet's page (2026-12-27): its words, its steps and its card. And a sighting's.
+  'app/lib/areaSearch.js', `${PET}/components/useAreaSearch.js`, `${PET}/components/AreaSteps.js`, `${PET}/components/stepKit.js`,
+  'app/lib/sightingWords.js', `${PET}/components/useSighting.js`, `${PET}/components/SeenSteps.js`,
 ];
 /** A file's code and the words it shows, without its comments (which quote the founder). */
 const shown = (rel) => read(rel).replace(/\/\*[\s\S]*?\*\/|\{\/\*[\s\S]*?\*\/\}|^\s*\/\/.*$/gm, '');
@@ -215,9 +216,11 @@ describe('the page\'s buttons', () => {
     // (founder: "it still seems to take us to a different page when I try to help for a dog").
     expect(tab).toMatch(/<Lit href=\{`\$\{petPath\(pet\.caseNumber\)\}\?search=1`\} onClick=\{search\}/);
     expect(tab).toMatch(/const search = \(e\) => \{\s*if \(plainClick\(e\)\) \{\s*e\.preventDefault\(\);\s*onOpen\(pet\.caseNumber, \{ search: '1' \}\);/);
-    // The sighting form is still the search screen's own.
-    expect(tab).toMatch(/const map = `\/mission-control\?mission=\$\{ref\(pet\)\}`/);
-    expect(tab).toMatch(/<Ghost href=\{`\$\{map\}&action=sighting`\}/);
+    // And "I've seen" opens the pet here with the sighting's card (founder, 2026-12-27: "Sighting in page").
+    expect(tab).toMatch(/<Ghost href=\{`\$\{petPath\(pet\.caseNumber\)\}\?seen=1`\} onClick=\{seen\} tint="seen"/);
+    expect(tab).toMatch(/const seen = \(e\) => \{\s*if \(plainClick\(e\)\) \{\s*e\.preventDefault\(\);\s*onOpen\(pet\.caseNumber, \{ seen: true \}\);/);
+    // No link on the force's page leads to the search screen any more.
+    expect(shown(`${TABS}/PetsTab.js`)).not.toMatch(/\/mission-control\?|href=\{?[`'"]\/mission-control/);
   });
 });
 
