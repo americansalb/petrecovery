@@ -43,6 +43,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { PET_COLOR } from '@/app/lib/petColors';
 import { RING, heartOf, outlineOf } from '@/app/lib/searchCircle';
+import { placeGroundLabels } from '@/app/lib/groundLabels';
 import { timeAgo } from '@/app/lib/caseLabels';
 
 const WORLD = [
@@ -201,7 +202,7 @@ function groundFor(search, group, named = false) {
       ? { color: TAKEN, opacity: 1, weight: 3, dashArray: '8 5', fillColor: TAKEN, fillOpacity: 0.18, className: 'rf-taken' }
       : seen
         ? { color: PET_COLOR.seen, opacity: 0.9, weight: 1.5, fillColor: PET_COLOR.seen, fillOpacity: 0.14 }
-        : { color: '#0f172a', opacity: 0.4, weight: 1, fillColor: area.strength > 0 ? GREEN : '#ffffff', fillOpacity: area.strength > 0 ? 0.16 + 0.5 * area.strength : 0.5 };
+        : { color: '#0f172a', opacity: named ? 0.6 : 0.4, weight: named ? 1.5 : 1, fillColor: area.strength > 0 ? GREEN : '#ffffff', fillOpacity: area.strength > 0 ? 0.16 + 0.5 * area.strength : 0.5 };
     const shape = L.polygon(outlineOf(area, center), { ...style, lineJoin: 'round' });
     shape.bindTooltip(areaWords(area), { sticky: true, className: 'rf-tip', direction: 'top' });
     group.addLayer(shape);
@@ -211,7 +212,11 @@ function groundFor(search, group, named = false) {
       const label = node('span', `rf-ground-label is-area ${area.taken ? 'is-held' : area.strength > 0 ? 'is-green' : ''}`);
       label.appendChild(node('b', '', area.name));
       label.appendChild(node('span', '', areaState(area)));
-      group.addLayer(L.marker([heart.lat, heart.lng], { icon: L.divIcon({ className: '', html: label, iconSize: [0, 0] }), interactive: false, keyboard: false }));
+      const marker = L.marker([heart.lat, heart.lng], { icon: L.divIcon({ className: '', html: label, iconSize: [0, 0] }), interactive: false, keyboard: false });
+      group.addLayer(marker);
+      // Kept with what places it: where the words stand depends on how large the search is on the screen.
+      if (!group.rfLabels) group.rfLabels = [];
+      group.rfLabels.push({ marker, el: label, center, heart, ring: area.ring, from: area.from, to: area.to });
     } else if (area.taken && !seen) {
       const heart = heartOf(area, center);
       const label = node('span', 'rf-ground-label is-taken', takenWords(area));
@@ -226,10 +231,28 @@ function groundFor(search, group, named = false) {
   }
 }
 
+/**
+ * The words on the open pet's ground, placed for the zoom the map is at: clear of the pet's own pin, and only
+ * where their ring has room for them (`placeGroundLabels`).
+ */
+function placeLabels(map, group) {
+  const labels = group?.rfLabels;
+  if (!labels?.length) return;
+  const spots = placeGroundLabels(
+    labels.map((l) => ({ ring: l.ring, from: l.from, to: l.to, c: map.project(l.center), h: map.project(l.heart), w: l.el.offsetWidth || 84, tall: l.el.offsetHeight || 30 }))
+  );
+  labels.forEach((l, i) => {
+    l.el.style.visibility = spots[i].show ? '' : 'hidden';
+    if (spots[i].show) l.marker.setLatLng(map.unproject(L.point(spots[i].x, spots[i].y)));
+  });
+}
+
 /** From this zoom in, the ground of the pet that is open is drawn: its search can be wider than a phone at CLOSE_ZOOM. */
 const PET_ZOOM = 13;
 /** How far round a pet with no search yet the map shows, in metres. */
 const PET_REACH = 400;
+/** On a phone the map goes in until the search is this many times its own reach across: all of it, and little else. */
+const PHONE_FIT = 2.08;
 
 /**
  * `stage`: the map is the page (the Pets tab), with panels over it, so it
@@ -266,8 +289,9 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
       ? // Room for the panels: one column on the left, and a second on the right when the window is wide enough for it.
         { paddingTopLeft: [424, 84], paddingBottomRight: [typeof window !== 'undefined' && window.innerWidth >= 1280 ? 380 : 24, 84] }
       : stage
-        ? // On a phone: the pills at the top, and at the foot the duty switch (the force) or the pet's own pill.
-          { paddingTopLeft: [16, 60], paddingBottomRight: [16, petRef.current ? 64 : 116] }
+        ? // On a phone: the pills at the top, and at the foot the duty switch (the force) or, for a pet, the edge
+          // of the sheet. The pet's own pill is in the corner, beside the round of its search.
+          { paddingTopLeft: [16, 60], paddingBottomRight: [16, petRef.current ? 44 : 116] }
         : { padding: wide ? [24, 24] : [10, 10] };
 
   /** Where the map goes for a pet: round its search, or round the pet when nobody has searched yet. */
@@ -276,7 +300,9 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
     const own = search ? search.areas.filter((a) => a.ring !== RING.SEEN) : [];
     const center = own.length ? search.center : { lat: p.lat, lng: p.lng };
     const reach = own.length ? Math.max(150, ...own.map((a) => a.to)) : PET_REACH;
-    return L.latLng(center.lat, center.lng).toBounds(reach * 2.3);
+    // On a phone the search takes the room there is: its sides need 82 px from the middle to say when they were
+    // searched beside the pet's pin (app/lib/groundLabels.js).
+    return L.latLng(center.lat, center.lng).toBounds(reach * (stage && !wide ? PHONE_FIT : 2.3));
   };
 
   useEffect(() => {
@@ -342,10 +368,12 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
       if (layer) {
         if (close && !map.hasLayer(layer)) layer.addTo(map);
         if (!close && map.hasLayer(layer)) layer.remove();
+        if (close) placeLabels(map, layer);
       }
       closeRef.current?.(close);
     };
-    map.on('zoomend', near);
+    // A new zoom or a new size of window is a new size of search on the screen, so its words are placed again.
+    map.on('zoomend resize', near);
     mapRef.current = map;
     mapRef.current.rfNear = near;
     return () => {
@@ -402,11 +430,14 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
     groundRef.current = null;
     if (!ground?.searches?.length || !shown.has('lost')) return;
     const group = L.layerGroup();
-    ground.searches.forEach((search) => groundFor(search, group, search.caseId === pet?.id));
+    // While a pet's page is open the ground drawn is that pet's alone: its neighbours' searches, which can lie
+    // across it, are for the force's own view (seen on the live page, 2026-12-27, with six pets on one street).
+    const drawn = pet?.near ? ground.searches.filter((search) => search.caseId === pet.id) : ground.searches;
+    drawn.forEach((search) => groundFor(search, group, search.caseId === pet?.id));
     groundRef.current = group;
     map.rfNear?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ground, shown, pet?.id]);
+  }, [ground, shown, pet?.id, pet?.near]);
 
   // The pet that is open: the map flies to it, and back out to the whole area when it closes.
   useEffect(() => {

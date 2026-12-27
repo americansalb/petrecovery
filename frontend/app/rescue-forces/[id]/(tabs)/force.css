@@ -530,6 +530,32 @@
   }
 }
 
+/* The pet's card on a computer keeps one height whichever pet it shows: room for the tallest (its lines are
+   kept to a few in PetsTab.js). Pointing at a row of the list changes the card; when its height changed too,
+   the list moved under the pointer and the click landed on another pet (seen on the live page, 2026-12-27). */
+@media (min-width: 1024px) {
+  .rf-hero-slot {
+    height: 442px;
+    flex: none;
+    /* Where the column scrolls, the browser must not take a line inside the card as the thing to hold still:
+       when the card's words change it would scroll the list by the difference. */
+    overflow-anchor: none;
+  }
+}
+/* A window too short for that card and three rows of the list: the column scrolls as one, the list at its
+   full length, where a list a row and a half tall would be no use. */
+@media (min-width: 1280px) and (max-height: 879px) {
+  .rf-left.is-force {
+    overflow-y: auto;
+  }
+  .rf-left.is-force .rf-pets {
+    flex: none;
+  }
+  .rf-left.is-force .rf-pets > ul {
+    overflow: visible;
+  }
+}
+
 /* A column of panels that scrolls over the map: the bar is thin and out of the way. */
 .rf-quiet-scroll {
   scrollbar-width: thin;

@@ -106,8 +106,14 @@ const animal = (pet) => (speciesLabel(pet.species) || 'pet').toLowerCase();
 /**
  * One pet as the page leads with it: who it is, what is known about its
  * search, what Sarama would add, and the one thing to do.
+ *
+ * `steady` (a computer): the card fills the room kept for it, the same for
+ * every pet, with its buttons at the foot and its lines kept to a few. On
+ * a computer pointing at a row of the list changes this card; when its
+ * height changed with the pet, the list under it moved and the click
+ * landed on another pet, or on none (seen on the live page, 2026-12-27).
  */
-function PetCard({ pet, card, lead, count = '', compact = false, onShow = null, onOpen, className = '' }) {
+function PetCard({ pet, card, lead, count = '', compact = false, steady = false, onShow = null, onOpen, className = '' }) {
   const lost = pet.status === 'lost';
   const found = pet.status === 'found';
   const photo = compact ? 'h-[72px] w-[72px]' : 'h-24 w-24';
@@ -145,13 +151,13 @@ function PetCard({ pet, card, lead, count = '', compact = false, onShow = null, 
               <ChevronRight className="h-[15px] w-[15px]" strokeWidth={2.5} aria-hidden="true" />
             </span>
           </Link>
-          <p className="text-[13px] font-medium leading-[19px] text-midnight-200">
+          <p className={`text-[13px] font-medium leading-[19px] text-midnight-200 ${steady ? 'line-clamp-2' : ''}`}>
             {[compact ? null : card?.what, pet.when].filter(Boolean).join('. ')}
             {found && pet.near ? ` ${pet.near.charAt(0).toLowerCase()}${pet.near.slice(1)}` : ''}.
           </p>
-          {lost && <p className={`text-[15px] font-bold leading-[21px] ${card?.seenFresh ? 'text-orange-300' : 'text-white'}`}>{card?.seen || 'No sightings yet'}</p>}
+          {lost && <p className={`text-[15px] font-bold leading-[21px] ${card?.seenFresh ? 'text-orange-300' : 'text-white'} ${steady ? 'line-clamp-2' : ''}`}>{card?.seen || 'No sightings yet'}</p>}
           {found && <p className="text-[15px] font-bold leading-[21px] text-sky-300">Someone found this {animal(pet)} and reported it.</p>}
-          {lost && card?.facts && <p className="text-[13px] font-medium leading-[19px] text-midnight-200">{compact ? shortFacts(card) : card.facts}</p>}
+          {lost && card?.facts && <p className={`text-[13px] font-medium leading-[19px] text-midnight-200 ${steady ? 'line-clamp-2' : ''}`}>{compact ? shortFacts(card) : card.facts}</p>}
           {found && <p className="text-[13px] font-medium leading-[19px] text-midnight-200">Is it one of the pets this force is looking for?</p>}
           {onShow && (
             <button type="button" onClick={onShow} className="flex min-h-0 min-w-0 items-center gap-1 self-start text-[13px] font-bold leading-[19px] text-midnight-100 underline underline-offset-2 hover:text-white">
@@ -165,10 +171,10 @@ function PetCard({ pet, card, lead, count = '', compact = false, onShow = null, 
       {lost && card?.guide && !compact && (
         <div className="flex items-center gap-2.5 rounded-xl bg-midnight-800 py-1.5 pl-2 pr-3">
           <SaramaPose pose={card.guide.pose} size={44} />
-          <p className="text-sm font-medium leading-5 text-white">{card.guide.say}</p>
+          <p className={`text-sm font-medium leading-5 text-white ${steady ? 'line-clamp-3' : ''}`}>{card.guide.say}</p>
         </div>
       )}
-      <div className="flex flex-col gap-2">
+      <div className={`flex flex-col gap-2 ${steady ? 'mt-auto' : ''}`}>
         {lost ? (
           <>
             <Lit href={map} size={compact ? 'md' : 'lg'} align={compact ? 'start' : 'center'}>
@@ -688,7 +694,12 @@ export default function PetsTab({ justCreated = false, today }) {
           ))}
         </div>
       ) : (
-        picked && <PetCard pet={picked} card={today.cards[picked.id]} lead={picked.id === lead.id && picked.status === 'lost'} onShow={searchOf(picked)?.started ? show(picked) : null} onOpen={openPet} className="shrink-0" />
+        picked && (
+          // Room for the tallest card, whichever pet it shows (force.css): the list under it never moves.
+          <div className="rf-hero-slot shrink-0">
+            <PetCard pet={picked} card={today.cards[picked.id]} lead={picked.id === lead.id && picked.status === 'lost'} steady onShow={searchOf(picked)?.started ? show(picked) : null} onOpen={openPet} className="lg:h-full" />
+          </div>
+        )
       )}
 
       {today.home && <HomeNews pet={today.home} small onOpen={openPet} className="lg:hidden" />}
@@ -696,7 +707,7 @@ export default function PetsTab({ justCreated = false, today }) {
       <ForceTabs className="sticky top-16 z-30 -mx-4 h-12 shrink-0 border-b border-midnight-200 bg-white lg:hidden" />
 
       {/* Every pet, with the filters the map follows. */}
-      <section aria-label="Pets" className="flex min-h-0 flex-col lg:rounded-2xl lg:bg-white lg:pt-3 lg:shadow-[0_10px_15px_-3px_rgba(15,23,42,0.16),0_4px_6px_-4px_rgba(15,23,42,0.1)] xl:flex-1">
+      <section aria-label="Pets" className="rf-pets flex min-h-0 flex-col lg:rounded-2xl lg:bg-white lg:pt-3 lg:shadow-[0_10px_15px_-3px_rgba(15,23,42,0.16),0_4px_6px_-4px_rgba(15,23,42,0.1)] xl:flex-1">
         <div className="flex flex-wrap gap-2 pb-2 lg:px-3">
           {CHIPS.map((c) => {
             const on = shown.has(c.key);
@@ -750,6 +761,7 @@ export default function PetsTab({ justCreated = false, today }) {
       <Stage
         scene={inPet ? view.scene : 'force'}
         scrollLeft={inPet}
+        leftClass={inPet ? '' : 'is-force'}
         map={
           wide !== null && (
             <ForceMap

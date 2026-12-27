@@ -24,7 +24,7 @@ import { useEffect, useRef } from 'react';
  * new panels take the keyboard's place on the page, so someone using a
  * screen reader or the Tab key lands in what just opened.
  */
-export default function Stage({ map, over = null, left, right = null, scene = 'force', alone = false, scrollLeft = false }) {
+export default function Stage({ map, over = null, left, right = null, scene = 'force', alone = false, scrollLeft = false, leftClass = '' }) {
   const panels = useRef(null);
   const first = useRef(null);
   const was = useRef(scene);
@@ -48,7 +48,7 @@ export default function Stage({ map, over = null, left, right = null, scene = 'f
           key={`left-${scene}`}
           ref={first}
           tabIndex={-1}
-          className={`rf-from-left flex flex-col gap-3 px-4 outline-none lg:px-0 xl:absolute xl:bottom-4 xl:left-4 xl:top-4 xl:z-10 xl:w-[384px] ${scrollLeft ? 'rf-quiet-scroll xl:overflow-y-auto' : ''}`}
+          className={`rf-left rf-from-left rf-quiet-scroll flex flex-col gap-3 px-4 outline-none lg:px-0 xl:absolute xl:bottom-4 xl:left-4 xl:top-4 xl:z-10 xl:w-[384px] ${leftClass} ${scrollLeft ? 'xl:overflow-y-auto' : ''}`}
         >
           {left}
         </div>

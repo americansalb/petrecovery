@@ -261,6 +261,25 @@ describe('house rules', () => {
     }
   });
 
+  test('pointing at a row never moves the list: the card above it keeps one height', () => {
+    // On the live page, 2026-12-27: pointing at a row changed the card to that pet, the card's height changed
+    // with it, the list jumped under the pointer and the tap landed on another pet, or on none.
+    const tab = read(`${TABS}/PetsTab.js`);
+    const css = read(`${TABS}/force.css`);
+    expect(tab).toMatch(/<div className="rf-hero-slot shrink-0">\s*<PetCard [^>]*\bsteady\b[^>]*className="lg:h-full" \/>/);
+    expect(css).toMatch(/@media \(min-width: 1024px\) \{\s*\.rf-hero-slot \{\s*height: 442px;\s*flex: none;/);
+    // Its lines are kept to a few and its buttons sit at the foot, so every pet fits the room kept for it.
+    const card = tab.slice(tab.indexOf('function PetCard('), tab.indexOf('function PetRow('));
+    expect(card.match(/steady \? 'line-clamp-2' : ''/g)).toHaveLength(3);
+    expect(card).toMatch(/steady \? 'line-clamp-3' : ''/);
+    expect(card).toMatch(/steady \? 'mt-auto' : ''/);
+    // Where the column scrolls, the browser must not hold a line of the card still by scrolling the list.
+    expect(css).toMatch(/\.rf-hero-slot \{[^}]*overflow-anchor: none;/);
+    // A window too short for the card and three rows: the column scrolls as one.
+    expect(css).toMatch(/@media \(min-width: 1280px\) and \(max-height: 879px\) \{\s*\.rf-left\.is-force \{\s*overflow-y: auto;/);
+    expect(tab).toMatch(/leftClass=\{inPet \? '' : 'is-force'\}/);
+  });
+
   test('a row of the list says its search in a line that fits beside "1 needed"', () => {
     // On the live page "0 of 5 areas searched in 12 h." was cut to "0 of 5 areas sear..." beside the badge.
     const tab = read(`${TABS}/PetsTab.js`);
