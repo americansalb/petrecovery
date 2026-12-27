@@ -163,7 +163,7 @@ describe('what the search asks of everyone is still asked', () => {
     expect(hook).toMatch(/body: JSON\.stringify\(\{ version: waiver\?\.version \|\| undefined, adult: true, caseId \}\)/);
     expect(hook).toMatch(/action: 'JOIN', deviceId: deviceKey\(\), name: first \|\| undefined, waiverAccepted: true, waiverVersion: waiver\?\.version \|\| null, adult: true/);
     // Nobody is given an area without it: the tick comes first, and the server refuses an area to anyone it has not seen agree.
-    expect(hook).toMatch(/if \(!viewer\?\.waiver\) return setStage\('join'\);/);
+    expect(hook).toMatch(/if \(!viewer\?\.waiver\) \{\s*setStage\('join'\);\s*return;\s*\}/);
     expect(hook).toMatch(/if \(result\.code === 'NOT_JOINED' \|\| result\.code === 'WAIVER_NOT_ACCEPTED'\) return setStage\('join'\);/);
   });
 
@@ -177,6 +177,13 @@ describe('what the search asks of everyone is still asked', () => {
     expect(code(before)).not.toMatch(/optional|skip|later|not now|maybe/i);
     // Recorded if it can be. Nothing waits on it.
     expect(hook).toMatch(/send\(`\$\{url\}\/trained`, \{ method: 'POST'/);
+    // Someone who agreed without it (on joining the patrol, or before it was shown) passes through it before
+    // their first area, as on the search screen. The search's picture says whether they have, and a read that
+    // fails shows the step again rather than passing over it.
+    expect(hook).toMatch(/const res = await send\(`\$\{url\}\/picture`, \{ headers: headers\(\), cache: 'no-store' \}\);\s*if \(!res \|\| !res\.ok\) return false;\s*const data = await readJson\(res\);\s*return Boolean\(data\?\.viewer\?\.trained\);/);
+    expect(hook).toMatch(/const trained = await readTrained\(\);\s*setBusy\(false\);\s*if \(!trained\) \{\s*setStage\('before'\);\s*return;\s*\}\s*trainedHere\.current = true;\s*await claim\(picked\);/);
+    // The board never reads the training (search-screen-rules.test.js), so it can never refuse an area for it.
+    expect(read('app/api/mission/[missionId]/board/route.js')).not.toMatch(/trained/);
   });
 
   test('the card that gives an area names what the map shows in it, above the button, and says nothing where the map shows nothing', () => {

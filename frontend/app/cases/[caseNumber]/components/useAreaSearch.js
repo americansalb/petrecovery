@@ -64,7 +64,11 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
   const [problem, setProblem] = useState('');
   const [waiver, setWaiver] = useState(null);
   const volunteer = useRef(null);
+  // They pressed "I understand" on this page. The record of it is written if it can be, and nothing waits on that.
+  const trainedHere = useRef(false);
   const readAt = useRef(0);
+  // Each read's turn: an answer that comes back after a newer read was sent, or for a pet the page has left, is dropped.
+  const turns = useRef(0);
   const changed = useRef(onChanged);
   changed.current = onChanged;
 
@@ -78,13 +82,17 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
   const load = useCallback(async () => {
     if (!caseId || !caseNumber) return null;
     readAt.current = Date.now();
+    turns.current += 1;
+    const turn = turns.current;
     const res = await send(`/api/mission/${encodeURIComponent(caseNumber)}/board`, { headers: headers(), cache: 'no-store' });
+    if (turn !== turns.current) return null;
     if (!res || !res.ok) {
       // A board already on the page stays: a read that failed is not a search that ended.
       setGot((g) => (g.ref === caseId && g.board ? g : { ref: caseId, board: null, failed: true }));
       return null;
     }
     const data = await readJson(res);
+    if (turn !== turns.current) return null;
     setGot({ ref: caseId, board: data, failed: false });
     return data;
   }, [caseId, caseNumber, headers]);
@@ -97,6 +105,8 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
     setProblem('');
     setBusy(false);
     readAt.current = 0;
+    turns.current += 1;
+    trainedHere.current = false;
     if (!on || !caseId) return;
     volunteer.current = readVolunteer({ caseId, caseNumber });
   }, [on, caseId, caseNumber]);
@@ -177,13 +187,40 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
     [change]
   );
 
-  /** "I'll search the south side": the tick first for someone who has not agreed, then the area is theirs. */
-  const take = useCallback(() => {
-    if (busy || !picked || !canTake(picked)) return undefined;
+  /**
+   * Whether they have read "Before you go out". The search's picture says, as it does for the search screen:
+   * the board never reads the training, so that it can never refuse an area for want of it. A read that
+   * fails is taken as "not yet": the step is shown again rather than passed over.
+   */
+  const readTrained = useCallback(async () => {
+    if (trainedHere.current) return true;
+    const res = await send(`${url}/picture`, { headers: headers(), cache: 'no-store' });
+    if (!res || !res.ok) return false;
+    const data = await readJson(res);
+    return Boolean(data?.viewer?.trained);
+  }, [url, headers]);
+
+  /**
+   * "I'll search the south side": the tick first for someone who has not agreed, "Before you go out" for
+   * someone who agreed without it (on joining the patrol, or before it was shown), then the area is theirs.
+   */
+  const take = useCallback(async () => {
+    if (busy || !picked || !canTake(picked)) return;
     setProblem('');
-    if (!viewer?.waiver) return setStage('join');
-    return claim(picked);
-  }, [busy, picked, viewer, claim]);
+    if (!viewer?.waiver) {
+      setStage('join');
+      return;
+    }
+    setBusy(true);
+    const trained = await readTrained();
+    setBusy(false);
+    if (!trained) {
+      setStage('before');
+      return;
+    }
+    trainedHere.current = true;
+    await claim(picked);
+  }, [busy, picked, viewer, claim, readTrained]);
 
   // The waiver is fetched when the tick is shown: its version goes with the agreement.
   useEffect(() => {
@@ -239,6 +276,7 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
   /** They have read "Before you go out". Recorded if it can be; nothing waits on it. */
   const setOff = useCallback(() => {
     if (busy) return undefined;
+    trainedHere.current = true;
     send(`${url}/trained`, { method: 'POST', headers: headers({ 'Content-Type': 'application/json' }) });
     if (picked && canTake(picked)) return claim(picked);
     return setStage('area');

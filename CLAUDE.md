@@ -186,8 +186,10 @@ controls and see my location etc". So:
   `AreaSteps.js`).
 - Nothing the search asks of everyone was made simpler away: the tick in
   the waiver's own sentence with the text one tap away, "Before you go
-  out" after it with one button, the one caution from the map on the card
-  that gives an area, and the debrief after "I searched it". The rules
+  out" after it with one button (and before the first area of anyone who
+  agreed without it, which the search's picture says: the board never
+  reads the training), the one caution from the map on the card that
+  gives an area, and the debrief after "I searched it". The rules
   below on the waiver, on danger and on "searched" hold on this card as
   they do on the search screen.
 - Looking at a pet's page starts nothing. A search that has its areas is
