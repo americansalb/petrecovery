@@ -1,15 +1,10 @@
 /* A Rescue Force's page (app/rescue-forces/[id]/(tabs)): what a class name
-   cannot say in the markup. The lit buttons' hover, press and moving
-   light; the map's pulse, its taken areas and its outline drawing in; the
+   cannot say in the markup. The main button's hover, press and the light
+   under the pointer; the map's pulse, its taken areas and its outline drawing in; the
    panels arriving. Everything is scoped to .rf-* so no other page is
    touched. The design is the canvas "Rescue Force page redesign" in
    Claude Design, picked by the founder on 2026-12-26. */
 
-@keyframes rf-spin {
-  to {
-    transform: rotate(1turn);
-  }
-}
 @keyframes rf-beacon {
   from {
     transform: scale(1);
@@ -57,77 +52,63 @@
   }
 }
 
-/* ---- The main action: dark glass with a lit edge. The light inside
-   follows the pointer (--mx, --my are set on the button as it moves), and
-   a press floods it yellow. ---- */
+/* ---- The main action: a solid button with depth, yellow on a navy card
+   and navy on white (.is-ink). A soft light under the pointer follows it
+   (--mx, --my are set on the button as it moves). Founder, 2026-12-27, of
+   the lit glass that stood here: "a little too highlighted. It's hard to
+   read almost. I like the tracking of the mouse and all that", and "the
+   arrow still looks like clip art". So nothing glows behind the words,
+   the words are dark on yellow or white on navy, and there is no arrow. ---- */
 .rf-beam {
+  --shine: rgba(255, 255, 255, 0.75);
   position: relative;
-  display: flex;
-  box-sizing: border-box;
-  padding: 2.5px;
-  overflow: hidden;
-  isolation: isolate;
-  border: 0;
-  background: none;
-  font-family: inherit;
-  text-decoration: none;
-  cursor: pointer;
-  box-shadow:
-    0 0 0 1px rgba(253, 224, 71, 0.4),
-    0 0 40px rgba(250, 204, 21, 0.62),
-    0 10px 24px rgba(2, 6, 23, 0.45);
-  transition:
-    transform 0.15s,
-    box-shadow 0.2s;
-}
-.rf-beam.is-small {
-  box-shadow: 0 0 22px rgba(250, 204, 21, 0.5);
-}
-.rf-beam::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 200%;
-  aspect-ratio: 1;
-  margin: -100% 0 0 -100%;
-  z-index: -1;
-  background: conic-gradient(#eab308 0 52%, #fde047 68%, #fffbe6 80%, #fde047 92%, #eab308);
-  animation: rf-spin 3.4s linear infinite;
-}
-.rf-beam > span {
-  position: relative;
-  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  color: #fef9c3;
-  font-weight: 800;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 0;
+  color: #0f172a;
+  font-family: inherit;
+  font-weight: 700;
   white-space: nowrap;
-  text-shadow: 0 0 16px rgba(250, 204, 21, 0.75);
-  background:
-    radial-gradient(75% 110% at var(--mx, 50%) var(--my, 112%), rgba(253, 224, 71, 0.8), rgba(253, 224, 71, 0) 72%),
-    linear-gradient(180deg, rgba(250, 204, 21, 0.3), rgba(250, 204, 21, 0.12)),
-    linear-gradient(180deg, #1c2a47, #0a101d);
+  text-decoration: none;
+  cursor: pointer;
+  background: linear-gradient(180deg, #fde047, #facc15 62%, #eab308);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    inset 0 0 20px rgba(250, 204, 21, 0.3);
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -2px 0 rgba(161, 98, 7, 0.3),
+    0 6px 16px rgba(2, 6, 23, 0.35);
+  transition:
+    transform 0.15s,
+    box-shadow 0.2s;
+}
+.rf-beam.is-ink {
+  --shine: rgba(148, 163, 184, 0.4);
+  color: #ffffff;
+  background: linear-gradient(180deg, #1e293b, #0f172a);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 6px 14px rgba(15, 23, 42, 0.22);
+}
+.rf-beam::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(140px 90px at var(--mx, 50%) var(--my, -60%), var(--shine), transparent 70%);
+}
+.rf-beam > * {
+  position: relative;
+  min-width: 0;
 }
 .rf-beam:hover {
   transform: translateY(-1px);
-  box-shadow:
-    0 0 0 1px rgba(253, 224, 71, 0.6),
-    0 0 52px rgba(250, 204, 21, 0.85),
-    0 12px 26px rgba(2, 6, 23, 0.5);
 }
 .rf-beam:active {
   transform: translateY(1px);
-}
-.rf-beam:active > span {
-  background: linear-gradient(#fde047, #facc15);
-  color: #0f172a;
-  text-shadow: none;
+  box-shadow: inset 0 2px 5px rgba(2, 6, 23, 0.35);
 }
 .rf-beam:focus-visible,
 .rf-ghost:focus-visible,
@@ -136,28 +117,16 @@
   outline: 2px solid #fde047;
   outline-offset: 2px;
 }
+.rf-beam.is-ink:focus-visible {
+  outline-color: #0f172a;
+}
 .rf-beam[disabled] {
   opacity: 0.6;
   cursor: default;
 }
-.rf-cap {
-  position: absolute;
-  top: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 9999px;
-  background: linear-gradient(#fde047, #facc15);
-  color: #0f172a;
-  box-shadow:
-    0 0 18px rgba(253, 224, 71, 0.95),
-    inset 0 1px 0 rgba(255, 255, 255, 0.7);
-  text-shadow: none;
-}
 .rf-go {
   transition: transform 0.2s;
 }
-.rf-beam:hover .rf-go,
 .rf-key:hover .rf-go {
   transform: translateX(3px);
 }
@@ -296,6 +265,52 @@
 /* A taken area: a dashed edge that moves. */
 .leaflet-container path.rf-taken {
   animation: rf-walk 1.6s linear infinite;
+}
+/* The area to search next: its yellow edge breathes, so the eye finds it without a label. */
+.leaflet-container path.rf-next {
+  animation: rf-next 1.1s ease-in-out infinite alternate;
+}
+@keyframes rf-next {
+  from {
+    stroke-opacity: 0.45;
+  }
+  to {
+    stroke-opacity: 1;
+  }
+}
+/* Someone out on an area they took, on their own screen: a blue dot where their own browser says they are.
+   Nobody else is ever drawn (ForceMap.js). */
+.force-map .rf-me {
+  position: relative;
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+.force-map .rf-me-dot {
+  position: absolute;
+  inset: 3px;
+  box-sizing: border-box;
+  border: 3px solid #ffffff;
+  border-radius: 9999px;
+  background: #2563eb;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.45);
+}
+.force-map .rf-me-halo {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: rgba(37, 99, 235, 0.4);
+  animation: rf-me 2s ease-out infinite;
+}
+@keyframes rf-me {
+  from {
+    transform: scale(0.6);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(2);
+    opacity: 0;
+  }
 }
 /* The force's yellow line draws itself in when the page opens: one dash as long as the whole line, whose length
    ForceMap.js calls 100. Only a line that has been given that length is dashed. Without it the dash is 100 px
@@ -718,8 +733,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rf-beam::before,
   .leaflet-container path.rf-taken,
+  .leaflet-container path.rf-next,
+  .force-map .rf-me-halo,
   .leaflet-container path.rf-outline[pathLength],
   .leaflet-container path.rf-lit,
   .force-pet-wrap.is-selected::before,

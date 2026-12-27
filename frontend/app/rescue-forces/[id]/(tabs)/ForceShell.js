@@ -178,7 +178,11 @@ export function ForceIdentity({ className = '' }) {
   );
 }
 
-/** "Join to help" for someone who is not a member, with what went wrong if it did. */
+/**
+ * "Join the force" for someone who is not a member, with what went wrong if it did. It said "Join to help"
+ * until someone looking at a lost dog could not tell it from "Help search" (founder, 2026-12-27: "Now, how do
+ * I help? Do I join that, or do I click the help button").
+ */
 export function JoinButton({ size = 'lg', className = '' }) {
   const { join, joining, joinError } = useForce();
   return (
@@ -187,11 +191,11 @@ export function JoinButton({ size = 'lg', className = '' }) {
         onClick={join}
         disabled={joining}
         size={size}
+        tone="ink"
         className={className}
         icon={joining ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <UserPlus className={size === 'sm' ? 'h-4 w-4' : 'h-5 w-5'} aria-hidden="true" />}
-        arrow={size !== 'sm'}
       >
-        Join to help
+        Join the force
       </Lit>
       {joinError && (
         <p role="alert" className="mt-2 text-sm text-red-700">
@@ -230,10 +234,12 @@ export default function ForceShell({ data, children }) {
   // Open a pet in place. From the force's own view that is a new step in the browser's history, marked so
   // "The whole area" can step back over it; from one pet to the next it replaces the step, so Back still
   // leaves for the force.
+  // `search`: open the pet with its search started, on the page ('1': the area to search next; an area's key:
+  // that area). The pet's page reads it from the address (app/lib/areaSearch.js, searchAsked).
   const openPet = useCallback(
-    (caseNumber) => {
+    (caseNumber, { search = '' } = {}) => {
       if (!caseNumber || typeof window === 'undefined') return;
-      const url = petPath(caseNumber);
+      const url = `${petPath(caseNumber)}${search ? `?search=${encodeURIComponent(search)}` : ''}`;
       if (petInPath(window.location.pathname)) window.history.replaceState({ rfFromForce: Boolean(window.history.state?.rfFromForce) }, '', url);
       else window.history.pushState({ rfFromForce: true }, '', url);
     },

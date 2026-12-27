@@ -36,6 +36,16 @@
  * they are there now FYI unless we are literally tracking its gps"): an
  * area was searched, or someone took it, so long ago.
  *
+ * Searching happens here, not on another screen (founder, 2026-12-27: "it
+ * still seems to take us to a different page when I try to help for a
+ * dog"). The main button names the area to search next and opens its card
+ * in place; an area on the map or in the list does the same; taking it,
+ * "I searched it" and the debrief follow in the same card
+ * (./components/AreaSteps.js, useAreaSearch.js). Someone out on an area
+ * can see their own place on the map, from their own browser and for
+ * their eyes only (./components/useMyPlace.js). The owner's desk is still
+ * the search screen.
+ *
  * The link preview is built by the server page (page.js). This fetches the
  * public case, which never includes the owner's email, and the force's
  * part (/api/public/missions/[caseNumber]/help, app/lib/petRoom.js).
@@ -50,7 +60,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   ChevronLeft, ChevronRight, MapPin, Clock, Eye, Phone, Share2, Printer, Building2,
-  PawPrint, ExternalLink, MessageCircle, Map as MapIcon, Bell, Users, Footprints, HeartHandshake, Shield,
+  PawPrint, ExternalLink, MessageCircle, Map as MapIcon, Bell, Users, Footprints, HeartHandshake, Shield, LocateFixed,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui';
@@ -65,6 +75,8 @@ import { PIN_ONLY_LABEL, looksLikeCoordinates, isNoPlace } from '@/app/lib/maps/
 import { speciesLabel } from '@/app/lib/species';
 import { getBaseUrl } from '@/app/lib/config';
 import { RING } from '@/app/lib/searchCircle';
+import { distanceMeters } from '@/app/lib/searchGrid';
+import { placeToSearch, searchAsked, searchLabel } from '@/app/lib/areaSearch';
 import { FRESH_HOURS } from '@/app/lib/trail';
 import JoinForceSheet from '@/app/components/help/JoinForceSheet';
 import Stage from '@/app/rescue-forces/[id]/(tabs)/Stage';
@@ -79,6 +91,9 @@ import SightingSheet from './components/SightingSheet';
 import StickyActions from './components/StickyActions';
 import FinderGuide, { IfYouSee } from './components/FinderGuide';
 import PhoneTop, { OwnerTop, OWNER_TILE } from './components/PhoneTop';
+import { AreaButton, AreaCard } from './components/AreaSteps';
+import useAreaSearch from './components/useAreaSearch';
+import useMyPlace from './components/useMyPlace';
 
 const ForceMap = dynamic(() => import('@/app/rescue-forces/[id]/(tabs)/ForceMap'), {
   ssr: false,
@@ -256,7 +271,7 @@ function HotSighting({ s }) {
  * was last searched, or that someone has taken it and when. The count is of
  * areas anyone can check; the green is shading and no number is made of it.
  */
-function SearchCard({ search, name }) {
+function SearchCard({ search, name, onPick = null }) {
   // The search's own areas in an order someone can find their way in: the middle, then the sides round from
   // north, then the outer areas the same way.
   const own = (search?.areas || [])
@@ -292,8 +307,8 @@ function SearchCard({ search, name }) {
       <ul className="mt-2.5 border-t border-midnight-200 pt-1.5">
         {own.map((area) => {
           const state = area.taken ? takenWords(area) : area.searchedAt ? `${area.strength > 0 ? 'Searched' : 'Last searched'} ${timeAgo(area.searchedAt)}` : 'Not searched yet';
-          return (
-            <li key={area.key} className="flex min-h-[30px] items-center gap-2.5">
+          const row = (
+            <>
               {area.taken ? (
                 <span className="h-3 w-3 shrink-0 rounded-full border-2 border-dashed border-teal-700" aria-hidden="true" />
               ) : area.strength > 0 ? (
@@ -303,6 +318,19 @@ function SearchCard({ search, name }) {
               )}
               <span className="min-w-0 flex-1 truncate text-sm font-bold leading-5 text-midnight-900">{area.name}</span>
               <span className={`shrink-0 text-[13px] font-semibold leading-[19px] ${area.taken ? 'text-teal-800' : area.strength > 0 ? 'text-emerald-800' : 'text-midnight-600'}`}>{state}</span>
+            </>
+          );
+          return (
+            <li key={area.key}>
+              {onPick ? (
+                // A row opens its area's card, as the area on the map does.
+                <button type="button" onClick={() => onPick(area.key)} className="-mx-1.5 flex min-h-[36px] w-[calc(100%+12px)] min-w-0 items-center gap-2.5 rounded-lg px-1.5 text-left transition hover:bg-midnight-100">
+                  {row}
+                  <ChevronRight className="h-4 w-4 shrink-0 text-midnight-400" aria-hidden="true" />
+                </button>
+              ) : (
+                <div className="flex min-h-[30px] items-center gap-2.5">{row}</div>
+              )}
             </li>
           );
         })}
@@ -426,6 +454,42 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
   const closeSheet = useCallback(() => setSheet(null), []);
   const onKitChange = useCallback((empty) => setKitReady(!empty), []);
 
+  /* --------------------------- Searching, on this page --------------------------- */
+
+  // For a pet still lost, with a place, and for anyone but its owner, whose own screen runs the search.
+  const canSearch = ready && caseStatus(c).key === 'lost' && c.lastSeenLatitude != null && c.lastSeenLongitude != null && c.viewerIsOwner !== true;
+  const flow = useAreaSearch({
+    caseId: canSearch ? c.id : null,
+    caseNumber: canSearch ? c.missionNumber || caseNumber : '',
+    on: canSearch,
+    // A search that has its areas is read at once, to name the one to search next. One nobody has opened is
+    // set out only when someone asks to search it.
+    started: canSearch && Boolean((room?.search || ground?.searches?.find((s) => s.caseId === c.id))?.started),
+    signedIn: authStatus === 'authenticated',
+    onChanged: loadRoom,
+  });
+  // Their own place on the map, while they are out on an area and only then.
+  const myPlace = useMyPlace(flow.step === 'taken');
+  const openArea = flow.open;
+  const caseId = c?.id || null;
+  // "Help search" on the force's page, and a link someone was sent, open the search here: ?search=1 is the
+  // area to search next, ?search=<key> that area.
+  useEffect(() => {
+    if (!canSearch) return;
+    const asked = searchAsked(window.location.search);
+    if (asked) openArea(asked.key);
+  }, [canSearch, caseId, openArea]);
+  // A step of the search is shown where the person is looking: the top of the sheet on a phone, the pet's
+  // card on a computer.
+  const stepWas = useRef('look');
+  useEffect(() => {
+    const was = stepWas.current;
+    stepWas.current = flow.step;
+    if (was === flow.step || flow.step === 'look') return;
+    if (window.matchMedia('(max-width: 1023.98px)').matches) window.scrollTo({ top: 0, behavior: 'smooth' });
+    else document.getElementById(ACTIONS_ID)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [flow.step]);
+
   // Someone who is not in the force taps a need: they join first, then
   // what they tapped goes through.
   const openJoin = useCallback((then) => {
@@ -469,8 +533,21 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
 
   // The pills on the map of a sheet (under lg), and on a computer the way back out with the force's other pets.
   const rest = around ? live.filter((p) => p.caseNumber !== caseNumber) : [];
-  const overFor = ({ share: onShare = null, backHref = '/lost-and-found', backLabel = 'Lost & Found' } = {}) => (
+  const overFor = ({ share: onShare = null, backHref = '/lost-and-found', backLabel = 'Lost & Found', locate = null } = {}) => (
     <>
+      {locate && (
+        // Someone out on an area: their own place, when they ask for it. It is on their screen and nowhere else.
+        <button
+          type="button"
+          onClick={locate.start}
+          aria-label="Show where I am on the map"
+          aria-pressed={locate.shown}
+          title="Show where I am"
+          className={`${PILL} absolute right-2.5 top-[60px] z-[1000] w-10 justify-center lg:right-4 lg:top-4 xl:right-[372px] ${locate.shown ? '!bg-blue-600 !text-white' : ''}`}
+        >
+          <LocateFixed className="h-[18px] w-[18px]" aria-hidden="true" />
+        </button>
+      )}
       {around ? (
         <Link href={`/rescue-forces/${around.force.id}`} prefetch={false} onClick={backInPlace} className={`${PILL} absolute left-2.5 top-2.5 z-[1000] max-w-[calc(100%-70px)] gap-0.5 pl-2 pr-3.5 lg:hidden`}>
           <ChevronLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -748,12 +825,12 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
   const foundActions = (dark) => (
     <>
       {phone ? (
-        <Lit href={`tel:${phone.tel}`} size={narrow ? 'md' : 'lg'} arrow={false} icon={<Phone className="h-[18px] w-[18px]" aria-hidden="true" />}>
+        <Lit href={`tel:${phone.tel}`} size={narrow ? 'md' : 'lg'} tone={dark ? 'sun' : 'ink'} icon={<Phone className="h-[18px] w-[18px]" aria-hidden="true" />}>
           <span className="truncate">Call the finder</span>
           {narrow && <span className="shrink-0 whitespace-nowrap tabular-nums">{phone.display}</span>}
         </Lit>
       ) : (
-        <Lit href={`/report/found/message?case=${encodeURIComponent(caseNumber)}`} size={narrow ? 'md' : 'lg'}>
+        <Lit href={`/report/found/message?case=${encodeURIComponent(caseNumber)}`} size={narrow ? 'md' : 'lg'} tone={dark ? 'sun' : 'ink'}>
           Message the finder
         </Lit>
       )}
@@ -773,7 +850,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
     status.key === 'home' ? (
       <>
         <p className="rounded-xl bg-emerald-50 px-4 py-3 font-medium text-emerald-800 ring-1 ring-emerald-200">{Name} is back home.</p>
-        <Lit onClick={share} size={narrow ? 'md' : 'lg'} arrow={false} icon={<Share2 className="h-[18px] w-[18px]" aria-hidden="true" />}>
+        <Lit onClick={share} size={narrow ? 'md' : 'lg'} tone={dark ? 'sun' : 'ink'} icon={<Share2 className="h-[18px] w-[18px]" aria-hidden="true" />}>
           Share the good news
         </Lit>
       </>
@@ -798,11 +875,51 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
           {around ? `${around.members.length} ${around.members.length === 1 ? 'member' : 'members'}${around.onDutyNow > 0 ? ` · ${around.onDutyNow} on duty` : ''}` : `Looking for ${name}`}
         </p>
       </div>
-      <Lit onClick={() => openJoin()} size="sm">
-        Join to help
-      </Lit>
+      {/* Quiet: the one thing to do on this page is to search. Founder, 2026-12-27, of "Join to help" beside
+          "Help search": "Now, how do I help? Do I join that, or do I click the help button". */}
+      <Line onClick={() => openJoin()} className="!h-10 min-h-0 shrink-0 !px-3.5 !text-sm">
+        Join the force
+      </Line>
     </div>
   );
+
+  // The search on this page: the button, the card of every step after it, and what the map marks for it.
+  const hasGround = flow.on && !(flow.ready && !flow.has);
+  // Their own place against the pet's and the area they took: with the search on the map, off the view the map
+  // keeps, or too far to draw.
+  const meWhere = placeToSearch(myPlace.place, [hasCoords ? { lat, lng } : null, flow.held?.center], distanceMeters);
+  const myDot = { asked: myPlace.asked, problem: myPlace.problem, shown: meWhere === 'near' || meWhere === 'away', away: meWhere === 'away', far: meWhere === 'far', start: myPlace.start };
+  const briefPet = { petName, petSpecies: c.petSpecies, petColor: c.petColor, petBreed: c.petBreed, details: c.details };
+  const areaCard = (dark) => (
+    <AreaCard
+      flow={flow}
+      dark={dark}
+      name={name}
+      seenName={dark ? name : seenName}
+      pet={briefPet}
+      ownerName={contactName || 'The owner'}
+      hasForce={Boolean(force)}
+      phone={phone}
+      callWho={contactName || 'the owner'}
+      kitReady={kitReady}
+      onSeen={() => setSheet('sighting')}
+      place={myDot}
+      searchHref={missionHref}
+    />
+  );
+  // From "How you can help": the area to search next, or, for a job that already took an area, that area.
+  const reloadFlow = flow.reload;
+  const searchHere = hasGround ? (how) => (how?.taken ? reloadFlow() : openArea()) : null;
+  // An area tapped on the map or in the list opens its card. Not while they are out on one: that card stays.
+  const pickArea = hasGround && flow.has && !flow.held && !flow.just ? openArea : null;
+  const mark =
+    flow.on && flow.has
+      ? {
+          next: flow.step === 'look' ? flow.next?.key || null : null,
+          picked: flow.step === 'area' || flow.step === 'join' || flow.step === 'before' ? flow.pickedKey : null,
+          mine: flow.held?.key || null,
+        }
+      : null;
 
   const others = <OtherPets force={force} pets={room?.others} onOpen={openPet} onAll={back} />;
   const ownerPanelProps = {
@@ -829,6 +946,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
       lost={status.key === 'lost'}
       room={room}
       searchHref={missionHref}
+      onSearch={searchHere}
       ways={ways}
       onJoin={openJoin}
       onChanged={loadRoom}
@@ -843,7 +961,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
       emptyText={open ? 'No sightings reported yet.' : 'No sightings were reported.'}
     />
   );
-  const searchCard = status.key === 'lost' && hasCoords ? <SearchCard search={search} name={name} /> : null;
+  const searchCard = status.key === 'lost' && hasCoords ? <SearchCard search={search} name={name} onPick={pickArea} /> : null;
   const kit = open ? <RecoveryKitPanel caseNumber={caseRefNumber} petName={petName || title} onEmptyChange={onKitChange} folded /> : null;
   const sheets = (
     <>
@@ -880,12 +998,15 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
         lng,
         near: open,
         sightings: open ? sightings.map((s) => ({ id: s.id, at: s.sightedAt, lat: s.latitude, lng: s.longitude, address: placeOnly(s.address) })) : [],
+        mark,
+        // Their own place, read by their own browser and drawn for them (useMyPlace.js). It goes to the map and nowhere else.
+        me: flow.step === 'taken' ? myPlace.place : null,
       }
     : null;
   // The pet as a pin, for a stage with no force's pets to draw.
   const pin = hasCoords && open ? { id: c.id, caseNumber: caseRefNumber, name: title, species: c.petSpecies || null, status: status.key, when: caseTimeline(c), photo: c.petPhotoUrl || null, lat, lng } : null;
-  const over = overFor({ share, backHref, backLabel: 'Lost & Found' });
-  const shown = { on: true, scene, title, map, pin, search, over, noPlace: !hasCoords, problem: false };
+  const over = overFor({ share, backHref, backLabel: 'Lost & Found', locate: flow.step === 'taken' ? myDot : null });
+  const shown = { on: true, scene, title, map, pin, search, over, noPlace: !hasCoords, problem: false, onArea: pickArea };
 
   /* ------------------------------ The phone's page ------------------------------ */
 
@@ -936,10 +1057,9 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
         <PhoneTop c={c} title={title} alt={`Photo of ${title}`} badge={caseBadge(c)} statusKey={status.key} looks={descriptor} lines={phoneLines} sighting={latest} actionsId={ACTIONS_ID} compact>
           {status.key === 'lost' ? (
             <div className="flex flex-col gap-2">
-              {/* The one thing to do, lit, as on the force's page; then the sighting, the owner's number and the rest. */}
-              <Lit href={missionHref} size="md" align="start">
-                <span className="truncate">Help search for {seenName}</span>
-              </Lit>
+              {/* The one thing to do: the area to search next, opened here. Then the sighting, the owner's number
+                  and the rest. */}
+              <AreaButton flow={flow} name={seenName} fallbackHref={missionHref} size="md" align="start" dark={false} />
               <Ghost onClick={() => setSheet('sighting')} tint="seen" dark={false} icon={<Eye className="h-[18px] w-[18px] text-orange-600" aria-hidden="true" />}>
                 <span className="truncate">I&apos;ve seen {seenName}</span>
               </Ghost>
@@ -976,10 +1096,16 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
 
     // One row, 56px, that never wraps. A member: the map first, as on a computer.
     let bar = null;
-    if (status.key === 'lost' && !isOwner) {
+    // Not during a step of the search: that card has its own controls, and the bar would lie across them.
+    if (status.key === 'lost' && !isOwner && flow.step === 'look') {
       bar = (
         <StickyActions watchId={ACTIONS_ID} compact>
-          {signedIn ? (
+          {signedIn && hasGround ? (
+            <button type="button" onClick={() => (flow.step === 'look' ? openArea() : window.scrollTo({ top: 0, behavior: 'smooth' }))} className={BAR_DARK}>
+              <MapIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{flow.held ? 'Your area' : flow.next ? searchLabel(flow.next) : 'Search on the map'}</span>
+            </button>
+          ) : signedIn ? (
             <Link href={missionHref} className={BAR_DARK}>
               <MapIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
               <span className="truncate">Search on the map</span>
@@ -1025,6 +1151,8 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
       left: (
         <div className="mx-auto flex w-full max-w-lg flex-col gap-4 pb-2">
           <div className="mx-auto -mb-1 mt-2 h-1 w-9 shrink-0 rounded-full bg-midnight-300" aria-hidden="true" />
+          {/* A step of the search rides first in the sheet, under the map: the area, the tick, their two controls. */}
+          {areaCard(false)}
           {top}
 
           {isOwner && open && (
@@ -1094,33 +1222,36 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
   } else if (status.key === 'lost') {
     actions = (
       <>
-        <Lit href={missionHref}>
-          <span className="truncate">Help search for {name}</span>
-        </Lit>
-        <Ghost onClick={() => setSheet('sighting')} tint="seen" icon={<Eye className="h-[18px] w-[18px] text-orange-400" aria-hidden="true" />}>
-          <span className="truncate">I&apos;ve seen {name}</span>
-        </Ghost>
-        <div className="flex gap-2">
-          <button type="button" onClick={share} className={QUIET}>
-            <Share2 className="h-[15px] w-[15px] shrink-0" aria-hidden="true" />
-            Share
-          </button>
-          {phone && (
-            // The number itself is the label: eight of ten people in the
-            // 2026-11-09 walks looked for the digits on the first screen and
-            // found an icon, or small grey text that phones did not show.
-            <a href={`tel:${phone.tel}`} aria-label={`Call the owner, ${phone.display}`} className={`${QUIET} tabular-nums`}>
-              <Phone className="h-[15px] w-[15px] shrink-0" aria-hidden="true" />
-              <span className="truncate">{phone.display}</span>
-            </a>
-          )}
-          {kitReady && (
-            <a href="#share-kit" className={QUIET}>
-              <Printer className="h-[15px] w-[15px] shrink-0" aria-hidden="true" />
-              Flyer
-            </a>
-          )}
-        </div>
+        <AreaButton flow={flow} name={name} fallbackHref={missionHref} />
+        {areaCard(true)}
+        {flow.step === 'look' && (
+          <>
+            <Ghost onClick={() => setSheet('sighting')} tint="seen" icon={<Eye className="h-[18px] w-[18px] text-orange-400" aria-hidden="true" />}>
+              <span className="truncate">I&apos;ve seen {name}</span>
+            </Ghost>
+            <div className="flex gap-2">
+              <button type="button" onClick={share} className={QUIET}>
+                <Share2 className="h-[15px] w-[15px] shrink-0" aria-hidden="true" />
+                Share
+              </button>
+              {phone && (
+                // The number itself is the label: eight of ten people in the
+                // 2026-11-09 walks looked for the digits on the first screen and
+                // found an icon, or small grey text that phones did not show.
+                <a href={`tel:${phone.tel}`} aria-label={`Call the owner, ${phone.display}`} className={`${QUIET} tabular-nums`}>
+                  <Phone className="h-[15px] w-[15px] shrink-0" aria-hidden="true" />
+                  <span className="truncate">{phone.display}</span>
+                </a>
+              )}
+              {kitReady && (
+                <a href="#share-kit" className={QUIET}>
+                  <Printer className="h-[15px] w-[15px] shrink-0" aria-hidden="true" />
+                  Flyer
+                </a>
+              )}
+            </div>
+          </>
+        )}
       </>
     );
   } else if (isFound) {
@@ -1240,6 +1371,7 @@ export default function CasePageClient() {
               ground={ground}
               selected={view.pin?.id || null}
               pet={view.map}
+              onArea={view.onArea || null}
               onOpen={NOWHERE}
             />
           ) : (

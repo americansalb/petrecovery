@@ -64,7 +64,7 @@ describe('which pet is open is the address', () => {
     expect(tab).toMatch(/onOpen=\{openPet\}/);
     // On a phone the page scrolls under the map: a pet opens at its top, and flying out returns to where the
     // person was in the force's page.
-    expect(tab).toMatch(/if \(!opened\.ref\) scrolledTo\.current = window\.scrollY;\s*openIn\(caseNumber\);/);
+    expect(tab).toMatch(/if \(!opened\.ref\) scrolledTo\.current = window\.scrollY;\s*openIn\(caseNumber, how\);/);
     expect(tab).toMatch(/if \(opened\.ref\) window\.scrollTo\(0, 0\);/);
   });
 
@@ -103,7 +103,7 @@ describe('one screen for the force and the pet', () => {
     // A page opened on a pet starts there: the flight is for going from the force to a pet.
     expect(map).toMatch(/if \(first\?\.near && first\.lat != null && first\.lng != null\) \{\s*map\.fitBounds\(petBounds\(first\)/);
     // Each side of the open pet's search says its name and when it was searched, on the ground.
-    expect(map).toMatch(/drawn\.forEach\(\(search\) => groundFor\(search, group, true\)\)/);
+    expect(map).toMatch(/drawn\.forEach\(\(search\) => groundFor\(search, group, true, \{ mark: pet\?\.near && search\.caseId === pet\.id \? pet\.mark \|\| null : null, tap \}\)\)/);
     // And only that pet's ground is drawn while its page is open: a neighbour's search can lie across it.
     expect(map).toMatch(/const one = pet\?\.near \? pet\.id : selected;\s*const drawn = ground\.searches\.filter\(\(search\) => search\.caseId === one\);/);
     // The words on its sides are placed for the size the search has on the screen, again at every zoom: clear of
@@ -185,8 +185,11 @@ describe('nothing a pet\'s page had is gone', () => {
   });
 
   test('the buttons of each kind of page: lost, found, home, closed, and the owner\'s', () => {
-    for (const words of ['Help search for {name}', 'I&apos;ve seen {name}', 'Call the finder', 'Message the finder', 'Share the good news', 'This search has closed.', 'See pets still missing', 'Share this page', 'Share the link', 'Mark as reunited']) expect(pet).toContain(words);
-    // The lit button and the phone's pinned bar are the ways into the search.
+    // "Help search" is the search's own button now, and opens the search on this page (area-search.test.js).
+    expect(read(`${PET}/components/AreaSteps.js`)).toContain('Help search for {name}');
+    expect(pet).toMatch(/<AreaButton flow=\{flow\} name=\{name\} fallbackHref=\{missionHref\} \/>/);
+    for (const words of ['I&apos;ve seen {name}', 'Call the finder', 'Message the finder', 'Share the good news', 'This search has closed.', 'See pets still missing', 'Share this page', 'Share the link', 'Mark as reunited']) expect(pet).toContain(words);
+    // The owner's desk is the search screen, and a search with no ground to give falls back to it.
     expect(pet).toMatch(/const missionHref = `\/mission-control\?mission=\$\{encodeURIComponent\(caseRefNumber\)\}`;/);
     expect(phone.match(/<StickyActions watchId=\{ACTIONS_ID\} compact>/g)).toHaveLength(2);
   });
@@ -208,7 +211,10 @@ describe('nothing a pet\'s page had is gone', () => {
 
   test('someone who is not in the force is shown the force and the one way in', () => {
     expect(pet).toMatch(/const joinRow = force && !member && !isOwner && open && \(/);
-    expect(pet).toMatch(/<Lit onClick=\{\(\) => openJoin\(\)\} size="sm">\s*Join to help\s*<\/Lit>/);
+    // Quiet, and named for what it is: beside "Help search" it read as a second way to help (founder,
+    // 2026-12-27: "Now, how do I help? Do I join that, or do I click the help button").
+    expect(pet).toMatch(/<Line onClick=\{\(\) => openJoin\(\)\} className="!h-10 min-h-0 shrink-0 !px-3\.5 !text-sm">\s*Join the force\s*<\/Line>/);
+    expect(code(`${PET}/CasePageClient.js`)).not.toMatch(/Join to help/);
   });
 });
 

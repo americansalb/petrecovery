@@ -38,6 +38,8 @@ const PAGE = [
   `${TABS}/PetsTab.js`, `${TABS}/ForceMap.js`, `${TABS}/ForceShell.js`, `${TABS}/Stage.js`, `${TABS}/Duty.js`, `${TABS}/kit.js`,
   'app/lib/forceGround.js', 'app/lib/forceGuide.js', 'app/lib/forceToday.js',
   `${PET}/CasePageClient.js`, `${PET}/components/HowToHelp.js`, `${PET}/components/PhoneTop.js`, `${PET}/components/OtherPets.js`, 'app/lib/petRoom.js',
+  // The search on the pet's page (2026-12-27): its words, its steps and its card.
+  'app/lib/areaSearch.js', `${PET}/components/useAreaSearch.js`, `${PET}/components/AreaSteps.js`,
 ];
 /** A file's code and the words it shows, without its comments (which quote the founder). */
 const shown = (rel) => read(rel).replace(/\/\*[\s\S]*?\*\/|\{\/\*[\s\S]*?\*\/\}|^\s*\/\/.*$/gm, '');
@@ -58,7 +60,9 @@ describe('nobody is said to be anywhere', () => {
     const map = shown(`${TABS}/ForceMap.js`);
     expect(map).toMatch(/took it \$\{ago\}/);
     expect(map).toMatch(/`Taken \$\{ago\}`/);
-    // Nothing is drawn where a person is: the map's markers are pets, sightings and labels on areas.
+    // Nothing is drawn where another person is: the map's markers are pets, sightings and labels on areas. It
+    // reads no position itself. The one dot that is a person is the reader's own, handed in by the pet's page
+    // while they are out on an area (area-search.test.js).
     expect(map).not.toMatch(/navigator\.geolocation|watchPosition|getCurrentPosition/);
     for (const rel of PAGE) expect(shown(rel)).not.toMatch(/navigator\.geolocation/);
   });
@@ -154,14 +158,24 @@ describe('what Sarama says on the page', () => {
   });
 });
 
-describe('the lit buttons', () => {
+describe('the page\'s buttons', () => {
   const css = read(`${TABS}/force.css`);
   const kit = read(`${TABS}/kit.js`);
 
-  test('the main action is dark glass with a lit edge, a light that follows the pointer and a press that floods it', () => {
-    expect(css).toMatch(/\.rf-beam::before\s*\{[^}]*conic-gradient/);
-    expect(css).toMatch(/\.rf-beam > span\s*\{[^}]*var\(--mx, 50%\) var\(--my, 112%\)/);
-    expect(css).toMatch(/\.rf-beam:active > span\s*\{[^}]*linear-gradient\(#fde047, #facc15\)/);
+  test('the main action is solid with depth, its words plain on it, a light that follows the pointer and no arrow', () => {
+    // It was dark glass with a lit edge and a yellow glow behind the words. Founder, 2026-12-27: "a little too
+    // highlighted. It's hard to read almost. I like the tracking of the mouse and all that", and "the arrow
+    // still looks like clip art". He was shown a solid one (yellow on a navy card, navy on white) on the canvas.
+    const beam = css.slice(css.indexOf('.rf-beam {'), css.indexOf('.rf-go {'));
+    expect(beam).toMatch(/\.rf-beam \{[^}]*color: #0f172a;[^}]*background: linear-gradient\(180deg, #fde047, #facc15 62%, #eab308\);/);
+    expect(beam).toMatch(/\.rf-beam\.is-ink \{[^}]*color: #ffffff;[^}]*background: linear-gradient\(180deg, #1e293b, #0f172a\);/);
+    expect(beam).toMatch(/\.rf-beam::before \{[^}]*radial-gradient\(140px 90px at var\(--mx, 50%\) var\(--my, -60%\), var\(--shine\), transparent 70%\)/);
+    // Nothing glows behind the words, nothing spins, and there is no arrow in a disc.
+    expect(beam).not.toMatch(/text-shadow|conic-gradient|animation/);
+    expect(css).not.toMatch(/rf-cap|rf-spin/);
+    const lit = kit.slice(kit.indexOf('export function Lit('), kit.indexOf('export function Ghost('));
+    expect(lit).not.toMatch(/ArrowRight|arrow/);
+    expect(lit).toMatch(/tone === 'ink' \? 'is-ink' : ''/);
     expect(kit).toMatch(/setProperty\('--mx'/);
     expect(kit).toMatch(/export function Lit\b/);
     expect(kit).toMatch(/export function Ghost\b/);
@@ -171,7 +185,7 @@ describe('the lit buttons', () => {
 
   test('nothing moves for someone who asked for less motion', () => {
     const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
-    for (const name of ['.rf-beam::before', 'path.rf-taken', 'path.rf-outline', '.rf-from-left', '.rf-from-right']) expect(reduced).toContain(name);
+    for (const name of ['path.rf-taken', 'path.rf-next', '.rf-me-halo', 'path.rf-outline', '.rf-from-left', '.rf-from-right']) expect(reduced).toContain(name);
     expect(reduced).toMatch(/animation: none/);
   });
 
@@ -195,10 +209,14 @@ describe('the lit buttons', () => {
     expect(foreign).toEqual([]);
   });
 
-  test('the help and the sighting are one tap from the page, in the site\'s own links', () => {
+  test('the help and the sighting are one tap from the page', () => {
     const tab = read(`${TABS}/PetsTab.js`);
+    // "Help search" opens the pet here with its search started. It left for another screen until 2026-12-27
+    // (founder: "it still seems to take us to a different page when I try to help for a dog").
+    expect(tab).toMatch(/<Lit href=\{`\$\{petPath\(pet\.caseNumber\)\}\?search=1`\} onClick=\{search\}/);
+    expect(tab).toMatch(/const search = \(e\) => \{\s*if \(plainClick\(e\)\) \{\s*e\.preventDefault\(\);\s*onOpen\(pet\.caseNumber, \{ search: '1' \}\);/);
+    // The sighting form is still the search screen's own.
     expect(tab).toMatch(/const map = `\/mission-control\?mission=\$\{ref\(pet\)\}`/);
-    expect(tab).toMatch(/<Lit href=\{map\}/);
     expect(tab).toMatch(/<Ghost href=\{`\$\{map\}&action=sighting`\}/);
   });
 });
@@ -213,12 +231,15 @@ describe('nothing the page had is gone', () => {
     expect(row).toMatch(/href=\{petPath\(pet\.caseNumber\)\}/);
     expect(row).toMatch(/if \(plainClick\(e\)\) \{\s*e\.preventDefault\(\);\s*onOpen\(pet\.caseNumber\);/);
     // Before 2026-12-27 a member's row went straight to the search. The row opens the pet now, so the way to
-    // the search rides on the row: founder, 2026-12-26, "You're trying to add friction?".
-    expect(row).toMatch(/\{toMap && \(\s*<Link\s+href=\{`\/mission-control\?mission=\$\{ref\(pet\)\}`\}/);
+    // the search rides on the row: founder, 2026-12-26, "You're trying to add friction?". It is still one tap,
+    // and the search it opens is on the pet's page here, not on another screen.
+    expect(row).toMatch(/\{toMap && \(\s*<Link\s+href=\{`\$\{petPath\(pet\.caseNumber\)\}\?search=1`\}/);
+    expect(row).toMatch(/onOpen\(pet\.caseNumber, \{ search: '1' \}\);/);
+    expect(row).not.toMatch(/mission-control/);
     expect(row).toMatch(/aria-label=\{`Help search for \$\{pet\.name\}`\}/);
     expect(tab).toMatch(/toMap=\{Boolean\(viewer\.isMember\) && pet\.status === 'lost'\}/);
-    // The lit button on the card is the other one-tap way in, for everyone.
-    expect(tab).toMatch(/<Lit href=\{map\} size=\{compact \? 'md' : 'lg'\}/);
+    // The main button on the card is the other one-tap way in, for everyone.
+    expect(tab).toMatch(/<Lit href=\{`\$\{petPath\(pet\.caseNumber\)\}\?search=1`\} onClick=\{search\} size=\{compact \? 'md' : 'lg'\}/);
     expect(tab).toMatch(/onOpen=\{openPet\}/);
     // A pin opens its pet; a pin that holds several pets lists them, and a row opens the pet (pin-stacks.test.js).
     expect(read(`${TABS}/ForceMap.js`)).toMatch(/marker\.on\('click', \(\) => openRef\.current\(head\.caseNumber\)\)/);
@@ -230,7 +251,7 @@ describe('nothing the page had is gone', () => {
   });
 
   test('the force\'s name, members, Member or Join, Share, the way back and the three tabs', () => {
-    for (const words of ['All Rescue Forces', 'Join to help', 'Member', 'Waiting to be activated', "label: 'Pets'", "label: 'Needs'", "label: 'Discussion'", 'MembersSheet', 'MemberMenu', 'JoinForceSheet', 'ShareSheet']) expect(shell).toContain(words);
+    for (const words of ['All Rescue Forces', 'Join the force', 'Member', 'Waiting to be activated', "label: 'Pets'", "label: 'Needs'", "label: 'Discussion'", 'MembersSheet', 'MemberMenu', 'JoinForceSheet', 'ShareSheet']) expect(shell).toContain(words);
     expect(shell).toMatch(/Led by \$\{leader\.name\}/);
   });
 
