@@ -21,24 +21,36 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
  * `box` is the room names keep to ({ l, t, r, b }) and `origin` the middle
  * of our own area. A force that is on the screen is named where it is.
  * One that is off it is named at the edge of the room, on the straight
- * line from our area to it. A name that would lie over one already placed
+ * line from our area to it. So is one whose middle is on our own ground
+ * (`ours`, our area's box on the screen): a town inside ours, or a second
+ * force for the same town, would otherwise be named across the middle of
+ * our map, over our pets. A name that would lie over one already placed
  * goes beside it along that edge, or one row further in, and is left out
  * when there is no room. Returns a list as long as `items`: `{ x, y }` or
  * null.
  */
-export function placeNames(items, box, origin) {
+export function placeNames(items, box, origin, ours = null) {
   const placed = [];
   return items.map((item) => {
     const { w, h } = item;
     const room = { l: box.l + w / 2, t: box.t + h / 2, r: box.r - w / 2, b: box.b - h / 2 };
     if (room.r < room.l || room.b < room.t) return null;
     const o = { x: clamp(origin.x, room.l, room.r), y: clamp(origin.y, room.t, room.b) };
-    let s = 1;
-    if (item.x > room.r) s = Math.min(s, (room.r - o.x) / (item.x - o.x));
-    if (item.x < room.l) s = Math.min(s, (room.l - o.x) / (item.x - o.x));
-    if (item.y > room.b) s = Math.min(s, (room.b - o.y) / (item.y - o.y));
-    if (item.y < room.t) s = Math.min(s, (room.t - o.y) / (item.y - o.y));
-    const first = { x: o.x + (item.x - o.x) * s, y: o.y + (item.y - o.y) * s };
+    const outside = item.x > room.r || item.x < room.l || item.y > room.b || item.y < room.t;
+    const onOurs = Boolean(ours) && item.x > ours.l && item.x < ours.r && item.y > ours.t && item.y < ours.b;
+    let first = { x: item.x, y: item.y };
+    if (outside || onOurs) {
+      // Out along the line from our middle through the force, as far as the room goes. A force with the same
+      // middle as ours has no such line: its name goes to the foot of the room.
+      let dx = item.x - o.x;
+      let dy = item.y - o.y;
+      if (Math.abs(dx) < 2 && Math.abs(dy) < 2) {
+        dx = 0;
+        dy = 1;
+      }
+      const far = Math.min(dx > 0 ? (room.r - o.x) / dx : dx < 0 ? (room.l - o.x) / dx : Infinity, dy > 0 ? (room.b - o.y) / dy : dy < 0 ? (room.t - o.y) / dy : Infinity);
+      first = { x: o.x + dx * far, y: o.y + dy * far };
+    }
     const free = (c) =>
       c.x >= room.l - 0.5 && c.x <= room.r + 0.5 && c.y >= room.t - 0.5 && c.y <= room.b + 0.5 &&
       !placed.some((q) => Math.abs(c.x - q.x) < (w + q.w) / 2 + 6 && Math.abs(c.y - q.y) < (h + q.h) / 2 + 4);

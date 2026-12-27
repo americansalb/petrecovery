@@ -82,6 +82,24 @@ describe('where a name goes', () => {
     expect(placeNames([name(0, 0)], { l: 0, t: 0, r: 100, b: 20 }, { x: 50, y: 10 })).toEqual([null]);
   });
 
+  test('a force whose middle is on our own ground is named at the edge, never across the middle of our map', () => {
+    // Seen on the live page, 2026-12-27: a second force for the same town was named over our own pets.
+    const ours = { l: 450, t: 200, r: 950, b: 600 };
+    // To the right of our middle, inside our area: out to the right edge, level with it.
+    expect(placeNames([name(800, 400)], BOX, MID, ours)).toEqual([{ x: 900, y: 400 }]);
+    // Up and to the left: out along that line to the edge it meets first.
+    const [upLeft] = placeNames([name(600, 300)], BOX, MID, ours);
+    expect(upLeft.x).toBe(500);
+    expect(upLeft.y).toBeCloseTo(200);
+    // The same middle as ours has no direction to go in: the foot of the room.
+    expect(placeNames([name(700, 400)], BOX, MID, ours)).toEqual([{ x: 700, y: 680 }]);
+    expect(placeNames([name(701, 399)], BOX, MID, ours)).toEqual([{ x: 700, y: 680 }]);
+    // On the screen and off our ground, a force is still named where it is.
+    expect(placeNames([name(520, 150)], BOX, MID, ours)).toEqual([{ x: 520, y: 150 }]);
+    // And with no box for our area, nothing changes.
+    expect(placeNames([name(800, 400)], BOX, MID)).toEqual([{ x: 800, y: 400 }]);
+  });
+
   test('our own area off to one side still gives every name a place in the room', () => {
     const spots = placeNames([name(-500, 400), name(700, 3000)], BOX, { x: -2000, y: 400 });
     spots.forEach((p) => expect(p).not.toBeNull());

@@ -106,6 +106,12 @@ describe('the read', () => {
     expect(JSON.stringify(asked.select)).not.toMatch(/members|user|email|posts|phone/i);
   });
 
+  test('a second force for our own town keeps its whole name: the town would not tell it from ours', async () => {
+    prisma.rescueForce.findMany.mockResolvedValueOnce([{ ...row('Northtown', 0.5), name: 'Hometown Pet Rescue', city: 'hometown ' }, row('Otherville', 6)]).mockResolvedValueOnce([]);
+    const got = await readForcesAround({ ...HERE, city: 'Hometown' });
+    expect(got.map((f) => f.short)).toEqual(['Hometown Pet Rescue', 'Otherville']);
+  });
+
   test('a force with no place asks nothing, and a failed read is no neighbours', async () => {
     expect(await readForcesAround({ id: 'x', lat: null, lng: null })).toEqual([]);
     expect(await readForcesAround(null)).toEqual([]);

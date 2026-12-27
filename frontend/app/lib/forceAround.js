@@ -119,10 +119,12 @@ export async function readForcesAround(force) {
     });
     if (!rows.length) return [];
     const areaOf = await forceAreas(rows, { maxPoints: AROUND_POINTS });
+    // A second force for our own town is not told from ours by the town's name: it keeps its whole name.
+    const town = (text) => String(text || '').trim().toLowerCase();
     const others = rows.map((f) => ({
       id: f.id,
       name: f.name,
-      short: shortForceName(f.name, f.city),
+      short: town(f.city) && town(f.city) === town(force.city) ? f.name : shortForceName(f.name, f.city),
       lost: f._count?.caseAssignments || 0,
       lat: f.centerLatitude,
       lng: f.centerLongitude,

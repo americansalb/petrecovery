@@ -104,9 +104,12 @@ describe('where to search next, across every lost pet of the force', () => {
         { caseId: 'd', started: true, seen: { at: min(5) }, next: { key: 'seen-s9', name: 'Where Dot was seen', ring: 3, seen: true, needs: true, line: 'Seen 40 minutes ago. Nobody has gone there yet', seenAt: min(40) } },
       ],
     };
-    const rows = whereNext(lost, ground, { max: 9 });
+    const rows = whereNext(lost, ground, { max: 9, now: NOW });
     expect(rows.map((r) => r.id)).toEqual(['d', 'c', 'b', 'a']);
-    expect(rows[0]).toEqual({ id: 'd', caseNumber: 'N-d', name: 'Dot', photo: '/p/d.jpg', species: 'DOG', title: 'Dot: the sighting', note: 'Seen 40 minutes ago. Nobody has gone there yet.', key: 'seen-s9', go: true });
+    // When it was seen is said as the pet's card on the same page says it ("Seen 40 min ago"), not as the
+    // area's own line does ("Seen 40 minutes ago"): on the live page the two read "6 h ago" and "5 hours ago".
+    expect(rows[0]).toEqual({ id: 'd', caseNumber: 'N-d', name: 'Dot', photo: '/p/d.jpg', species: 'DOG', title: 'Dot: the sighting', note: 'Seen 40 min ago. Nobody has gone there yet.', key: 'seen-s9', go: true });
+    expect(whereNext(lost, { searches: [{ caseId: 'd', started: true, seen: null, next: { key: 'seen-s9', name: 'Where Dot was seen', ring: 3, seen: true, needs: true, line: 'Seen 5 hours ago. Nobody has gone there yet', seenAt: min(340) } }] }, { now: NOW })[0].note).toBe('Seen 6 h ago. Nobody has gone there yet.');
     // A search nobody has opened has no area yet: it is set out when someone asks to search, so the row asks for the search.
     expect(rows[1]).toMatchObject({ title: 'Cleo', note: 'Nobody has searched yet.', key: '', go: false });
     expect(rows[2]).toMatchObject({ title: 'Bo: the south side', note: 'Not searched yet.', key: 'south', go: false });
@@ -151,7 +154,7 @@ describe('where to search next and the forces around, on the page', () => {
 
   test('the page reads both with the day, and hands them to the card and the map', () => {
     expect(today).toMatch(/readForcesAround\(data\.force\),/);
-    expect(today).toMatch(/next: whereNext\(lost, ground\),\s*around,/);
+    expect(today).toMatch(/next: whereNext\(lost, ground, \{ now \}\),\s*around,/);
     expect(tab).toMatch(/<GoalCard goal=\{today\.ground\.goal\} hours=\{today\.freshHours\} \/>\s*<NextCard rows=\{today\.next\} onOpen=\{openPet\} \/>\s*<NeedsCard/);
     expect(tab).toMatch(/around=\{today\.around\}\s*onForce=\{toForce\}/);
   });
@@ -162,6 +165,9 @@ describe('where to search next and the forces around, on the page', () => {
     expect(card).toMatch(/href=\{`\$\{petPath\(row\.caseNumber\)\}\?search=\$\{encodeURIComponent\(how\)\}`\}/);
     expect(card).toMatch(/if \(plainClick\(e\)\) \{\s*e\.preventDefault\(\);\s*onOpen\(row\.caseNumber, \{ search: how \}\);/);
     expect(card).toMatch(/\{row\.go \? 'Go' : 'Search'\}/);
+    // The area is what a row is for: "Maximilian: the north side" read "Maximilian: the north ..." on one line.
+    expect(card).toMatch(/<p className="line-clamp-2 break-words text-\[15px\] font-bold leading-5 text-midnight-900">\{row\.title\}<\/p>/);
+    expect(card).not.toMatch(/className="truncate[^"]*">\{row\.title\}/);
     expect(card).toMatch(/if \(!rows\?\.length\) return null;/);
     // The search is on the pet's page: no row leads to the search screen.
     expect(card).not.toMatch(/mission-control/);
@@ -200,6 +206,9 @@ describe('where to search next and the forces around, on the page', () => {
     expect(map).toMatch(/map\.on\('move zoomend resize', place\);/);
     expect(map).toMatch(/map\.off\('move zoomend resize', place\);\s*group\.remove\(\);/);
     expect(map).toMatch(/document\.querySelector\('\[data-rf-over="top"\]'\)/);
+    // And our own area's box goes in with them, so a force that shares our ground is named at the edge.
+    expect(map).toMatch(/const ours = nw && se \? \{ l: nw\.x, t: nw\.y, r: se\.x, b: se\.y \} : null;/);
+    expect(map).toMatch(/box,\s*mid,\s*ours\s*\);/);
     expect(tab).toMatch(/<div data-rf-over="top" className="pointer-events-none absolute/);
     expect(css).toMatch(/\.force-map\.is-pet \.rf-near,\s*\.force-map\.is-close \.rf-near \{\s*display: none;/);
     expect(map).toMatch(/map\.createPane\('rfNear'\)\.style\.zIndex = 550;/);

@@ -729,13 +729,18 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
         if (foot > 0) box.t = Math.max(box.t, foot + 8);
       }
       const mid = boundsRef.current ? map.latLngToContainerPoint(boundsRef.current.getCenter()) : L.point(size.x / 2, size.y / 2);
+      // Our own area's box on the screen: a force whose middle is on our ground is named at the edge, not across it.
+      const nw = boundsRef.current ? map.latLngToContainerPoint(boundsRef.current.getNorthWest()) : null;
+      const se = boundsRef.current ? map.latLngToContainerPoint(boundsRef.current.getSouthEast()) : null;
+      const ours = nw && se ? { l: nw.x, t: nw.y, r: se.x, b: se.y } : null;
       const spots = placeNames(
         items.map(({ n, el }) => {
           const at = map.latLngToContainerPoint([n.lat, n.lng]);
           return { w: el.offsetWidth || 200, h: el.offsetHeight || 40, x: at.x, y: at.y };
         }),
         box,
-        mid
+        mid,
+        ours
       );
       items.forEach(({ el, marker }, i) => {
         const spot = spots[i];
