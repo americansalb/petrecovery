@@ -101,8 +101,9 @@ export function Key({ onClick, children, cap = <ArrowRight className="h-3.5 w-3.
 export function Line({ href, onClick, children, strong = false, icon = null, disabled = false, className = '', ...rest }) {
   const cls = `rf-line h-11 px-4 text-[15px] ${strong ? 'border-2 border-midnight-900' : 'border border-midnight-300'} ${className}`;
   if (href) {
+    // `onClick` with `href`, as on Lit and Ghost: a link that a plain click may handle in place.
     return (
-      <Link href={href} prefetch={false} className={cls} {...rest}>
+      <Link href={href} prefetch={false} onClick={onClick} className={cls} {...rest}>
         {icon}
         {children}
       </Link>

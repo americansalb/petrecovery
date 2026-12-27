@@ -560,6 +560,83 @@
     display: none;
   }
 }
+/* A neighbouring force's name on the map: a link to its page (ForceMap.js, nearChip). The point Leaflet puts it
+   at is its middle. */
+.force-map .rf-near-wrap {
+  background: none;
+  border: 0;
+}
+.force-map .rf-near {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  align-items: center;
+  box-sizing: border-box;
+  gap: 7px;
+  padding: 5px 8px 5px 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #0f172a;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.force-map .rf-near:hover,
+.force-map .rf-near:focus-visible {
+  border-color: #eab308;
+  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.28), 0 2px 6px rgba(15, 23, 42, 0.18);
+  outline: none;
+}
+.force-map .rf-near.is-out {
+  visibility: hidden;
+}
+.force-map .rf-near-badge {
+  display: flex;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #475569;
+}
+.force-map .rf-near-words {
+  display: flex;
+  flex-direction: column;
+}
+.force-map .rf-near-name {
+  overflow: hidden;
+  max-width: 190px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 17px;
+  text-overflow: ellipsis;
+}
+.force-map .rf-near-lost {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  color: #64748b;
+}
+.force-map .rf-near-lost.is-some {
+  color: #b91c1c;
+}
+.force-map .rf-near-go {
+  flex: none;
+  color: #64748b;
+}
+/* A pet is open, or the map is in close on a search: the names of the forces around are not what it is about. */
+.force-map.is-pet .rf-near,
+.force-map.is-close .rf-near {
+  display: none;
+}
 /* Close in, the ground is drawn to scale and says these things itself. */
 .force-map.is-close .rf-dial,
 .force-map.is-close .rf-map-label {
