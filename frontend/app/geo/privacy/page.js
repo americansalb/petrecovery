@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PageHead } from '../components/earth/Sky';
 
 export const metadata = {
   title: 'Privacy | Probably Earth',
@@ -9,11 +10,9 @@ const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'support@petrecove
 
 export default function GamePrivacyPage() {
   return (
-    <div className="mx-auto max-w-3xl px-5 py-10 sm:py-16">
-      <Link href="/geo" className="text-sm text-pe-muted underline">Back to the game</Link>
-      <h1 className="mt-5 text-4xl font-bold">Privacy</h1>
-      <p className="mt-3 text-pe-muted">Probably Earth keeps its game accounts separate from ReunitePets accounts.</p>
-      <div className="mt-8 space-y-8 text-base leading-relaxed text-pe-fg">
+    <main>
+      <PageHead className="pe-pagehead--mid" title="Privacy" lead="Probably Earth keeps its game accounts separate from ReunitePets accounts." />
+      <div className="ui-page ui-page--mid space-y-8 text-base leading-relaxed text-pe-fg">
         <section aria-labelledby="privacy-play">
           <h2 id="privacy-play" className="mb-2 text-xl font-semibold text-pe-fg">Playing and saving</h2>
           <p>Your play profile contains your display name, ratings, points, badges and results. A token in your browser identifies it. Guest progress stays on that browser; an account can keep a saved-game checkpoint so you can continue on another device.</p>
@@ -40,6 +39,6 @@ export default function GamePrivacyPage() {
           <p>Contact <a className="break-words underline" href={`mailto:${supportEmail}`}>{supportEmail}</a> about your game data.</p>
         </section>
       </div>
-    </div>
+    </main>
   );
 }

@@ -61,8 +61,14 @@ test('the reveal moves at all', () => {
   // stops animating, that is what it is back to.
   const round = sheets.find((s) => s.rel.endsWith('round.css'));
   expect(round).toBeTruthy();
-  for (const name of ['geo-map-frame', 'geo-reveal-panel', 'geo-award']) {
+  for (const name of ['geo-map-frame', 'geo-award']) {
     expect({ name, there: round.css.includes(name) }).toEqual({ name, there: true });
+  }
+  // The name over the Earth and the scores under it both arrive.
+  const globe = sheets.find((s) => s.rel === 'globe.css');
+  for (const name of ['.pe-answer', '.pe-reveal']) {
+    const at = globe.css.indexOf(`.geo-surface ${name} {`);
+    expect({ name, arrives: /animation: pe-answer-in [^;]*backwards/.test(globe.css.slice(at, globe.css.indexOf('}', at))) }).toEqual({ name, arrives: true });
   }
 });
 
@@ -157,22 +163,19 @@ describe('the reveal map frame', () => {
 
 describe('the front door', () => {
   const home = sheets.find((s) => s.rel === 'home.css');
+  const menu = fs.readFileSync(path.join(GEO, 'components/home/GameMenu.js'), 'utf8');
 
-  test('the arrival does not pin the backdrop at full strength', () => {
-    // With fill `both` the last keyframe held opacity 1 over Script
-    // mode's dimmed backdrop for good: measured, the coastline never
-    // dimmed behind the script artwork.
-    const at = home.css.indexOf('.pe-home--immersive .pe-world-art {');
-    const rule = home.css.slice(at, home.css.indexOf('}', at));
-    expect(rule).toMatch(/pe-home-arrive[^;]*backwards/);
-    expect(rule).not.toMatch(/pe-home-arrive[^;]*\bboth\b/);
+  test('choosing a game turns the one Earth, rather than swapping a picture', () => {
+    // A picture per game was a cut from one scene to another. The Earth is
+    // one element whose face changes, so it is never keyed on the game.
+    expect(menu).toMatch(/<Earth face=\{FACES\[game\]\}/);
+    expect(menu).not.toMatch(/<Earth key=/);
   });
 
-  test("Script's shade fades in over Street's instead of replacing it", () => {
-    // A gradient cannot interpolate, so replacing the background snapped
-    // the whole scene between the two games.
-    expect(home.css).toMatch(/\.pe-world-shade::after \{[^}]*opacity: 0;[^}]*transition: opacity/);
-    expect(home.css).toMatch(/\.pe-world--script \.pe-world-shade::after \{\s*opacity: 1;/);
+  test('the names grow and dim over time, and hold still for somebody who asked', () => {
+    expect(home.css).toMatch(/\.pe-mode-choice \{[^}]*transition: opacity [^;]*transform/);
+    const reduced = home.css.slice(home.css.indexOf('@media (prefers-reduced-motion: reduce)'));
+    expect(reduced).toMatch(/\.pe-mode-choice \{\s*transition: none;/);
   });
 });
 
@@ -210,10 +213,9 @@ describe('things that open over the page', () => {
     // quarter of a second on every change of screen.
     expect(rule('.geo-surface .pe-room-stage > div')).toMatch(/animation: pe-card-rise [^;]*backwards/);
     expect(motion.css).not.toMatch(/\.pe-room-stage \{[^}]*animation/);
-    // The sign between rounds sits inside the arriving wrapper, never
-    // carrying the arrival itself: the arrival's `animation` would
-    // replace the one crossing the sign.
-    expect(read('components/signs/SignOnPosts.js')).toMatch(/<div className="pe-swap pe-between-sign">\s*<SignOnPosts>/);
+    // The words between rounds arrive; the Earth behind them was there
+    // before and goes on turning.
+    expect(read('components/earth/Sky.js')).toMatch(/<div className="pe-swap pe-between-words">/);
     const panels = read('components/rooms/RoomPanels.js');
     for (const panel of ['LoadingPanel', 'LocatingPanel']) {
       const body = panels.slice(panels.indexOf(`export function ${panel}`));

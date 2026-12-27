@@ -106,7 +106,7 @@ export default function CountryPicker({ countries = [], value, onChange, onSubmi
                 onSubmit?.();
               }}
               onMouseEnter={() => setActive(i)}
-              className={`flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition ${value === country.code ? 'bg-pe-accent text-white' : i === active ? 'bg-pe-raised text-pe-fg' : 'text-pe-fg/85 hover:bg-pe-raised'}`}
+              className={`flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition ${value === country.code ? 'bg-pe-action text-pe-on-action' : i === active ? 'bg-pe-raised text-pe-fg' : 'text-pe-fg/85 hover:bg-pe-raised'}`}
             >
               <span className="w-6 text-base leading-none">{country.flag}</span>
               <span className="flex-1 truncate">{country.name}</span>

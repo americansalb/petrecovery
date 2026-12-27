@@ -1,35 +1,23 @@
 'use client';
 
 /**
- * The script game's map when Apple will not draw one.
+ * The flat map behind a language round, for a browser that cannot draw the
+ * Earth (components/earth/Earth.js puts it in the same place).
  *
- * A script round is played on Apple Maps like the rest of the game
- * (AppleScriptMap). This is what happens when it cannot be: the MapKit
- * token this repository ships is locked to the reunitepets.org origin,
- * so on localhost, on a preview deployment or on a clone with an empty
- * environment MapKit refuses, and the day's quota can refuse as well.
- * The round is a sentence and a pin, so it needs a map with edges on it
- * and nothing else. This one is drawn from files already in the bundle:
- * no key, no account, no quota, and nothing fetched from anyone while a
- * round is played.
- *
- * It was the map this screen shipped with, on CARTO's raster tiles
- * until those stopped being free without a key: in September 2026 every
- * tile came back stamped "API KEY REQUIRED". A world outline needs no
- * tile server. The country polygons the server already scores with
- * (Natural Earth 1:110m, the world-atlas package) are drawn here as
- * vector shapes, and the country names come from Natural Earth's own
- * label anchors.
+ * It is drawn from files already in the bundle: no key, no account, no
+ * quota, and nothing fetched from anyone while a round is played. The
+ * country polygons are the ones the server scores with (Natural Earth
+ * 1:110m, the world-atlas package) and the country names come from Natural
+ * Earth's own label anchors.
  *
  * **Countries are named, nothing smaller is.** Reading a country from
  * its silhouette is a different game and a worse one: this round asks
  * which language, not whether you can pick Paraguay out of a line-up.
  * A state or a city name would hand over the answer, so the map has
- * neither, and that is the only reason the world is drawn without them.
+ * neither.
  *
- * Same contract as AppleScriptMap so the play client does not care
- * which it has: tap to pin, and on the reveal draw where the language
- * is spoken, because the answer is an area rather than a point.
+ * Same contract as the Earth: tap to pin, and on the reveal draw where the
+ * language is spoken, because the answer is an area rather than a point.
  *
  * If the outline chunk cannot be loaded (a captive network on a first
  * visit), a latitude and longitude grid is drawn in its place and
@@ -46,10 +34,10 @@ import { chooseLabels } from '../../lib/countryLabels';
 import { revealMapPadding } from '../../lib/mapFit';
 import KeyboardMap from '../KeyboardMap';
 
-const ANSWER = '#0a5b45';
-const GUESS = '#b84900';
-// A road atlas: cream land on a blue sea, matching script-round.css.
-const LAND = { fillColor: '#fbf5e1', fillOpacity: 1, color: '#b8a987', weight: 0.8, opacity: 1 };
+// The Earth's own colours, laid flat: orange for the answer, white for you.
+const ANSWER = '#ff5a36';
+const GUESS = '#ffffff';
+const LAND = { fillColor: '#33452f', fillOpacity: 1, color: '#8b987f', weight: 0.8, opacity: 1 };
 const MIN_ZOOM = 0;
 // 1:110m coastlines are simplified; past this they read as polygons
 // rather than coasts, and nothing in the round needs closer.
@@ -419,7 +407,7 @@ export default function LeafletScriptMap({ pin, onPin, answer = null, guess = nu
     const drawn = [];
     let focusedShape = null;
     for (const region of answer.regions || []) {
-      const style = { color: ANSWER, weight: 2, fillColor: ANSWER, fillOpacity: 0.22, className: 'wg-region' };
+      const style = { color: ANSWER, weight: 2, fillColor: ANSWER, fillOpacity: 0.38, className: 'wg-region' };
       // South Asian languages are drawn as the states, districts and
       // divisions they are spoken in, clipped where a language covers
       // part of one; the rest of the corpus is still a disc, and says
@@ -504,13 +492,13 @@ export default function LeafletScriptMap({ pin, onPin, answer = null, guess = nu
 function drawGraticule(L, map) {
   const line = (points, weight, color) => L.polyline(points, { color, weight, opacity: 0.5, interactive: false }).addTo(map);
   for (let lng = -180; lng <= 180; lng += 30) {
-    line([[-85, lng], [85, lng]], lng === 0 ? 1.5 : 0.75, lng === 0 ? '#8a7f6c' : '#b6a892');
+    line([[-85, lng], [85, lng]], lng === 0 ? 1.5 : 0.75, lng === 0 ? '#9fb0c8' : '#6f819c');
   }
   for (let lat = -60; lat <= 60; lat += 30) {
-    line([[lat, -180], [lat, 180]], lat === 0 ? 1.5 : 0.75, lat === 0 ? '#8a7f6c' : '#b6a892');
+    line([[lat, -180], [lat, 180]], lat === 0 ? 1.5 : 0.75, lat === 0 ? '#9fb0c8' : '#6f819c');
   }
   // The tropics, which are where most of the world's languages are.
-  for (const lat of [23.44, -23.44]) line([[lat, -180], [lat, 180]], 0.75, '#c8bba4');
+  for (const lat of [23.44, -23.44]) line([[lat, -180], [lat, 180]], 0.75, '#6f819c');
 }
 
 /** Straight-line nearest by squared degrees: only used to draw a line. */

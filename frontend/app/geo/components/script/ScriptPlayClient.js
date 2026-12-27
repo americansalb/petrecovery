@@ -12,21 +12,16 @@
  * Immersive route (app/lib/navChrome.js): the screen is the game's, and
  * the X leads back to the lobby.
  *
- * The map is Apple's, like the rest of the game (AppleScriptMap), and
- * behind it is the game's own keyless map (LeafletScriptMap), drawn
- * from polygons already in the bundle. No key, no quota, no account,
- * and no bill: a clone with an empty environment still plays, and a
- * fallback that cost money would be a worse problem than the one it
- * solves.
- *
- * The round only falls to it when MapKit says no in as many words, or
- * never arrives. Apple answering slowly is not Apple refusing.
+ * The map is the game's own Earth (components/earth): a satellite picture
+ * and country borders from the site itself, with no key, no quota and no
+ * bill. A browser that cannot draw it gets the flat outline map, and the
+ * round plays the same on either.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ArrowRight, Flag, Loader2, MapPin, RotateCcw, X } from 'lucide-react';
+import { Flag, Loader2, MapPin, RotateCcw, X } from 'lucide-react';
 import { formatDistance, formatScore } from '@/app/lib/geo/distance';
 import { randomSeedString } from '@/app/lib/geo/random';
 import { GAME_LABELS } from '@/app/lib/geo/rooms';
@@ -35,13 +30,13 @@ import {
   normalizeScriptConfig,
   scriptConfigToQuery,
 } from '@/app/lib/geo/script';
-import dynamic from 'next/dynamic';
-import {
-  initializeMapKit,
-  mapKitAuth,
-  onMapKitAuth,
-} from '../../lib/appleMapKit';
-import AppleScriptMap from './AppleScriptMap';
+import { useFitClue } from '../../lib/useFitClue';
+import { useInset } from '../../lib/useInset';
+import { endonymOf } from '../../lib/endonym';
+import Earth from '../earth/Earth';
+import Sky, { SkyPage } from '../earth/Sky';
+import GameMark from '../marks/GameMark';
+import Answer from '../Answer';
 import ScriptSample from './ScriptSample';
 import ClipPlayer from '../listen/ClipPlayer';
 import SaveScore from '../guest/SaveScore';
@@ -54,29 +49,7 @@ import { loadName } from '../../lib/useRoom';
 import GuestLimit from '../guest/GuestLimit';
 import { TimerRing } from '../GameHud';
 import Card from '../ui/Card';
-// The screen's own stylesheet: the light palette the map is drawn in,
-// and the animations. Imported here rather than by the map, which is
-// loaded late, so the sentence and the panels animate before the map's
-// chunk has landed.
-import { SignPage } from '../signs/SignOnPosts';
 import './script-round.css';
-
-// Leaflet touches window on import, so it cannot render on the server.
-// Keyless on purpose: see LeafletScriptMap.
-// How long MapKit gets to arrive at all. It is 800 KB and a bad enough
-// network never delivers it, which is the one case with no error event
-// to wait for. Once it HAS arrived there is no second clock: Apple
-// answering slowly is not Apple refusing, and treating it as a refusal
-// is what put the keyless map in front of players on a site where Apple
-// works.
-const MAPKIT_LOAD_MS = 12000;
-// The panorama round's chrome, so the two halves of the game look
-// like one game (app/geo/components/GameHud.js).
-// A script round is the one screen in the game with no imagery on it,
-// so it is the one screen that is light: a map reads better as paper
-// than as a hole in the dark, and the sentence is there to be read.
-const PILL = 'pe-hud-pill';
-const ICON_BUTTON = `${PILL} flex h-11 w-11 items-center justify-center text-pe-fg transition hover:bg-pe-raised focus:outline-none focus-visible:ring-2 focus-visible:ring-pe-accent`;
 
 /**
  * A number that arrives rather than appears. Short enough that nobody
@@ -105,11 +78,6 @@ function useCountUp(value, duration = 650) {
   return shown;
 }
 
-const LeafletScriptMap = dynamic(() => import('./LeafletScriptMap'), {
-  ssr: false,
-  loading: () => <div className="h-full w-full bg-[#a9d9ec]" />,
-});
-
 export default function ScriptPlayClient({ game: asked = 'script' }) {
   const params = useSearchParams();
   const seed = normalizeScriptConfig({ seed: params.get('seed') }).seed;
@@ -125,7 +93,7 @@ export default function ScriptPlayClient({ game: asked = 'script' }) {
     // link sat on "Opening game" for good. Next copies its state across.
     window.history.replaceState(null, '', `${window.location.pathname}?${canonical}${window.location.hash}`);
   }, [params, seed]);
-  if (!seed) return <SignPage dusk title={GAME_LABELS[asked]} note="Opening game" className="pe-between--page" role="status" />;
+  if (!seed) return <SkyPage game={asked} title={GAME_LABELS[asked]} note="Opening game" className="pe-between--page" role="status" />;
   return <ScriptPlayGame key={params.toString()} params={params} asked={asked} />;
 }
 
@@ -158,21 +126,10 @@ function ScriptPlayGame({ params, asked }) {
   const submittingRef = useRef(false);
   const [secondsLeft, setSecondsLeft] = useState(config.timer || 0);
   const [mapTrouble, setMapTrouble] = useState(false);
-  const [mapkit, setMapkit] = useState(null);
-  const [provider, setProvider] = useState('pending');
-  // How much of the map's bottom edge the hint and the Guess button
-  // cover, so Apple's logo, legal link and zoom buttons sit above them.
-  const controlsRef = useRef(null);
-  const [controlsHeight, setControlsHeight] = useState(0);
-  useEffect(() => {
-    const node = controlsRef.current;
-    if (!node || typeof ResizeObserver === 'undefined') return undefined;
-    const measure = () => setControlsHeight(Math.round(node.getBoundingClientRect().height));
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [result]);
+  const stageRef = useRef(null);
+  const inset = useInset(stageRef);
+  const clueRef = useRef(null);
+  useFitClue(clueRef, result ? '' : round?.text);
   const playthrough = params.get('replay');
   const resumeUrl = `/geo/${game}/play?${scriptConfigToQuery(config)}${playthrough ? `&replay=${encodeURIComponent(playthrough)}` : ''}&resume=1`;
   const { ready: saveReady, saveError } = useSavedGame({
@@ -196,59 +153,6 @@ function ScriptPlayGame({ params, asked }) {
       setLoading(false);
     },
   });
-
-  // Which map the round is played on. Apple, unless Apple says no.
-  //
-  // "Says no" has to mean an error and nothing else. This used to give
-  // MapKit three seconds to confirm the token after the script landed
-  // and treat the silence as a refusal, which meant any page where the
-  // Initialized event had already fired before this screen mounted, or
-  // any connection slow enough to miss the window, drew the keyless map
-  // on a site where Apple works perfectly well. Apple is what the rest
-  // of the game runs on and what the pet site has always run on, so the
-  // benefit of the doubt belongs to Apple: the round starts on it as
-  // soon as MapKit loads, and only an actual error moves it.
-  //
-  // The one clock left is for the script never arriving at all, which
-  // is a dead map rather than a slow one.
-  //
-  // A refusal is latched, so a token that recovers mid-game does not
-  // swap the map out from under a pin.
-  useEffect(() => {
-    let live = true;
-    let unwatch = null;
-    let timer = 0;
-    const settle = (state) => {
-      if (!live) return;
-      // A refusal always moves the round off Apple, including one that
-      // arrives mid-game when the day's quota runs out. Anything else,
-      // 'pending' included, leaves the round where it is: once it has
-      // landed on the keyless map it stays there, because a provider
-      // that changed under a placed pin would lose the pin.
-      if (state === 'failed') setProvider('leaflet');
-    };
-    // The script itself not arriving. Nothing to authorize, nothing to
-    // draw, and no error event to wait for, because MapKit never ran.
-    timer = setTimeout(() => {
-      if (live)
-        setProvider((current) => (current === 'pending' ? 'leaflet' : current));
-    }, MAPKIT_LOAD_MS);
-    initializeMapKit()
-      .then((sdk) => {
-        if (!live) return;
-        clearTimeout(timer);
-        setMapkit(sdk);
-        setProvider((current) => (current === 'pending' ? 'apple' : current));
-        settle(mapKitAuth());
-        unwatch = onMapKitAuth(settle);
-      })
-      .catch(() => settle('failed'));
-    return () => {
-      live = false;
-      clearTimeout(timer);
-      unwatch?.();
-    };
-  }, []);
 
   const done = history.length >= config.rounds && !result;
   const total = history.reduce((sum, row) => sum + row.score, 0);
@@ -375,7 +279,7 @@ function ScriptPlayGame({ params, asked }) {
 
   if (guestLimit) {
     return (
-      <div className="pe-paper fixed inset-0 z-[60] overflow-y-auto bg-pe-canvas p-4 text-pe-fg">
+      <div className="fixed inset-0 z-[60] overflow-y-auto bg-pe-canvas p-4 text-pe-fg">
         <div className="mx-auto max-w-4xl py-8 sm:py-16">
           <Card tone="panel">
             <GuestLimit
@@ -394,243 +298,153 @@ function ScriptPlayGame({ params, asked }) {
     );
   }
 
+  const clue = round && !loading && !error;
+  const words = round?.text || result?.text;
   return (
-    <div className="pe-script-round pe-paper fixed inset-0 z-[60] flex flex-col bg-pe-canvas text-pe-fg">
-      {/* The sentence gets the top of the screen and the map gets the
-          rest of it. It used to float over the map, which put the thing
-          you are reading on top of the thing you answer on. */}
-      <header className="pe-sentence-stage relative z-30 shrink-0" data-revealed={Boolean(result)}>
-        <div className="mx-auto flex max-w-4xl items-start justify-between gap-3 px-3 pt-3 sm:px-4">
-          <div className={`flex items-center gap-3 whitespace-nowrap px-3.5 py-1.5 ${PILL}`}>
-            <div className="flex flex-col leading-tight">
-              {/* Which game this is. It used to name the set of
-                  languages too, and there is one set now, which is not
-                  named anywhere (app/lib/geo/script.js). */}
-              <span className="text-xs font-medium text-pe-muted">
-                {GAME_LABELS[game]}
-              </span>
-              <span className="text-sm font-semibold">
-                {saveReady ? <>Round {Math.min(roundIndex + 1, config.rounds)} of {config.rounds}</> : 'Opening game…'}
-              </span>
-            </div>
-            <div className={`${config.timer ? 'hidden sm:flex' : 'flex'} flex-col border-l border-pe-line pl-3 leading-tight`}>
-              <span className="text-xs font-medium text-pe-muted">
-                Score
-              </span>
-              <span className="text-sm font-semibold tabular-nums text-pe-fg">
-                {saveReady ? formatScore(total) : '…'}
-              </span>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <GuestTag className="hidden sm:inline-flex" />
-            <GuestTag compact className="inline-flex sm:hidden" />
-            {config.timer ? (
-              <TimerRing secondsLeft={secondsLeft} total={config.timer} />
-            ) : null}
-            <Link
-              href={`/geo/${game}`}
-              className={ICON_BUTTON}
-              aria-label="Leave the game"
-              title="Leave the game"
-            >
-              <X className="h-5 w-5" />
-            </Link>
-          </div>
-        </div>
-        <div className="wg-round-track" aria-label={`${history.length} of ${config.rounds} rounds played`}>
-          {Array.from({ length: config.rounds }, (_, index) => <span key={index} data-complete={index < history.length} data-current={index === roundIndex} />)}
-        </div>
+    <div ref={stageRef} className="pe-script-round fixed inset-0 z-[60] select-none overflow-hidden bg-pe-canvas text-pe-fg" data-revealed={result ? '' : undefined}>
+      <Earth
+        pose="map"
+        inset={inset}
+        pin={pin}
+        onPin={setPin}
+        mode={result ? 'result' : 'guess'}
+        answer={result?.answer || null}
+        guess={result?.guess || null}
+        nearestPoint={result?.nearestPoint || null}
+        selectedRegion={selectedRegion}
+        onMapTrouble={() => setMapTrouble(true)}
+      />
 
-        {saveError ? <p role="status" className="mx-auto max-w-4xl px-4 text-sm text-pe-bad">{saveError}</p> : null}
-        <div className="mx-auto max-w-4xl px-3 pb-4 pt-3 text-center sm:px-4">
-          {loading ? (
-            <p className="flex items-center justify-center gap-2 py-3 text-pe-muted">
-              <Loader2 className="h-4 w-4 animate-spin" /> {!saveReady ? 'Loading your progress' : config.voice ? 'Loading the round' : 'Finding the text'}
-            </p>
-          ) : error ? (
-            <div className="py-2 text-sm">
-              <p role="alert" className="text-pe-bad">{error}</p>
-              <div className="mt-3 flex flex-wrap justify-center gap-2">
-                <button type="button" className="ui-btn ui-btn--primary" onClick={() => setAttempt((n) => n + 1)}>
-                  Try again
-                </button>
-                <Link href={`/geo/${game}`} className="ui-btn ui-btn--secondary">
-                  Back to {GAME_LABELS[game]}
-                </Link>
-              </div>
-            </div>
-          ) : round ? (
-            <div key={roundIndex} className="wg-sentence-in pe-clue-sign pe-board" data-board="brown">
-              {config.voice ? (
-                // Heard first. The words come with the answer, or beside the
-                // voice for a player who asked for them.
-                <>
-                  <ClipPlayer key={round.token || roundIndex} token={round.token} clips={round.clips} auto={!result} size={result ? 'sm' : 'lg'} />
-                  {round.text || result?.text ? (
-                    <ScriptSample text={round.text || result.text} script={round.script || result.answer?.script} size="sm" />
-                  ) : null}
-                </>
-              ) : (
-                <ScriptSample text={round.text} script={round.script} size={result ? 'sm' : 'lg'} />
-              )}
-            </div>
-          ) : null}
-        </div>
+      <div className="pe-scrim" aria-hidden="true" />
+
+      <header className="pe-roundbar" data-covers>
+        <Link href={`/geo/${game}`} className="pe-match-leave" aria-label="Leave the game" title="Leave the game">
+          <X size={20} aria-hidden="true" />
+        </Link>
+        {/* It used to name the set of languages, and there is one set now,
+            which is not named anywhere (app/lib/geo/script.js). */}
+        <p className="pe-roundbar-words">
+          {saveReady ? `Round ${Math.min(roundIndex + 1, config.rounds)} of ${config.rounds}` : 'Opening game…'}
+          <small>{GAME_LABELS[game]}{saveReady ? <> · <span className="pe-num">{formatScore(total)}</span> points</> : null}</small>
+        </p>
+        <GuestTag className="hidden sm:inline-flex" />
+        <GuestTag compact className="inline-flex sm:hidden" />
+        {config.timer ? <TimerRing secondsLeft={secondsLeft} total={config.timer} /> : null}
       </header>
 
-      <div className="relative min-h-0 flex-1">
-        {provider === 'apple' && mapkit ? (
-          <AppleScriptMap
-            mapkit={mapkit}
-            pin={pin}
-            onPin={setPin}
-            mode={result ? 'result' : 'guess'}
-            answer={result?.answer || null}
-            guess={result?.guess || null}
-            nearestPoint={result?.nearestPoint || null}
-            selectedRegion={selectedRegion}
-            guessInset={controlsHeight || undefined}
-            onUnavailable={() => setProvider('leaflet')}
-          />
-        ) : provider === 'leaflet' ? (
-          <LeafletScriptMap
-            pin={pin}
-            onPin={setPin}
-            mode={result ? 'result' : 'guess'}
-            answer={result?.answer || null}
-            guess={result?.guess || null}
-            nearestPoint={result?.nearestPoint || null}
-            selectedRegion={selectedRegion}
-            onMapTrouble={() => setMapTrouble(true)}
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center bg-[#a9d9ec]">
-            <Loader2 className="h-5 w-5 animate-spin text-pe-muted" />
-          </div>
-        )}
+      {/* The words, over the top of the globe. After the answer they are in
+          the panel under it, with what gave them away marked. */}
+      {clue && !result && (words || !config.voice) ? (
+        <section ref={clueRef} key={roundIndex} className="pe-clue wg-sentence-in" aria-label="Language clue" tabIndex={0} data-covers>
+          <p className="pe-clue-question">Where is this language spoken?</p>
+          <ScriptSample text={words} script={round.script} />
+        </section>
+      ) : null}
+      {saveError && !result ? <p role="status" className="pe-room-notice" data-tone="bad">{saveError}</p> : null}
 
-        {/* The world outline is one chunk of the game's own bundle; if a
-            network drops it, say so rather than leaving an empty
-            rectangle that looks like the game broke. */}
-        {mapTrouble && !result ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-24 z-20 flex justify-center px-3">
-            <p className="pointer-events-auto max-w-md rounded-xl border border-pe-warm bg-pe-surface px-3 py-2 text-center text-xs text-pe-warm shadow-sm">
-              The world outline did not load on this network, so you are placing
-              a pin on a bare grid. The round still scores.
+      {result ? (
+        <>
+          <Answer name={result.answer.name} own={endonymOf(result.answer)}>
+            {result.guess === null
+              ? 'No pin before the clock ran out.'
+              : result.inRegion
+                ? 'You pinned a place where it is spoken.'
+                : `You were ${formatDistance(result.distanceKm)} away.`}
+          </Answer>
+          <Reveal
+            result={result}
+            round={round}
+            heard={Boolean(config.voice)}
+            last={history.length >= config.rounds}
+            onNext={next}
+            selectedRegion={selectedRegion}
+            onRegion={setSelectedRegion}
+          />
+        </>
+      ) : (
+        <footer className="pe-foot" data-covers>
+          {mapTrouble ? (
+            // The round still works without the picture: the outlines are
+            // in the page itself (earth/borders.js).
+            <p className="pe-foot-note">The picture of the Earth did not load on this network, so the map is showing outlines. The round still scores.</p>
+          ) : null}
+          {error ? (
+            <>
+              <p role="alert" className="pe-foot-note" data-tone="bad">{error}</p>
+              <button type="button" className="ui-btn ui-btn--primary ui-btn--lg" onClick={() => setAttempt((n) => n + 1)}>
+                Try again
+              </button>
+              <Link href={`/geo/${game}`} className="ui-btn ui-btn--glass">
+                Back to {GAME_LABELS[game]}
+              </Link>
+            </>
+          ) : loading || !round ? (
+            <p className="pe-foot-note flex min-h-[58px] items-center justify-center gap-2" role="status">
+              <Loader2 className="h-4 w-4 animate-spin" /> {!saveReady ? 'Loading your progress' : config.voice ? 'Loading the round' : 'Finding the text'}
             </p>
-          </div>
-        ) : null}
-
-        {!result ? (
-          <div ref={controlsRef} className="pointer-events-none absolute inset-x-0 bottom-0 z-30 p-3 sm:p-4">
-            <div className="mx-auto max-w-md">
-              {guessError ? (
-                <p role="alert" className="mb-2 text-center text-sm font-medium text-pe-bad">
-                  <span className="inline-block rounded-2xl bg-pe-surface px-3 py-1 shadow-sm">{guessError}</span>
-                </p>
-              ) : !pin && !loading && round ? (
-                <p className="mb-2 text-center text-sm font-medium text-pe-muted">
-                  <span className="rounded-full bg-pe-surface px-3 py-1 shadow-sm">
-                    <span className="sm:hidden">Tap the map where that language is used</span>
-                    <span className="hidden sm:inline">Click the map where that language is used</span>
-                  </span>
-                </p>
-              ) : null}
+          ) : (
+            <>
+              {config.voice ? <ClipPlayer key={round.token || roundIndex} token={round.token} clips={round.clips} auto /> : null}
+              {guessError ? <p role="alert" className="pe-foot-note" data-tone="bad">{guessError}</p> : null}
               <button
                 type="button"
-                disabled={!pin || sending || !round}
+                disabled={!pin || sending}
                 onClick={() => submit(pin)}
                 data-geo-guess
-                className="ui-btn ui-btn--primary ui-btn--lg pe-button pe-button--primary pointer-events-auto w-full"
+                className="ui-btn ui-btn--primary ui-btn--lg"
               >
-                {sending
-                  ? 'Finding out…'
-                  : pin
-                    ? 'Lock in your guess'
-                    : 'Place your pin to guess'}
+                {sending ? 'Finding out…' : pin ? 'Lock in your guess' : 'Pin where it is spoken'}
               </button>
-            </div>
-          </div>
-        ) : null}
-      </div>
-      {result ? (
-        <Reveal
-          result={result}
-          round={round}
-          heard={Boolean(config.voice)}
-          last={history.length >= config.rounds}
-          onNext={next}
-          selectedRegion={selectedRegion}
-          onRegion={setSelectedRegion}
-        />
-      ) : null}
+            </>
+          )}
+        </footer>
+      )}
     </div>
   );
 }
 
-/**
- * A language's own name, when it is not the name above it. Tok Pisin is
- * Tok Pisin either way, and printing it twice read as a glitch.
- */
-function endonymOf(answer) {
-  const own = String(answer?.endonym || '').trim();
-  return own && own.toLowerCase() !== String(answer?.name || '').trim().toLowerCase() ? own : '';
-}
-
-/** The answer, and how close the pin was to it. */
+/** What the round came to, and what there is to learn from it. */
 function Reveal({ result, round, heard, last, onNext, selectedRegion, onRegion }) {
   const { answer } = result;
   const score = useCountUp(result.score);
+  const text = round?.text ?? result.text;
+  const script = round?.script ?? answer.script;
+  const regions = answer.regions || [];
   return (
-    <div className="pe-script-reveal wg-panel-in relative z-30 flex max-h-[44svh] shrink-0 sm:max-h-[50svh] flex-col overflow-hidden p-4">
-      <div className="mx-auto min-h-0 w-full max-w-2xl overflow-y-auto">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 className="ui-h1">
-            {answer.name}
-            {endonymOf(answer) ? (
-              <span className="font-normal text-pe-muted"> {endonymOf(answer)}</span>
-            ) : null}
-          </h2>
-          <p className="pe-num text-2xl font-extrabold">
-            {formatScore(score)} {Math.round(result.score) === 1 ? 'point' : 'points'}
+    <div className="pe-reveal pe-script-reveal" data-covers>
+      <div className="pe-script-reveal-body">
+        <div className="pe-script-reveal-score">
+          <p className="pe-num" aria-label={`${formatScore(result.score)} ${Math.round(result.score) === 1 ? 'point' : 'points'}`}>
+            <span aria-hidden="true">{formatScore(score)}<small> {Math.round(result.score) === 1 ? 'point' : 'points'}</small></span>
           </p>
+          {heard ? <ClipPlayer key={`again-${round?.token}`} token={round?.token} clips={round?.clips} size="sm" /> : null}
         </div>
-        <div className="wg-region-explorer">
-          <p className="text-sm font-semibold">Where {answer.name} is spoken <span className="wg-region-key" aria-hidden="true" /></p>
-          <div className="wg-region-choices" aria-label="Explore language regions">
-            <button type="button" aria-pressed={selectedRegion === null} onClick={() => onRegion(null)}>All regions</button>
-            {(answer.regions || []).map((region, index) => <button key={`${region.name}-${index}`} type="button" aria-pressed={selectedRegion === index} onClick={() => onRegion(index)}>{region.name}</button>)}
-          </div>
-          <p className="wg-region-caption">Select a region to explore its outline. These areas show usage, not exclusive language borders.</p>
-        </div>
-        <p className="mt-3 text-sm">
-          {result.guess === null
-            ? 'No pin, so no points. The clock ran out.'
-            : result.inRegion
-              ? 'Your pin was inside a region where this language is used.'
-              : `Your pin was ${formatDistance(result.distanceKm)} from the nearest place ${answer.name} is used.`}
-        </p>
+        {text ? <ScriptSample text={text} script={script} size="sm" /> : null}
         {result.alsoSpokenHere?.length ? (
-          <p className="mt-2 text-sm text-pe-muted">
+          <p className="mt-3 text-sm text-pe-muted">
             Where you pinned, people speak{' '}
             {result.alsoSpokenHere.map((l) => l.name).join(', ')}.
           </p>
         ) : null}
+        {regions.length > 1 ? (
+          <div className="wg-region-explorer">
+            <p className="text-sm font-semibold">Where {answer.name} is spoken</p>
+            <div className="wg-region-choices" aria-label="Explore language regions">
+              <button type="button" aria-pressed={selectedRegion === null} onClick={() => onRegion(null)}>All regions</button>
+              {regions.map((region, index) => <button key={`${region.name}-${index}`} type="button" aria-pressed={selectedRegion === index} onClick={() => onRegion(index)}>{region.name}</button>)}
+            </div>
+            <p className="wg-region-caption">These areas show usage, not exclusive language borders.</p>
+          </div>
+        ) : null}
         <details className="wg-clue-details">
           <summary>Recognize it next time</summary>
           <p className="mt-2 text-sm text-pe-muted">{answer.scriptName} script · {answer.branch} · {answer.family}. About {answer.speakers} million speakers.</p>
-          <Tells answer={answer} text={round?.text ?? result.text} script={round?.script ?? answer.script} />
+          <Tells answer={answer} text={text} script={script} />
         </details>
         <ReportMistake key={round?.token || 'restored'} token={round?.token} answer={answer} guess={result.guess} heard={heard} />
       </div>
-      <button
-        type="button"
-        onClick={onNext}
-        className="ui-btn ui-btn--primary ui-btn--lg pe-button pe-button--primary mx-auto mt-4 w-full max-w-2xl shrink-0"
-      >
-        {last ? 'See the results' : 'Next round'}{' '}
-        <ArrowRight className="h-4 w-4" />
+      <button type="button" onClick={onNext} className="ui-btn ui-btn--primary ui-btn--lg pe-script-reveal-next">
+        {last ? 'See the results' : 'Next round'}
       </button>
     </div>
   );
@@ -724,7 +538,7 @@ function ReportMistake({ token, answer, guess, heard }) {
         rows={2}
         placeholder="Add a detail (optional)"
         aria-label="Add a detail (optional)"
-        className="w-full rounded-lg border border-pe-line bg-white p-2 text-sm"
+        className="w-full rounded-lg border border-pe-line bg-pe-canvas p-2 text-sm"
       />
       {error ? (
         <p className="mt-2 text-sm text-pe-bad" role="alert">
@@ -766,7 +580,7 @@ function Tells({ answer, text, script }) {
   if (!markers.length) return null;
   const runs = highlightMarkers(text, markers);
   return (
-    <div className="pe-script-tells mt-4 rounded-xl border border-pe-line bg-pe-surface p-3">
+    <div className="pe-script-tells mt-4">
       <p className="text-sm font-semibold">
         What gave it away
       </p>
@@ -804,28 +618,26 @@ function Summary({ game, config, history, total, resumeUrl, saveError }) {
   // playthrough key, not the seed/rules, so replay starts at round one.
   const same = `/geo/${game}/play?${scriptConfigToQuery(config)}&replay=${randomSeedString()}`;
   return (
-    <div className="pe-script-summary pe-paper fixed inset-0 z-[60] overflow-y-auto bg-pe-canvas text-pe-fg">
-      <div className="mx-auto max-w-2xl px-5 py-10">
-        <p className="text-sm font-medium text-pe-muted">
-          {GAME_LABELS[game]}
-        </p>
-        <h1 className="pe-script-total mt-2 text-3xl font-bold">
-          {formatScore(total)}
-          <span> points</span>
-        </h1>
-        <p className="mt-1 text-pe-muted">
-          out of {formatScore(history.length * 5000)} across {history.length}{' '}
-          {history.length === 1 ? 'round' : 'rounds'}
-        </p>
-
+    <div className="pe-script-summary fixed inset-0 z-[60] overflow-y-auto bg-pe-canvas text-pe-fg">
+      <Sky game={game} night className="pe-summary-sky">
+        <div className="pe-summary-head">
+          <GameMark game={game} height={40} />
+          <h1 className="pe-script-total">
+            {formatScore(total)}
+            <span> points</span>
+          </h1>
+          <p className="text-pe-muted">
+            out of {formatScore(history.length * 5000)} across {history.length}{' '}
+            {history.length === 1 ? 'round' : 'rounds'}
+          </p>
+        </div>
+      </Sky>
+      <div className="mx-auto max-w-2xl px-5 pb-12">
         {/* The way on, before the recap rather than under it. Five
             sentences used to sit between the score and these, which put
             the next game off the bottom of a desktop viewport. */}
-        <div className="mt-5 grid gap-3 sm:flex sm:flex-wrap">
-          <Link
-            href={replay}
-            className="ui-btn ui-btn--primary ui-btn--lg pe-button pe-button--primary"
-          >
+        <div className="grid gap-3 sm:flex sm:flex-wrap">
+          <Link href={replay} className="ui-btn ui-btn--primary ui-btn--lg">
             <RotateCcw className="h-4 w-4" /> Play again
           </Link>
           <Link href={same} className="ui-btn ui-btn--secondary ui-btn--lg">
@@ -843,10 +655,10 @@ function Summary({ game, config, history, total, resumeUrl, saveError }) {
         <SaveScore returnTo={resumeUrl} className="mt-6" />
         {saveError ? <p role="status" className="mt-3 text-sm text-pe-bad">{saveError}</p> : null}
 
-        <h2 className="mt-8 ui-h2">
+        <h2 className="mt-10 ui-h2">
           Your rounds
         </h2>
-        <ol className="mt-3 space-y-3">
+        <ol className="mt-1">
           {history.map((row, index) => (
             /* Three blocks, each with its own space. The name, the
                numbers and the sentence used to share one flow, and a
@@ -854,7 +666,7 @@ function Summary({ game, config, history, total, resumeUrl, saveError }) {
                into the metadata above it. */
             <li
               key={index}
-              className="wg-panel-in rounded-xl border border-pe-line bg-pe-surface p-4 shadow-sm"
+              className="wg-panel-in"
               style={{ animationDelay: `${Math.min(index, 6) * 60}ms` }}
             >
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -877,7 +689,7 @@ function Summary({ game, config, history, total, resumeUrl, saveError }) {
                     ? 'You pinned inside it.'
                     : `You were ${formatDistance(row.distanceKm)} off.`}
               </p>
-              <div className="mt-3 border-t border-pe-line pt-3">
+              <div className="mt-3">
                 <ScriptSample text={row.text} script={row.script} size="sm" />
               </div>
             </li>

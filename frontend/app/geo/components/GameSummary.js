@@ -119,13 +119,13 @@ function DailyBoard({ daily, cup = false }) {
                 <span className="flex-1 truncate font-semibold">
                   You <span className="font-normal text-pe-muted">· not posted</span>
                 </span>
-                <span className="font-semibold tabular-nums text-pe-warm">{formatScore(row.total)}</span>
+                <span className="font-semibold tabular-nums">{formatScore(row.total)}</span>
               </li>
             ) : (
               <li key={row.profileId} className="flex items-center gap-2">
                 <span className="w-6 tabular-nums text-pe-subtle">{row.rank}</span>
                 <span className="flex-1 truncate">{row.name}</span>
-                <span className="font-semibold tabular-nums text-pe-warm">
+                <span className="font-semibold tabular-nums">
                   {formatScore(row.total)}
                 </span>
               </li>
@@ -178,14 +178,14 @@ export default function GameSummary({
   const newSeedUrl = `/geo/play?${configToParams({ ...config, seed: shared ? config.seed : randomSeedString() }).toString()}&replay=${randomSeedString()}`;
 
   return (
-    <div className="geo-reveal-panel pe-solo-finish absolute inset-x-0 bottom-0 top-auto z-40 max-h-[62%] overflow-y-auto border-t border-pe-line bg-pe-canvas/95 text-pe-fg shadow-2xl backdrop-blur sm:max-h-[58%] lg:left-1/2 lg:top-0 lg:max-h-none lg:border-l lg:border-t-0 lg:pt-16">
-      <div className="mx-auto max-w-3xl p-4 sm:p-6">
+    <div className="pe-reveal pe-solo-finish" data-covers>
+      <div className="pe-solo-finish-page">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-sm text-pe-muted">
               {describeConfig(config)}
             </p>
-            <p className="pe-score-total mt-1 text-4xl font-bold tabular-nums text-pe-warm">
+            <p className="pe-score-total mt-1">
               {isStreak
                 ? `Streak of ${summary.streak}`
                 : formatScore(Math.round(shownTotal))}
@@ -196,7 +196,7 @@ export default function GameSummary({
               ) : null}
             </p>
             {points && (points.earned > 0 || points.badges?.length) ? (
-              <p className="mt-1 text-sm text-pe-warm">
+              <p className="mt-1 text-sm text-pe-fg">
                 {points.earned > 0
                   ? `+${points.earned} points this game, ${formatScore(points.balance)} in all.`
                   : ''}
@@ -282,7 +282,7 @@ export default function GameSummary({
                   <span className="w-[4.75rem] shrink-0 text-right text-pe-muted sm:w-24">
                     {roundNote(round)}
                   </span>
-                  <span className="w-12 shrink-0 text-right font-semibold tabular-nums text-pe-warm sm:w-16">
+                  <span className="w-12 shrink-0 text-right font-semibold tabular-nums sm:w-16">
                     {formatScore(round.score)}
                   </span>
                 </>

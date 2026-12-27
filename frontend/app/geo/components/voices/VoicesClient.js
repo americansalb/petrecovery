@@ -47,7 +47,7 @@ function Usage({ usedToday, cap }) {
         {usedToday.toLocaleString('en-US')} of {cap.toLocaleString('en-US')} characters
       </p>
       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-pe-canvas" aria-hidden="true">
-        <div className={`h-full rounded-full ${share >= 0.9 ? 'bg-pe-bad' : 'bg-pe-accent'}`} style={{ width: `${Math.round(share * 100)}%` }} />
+        <div className={`h-full rounded-full ${share >= 0.9 ? 'bg-pe-bad' : 'bg-pe-fg'}`} style={{ width: `${Math.round(share * 100)}%` }} />
       </div>
       <p className="ui-hint mt-1">GEO_VOICE_DAILY_CHARACTERS in Render sets the limit.</p>
     </div>

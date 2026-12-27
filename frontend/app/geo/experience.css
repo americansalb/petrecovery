@@ -9,11 +9,11 @@
   margin: auto;
 }
 .geo-surface .pe-hud-pill {
-  /* A white plate over the photograph, solid: a sign is read against
-     sky and pavement alike, and glass is neither. */
+  /* A dark plate over the photograph, solid: it is read against sky and
+     pavement alike, and glass is neither. */
   background: rgb(var(--pe-surface));
-  box-shadow: 0 1px 2px rgb(20 33 28 / 0.2), 0 6px 16px -4px rgb(20 33 28 / 0.35);
-  border-radius: 14px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 6px 16px -4px rgb(0 0 0 / 0.35);
+  border-radius: 22px;
 }
 .geo-surface .pe-round-progress {
   display: flex;
@@ -58,11 +58,6 @@
 @media (max-width: 600px) {
   .geo-surface .pe-rank-path { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 12px; }
 }
-.geo-surface .geo-reveal-panel {
-  background: rgb(var(--pe-surface));
-  border-top: 1px solid rgb(var(--pe-line));
-  box-shadow: 0 -4px 20px rgb(20 33 28 / 0.16);
-}
 .geo-surface .pe-enter {
   animation: pe-enter 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -92,21 +87,15 @@
     opacity: 1;
     transform: none;
   }
-  .geo-surface .pe-mode-choice,
-  .geo-surface .pe-world-art,
-  .geo-surface .pe-world-shade::after {
-    transition: none;
-  }
 }
 .geo-surface .pe-tabs {
   padding: 4px;
-  border: 1px solid rgb(var(--pe-line));
-  border-radius: 12px;
+  /* A full pill on one line, and still a tidy box when it takes two. */
+  border-radius: 26px;
   background: rgb(var(--pe-raised));
 }
 /* The white is a single pill behind the row (.pe-tab-pill, motion.css)
-   that travels to the chosen tab. The label is dark on either, so it is
-   readable wherever the pill has got to. */
+   that travels to the chosen tab, and the chosen label is black on it. */
 .geo-surface .pe-tabs {
   position: relative;
   isolation: isolate;
@@ -115,42 +104,32 @@
   position: relative;
   z-index: 1;
 }
+/* The shop's five on one line of most phones, and Rankings' four on one
+   line of the narrowest. */
+@media (max-width: 459px) {
+  .geo-surface .pe-tabs:has([role="tab"]:nth-child(6)) {
+    gap: 0;
+  }
+  .geo-surface .pe-tabs:has([role="tab"]:nth-child(6)) [role="tab"] {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 359px) {
+  .geo-surface .pe-tabs {
+    gap: 0;
+  }
+  .geo-surface .pe-tabs [role="tab"] {
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+}
 .geo-surface .pe-tabs [aria-selected="true"] {
-  color: rgb(var(--pe-fg));
+  color: rgb(var(--pe-on-action));
 }
 .geo-surface .pe-tabs .pe-tab-pill {
   z-index: 0;
-  border-radius: 9px;
-  background: rgb(var(--pe-surface));
-  box-shadow: 0 1px 3px rgb(20 33 28 / 0.16), 0 0 0 0.5px rgb(20 33 28 / 0.08);
-}
-/* The words on a brown sign, white, whichever screen they are on. */
-.geo-surface .pe-clue-sign {
-  --pe-fg: 255 255 255;
-  padding: 18px 22px;
-}
-/* Once it is answered the map needs the room more than the clue does. */
-@media (max-width: 640px) {
-  .geo-surface .pe-sentence-stage[data-revealed="true"] .pe-clue-sign {
-    max-height: 104px;
-    overflow-y: auto;
-    padding: 10px 18px;
-  }
-  .geo-surface .pe-sentence-stage[data-revealed="true"] .wg-script-sample {
-    font-size: 16px;
-  }
-}
-.geo-surface .pe-script-reveal {
-  border-top: 1px solid rgb(var(--pe-line));
-  border-radius: 20px 20px 0 0;
-  background: rgb(var(--pe-surface));
-  box-shadow: 0 -4px 20px rgb(20 33 28 / 0.16);
-}
-@media (max-width: 560px) {
-  .geo-surface .pe-script-round .pe-sentence-stage {
-    max-height: 43dvh;
-    overflow-y: auto;
-  }
+  border-radius: 999px;
+  background: rgb(var(--pe-action));
 }
 .geo-surface .pe-placement-track {
   display: flex;
@@ -204,16 +183,12 @@
 .geo-surface .pe-ladder-empty a {
   margin-top: 8px;
 }
-.geo-surface .pe-script-summary {
-  background: rgb(var(--pe-canvas));
-}
 .geo-surface .pe-script-total {
-  font-size: 64px;
-  /* The heading carries text-3xl, whose 36px line is half this size, so
-     the figure rose out of its own line into the label above it. */
-  line-height: 1.05;
-  letter-spacing: -0.02em;
-  color: rgb(var(--pe-good));
+  margin-top: 14px;
+  font-size: 76px;
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.05em;
 }
 .geo-surface .pe-script-total > span {
   font-size: 20px;

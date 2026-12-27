@@ -33,6 +33,7 @@ import Card from './ui/Card';
 import Tabs from './ui/Tabs';
 import SignInCard from './SignInCard';
 import AccountRole from './AccountRole';
+import { PageHead } from './earth/Sky';
 
 const KIND_ORDER = ['pin', 'color', 'title', 'frame', 'reactions'];
 const TABS = [
@@ -206,7 +207,7 @@ function ItemCard({ item, busy, onBuy, onEquip, equippedId, index = 0 }) {
   return (
     <li
       style={{ '--i': index }}
-      className={`flex items-center gap-3 rounded-xl border p-3 ${wearing ? 'border-pe-accent bg-pe-accent/10' : 'border-pe-line bg-pe-surface'}`}
+      className={`flex items-center gap-3 rounded-xl border p-3 ${wearing ? 'border-pe-fg bg-pe-raised' : 'border-pe-line bg-pe-surface'}`}
     >
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-pe-raised">
         {item.kind === 'pin' ? (
@@ -419,9 +420,10 @@ export default function ProfileClient() {
   };
 
   return (
-    <main className="ui-page">
+    <main>
+      <PageHead>
       {profile ? (
-        <header className="pe-fade-in flex items-center gap-4">
+        <div className="pe-fade-in flex items-center gap-4">
           <span
             className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-pe-raised text-lg font-bold text-pe-fg sm:h-16 sm:w-16 sm:text-xl"
             style={
@@ -468,13 +470,15 @@ export default function ProfileClient() {
                 takes. */}
             <p className="text-xs text-pe-muted sm:text-sm">points to spend</p>
           </div>
-        </header>
+        </div>
       ) : (
         <HeaderSkeleton />
       )}
+      </PageHead>
+      <div className="ui-page">
 
       {profile && !profile.signedIn ? (
-        <Card pad="sm" className="pe-fade-in mt-6 flex flex-wrap items-center justify-between gap-3">
+        <Card pad="sm" className="pe-fade-in flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-pe-muted">
             Your games are saved in this browser only. Sign up or sign in to
             keep them on every device. It&apos;s the same step.
@@ -494,7 +498,7 @@ export default function ProfileClient() {
           than checking for a blank. Every signup path asks for a name
           now, so an account in this state was made before they did. */}
       {profile?.signedIn && (!profile.name || profile.name === DEFAULT_PLAYER_NAME) ? (
-        <Card pad="sm" className="pe-fade-in mt-6 flex flex-wrap items-center justify-between gap-3">
+        <Card pad="sm" className="pe-fade-in flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-pe-muted">Your account has no name yet, so scoreboards show you as Player.</p>
           <button
             type="button"
@@ -808,6 +812,7 @@ export default function ProfileClient() {
           <AccountRole />
         </div>
       ) : null}
+      </div>
     </main>
   );
 }

@@ -47,7 +47,7 @@ describe('RoomClient: the guess map is gated on the SDK the room is on', () => {
     // no Guess button: every round timed out at zero for everyone.
     // It stays mounted for the whole match (off screen between rounds),
     // so MapKit builds it once, before any Look Around.
-    expect(src).toContain("{imageryReady && joined && (status === 'playing' || phase === 'guessing' || phase === 'reveal') ? (");
+    expect(src).toContain("{!isScript && imageryReady && joined && (status === 'playing' || phase === 'guessing' || phase === 'reveal') ? (");
     expect(src).not.toContain('{api && joined ? (');
   });
 
@@ -71,19 +71,26 @@ describe('RoomClient: the guess map is gated on the SDK the room is on', () => {
   });
 
   test('the map block still holds the map and the submit button', () => {
-    const block = src.slice(src.indexOf('{imageryReady && joined &&'));
+    const block = src.slice(src.indexOf('{!isScript && imageryReady && joined &&'));
     const end = block.indexOf('{/* Screens */}');
     const map = block.slice(0, end);
     expect(map).toContain('<AppleGuessMap');
-    expect(map).toContain('<ScriptMap');
     // The player's own guess, only with real coordinates: worked out
     // above the block (kept the same object between polls) and passed in.
     expect(src).toContain('Number.isFinite(g.lat) && Number.isFinite(g.lng)');
     expect(map).toContain('pin={shownPin}');
-    expect(map).toContain('onClick={submitGuess}');
+    // A language round is played on the Earth behind the room, with the
+    // same pin and the same button.
+    const earth = src.slice(src.indexOf('<Earth\n'), src.indexOf('/>', src.indexOf('<Earth\n')));
+    expect(earth).toContain('pin={shownPin}');
+    expect(earth).toContain('onPin={inRound && !iGuessed ? setPin : undefined}');
+    expect(map).toContain('{lockIn}');
+    expect(src).toMatch(/className="pe-foot" data-covers>[\s\S]{0,260}\{inRound && !iGuessed \? lockIn : null\}/);
+    const button = src.slice(src.indexOf('const lockIn = '), src.indexOf('const lockIn = ') + 400);
+    expect(button).toContain('onClick={submitGuess}');
     // The harness clicks this rather than the label, which now changes
     // with the pin ("Guess" / "Sending") while the hook does not.
-    expect(map).toContain('data-geo-guess');
+    expect(button).toContain('data-geo-guess');
   });
 });
 
@@ -134,52 +141,43 @@ describe('ScriptPlayClient: the clock submits once, outside the state updater', 
   });
 });
 
-describe('the script round always has a map it can be played on', () => {
-  const client = read('app/geo/components/script/ScriptPlayClient.js');
-  const apple = read('app/geo/components/script/AppleScriptMap.js');
+describe('a language round always has a map it can be played on', () => {
+  const earth = read('app/geo/components/earth/Earth.js');
+  const borders = read('app/geo/components/earth/borders.js');
+  const CLIENTS = ['app/geo/components/script/ScriptPlayClient.js', 'app/geo/components/RoomClient.js'];
 
-  test('the round is played on Apple, with the keyless map behind it', () => {
-    expect(client).toContain('<AppleScriptMap');
-    expect(client).toContain('<LeafletScriptMap');
-    // And nothing else. A fallback billed per map load would cost real
-    // money on exactly the days Apple is not drawing, which is a worse
-    // problem than the one it solves.
-    expect(client).not.toContain('GoogleScriptMap');
+  test("it is the game's own Earth, alone and in a room, which needs no key and has no bill", () => {
+    for (const rel of CLIENTS) {
+      const client = read(rel);
+      expect({ rel, earth: client.includes('<Earth') }).toEqual({ rel, earth: true });
+      // A map billed per load would cost real money on every round.
+      expect({ rel, billed: /GoogleScriptMap|AppleScriptMap/.test(client) }).toEqual({ rel, billed: false });
+    }
+    expect(earth).not.toMatch(/mapkit/i);
   });
 
-  test('Apple answering slowly is not Apple refusing', () => {
-    // The round used to give MapKit three seconds to confirm the token
-    // after the script landed and read the silence as a no. Any page
-    // where the Initialized event had already fired before this screen
-    // mounted, and any connection slow enough to miss the window, drew
-    // the keyless map on a site where Apple works. There is one clock
-    // now and it is for the script never arriving.
-    expect(client).not.toContain('MAPKIT_AUTH_MS');
-    const settle = client.slice(client.indexOf('const settle = (state)'));
-    const body = settle.slice(0, settle.indexOf('};'));
-    // Only a refusal moves the round. Nothing in here fires on silence.
-    expect(body).toContain("if (state === 'failed') setProvider('leaflet');");
-    expect(body).not.toContain('setTimeout');
+  test('a browser that cannot draw it gets the flat map, in the same place', () => {
+    expect(earth).toMatch(/dynamic\(\(\) => import\(.*script\/LeafletScriptMap/);
+    expect(earth).toContain("if (!earth) return props.pose === 'map' ? <Flat {...props} />");
   });
 
-  test('a refusal is latched, so the map is never swapped out mid-round', () => {
-    // Apple is only ever chosen out of 'pending', so an authorization
-    // that lands after a refusal has already moved the round cannot
-    // drag it back to Apple and take the placed pin with it.
-    expect(client).toContain("setProvider((current) => (current === 'pending' ? 'apple' : current))");
-  });
-
-  test("Apple writes nothing on the map of its own", () => {
+  test('the names on it are country names and nothing smaller', () => {
     // The round asks which language, and in South Asia the state is the
     // answer: Tamil Nadu, Punjab, Gujarat, Karnataka, West Bengal. A
-    // map that labels itself hands the round over before the guess.
-    expect(apple).toContain('map.labels = false');
-    expect(apple).toContain('map.showsPointsOfInterest = false');
+    // map that names them hands the round over before the guess.
+    expect(borders).toContain("import('@/app/lib/geo/data/country-labels.json')");
+    expect(borders.match(/import\('[^']+'\)/g).sort()).toEqual([
+      "import('@/app/lib/geo/data/country-labels.json')",
+      "import('topojson-client')",
+      "import('world-atlas/countries-110m.json')",
+      "import('world-atlas/countries-50m.json')",
+    ]);
   });
 
-  test('the names on the map are the game\'s own, and are country names', () => {
-    expect(apple).toContain("import('@/app/lib/geo/data/country-labels.json')");
-    expect(apple).toContain('wg-country-label');
+  test('every picture of the ground comes from this site', () => {
+    const engine = read('app/geo/components/earth/engine.js');
+    expect(engine).toContain('/geo/earth/');
+    expect(`${engine}${earth}${borders}`).not.toMatch(/https?:\/\//);
   });
 });
 

@@ -53,7 +53,7 @@ export function TimerRing({ secondsLeft, total }) {
           cx="20"
           cy="20"
           r={radius}
-          stroke="rgb(var(--pe-bad))"
+          stroke={urgent ? 'rgb(var(--pe-bad))' : '#fff'}
           strokeWidth="3.6"
           fill="none"
           strokeDasharray={circumference}
@@ -124,8 +124,9 @@ export default function GameHud({
                 <>
                   {modeLabel}
                   {/* The round lives in the top centre, which a phone
-                      has no room for; here it costs four characters. */}
-                  <span className="sm:hidden" data-geo-round-short>
+                      has no room for either way up; here it costs four
+                      characters. */}
+                  <span className="lg:hidden" data-geo-round-short>
                     {' '}· {roundNumber}/{roundsTotal}
                   </span>
                 </>
@@ -143,7 +144,7 @@ export default function GameHud({
           top row has no room for three things; there the round is a
           short "1/5" in the pill on the left. */}
       {!isStreak && roundsTotal ? (
-        <div className="pointer-events-none absolute left-1/2 top-3 z-30 hidden -translate-x-1/2 sm:top-4 sm:block">
+        <div className="pointer-events-none absolute left-1/2 top-3 z-30 hidden -translate-x-1/2 lg:top-4 lg:block">
           <div className={`px-6 py-3 text-sm font-semibold ${pill}`}>
             Round {roundNumber} of {roundsTotal}
             <div className="pe-round-progress" aria-hidden="true">

@@ -5,8 +5,7 @@
  *
  * Founder, 2026-10-09: saving and competing need an account, and that
  * has to be obvious without anybody having to think about it. So this
- * comes straight after the game's own results, framed in the colour of
- * the one thing to press, with one field in it. It replaced KeepThis,
+ * comes straight after the game's own results, with one field in it. It replaced KeepThis,
  * a quiet row that said "Sign in" and opened a form when pressed.
  *
  * What saving does is real and said plainly: making the account binds

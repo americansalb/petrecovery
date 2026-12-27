@@ -30,11 +30,13 @@ import AppleGuessMap from './AppleGuessMap';
 import GameHud from './GameHud';
 import CountryPicker from './CountryPicker';
 import LoadingSpot from './LoadingSpot';
-import { SignPage } from './signs/SignOnPosts';
+import Earth from './earth/Earth';
+import { SkyPage } from './earth/Sky';
 import RoundResult from './RoundResult';
 import GameSummary from './GameSummary';
 import SetupNotice from './SetupNotice';
 import { useSavedGame } from '../lib/savedGame';
+import { useInset } from '../lib/useInset';
 import { ignoreGameShortcut } from '../lib/mapKeyboard';
 import { useOpenFrom, usePresence } from '../lib/motion';
 import { playerMessage } from '../lib/networkError';
@@ -43,6 +45,9 @@ import { isSignedIn } from '../lib/session';
 import GuestLimit from './guest/GuestLimit';
 import AccountGate from './guest/AccountGate';
 
+// A guess this near is better shown by the streets than by the globe.
+const CLOSE_KM = 120;
+const NO_ROUNDS = [];
 const MAP_SIZES = ['small', 'medium', 'large'];
 const DESKTOP_SIZE = {
   small: 'sm:w-72 sm:h-56',
@@ -52,7 +57,7 @@ const DESKTOP_SIZE = {
 
 function Panel({ children, wide = false }) {
   return (
-    <div className={`absolute inset-0 z-40 flex justify-center overflow-y-auto bg-pe-canvas/95 p-4 ${wide ? 'items-start sm:items-center' : 'items-center'}`}>
+    <div className={`absolute inset-0 z-40 flex justify-center overflow-y-auto bg-pe-canvas/90 p-4 ${wide ? 'items-start sm:items-center' : 'items-center'}`}>
       <div className={`w-full ${wide ? 'max-w-4xl py-8' : 'max-w-lg'}`}>{children}</div>
     </div>
   );
@@ -109,7 +114,7 @@ export default function PlayClient() {
     window.history.replaceState(null, '', `${window.location.pathname}?${canonical}${window.location.hash}`);
   }, [params, seeded]);
   if (!seeded) {
-    return <SignPage title="Street" note="Opening game" className="pe-between--page" role="status" />;
+    return <SkyPage game="street" title="Street" note="Opening game" className="pe-between--page" role="status" />;
   }
   return <StreetPlayGame key={params.toString()} params={params} />;
 }
@@ -405,26 +410,36 @@ function StreetPlayGame({ params }) {
     [server]
   );
 
-  // What the map shows.
+  // What the map shows. A reveal is on the Earth, and the end of the game
+  // has every round on it; a guess in the right town stays on the street
+  // map it was made on.
   const lastResult = state.rounds[state.rounds.length - 1];
   const mapMode = state.status === 'result' || state.status === 'summary' ? 'result' : 'guess';
+  const close = state.status === 'result' && Boolean(lastResult?.guess) && lastResult.distanceKm < CLOSE_KM;
+  const onGlobe = mapMode === 'result' && !close;
+  const stageRef = useRef(null);
+  const inset = useInset(stageRef);
   // The reveal frame opens out of the card the guess was made on. It
   // used to snap: the card is anchored bottom-right and the frame spans
   // the top, and `left: auto` does not interpolate, so the transition
   // round.css declared for it could never run.
   useOpenFrom(mapFrameRef, mapMode === 'result');
-  const mapResults = useMemo(() => {
+  const shown = useMemo(() => {
     // A saved game can still hold a Mars or Moon round from before
     // 2026-09-23, which has no answer point, so it plots none.
-    const answerOf = (r) => (Number.isFinite(r?.answer?.lat) && Number.isFinite(r?.answer?.lng) ? { lat: r.answer.lat, lng: r.answer.lng } : null);
+    const point = (p) => (Number.isFinite(p?.lat) && Number.isFinite(p?.lng) ? { lat: p.lat, lng: p.lng } : null);
     if (state.status === 'result' && lastResult) {
-      return [{ guess: lastResult.guess, answer: answerOf(lastResult), label: '' }];
+      return { place: point(lastResult.answer), guess: point(lastResult.guess), rounds: NO_ROUNDS };
     }
     if (state.status === 'summary') {
-      return state.rounds.map((r, i) => ({ guess: r.guess, answer: answerOf(r), label: String(i + 1) }));
+      return { place: null, guess: null, rounds: state.rounds.map((r) => ({ guess: point(r.guess), answer: point(r.answer) })) };
     }
-    return [];
+    return { place: null, guess: null, rounds: NO_ROUNDS };
   }, [state.status, state.rounds, lastResult]);
+  const mapResults = useMemo(
+    () => (close ? [{ guess: shown.guess, answer: shown.place, label: '' }] : NO_ROUNDS),
+    [close, shown]
+  );
 
   const inRound = state.status === 'playing' || state.status === 'submitting';
   // Points this game earned so far, and the badges it found (docs/GEO.md).
@@ -441,26 +456,16 @@ function StreetPlayGame({ params }) {
   // Keep the chosen size stable; S/M/L and the keyboard shortcut resize it.
   const effectiveSize = mapSize;
   let mapClass;
-  if (mapMode === 'result') {
+  if (close) {
     // flex-col so the map's flex-1 fills the frame; without it the map
-    // collapses to zero height and the panorama shows through the border.
-    // geo-map-frame: the desktop card already eased between its three
-    // sizes and this one snapped, so the same element moved smoothly
-    // one way and jumped the other.
-    //
-    // At the end of a game on a wide screen the map takes the left half
-    // and the summary the right. As a full-width strip a third of the
-    // screen tall it could not show a game's answers at all: MapKit
-    // will not zoom out past the width of the world, and at that zoom
-    // a strip that shape covers about thirty degrees of latitude, so
-    // Denmark and Australia were both off it.
-    mapClass = `geo-map-frame absolute inset-x-2 top-[84px] z-30 flex flex-col overflow-hidden rounded-2xl border-[3px] border-white bg-pe-surface shadow-lg sm:top-24 ${state.status === 'summary' ? 'geo-map-frame--summary bottom-[63%] sm:bottom-[59%] lg:bottom-6 lg:left-6 lg:right-[calc(50%+12px)]' : 'bottom-[40%] sm:bottom-[30%]'}`;
+    // collapses to zero height and the panorama shows through.
+    mapClass = 'geo-map-frame pe-match-result-map pe-solo-result-map absolute z-30 flex flex-col overflow-hidden';
   } else if (inRound && !isStreak) {
     mapClass = mobileMapOpen
-      ? 'fixed inset-x-0 bottom-0 top-[26%] z-40 flex flex-col overflow-hidden rounded-t-2xl border-t border-pe-line bg-pe-surface'
+      ? 'fixed inset-x-0 bottom-0 top-[26%] z-40 flex flex-col overflow-hidden rounded-t-3xl bg-pe-surface'
       // Keep a real size while the mobile drawer is closed. display:none
       // makes MapKit's renderer resize to zero and can leave its tiles blank.
-      : `invisible pointer-events-none absolute -left-[9999px] top-0 z-30 flex h-56 w-72 flex-col overflow-hidden rounded-2xl border-[3px] border-white bg-pe-surface shadow-lg transition-all duration-200 sm:visible sm:pointer-events-auto sm:left-auto sm:top-auto sm:bottom-14 sm:right-4 ${DESKTOP_SIZE[effectiveSize]}`;
+      : `invisible pointer-events-none absolute -left-[9999px] top-0 z-30 flex h-56 w-72 flex-col overflow-hidden rounded-3xl bg-pe-surface shadow-2xl transition-all duration-200 sm:visible sm:pointer-events-auto sm:left-auto sm:top-auto sm:bottom-14 sm:right-4 ${DESKTOP_SIZE[effectiveSize]}`;
   } else {
     mapClass = 'invisible pointer-events-none absolute -left-[9999px] top-0 flex h-64 w-64 flex-col';
   }
@@ -475,7 +480,12 @@ function StreetPlayGame({ params }) {
   const roundNumber = state.roundIndex + 1;
 
   return (
-    <div className="fixed inset-0 z-[60] select-none overflow-hidden bg-pe-canvas text-pe-fg">
+    <div
+      ref={stageRef}
+      className="pe-street-round fixed inset-0 z-[60] select-none overflow-hidden bg-pe-canvas text-pe-fg"
+      data-revealed={onGlobe && state.status === 'result' ? '' : undefined}
+      data-summary={state.status === 'summary' ? '' : undefined}
+    >
       {saveError ? <p role="status" className="absolute left-4 top-20 z-[70] max-w-sm rounded-xl border border-pe-line bg-pe-surface p-3 text-sm">{saveError}</p> : null}
       {/* Imagery */}
       {sdkReady && state.current?.candidates ? (
@@ -505,8 +515,12 @@ function StreetPlayGame({ params }) {
         />
       ) : null}
 
-      {/* Backdrop behind results */}
-      {mapMode === 'result' ? <div className="pe-fade-in absolute inset-0 z-20 bg-pe-canvas/85" /> : null}
+      {/* Behind what a round came to: the Earth, or the dark the street
+          map lies on. */}
+      {onGlobe ? (
+        <Earth pose="map" mode="result" inset={inset} place={shown.place} guess={shown.guess} rounds={shown.rounds} />
+      ) : null}
+      {mapMode === 'result' ? <div className={onGlobe ? 'pe-scrim' : 'pe-fade-in absolute inset-0 z-20 bg-pe-canvas'} aria-hidden="true" /> : null}
 
       {/* HUD */}
       {(inRound || mapMode === 'result') && state.status !== 'summary' ? (
@@ -542,7 +556,7 @@ function StreetPlayGame({ params }) {
                     key={size}
                     type="button"
                     onClick={() => setMapSize(size)}
-                    className={`h-7 w-7 rounded-full border text-xs font-semibold shadow backdrop-blur transition ${mapSize === size ? 'border-pe-accent bg-pe-accent text-white' : 'border-pe-line-strong bg-pe-surface/85 text-pe-fg/80 hover:bg-pe-raised'}`}
+                    className={`h-7 w-7 rounded-full border text-xs font-semibold shadow backdrop-blur transition ${mapSize === size ? 'border-pe-action bg-pe-action text-pe-on-action' : 'border-pe-line-strong bg-pe-surface/85 text-pe-fg/80 hover:bg-pe-raised'}`}
                     aria-pressed={mapSize === size}
                     title={`${size} map (M cycles)`}
                   >
@@ -601,7 +615,7 @@ function StreetPlayGame({ params }) {
 
       {/* Streak: the country picker instead of a map */}
       {inRound && isStreak ? (
-        <div className={mobileMapOpen ? 'fixed inset-x-0 bottom-0 top-[26%] z-40 flex flex-col rounded-t-2xl border-t border-pe-line bg-pe-surface/95 p-3 backdrop-blur' : 'absolute bottom-14 right-4 z-30 hidden h-[26rem] w-80 rounded-2xl border-[3px] border-white bg-pe-surface/95 p-3 shadow-2xl backdrop-blur sm:block'}>
+        <div className={mobileMapOpen ? 'fixed inset-x-0 bottom-0 top-[26%] z-40 flex flex-col rounded-t-3xl bg-pe-surface p-3' : 'absolute bottom-14 right-4 z-30 hidden h-[26rem] w-80 rounded-3xl bg-pe-surface p-3 shadow-2xl sm:block'}>
           {mobileMapOpen ? (
             <button
               type="button"
@@ -650,7 +664,7 @@ function StreetPlayGame({ params }) {
         />
       ) : null}
       {state.status === 'summary' ? (
-        <Link href="/geo" className="absolute right-3 top-3 z-50 inline-flex min-h-[44px] items-center rounded-xl border border-pe-line-strong bg-pe-surface px-4 text-sm font-semibold backdrop-blur hover:bg-pe-raised sm:right-4 sm:top-4">
+        <Link href="/geo" className="ui-btn ui-btn--glass ui-btn--sm absolute right-3 top-3 z-50 sm:right-4 sm:top-4">
           Leave
         </Link>
       ) : null}
@@ -675,12 +689,12 @@ function StreetPlayGame({ params }) {
         </Panel>
       ) : null}
       {!server && !serverError ? (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-pe-canvas text-pe-muted">Loading</div>
+        <SkyPage game="street" title="Street" note="Opening game" className="z-40" role="status" />
       ) : null}
       {serverError ? <ErrorPanel title="The game cannot start" message={serverError} /> : null}
       {sdkError ? <ErrorPanel title="Apple Look Around did not load" message={sdkError} /> : null}
       {configured && !sdkReady && !sdkError && server ? (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-pe-canvas text-pe-muted">Loading Look Around</div>
+        <SkyPage game="street" title="Street" note="Loading Look Around" className="z-40" role="status" />
       ) : null}
       {gate ? (
         <Panel>

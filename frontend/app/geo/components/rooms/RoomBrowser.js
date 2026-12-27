@@ -30,7 +30,6 @@ import {
   VARIANTS,
   describeRoomStatus,
   normalizeRoomCode,
-  GAME_LABELS,
   gameOf,
   isLanguageGame,
 } from "@/app/lib/geo/rooms";
@@ -46,6 +45,9 @@ import { ago } from "../../lib/time";
 import SetupNotice from "../SetupNotice";
 import AccountDialog from "../AccountDialog";
 import Matchmaker from './Matchmaker';
+import { PageHead } from '../earth/Sky';
+import GameChoice from '../marks/GameChoice';
+import { GAME_WORDS } from '../../lib/gameWords';
 
 function Field({ label, hint, children }) {
   // The hint sits outside the label so the label reads as its name alone.
@@ -93,12 +95,6 @@ function forgetDraft() {
 
 /** Script unless another was asked for: Script is the game a page opens on (founder, 2026-09-25). */
 const startGame = (value) => gameOf(value, 'script');
-
-const GAME_LINES = {
-  script: 'Guess where a language is written.',
-  street: 'Guess where a street photo was taken.',
-  listen: 'Guess where a language is spoken.',
-};
 
 export default function RoomBrowser({ initialGame, resumeRequest }) {
   const router = useRouter();
@@ -303,7 +299,7 @@ export default function RoomBrowser({ initialGame, resumeRequest }) {
   ].filter(Boolean).join(' · ');
 
   return (
-    <main className="ui-page">
+    <main>
       {accountGate ? (
         <AccountDialog
           onClose={() => {
@@ -325,25 +321,19 @@ export default function RoomBrowser({ initialGame, resumeRequest }) {
         />
       ) : null}
 
-      <header>
-        <h1 className="ui-h1">Multiplayer</h1>
-        <p className="ui-lead mt-2">Play live with your friends, up to four at a time.</p>
-      </header>
-
       {/* One choice of game for the whole page. Quick match and a room
           each had their own Street/Script switch, side by side. */}
-      <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="ui-seg" role="group" aria-label="Game">
-          {['script', 'street', ...(listenOpen ? ['listen'] : [])].map((choice) => (
-            <button key={choice} type="button" aria-pressed={game === choice} disabled={searching} onClick={() => update({ game: choice })}>
-              {GAME_LABELS[choice]}
-            </button>
-          ))}
-        </div>
-        <p className="text-sm text-pe-muted">
-          {GAME_LINES[game]}
-        </p>
-      </div>
+      <PageHead title="Multiplayer" lead="Play live with your friends, up to four at a time." game={game}>
+        <GameChoice
+          row
+          games={['script', 'street', ...(listenOpen ? ['listen'] : [])]}
+          value={game}
+          disabled={searching}
+          onChange={(choice) => update({ game: choice })}
+        />
+        <p key={game} className="pe-swap mt-2 text-sm text-pe-muted">{GAME_WORDS[game].line}</p>
+      </PageHead>
+      <div className="ui-page">
 
       {error ? (
         <p role="alert" className="ui-error mt-4">
@@ -361,7 +351,7 @@ export default function RoomBrowser({ initialGame, resumeRequest }) {
         </div>
       ) : null}
 
-      <div className="mt-6 grid items-start gap-4 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="mt-4 grid items-start gap-4 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <form
           method="post"
           onSubmit={create}
@@ -569,6 +559,7 @@ export default function RoomBrowser({ initialGame, resumeRequest }) {
           </ul>
         </section>
       ) : null}
+      </div>
     </main>
   );
 }

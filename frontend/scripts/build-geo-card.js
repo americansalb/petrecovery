@@ -31,10 +31,10 @@ const WIDTH = 1200;
 async function main() {
   const { Resvg } = require('@resvg/resvg-js');
   const sharp = require('sharp');
-  // resvg opens no files and reads no webp, so the Earth goes in as a PNG.
-  const earth = 'geo/earth/still-dusk.webp';
-  const inline = await sharp(join(ROOT, 'public', earth)).png().toBuffer();
-  const svg = readFileSync(SRC, 'utf8').replace(earth, `data:image/png;base64,${inline.toString('base64')}`);
+  // resvg opens no files, so the Earth goes in with the drawing.
+  const earth = 'geo/earth/still.jpg';
+  const inline = readFileSync(join(ROOT, 'public', earth));
+  const svg = readFileSync(SRC, 'utf8').replace(earth, `data:image/jpeg;base64,${inline.toString('base64')}`);
 
   // Drawn with the vendored faces only: no system fonts exist here.
   const png = new Resvg(svg, {
@@ -42,8 +42,8 @@ async function main() {
     font: {
       // Files, not buffers: this build of resvg ignores fontBuffers
       // without saying so and draws in whatever it finds instead.
-      fontFiles: [join(FONTS, 'Overpass-ExtraBold.ttf')],
-      defaultFontFamily: 'Overpass',
+      fontFiles: [join(FONTS, 'HankenGrotesk-SemiBold.ttf')],
+      defaultFontFamily: 'Hanken Grotesk',
       loadSystemFonts: false,
     },
   })

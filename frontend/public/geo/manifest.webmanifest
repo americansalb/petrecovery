@@ -6,8 +6,8 @@
   "start_url": "/geo",
   "scope": "/geo",
   "display": "standalone",
-  "background_color": "#f3f0e7",
-  "theme_color": "#ffffff",
+  "background_color": "#040509",
+  "theme_color": "#040509",
   "icons": [
     { "src": "/globe.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]

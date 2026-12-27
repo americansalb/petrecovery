@@ -283,7 +283,7 @@ export default function Studio({ language, sentences, onChanged, onDone }) {
         ))}
       </div>
 
-      <div className="pe-paper mt-5 rounded-3xl bg-pe-surface px-5 py-7 text-center border border-pe-line sm:px-8">
+      <div className="mt-5 rounded-3xl bg-pe-surface px-5 py-7 text-center border border-pe-line sm:px-8">
         <ScriptSample text={sentence.text} script={language.script} size="lg" />
       </div>
       {sentence.status === 'rejected' ? (

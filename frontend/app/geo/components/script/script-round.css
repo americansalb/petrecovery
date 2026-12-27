@@ -1,39 +1,15 @@
 /*
- * The script round: the map, its labels, and the way things arrive.
+ * The language rounds: what is particular to Script and Listen. The globe is
+ * earth.css, and the places of things over it are globe.css.
  *
- * The map is the screen here, so it is drawn like a road atlas: blue sea,
- * cream land, and names dark enough to read at arm's length outdoors.
- *
- * Imported by ScriptPlayClient, which is always mounted on this screen,
- * rather than by the map, which is loaded late: the panel and the
- * sentence animate before the map's chunk has landed.
+ * The flat map (LeafletScriptMap) is what a browser with no WebGL gets, in
+ * the same dark.
  */
 
 :root {
-  --wg-sea: #a9d9ec;
-  --wg-land: #fbf5e1;
-  --wg-border: #b8a987;
-  --wg-label: #5d5340;
-  --wg-ink: #14211c;
-  --wg-paper: #ffffff;
-  --wg-answer: #0a5b45;
-  --wg-guess: #b84900;
+  --wg-sea: #0b2038;
+  --wg-label: #f2f5fb;
 }
-
-/* The map ------------------------------------------------------------ */
-
-/* Apple's map, which is the one a round is normally played on. The
-   container carries the sea colour underneath so the beat before the
-   first tiles arrive is the same colour as the map that replaces them,
-   and MapKit's layers are contained for the same reason Leaflet's are
-   below: this screen stacks panels over the map. */
-[data-script-map='apple'] {
-  isolation: isolate;
-  background: var(--wg-sea);
-}
-/* During a reveal the answer panel owns the bottom of the screen and the
-   map has already flown to the answer, so the zoom control is only in
-   the way. */
 
 [data-script-map='leaflet'].leaflet-container {
   background: var(--wg-sea);
@@ -43,65 +19,41 @@
      layers and paint over the panels. Contain them. */
   isolation: isolate;
 }
-
 [data-script-map='leaflet'] .leaflet-control-zoom a.leaflet-control-zoom-in,
 [data-script-map='leaflet'] .leaflet-control-zoom a.leaflet-control-zoom-out,
 [data-script-map='leaflet'] .leaflet-control-zoom a {
-  background: rgba(255, 253, 248, 0.92);
-  color: var(--wg-ink);
-  border-color: rgba(43, 38, 32, 0.14);
-  backdrop-filter: blur(4px);
+  background: rgb(var(--pe-surface));
+  color: rgb(var(--pe-fg));
+  border-color: rgb(var(--pe-line));
 }
 [data-script-map='leaflet'] .leaflet-control-zoom a:hover {
-  background: #fff;
-}
-/* During a reveal the answer panel owns the bottom of the screen and the
-   map has already flown to the answer, so the zoom control is only in
-   the way. */
-@media (max-width: 640px) {
-  [data-script-map='leaflet'] .leaflet-bottom.leaflet-left {
-    bottom: 5.5rem;
-  }
+  background: rgb(var(--pe-raised));
 }
 [data-script-map='leaflet'] .leaflet-control-attribution.leaflet-control {
-  background: rgba(255, 253, 248, 0.75);
-  color: rgba(43, 38, 32, 0.5);
+  background: rgb(var(--pe-canvas) / 0.7);
+  color: rgb(var(--pe-muted));
 }
 [data-script-map='leaflet'] .leaflet-control-attribution a {
-  color: rgba(43, 38, 32, 0.7);
+  color: rgb(var(--pe-fg));
 }
 
 /* Country names. Nothing smaller is ever drawn, on either map: a state
    or a city name would hand over the answer, and in South Asia it
-   literally is the answer. Apple's own labels are turned off for this
-   (map.labels = false, AppleScriptMap); these are the game's.
-
-   Two maps place them two ways. Leaflet positions a zero-sized marker
-   and the span inside it centres itself on that point; MapKit places
-   the element itself, so the --map modifier takes the positioning back
-   out and leaves only the look. */
+   literally is the answer. */
 .wg-country-label {
   position: absolute;
   transform: translate(-50%, -50%);
   color: var(--wg-label);
-  font-family: var(--pe-font-display, inherit), system-ui, sans-serif;
+  font-family: var(--pe-font-body, ui-sans-serif), system-ui, sans-serif;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
+  letter-spacing: -0.005em;
   white-space: nowrap;
-  text-shadow:
-    0 1px 0 rgba(255, 253, 248, 0.9),
-    0 0 4px rgba(255, 253, 248, 0.9);
+  text-shadow: 0 0 3px rgb(0 0 0 / 0.95), 0 1px 7px rgb(0 0 0 / 0.85);
   animation: wg-label-in 220ms ease-out both;
 }
 .wg-country-label--big {
   font-size: 15px;
-  color: #40382a;
-}
-.wg-country-label--map {
-  position: static;
-  transform: none;
-  /* A tap anywhere on the map is a pin, including on a name. */
-  pointer-events: none;
 }
 
 @keyframes wg-label-in {
@@ -116,11 +68,11 @@
   place-items: center;
   width: 26px;
   height: 26px;
-  border: 2px solid #fffdf8;
+  border: 2px solid #fff;
   border-radius: 50%;
   color: #14211c;
   font: 700 10px/1 var(--pe-font-body, ui-sans-serif), system-ui, sans-serif;
-  box-shadow: 0 2px 8px rgba(43, 38, 32, 0.4);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.5);
   animation: wg-pin-drop 340ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
 .wg-pin {
@@ -191,32 +143,146 @@ path.wg-line {
    language from the one you would have confused it with. Marked in the
    sentence itself, so the note underneath has something to point at. */
 .wg-tell {
-  background: #fde68a;
-  color: var(--wg-ink);
-  border-radius: 3px;
-  padding: 0 1px;
+  background: rgb(var(--pe-warm) / 0.26);
+  color: rgb(var(--pe-warm));
+  border-radius: 4px;
+  padding: 0 2px;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
 
-.wg-round-track { display: flex; gap: 4px; padding: 10px 16px 0; max-width: 896px; margin: auto; }
-.wg-round-track span { flex: 1; height: 3px; border-radius: 2px; background: rgb(var(--pe-line)); }
-.wg-round-track span[data-current='true'] { background: rgb(var(--pe-accent)); }
-.wg-round-track span[data-complete='true'] { background: rgb(var(--pe-good)); }
-.wg-region-explorer { margin-top: 12px; }
-.wg-region-key { display: inline-block; width: 12px; height: 12px; margin-left: 4px; border: 2px solid rgb(var(--pe-good)); background: rgb(var(--pe-good) / 0.3); }
+/* ---- The answer, on your own ---------------------------------------- */
+
+.geo-surface .pe-script-reveal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-height: 46dvh;
+  padding: 2px 20px calc(14px + env(safe-area-inset-bottom, 0px));
+}
+.geo-surface .pe-script-reveal-body {
+  width: 100%;
+  max-width: 640px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.geo-surface .pe-script-reveal-score {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  margin-bottom: 6px;
+}
+.geo-surface .pe-script-reveal-score > p {
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+.geo-surface .pe-script-reveal-score small {
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: rgb(var(--pe-muted));
+}
+.geo-surface .pe-script-reveal-next {
+  flex-shrink: 0;
+  width: 100%;
+  max-width: 640px;
+}
+/* Beside the globe it is a column, on the same left edge as the name
+   above it, and as tall as the space it is given (globe.css). */
+@media (min-width: 768px) and (orientation: landscape), (min-width: 1101px), (orientation: landscape) and (max-height: 500px) {
+  .geo-surface .pe-script-reveal {
+    max-height: none;
+    padding: 0;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .geo-surface .pe-script-reveal {
+    gap: 8px;
+  }
+  /* The button stays at the foot of the screen, where the last one was. */
+  .geo-surface .pe-script-reveal-body {
+    flex: 1;
+  }
+  .geo-surface .pe-script-reveal-score {
+    min-height: 44px;
+    margin-bottom: 2px;
+  }
+  .geo-surface .pe-script-reveal-score > p {
+    font-size: 28px;
+  }
+}
+.wg-region-explorer {
+  margin-top: 14px;
+}
 /* Wrapped, not scrolled: a scrolled row cut "the Andes" and "lusophone
    Africa" off at the right edge with nothing to say there was more. */
-.wg-region-choices { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0; }
+.wg-region-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 0;
+}
 /* Region names are written to sit mid-sentence ("the Cape and the Free
    State"); on a button of their own they start with a capital. */
-.wg-region-choices button::first-letter { text-transform: uppercase; }
-.wg-region-choices button { flex-shrink: 0; min-height: 44px; padding: 8px 12px; border: 2px solid rgb(var(--pe-good)); border-radius: 9px; color: rgb(var(--pe-good)); background: rgb(var(--pe-surface)); font-size: 13px; font-weight: 600; }
-.wg-region-choices button[aria-pressed='true'] { background: rgb(var(--pe-good)); color: #fff; }
-.wg-region-choices button:focus-visible, .wg-clue-details summary:focus-visible { outline: 3px solid rgb(var(--pe-accent)); outline-offset: 2px; }
-.wg-region-caption { font-size: 12px; line-height: 1.5; color: rgb(var(--pe-muted)); }
-.wg-clue-details { margin-top: 12px; }
-.wg-clue-details summary { min-height: 44px; cursor: pointer; padding: 12px 0; color: rgb(var(--pe-accent)); font-size: 13px; font-weight: 600; }
-@media (max-width: 640px) {
-  .pe-script-reveal { padding: 12px; }
+.wg-region-choices button::first-letter {
+  text-transform: uppercase;
+}
+.wg-region-choices button {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgb(var(--pe-raised));
+  color: rgb(var(--pe-fg));
+  font-size: 14px;
+  font-weight: 500;
+}
+.wg-region-choices button[aria-pressed='true'] {
+  background: rgb(var(--pe-action));
+  color: rgb(var(--pe-on-action));
+}
+.wg-region-caption {
+  font-size: 13px;
+  line-height: 1.5;
+  color: rgb(var(--pe-muted));
+}
+.wg-clue-details {
+  margin-top: 6px;
+}
+.wg-clue-details summary {
+  min-height: 44px;
+  padding: 12px 0;
+  cursor: pointer;
+  color: rgb(var(--pe-accent-fg));
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* ---- The end of a game ----------------------------------------------- */
+
+.geo-surface .pe-summary-sky {
+  height: clamp(250px, 44svh, 420px);
+}
+.geo-surface .pe-summary-sky > .pe-earth {
+  --crest: 0.72;
+}
+.geo-surface .pe-summary-sky::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 40%;
+  background: linear-gradient(transparent, rgb(var(--pe-canvas)));
+}
+.geo-surface .pe-summary-head {
+  position: relative;
+  z-index: 1;
+  max-width: 672px;
+  margin: 0 auto;
+  padding: 28px 20px 0;
 }

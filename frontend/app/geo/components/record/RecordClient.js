@@ -40,7 +40,7 @@ function Progress({ progress }) {
   return (
     <div className="flex h-1.5 overflow-hidden rounded-full bg-pe-canvas" aria-hidden="true">
       <div className="h-full bg-pe-good" style={{ width: share(approved) }} />
-      <div className="h-full bg-pe-accent" style={{ width: share(pending) }} />
+      <div className="h-full bg-pe-fg" style={{ width: share(pending) }} />
     </div>
   );
 }

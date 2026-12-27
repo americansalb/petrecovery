@@ -6,42 +6,48 @@ decisions already made, and the order.
 
 `docs/GEO.md` is what the game does. This is only what the player sees.
 
-## The look now: enamel street signs on a real Earth (2026-12-27)
+## The look now: the real Earth (2026-12-27)
 
-The founder on the dark navy version: "the design sucks". On the version
-after it, road signs with drawn hills, a gantry and a car for every
-player: "Racecar design is terrible now it looks like a bad cartoon but I
-like the street sign theme", and then "make it look more beautiful and
-elegant and engaging". So the signs stayed and everything drawn went.
+Three looks were drawn side by side and the founder picked the third:
+"number 3 is definitely the best look. I would add a little bit of one into
+that, like the street one should actually, maybe that one can look like a
+street sign. The script one can be a little calligraphy, and the listening
+one can, I don't know, have some waveforms."
 
-- **What is behind a sign is real or plain.** The Earth is satellite
-  imagery (`public/geo/earth`), live on the front page
-  (`signs/Earth.js`) and a still of the same planet everywhere else
-  (`signs/SignOnPosts.js`). No drawn scenery, no cars, no mascots, no
-  confetti.
-- **Street is midday and Script is evening**, with the lights of cities
-  on the dark side. Choosing a game changes the time of day.
-- **A sign is enamel**: one deep colour, white lettering, one thin white
-  line inside the edge, a soft shadow, and one band of light across it as
-  it arrives (`.pe-board`, `.pe-sheen` in `theme.css`). No black
-  outlines anywhere.
-- **Green** is the game's own sign and the answer, **blue** is Street,
-  **brown** is Script, and **clay** is the one button to press.
-- **Players are street names.** The lobby is a signpost with a name plate
-  for everybody who has come; in a round yours is the plate in your
-  colour and the others are white. The colours are in
-  `lib/geo/rooms.js`, deep enough for white lettering, and
-  `lib/ink.js` picks the lettering for any other.
-- **The result is one sign**, read like the distances on the way out of a
-  town.
-- **The clock is a speed limit** whose red ring runs down, and a **room
-  code is a white street plate** (`signs/Plate.js`).
-- **Everything over a photograph is a solid plate.** No glass, no
-  see-through panels: `hud-over-imagery.test.js` checks it.
-- **Type** is Overpass for signs and buttons, at 700 rather than 800, and
-  Instrument Sans for reading. Overpass is drawn from highway lettering
-  and self-hosted.
+What came before, and why it is not coming back: dark navy panels ("the
+design sucks"), then road signs with drawn hills and a car for every player
+("looks like a bad cartoon but I like the street sign theme"), then enamel
+signs on sunset pictures ("the interface right now sucks").
+
+- **Black space and one satellite Earth.** It is the same globe on every
+  screen (`components/earth`), and it never cuts: it turns when a game is
+  chosen, comes up close for a language round, flies to the answer, and goes
+  back. Nothing is drawn behind the game that is not the Earth.
+- **A language round is played on it.** Tap to pin, drag to turn, pinch or
+  the wheel to zoom. The answer is orange, your pin is white, a room's pins
+  are in their players' colours, and an arc goes from each guess to the
+  answer. A street round guesses on Apple's map, because a street needs
+  roads, and its answer is on the globe or that map.
+- **The three games are lettered the way they are played**
+  (`components/marks`): Street on a green street sign, Script in calligraphy,
+  Listen as a sound wave. They are shapes, not fonts. The street sign is also
+  the name of the place at a Street reveal and a room's code, and nothing
+  else is a sign.
+- **One white button.** Everything else to press is dark grey. Blue is only
+  for links in a sentence.
+- **Large type, few words, no boxes round words.** Hanken Grotesk for
+  everything, 600 for what matters. Overpass is only for the words on a sign.
+- **Words over the Earth sit where it is dark**: at the top over space, or at
+  the foot where it fades to black. `lib/useInset.js` measures the panels
+  (`data-covers`) and puts the globe in what is left, so an answer is never
+  under a list.
 - **Colours** are the `--pe-*` tokens in `theme.css` and nowhere else.
+- **Moving a place on the screen is arithmetic in one file**, `lib/globe.js`,
+  used by the picture, the pins and the taps. `globe.test.js` holds it.
+- **A browser with no WebGL** gets the lit edge of the planet in CSS on every
+  page, and a flat map (`LeafletScriptMap`) in a language round.
+- **Link previews are a picture of the same Earth** (`public/geo-card.jpg`,
+  `server/ShareCard.jsx`), as JPEGs, because WhatsApp skips a large PNG.
 
 ## Why it is being thrown out rather than fixed
 
@@ -190,8 +196,7 @@ when all of it is done, and there is a test that says so.
   ask (`KeepThis`), then the share actions. The ask renders for guests
   only, says what an account is for rather than what it unlocks, and
   gates nothing. `appleSolo` asserts a guest sees it. Since 2026-10-09
-  the ask is Save this score (`guest/SaveScore.js`), framed in the
-  action colour with the email field in it, and a held daily says the
+  the ask is Save this score (`guest/SaveScore.js`), with the email field in it, and a held daily says the
   place it would take.
 - **5. Accounts.** Done, ahead of 3 and 4 because the founder asked for
   the account layers directly. Guest, signed in, role and tier: see

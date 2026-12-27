@@ -1,10 +1,11 @@
 "use client";
 
 /**
- * What a round came to: the place, who was closest, and what it cost.
+ * What a round came to: the place over the top of the Earth, with who was
+ * closest, and what it cost everybody under it.
  *
  * The panel is exactly as tall as what is in it (revealHeight), and the
- * map above takes the rest, so on a phone four players and the map are
+ * Earth above takes the rest, so on a phone four players and the map are
  * on one screen with nothing to scroll. In a 2v2 the players are
  * grouped by team, with the guess that counted marked.
  */
@@ -17,20 +18,22 @@ import { REACTION_EMOJI, sidesStanding } from "@/app/lib/geo/rooms";
 import { roundOutcome, teamRound } from "../../lib/matchPresentation";
 import { useCountUp } from "../../lib/countUp";
 import { inkOn } from "../../lib/ink";
+import { endonymOf } from "../../lib/endonym";
+import { placeName } from "../../lib/placeName";
+import Answer from "../Answer";
 import { PlayerBadge, HpBar } from "./PlayersPanel";
 import { ReactionsBar } from "./Reactions";
 
-const ROW = 52;
+const ROW = 54;
 const TEAM_HEAD = 44;
 const TEAM_ROW = 34;
-const HEAD = 78;
-const FOOT = 60;
+const FOOT = 64;
 /** Listen: what was said, on one line's height, to read and hear again. */
 const HEARD = 60;
 
 /**
  * How tall the panel is, in CSS pixels, before the screen caps it. The
- * map frame reads the same number (--reveal-h), so the two always meet.
+ * street map reads the same number (--reveal-h), so the two always meet.
  * The sizes above are the ones match.css gives those rows.
  */
 export function revealHeight(state) {
@@ -38,7 +41,7 @@ export function revealHeight(state) {
   const rows = teams.length
     ? teams.reduce((sum, team) => sum + TEAM_HEAD + team.rows.length * TEAM_ROW, 0)
     : (state?.reveal?.guesses?.length || 0) * ROW;
-  return HEAD + (state?.reveal?.heard ? HEARD : 0) + rows + FOOT + 1;
+  return (state?.reveal?.heard ? HEARD : 0) + rows + FOOT;
 }
 
 function Points({ guess, index, round }) {
@@ -111,66 +114,55 @@ export default function RevealPanel({ state, secondsLeft, onNext, onReact, busy 
   const outcome = roundOutcome(state);
   const byId = Object.fromEntries(players.map((p) => [p.id, p]));
   const answer = reveal?.answer;
-  const place = [answer?.city, answer?.country?.name].filter(Boolean).join(", ");
-  // The place is the answer, so it is set small enough to be read whole.
+  const place = placeName(answer);
   const script = reveal?.scriptAnswer;
-  const heading = script ? `${script.name} ${script.endonym || ""}` : `00 ${place || "Location revealed"}`;
   const last =
     room.roundIndex + 1 >= room.roundsTotal ||
     (duel && sidesStanding(players, room.config?.teams === true) <= 1);
   const canSkip = (me?.isHost || room.hostAway) && !room.config?.matchmaking;
   return (
-    <div
-      className="geo-reveal-panel pe-round-reveal pe-sheen absolute inset-x-0 bottom-0 z-40"
-      data-outcome={outcome.tone}
-    >
-      <div className="pe-reveal-inner">
-        <div className="pe-reveal-heading">
-          <h2>
-            {outcome.title}
-            {duel && reveal?.multiplier > 1 ? <span> {reveal.multiplier}× damage.</span> : null}
-          </h2>
-          <p className="pe-reveal-place" style={{ "--chars": heading.length }}>
-            {reveal?.scriptAnswer ? (
-              <>
-                <b>{reveal.scriptAnswer.name}</b> <i>{reveal.scriptAnswer.endonym}</i>
-              </>
-            ) : (
-              <>
-                {answer?.country?.flag} <b>{place || "Location revealed"}</b>
-              </>
-            )}
-          </p>
-        </div>
-        {reveal?.heard ? (
-          <div className="pe-reveal-heard">
-            <ClipPlayer key={room.roundIndex} token={reveal.heard.token} clips={reveal.heard.clips} size="sm" />
-            <ScriptSample text={reveal.heard.text} script={reveal.heard.script} size="sm" />
-          </div>
-        ) : null}
-        <ol className="pe-round-standings" aria-label="This round’s results">
-          {teams.length
-            ? teams.map((team, i) => <TeamRows key={team.id} team={team} round={room.roundIndex} from={i * 2} />)
-            : (reveal?.guesses || []).map((g, i) =>
-                byId[g.playerId] ? (
-                  <PlayerRow key={g.playerId} player={byId[g.playerId]} guess={g} index={i} round={room.roundIndex} duel={duel} />
-                ) : null,
-              )}
-        </ol>
-        <div className="pe-reveal-foot">
-          {onReact ? <ReactionsBar onReact={onReact} disabled={busy} emoji={me?.reactions || REACTION_EMOJI} /> : null}
-          <div className="pe-reveal-next">
-            <span role="timer">
-              {last ? "Results" : "Next round"} in {secondsLeft}s
-            </span>
-            {canSkip ? (
-              <button type="button" onClick={onNext} disabled={busy} className="ui-btn ui-btn--secondary" aria-label={last ? "See the results now" : "Start the next round now"} title={last ? "See the results now" : "Start the next round now"}>
-                <SkipForward size={18} aria-hidden="true" />
-              </button>
-            ) : null}
+    <>
+      <Answer
+        name={script ? script.name : place || "Location revealed"}
+        own={script ? endonymOf(script) : ""}
+        flag={answer?.country?.flag}
+        sign={!script}
+      >
+        {outcome.title}
+        {duel && reveal?.multiplier > 1 ? ` ${reveal.multiplier}× damage.` : null}
+      </Answer>
+      <div className="pe-reveal pe-round-reveal" data-outcome={outcome.tone} data-covers>
+        <div className="pe-reveal-inner">
+          {reveal?.heard ? (
+            <div className="pe-reveal-heard">
+              <ClipPlayer key={room.roundIndex} token={reveal.heard.token} clips={reveal.heard.clips} size="sm" />
+              <ScriptSample text={reveal.heard.text} script={reveal.heard.script} size="sm" />
+            </div>
+          ) : null}
+          <ol className="pe-round-standings" aria-label="This round’s results">
+            {teams.length
+              ? teams.map((team, i) => <TeamRows key={team.id} team={team} round={room.roundIndex} from={i * 2} />)
+              : (reveal?.guesses || []).map((g, i) =>
+                  byId[g.playerId] ? (
+                    <PlayerRow key={g.playerId} player={byId[g.playerId]} guess={g} index={i} round={room.roundIndex} duel={duel} />
+                  ) : null,
+                )}
+          </ol>
+          <div className="pe-reveal-foot">
+            {onReact ? <ReactionsBar onReact={onReact} disabled={busy} emoji={me?.reactions || REACTION_EMOJI} /> : null}
+            <div className="pe-reveal-next">
+              <span role="timer">
+                {last ? "Results" : "Next round"} in {secondsLeft}s
+              </span>
+              {canSkip ? (
+                <button type="button" onClick={onNext} disabled={busy} className="ui-btn ui-btn--secondary" aria-label={last ? "See the results now" : "Start the next round now"} title={last ? "See the results now" : "Start the next round now"}>
+                  <SkipForward size={18} aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }

@@ -11,7 +11,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import dynamic from 'next/dynamic';
 import ScriptSample from './script/ScriptSample';
 import { useSearchParams } from 'next/navigation';
 import { AlertTriangle, Check, RotateCcw, X, Map as MapIcon } from 'lucide-react';
@@ -34,12 +33,13 @@ import './round.css';
 import SetupNotice from './SetupNotice';
 import AccountDialog from './AccountDialog';
 import { ignoreGameShortcut } from '../lib/mapKeyboard';
-import { SignPage } from './signs/SignOnPosts';
+import { useInset } from '../lib/useInset';
+import Earth from './earth/Earth';
+import { FACES, SkyPage } from './earth/Sky';
 import ClipPlayer from './listen/ClipPlayer';
 import { JoinPanel, LobbyPanel, LoadingPanel, Panel, ReactionToasts, ReactionsBar, RevealPanel, StandingsPanel, LocatingPanel } from './rooms/RoomPanels';
 
 const MAP_SIZES = ['small', 'medium', 'large'];
-const ScriptMap = dynamic(() => import('./script/LeafletScriptMap'), { ssr: false });
 const DESKTOP_SIZE = {
   small: 'sm:w-80 sm:h-72',
   medium: 'sm:w-[30rem] sm:h-80',
@@ -52,6 +52,8 @@ const AUTO_LOCK_MS = 1500;
 // One empty result list for every render that has none, so the map is
 // never handed a "new" one (see mapResults).
 const NO_RESULTS = [];
+// With every guess this close, the streets say more than the globe does.
+const CLOSE_KM = 120;
 
 /**
  * The same object for as long as `key` is the same. Each poll of the
@@ -172,6 +174,8 @@ export default function RoomClient({ code }) {
   const paneRef = useRef(null);
   const mapFrameRef = useRef(null);
   const clueRef = useRef(null);
+  const stageRef = useRef(null);
+  const inset = useInset(stageRef);
   const lastRoundRef = useRef(null);
   const myLocateRef = useRef(null);
   const candidatesCacheRef = useRef({ key: '', value: null });
@@ -396,7 +400,7 @@ export default function RoomClient({ code }) {
       .filter((g) => Number.isFinite(g.lat) && Number.isFinite(g.lng))
       .map((g, i) => {
         const p = byId[g.playerId];
-        return { guess: { lat: g.lat, lng: g.lng }, answer, label: initials(p?.name || '?'), color: p?.color || '#1d5a9e', pin: p?.cosmetics?.pin || null, title: p?.name || 'Guess', answerMarker: i === 0, answerLabel: '★', answerTitle: 'The place' };
+        return { guess: { lat: g.lat, lng: g.lng }, answer, label: initials(p?.name || '?'), color: p?.color || '#84baff', pin: p?.cosmetics?.pin || null, title: p?.name || 'Guess', answerMarker: i === 0, answerLabel: '★', answerTitle: 'The place' };
       });
     if (!items.length) items.push({ answer, answerMarker: true, answerLabel: '★', answerTitle: 'The place' });
     return items;
@@ -406,8 +410,8 @@ export default function RoomClient({ code }) {
   const rawAnswer = state?.reveal?.scriptAnswer;
   const scriptAnswer = useKeyed(rawAnswer, rawAnswer ? `${room?.roundIndex}:${rawAnswer.name}:${rawAnswer.endonym}` : '');
 
-  // Everybody's pins for the Script map, which draws the answer as an
-  // area and so takes the guesses on their own.
+  // Everybody's pins for the globe, which takes the guesses and the
+  // answer apart: a language is an area, and a street is a point.
   const scriptResults = useMemo(
     () => mapResults.filter((r) => r.guess).map((r) => ({ ...r.guess, color: r.color, label: r.label, title: r.title })),
     [mapResults]
@@ -420,7 +424,7 @@ export default function RoomClient({ code }) {
     if (!rawMates.length) return NO_RESULTS;
     return rawMates.map((mate) => {
       const p = state.players.find((q) => q.id === mate.playerId);
-      return { lat: mate.lat, lng: mate.lng, color: p?.color || '#1d5a9e', label: initials(p?.name || '?'), title: p?.name || 'Teammate' };
+      return { lat: mate.lat, lng: mate.lng, color: p?.color || '#84baff', label: initials(p?.name || '?'), title: p?.name || 'Teammate' };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matesKey]);
@@ -448,25 +452,37 @@ export default function RoomClient({ code }) {
             }
           : null;
   const mapMode = phase === 'reveal' ? 'result' : 'guess';
+  // A reveal is on the globe, and so is a language round. A Street reveal
+  // where everybody was within a town of it stays on the street map.
+  const guesses = phase === 'reveal' ? (state?.reveal?.guesses || []).filter((g) => Number.isFinite(g.lat)) : NO_RESULTS;
+  const close = !isScript && guesses.length > 0 && guesses.every((g) => g.distanceKm < CLOSE_KM);
+  const onGlobe = Boolean(me) && ((isScript && phase === 'guessing') || (phase === 'reveal' && !close));
+  const rawPlace = phase === 'reveal' && !isScript ? state?.reveal?.answer : null;
+  const place = useKeyed(
+    rawPlace ? { lat: rawPlace.lat, lng: rawPlace.lng, title: 'The place' } : null,
+    rawPlace ? `${room?.roundIndex}:${rawPlace.lat},${rawPlace.lng}` : ''
+  );
   // The reveal opens out of the card the guess was made on, as it does in
   // solo play. Here the server starts it, seconds after the guess, so the
   // card's resting place is tracked rather than read at a click.
   useOpenFrom(mapFrameRef, mapMode === 'result');
   let mapClass;
-  if (mapMode === 'result') {
-    mapClass = 'pe-match-result-map absolute z-30 flex flex-col overflow-hidden rounded-2xl border-2 border-white';
-  } else if (isScript && phase === 'guessing') {
-    // The clue and geographic choice belong on one screen. Script has no
-    // panorama to uncover, so it never needs Street's mobile map drawer.
-    mapClass = 'pe-room-script-map z-30 flex flex-col overflow-hidden rounded-2xl border-2 border-white bg-pe-surface';
+  if (mapMode === 'result' && close) {
+    mapClass = 'pe-match-result-map absolute z-30 flex flex-col overflow-hidden';
   } else if (inRound && !iGuessed) {
     mapClass = mobileMapOpen
-      ? 'pe-room-map-sheet fixed inset-x-0 bottom-0 z-40 flex flex-col overflow-hidden rounded-t-2xl border-t border-pe-line bg-pe-surface'
-      : `pe-room-map-dock invisible pointer-events-none absolute -left-[9999px] top-0 z-30 flex h-72 w-80 flex-col overflow-hidden rounded-2xl border-[3px] border-white bg-pe-surface shadow-lg transition-all duration-200 sm:visible sm:pointer-events-auto sm:left-auto sm:top-auto sm:bottom-14 sm:right-4 ${DESKTOP_SIZE[mapSize]}`;
+      ? 'pe-room-map-sheet fixed inset-x-0 bottom-0 z-40 flex flex-col overflow-hidden rounded-t-3xl bg-pe-surface'
+      : `pe-room-map-dock invisible pointer-events-none absolute -left-[9999px] top-0 z-30 flex h-72 w-80 flex-col overflow-hidden rounded-3xl bg-pe-surface shadow-lg transition-all duration-200 sm:visible sm:pointer-events-auto sm:left-auto sm:top-auto sm:bottom-14 sm:right-4 ${DESKTOP_SIZE[mapSize]}`;
   } else {
     mapClass = 'invisible pointer-events-none absolute -left-[9999px] top-0 flex h-64 w-64 flex-col';
   }
 
+  const mark = useKeyed(mine ? { color: mine.color, label: initials(mine.name) } : null, mine ? `${mine.color}${mine.name}` : '');
+  const lockIn = (
+    <button type="button" onClick={submitGuess} disabled={!pin || busy} data-geo-guess className="ui-btn ui-btn--primary ui-btn--lg">
+      {busy ? 'Locking in…' : pin ? 'Lock in guess' : isScript ? 'Pin where it is spoken' : 'Place your pin on the map'}
+    </button>
+  );
   const notFound = error?.status === 404;
   const joined = Boolean(identity && me);
   const imageryReady = isScript || Boolean(mapkit);
@@ -478,17 +494,13 @@ export default function RoomClient({ code }) {
 
   return (
     <div
-      className={`pe-room fixed inset-0 z-[60] select-none overflow-hidden bg-pe-canvas text-pe-fg ${isScript && joined && phase === 'guessing' ? 'pe-room-script-round' : ''}`}
+      ref={stageRef}
+      className="pe-room fixed inset-0 z-[60] select-none overflow-hidden bg-pe-canvas text-pe-fg"
       data-room-phase={phase || undefined}
+      data-globe={onGlobe ? '' : undefined}
+      data-revealed={onGlobe && phase === 'reveal' ? '' : undefined}
       style={phase === 'reveal' ? { '--reveal-h': `${revealHeight(state)}px` } : undefined}
     >
-      {isScript && joined && phase === 'guessing' && (shownRound?.text || shownRound?.clipToken) ? (
-        <section ref={clueRef} className="pe-room-sentence pe-paper" aria-label="Language clue" tabIndex={0} data-listen={isListen || undefined}>
-          <p className="pe-room-question">Where is this language spoken?</p>
-          {isListen ? <ClipPlayer key={shownRound.index} token={shownRound.clipToken} clips={shownRound.clips} auto /> : null}
-          {shownRound.text ? <ScriptSample text={shownRound.text} script={shownRound.script} /> : null}
-        </section>
-      ) : null}
       {showApple ? (
         <AppleLookAroundPane
           ref={paneRef}
@@ -510,7 +522,47 @@ export default function RoomClient({ code }) {
         />
       ) : null}
 
-      {mapMode === 'result' ? <div className="absolute inset-0 z-20 bg-pe-canvas" /> : null}
+      {/* The one Earth, behind every screen of the room but a street: it
+          turns behind the lobby, comes up close for a language round and
+          the reveal, and goes back again. */}
+      {state && !(phase === 'guessing' && !isScript) ? (
+        <Earth
+          pose={onGlobe ? 'map' : 'horizon'}
+          scene={phase}
+          face={FACES[room?.config?.game] || FACES.street}
+          rings={isListen}
+          night={!phase || phase === 'lobby' || phase === 'finished'}
+          inset={inset}
+          pin={shownPin}
+          onPin={inRound && !iGuessed ? setPin : undefined}
+          mark={mark}
+          mates={mates}
+          mode={mapMode}
+          answer={scriptAnswer}
+          place={place}
+          results={scriptResults}
+        />
+      ) : null}
+      {onGlobe ? <div className="pe-scrim" aria-hidden="true" /> : null}
+
+      {/* The words of a language round, over the globe. */}
+      {isScript && joined && phase === 'guessing' && shownRound?.text ? (
+        <section ref={clueRef} className="pe-clue" aria-label="Language clue" tabIndex={0} data-covers>
+          <p className="pe-clue-question">Where is this language spoken?</p>
+          <ScriptSample text={shownRound.text} script={shownRound.script} />
+        </section>
+      ) : null}
+      {isScript && joined && phase === 'guessing' ? (
+        <footer className="pe-foot" data-covers>
+          {isListen && shownRound?.clipToken ? <ClipPlayer key={shownRound.index} token={shownRound.clipToken} clips={shownRound.clips} auto /> : null}
+          {inRound && !iGuessed ? lockIn : null}
+          {waiting ? (
+            <div className="pe-room-waiting" data-out={me.eliminated || undefined}>
+              <Waiting {...waiting} onReact={(emoji) => act('react', { emoji })} emoji={me.reactions} busy={busy} />
+            </div>
+          ) : null}
+        </footer>
+      ) : null}
 
       {/* HUD during a round and the reveal */}
       {joined && (phase === 'guessing' || phase === 'reveal') ? (
@@ -550,12 +602,12 @@ export default function RoomClient({ code }) {
           MapKit then painted the map's rectangle, flipped top to bottom,
           as a black box over the panorama. Keeping it also saves building
           a map every round. */}
-      {imageryReady && joined && (status === 'playing' || phase === 'guessing' || phase === 'reveal') ? (
+      {!isScript && imageryReady && joined && (status === 'playing' || phase === 'guessing' || phase === 'reveal') ? (
         <div ref={mapFrameRef} className={`geo-map-frame ${mapClass}`}>
           {inRound && !iGuessed ? (
             <div className="pe-map-toolbar">
               <span>Place your guess</span>
-              {!isScript && !mobileMapOpen ? (
+              {!mobileMapOpen ? (
                 <div className="hidden sm:flex" role="group" aria-label="Map size">
                   {MAP_SIZES.map((size) => (
                     <button key={size} type="button" onClick={() => setMapSize(size)} aria-pressed={mapSize === size} aria-label={`${size} map`}>
@@ -572,13 +624,7 @@ export default function RoomClient({ code }) {
             </div>
           ) : null}
           <div className="min-h-0 flex-1">
-            {isScript ? (
-              <ScriptMap pin={shownPin} onPin={inRound && !iGuessed ? setPin : undefined}
-                answer={scriptAnswer} mode={mapMode} mates={mates} results={scriptResults}
-                mark={mine ? { color: mine.color, label: initials(mine.name) } : null} />
-            ) : (
-              <AppleGuessMap mapkit={mapkit} pin={shownPin} pinColor={mine?.color} mates={mates} onPin={setPin} results={mapResults} mode={mapMode} interactive={inRound && !iGuessed} />
-            )}
+            <AppleGuessMap mapkit={mapkit} pin={shownPin} pinColor={mine?.color} mates={mates} onPin={setPin} results={mapResults} mode={mapMode} interactive={inRound && !iGuessed} />
           </div>
           {/* The same footer as a solo round: what to do on the left,
               the one thing to press on the right. On a phone the button
@@ -586,20 +632,7 @@ export default function RoomClient({ code }) {
           {inRound && !iGuessed ? (
             <div className="pe-room-map-foot">
               <p>{pin ? 'Space or Enter guesses too.' : null}</p>
-              <button
-                type="button"
-                onClick={submitGuess}
-                disabled={!pin || busy}
-                data-geo-guess
-                className="ui-btn ui-btn--primary ui-btn--lg"
-              >
-                {busy ? 'Locking in…' : pin ? 'Lock in guess' : isScript ? 'Pin where this is spoken' : 'Place your pin on the map'}
-              </button>
-            </div>
-          ) : null}
-          {isScript && waiting ? (
-            <div className="pe-room-waiting" data-out={me.eliminated || undefined}>
-              <Waiting {...waiting} onReact={(emoji) => act('react', { emoji })} emoji={me.reactions} busy={busy} />
+              {lockIn}
             </div>
           ) : null}
         </div>
@@ -607,7 +640,7 @@ export default function RoomClient({ code }) {
 
       {/* Screens */}
       {accountGate ? <AccountDialog name={defaultName} onNameChange={setDefaultName} returnTo={`/geo/room/${code}?name=${encodeURIComponent(defaultName)}`} onClose={() => { pendingJoinRef.current = ''; setAccountGate(false); }} onAuthenticated={() => { setSignedIn(true); setAccountGate(false); }} /> : null}
-      {!ready || (!state && !error) ? <SignPage dusk title="Multiplayer" note="Opening the room" className="pe-between--page" role="status" /> : null}
+      {!ready || (!state && !error) ? <SkyPage title="Multiplayer" note="Opening the room" className="pe-between--page" role="status" /> : null}
       {notFound ? <MessagePanel title="No room with that code" message="Codes are six letters and numbers. Check it with whoever sent it, or open a new room." /> : null}
       {/* With a game on the screen, a poll that failed is a line over it.
           It was a whole panel for anything but a dropped connection, so

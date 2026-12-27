@@ -12,6 +12,7 @@ import './geo.css';
 import './experience.css';
 import './home.css';
 import './match.css';
+import './globe.css';
 import './accounts.css';
 // The interface's colours, type and controls (v2). After the per-screen
 // sheets above, which it replaces screen by screen.

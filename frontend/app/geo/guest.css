@@ -85,7 +85,7 @@
   padding: 0 14px;
   border-radius: 14px;
   background: rgb(var(--pe-surface));
-  box-shadow: 0 1px 2px rgb(20 33 28 / 0.2), 0 6px 16px -4px rgb(20 33 28 / 0.35);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 6px 16px -4px rgb(0 0 0 / 0.35);
   color: rgb(var(--pe-fg));
   font-size: 13px;
   font-weight: 600;
@@ -228,15 +228,14 @@
   display: grid;
   gap: 14px;
   padding: 24px;
-  border: 2px solid rgb(var(--pe-action));
-  border-radius: 20px;
+  border: 1px solid rgb(var(--pe-line-strong));
+  border-radius: 28px;
   background: rgb(var(--pe-surface));
-  box-shadow: 0 24px 60px rgb(var(--pe-action) / 0.12);
 }
 .geo-surface .pe-save-score h2 {
   margin: 0;
   font-size: 30px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.05;
   color: rgb(var(--pe-fg));
 }
@@ -273,7 +272,6 @@
 }
 .geo-surface .pe-save-score--done {
   border-color: rgb(var(--pe-good));
-  box-shadow: none;
 }
 .geo-surface .pe-save-score-done {
   display: flex;
@@ -385,7 +383,7 @@
   margin: 0;
   padding: 12px 14px;
   border-radius: 12px;
-  background: rgb(var(--pe-accent) / 0.12);
+  background: rgb(var(--pe-raised));
   font-size: 14px;
   line-height: 1.5;
   color: rgb(var(--pe-muted));

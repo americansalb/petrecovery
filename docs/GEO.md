@@ -82,7 +82,7 @@ What that buys and what it costs, plainly:
 
 | Route | What | Chrome |
 |---|---|---|
-| `/geo` | The front door: a turning globe you can spin, one Play button, and four text links (Play with friends, Daily, Rankings, Script). Nothing to decide on the way in | universal bar + game subtabs |
+| `/geo` | The front door: the Earth, the names of the games in their own lettering, and one white button. Choosing a name turns the globe. Below the fold, Daily and what an account is for | universal bar + game subtabs |
 | `/geo/play?...` | The game. Every setting is in the query string, so a link is a whole game | full screen; the X in the HUD returns to `/geo` |
 | `/geo/script` | The script game's lobby: read a sentence, pin where the language is spoken ("Script" below) | universal bar + game subtabs |
 | `/geo/script/play?...` | A script game. Settings are in the query string, so a link is a whole game | full screen; the X returns to `/geo/script` |
@@ -404,57 +404,37 @@ the answer can be read from.
 
 
 
-**The screen.** A script round has no imagery on it. The sentence is on
-a brown sign at the top of the screen and the map has the rest, drawn
-like an atlas: cream land, a pale sea, dark type. The pin drops, the answer's
-regions fade in, the map flies to fit both, and the score counts up; all
-of it is off under `prefers-reduced-motion`.
+**The screen.** A script round has no imagery on it. The sentence is at
+the top, over space, and the Earth has the rest: turn it, zoom it, tap where
+you think the language is spoken. The pin drops, the answer's regions fade
+in, the globe flies to fit them and an arc runs from the pin to the border it
+was measured to; all of it is a cut under `prefers-reduced-motion`.
 
-**The map is Apple's**
-(`app/geo/components/script/AppleScriptMap.js`): Muted Standard, the
-answer drawn as polygon overlays and the miss as a dashed line to the
-border it was measured to. Apple's tiles are Apple's, and their terms do
-not allow storing or re-serving them, so there is no cache to build:
-every view is a view against the 250,000 a day the token covers.
+**The map is the game's own Earth** (`app/geo/components/earth`), alone and
+in a room, and it has been since 2026-12-27; it was Apple's map before.
+`engine.js` is the picture: one WebGL canvas for the whole site, moved from
+screen to screen, drawn only when something changed. `Earth.js` is everything
+over it: borders, names, pins, arcs, taps, dragging and the keyboard.
+`lib/globe.js` is the arithmetic both use. The pictures are files in
+`public/geo/earth` (NASA and Natural Earth, public domain), loaded in three
+sizes as you zoom, so a round costs nothing and nothing is asked of anybody
+while it is played.
 
-**Apple writes nothing on it.** `map.labels = false` stops the tiles
-carrying any text at all, and points of interest are off separately.
-This is not a preference, it is what makes Apple's map usable for this
-round: half the South Asian languages are named after the state they
-are spoken in, so a map that writes "Tamil Nadu", "Punjab", "Gujarat", "Karnataka"
-or "West Bengal" on itself has answered the round before the player has.
-The names on the map are the game's own instead, the same 10 KB of
-Natural Earth label anchors the keyless map uses
-(`app/lib/geo/data/country-labels.json`), at the zooms its cartographers
-set: countries, and nothing smaller, on either map. The harness asserts
-it, by reading every name drawn on the map and checking it against that
-file.
+**It names countries and nothing smaller.** This is not a preference: half
+the South Asian languages are named after the state they are spoken in, so a
+map that writes "Tamil Nadu", "Punjab", "Gujarat", "Karnataka" or "West
+Bengal" on itself has answered the round before the player has. The names are
+10 KB of Natural Earth label anchors (`app/lib/geo/data/country-labels.json`),
+at the zooms its cartographers set.
 
-**When MapKit says no, the game draws the world itself**
+**The answer is shown whole when it fits on the side facing you**, and by the
+region nearest each guess when it does not (Portuguese). A region too small
+to see gets a pin.
+
+**A browser that cannot draw the Earth gets a flat map in its place**
 (`app/geo/components/script/LeafletScriptMap.js`): Leaflet over the same
-Natural Earth polygons the server scores with, and the same country
-names over the top. No key, no quota, no account, and no bill. That last
-one is the reason there is no third map: a fallback billed per load
-would charge for exactly the days Apple is not drawing, which is a worse
-problem than the one it solves.
-
-**"Says no" means an error, not a silence.** This used to give MapKit
-three seconds to confirm the token after the script landed and treat the
-silence as a refusal. Any page where the `Initialized` event had already
-fired before the screen mounted, and any connection slow enough to miss
-the window, drew the keyless map on a site where Apple works perfectly
-well, which is how it came to be in front of real players on
-reunitepets.org. There is one clock now, for MapKit never arriving at
-all, and it only fires while no map has been chosen yet. Apple gets the
-benefit of the doubt, because Apple is what the rest of the game runs
-on.
-
-A refusal is still latched for the rest of the game, so a token that
-recovers mid-round does not swap the map out from under a pin.
-
-`npm run geo:check-mapkit` says which hosts the tokens on hand actually
-cover, which is the thing to check first if the keyless map is showing
-up where it should not.
+Natural Earth polygons the server scores with, and the same country names
+over the top. No key, no quota, no account, and no bill.
 
 **Country names are all of them or none of them**
 (`app/geo/lib/countryLabels.js`). Natural Earth gives every country an

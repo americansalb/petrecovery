@@ -26,7 +26,8 @@ test('even old prototype links use pin gameplay, reveal all regions and focus wi
       ] } } }) };
   });
   await act(async () => render(<ScriptPlayClient />));
-  expect(screen.getByText('Tap the map where that language is used')).toBeInTheDocument();
+  expect(screen.getByText('Where is this language spoken?')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Pin where it is spoken' })).toBeDisabled();
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Place test pin' })));
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Lock in your guess' })));
   expect(mockMapProps.answer.regions).toHaveLength(2);

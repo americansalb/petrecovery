@@ -19,7 +19,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { SLOW_AFTER_MS } from '../lib/lookAround';
-import { SignPage } from './signs/SignOnPosts';
+import { SkyPage } from './earth/Sky';
 
 export default function LoadingSpot({ roundNumber, appleAttempt, appleTotal, leaving = false }) {
   const [slow, setSlow] = useState(false);
@@ -41,7 +41,8 @@ export default function LoadingSpot({ roundNumber, appleAttempt, appleTotal, lea
     : 'Picking a street';
 
   return (
-    <SignPage
+    <SkyPage
+      game="street"
       title={`Round ${roundNumber}`}
       // A slow connection is the usual reason now: a spot is waited for
       // while Apple keeps sending it data, and on a slow link that
@@ -53,11 +54,11 @@ export default function LoadingSpot({ roundNumber, appleAttempt, appleTotal, lea
       aria-hidden={leaving || undefined}
     >
       {slow ? (
-        <Link href="/geo" className="ui-btn ui-btn--secondary">
+        <Link href="/geo" className="ui-btn ui-btn--glass">
           <ArrowLeft className="h-4 w-4" />
           Back to the start
         </Link>
       ) : null}
-    </SignPage>
+    </SkyPage>
   );
 }

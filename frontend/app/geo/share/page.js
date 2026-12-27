@@ -12,6 +12,7 @@ import { formatDistance, formatScore, MAX_ROUND_SCORE } from '@/app/lib/geo/dist
 import { countryByCode } from '@/app/lib/geo/server/countries';
 import { geoMetadataBase } from '@/app/lib/geo/server/siteBase';
 import ShareRounds from '@/app/geo/components/ShareRounds';
+import { PageHead } from '../components/earth/Sky';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,12 +51,12 @@ export default async function GeoSharePage({ searchParams }) {
 
   if (!summary) {
     return (
-      <main className="mx-auto max-w-2xl px-4 py-16 text-center sm:px-6">
-        <h1 className="ui-h1">That result link is not one of ours</h1>
-        <p className="ui-lead mt-3">{LOBBY_DESCRIPTION}</p>
-        <Link href="/geo" className="ui-btn ui-btn--primary ui-btn--lg mt-8">
-          Play Probably Earth
-        </Link>
+      <main>
+        <PageHead className="pe-pagehead--whole" title="That result link is not one of ours" lead={LOBBY_DESCRIPTION}>
+          <Link href="/geo" className="ui-btn ui-btn--primary ui-btn--lg mt-8">
+            Play Probably Earth
+          </Link>
+        </PageHead>
       </main>
     );
   }
@@ -66,11 +67,12 @@ export default async function GeoSharePage({ searchParams }) {
   const max = summary.rounds.length * MAX_ROUND_SCORE;
 
   return (
-    <main className="mx-auto max-w-2xl px-4 py-10 sm:px-6 sm:py-14">
+    <main>
+      <PageHead className="pe-pagehead--mid">
       <p className="text-sm font-medium text-pe-muted">A Probably Earth result</p>
-      <h1 className="mt-1 text-4xl font-bold tabular-nums text-pe-warm">
+      <h1 className="ui-h1 mt-1 tabular-nums">
         {isStreak ? summaryHeadline(summary) : formatScore(summary.total)}
-        {!isStreak ? <span className="ml-2 text-lg font-medium text-pe-muted">of {formatScore(max)} points</span> : null}
+        {!isStreak ? <span className="ml-2 text-lg font-medium tracking-normal text-pe-muted">of {formatScore(max)} points</span> : null}
       </h1>
       <p className="mt-2 text-pe-muted">
         {describeConfig(summary.config)}
@@ -78,6 +80,8 @@ export default async function GeoSharePage({ searchParams }) {
         {summary.date ? ` Played ${summary.date}.` : ''}
       </p>
       {!isStreak ? <p className="mt-2 text-2xl tracking-wider">{summary.rounds.map((r) => scoreGlyph(r.score)).join('')}</p> : null}
+      </PageHead>
+      <div className="ui-page ui-page--mid">
 
       {/* A daily's or a cup's places are the puzzle: hidden until the reader has played it (ShareRounds). */}
       <ShareRounds
@@ -99,6 +103,7 @@ export default async function GeoSharePage({ searchParams }) {
         <Link href="/geo" className={`ui-btn ui-btn--lg ${summary.config.seed ? 'ui-btn--secondary' : 'ui-btn--primary'}`}>
           Play Probably Earth
         </Link>
+      </div>
       </div>
     </main>
   );

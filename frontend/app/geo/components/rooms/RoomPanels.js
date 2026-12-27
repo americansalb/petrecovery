@@ -15,13 +15,10 @@ import {
   MATCH_TYPES,
   VARIANTS,
   matchTypeOf,
-  isLanguageGame,
 } from "@/app/lib/geo/rooms";
 import Card from "../ui/Card";
 import { nameList } from "../../lib/matchPresentation";
 import { PlayerBadge } from "./PlayersPanel";
-import Plate from "../signs/Plate";
-import { SignPage } from "../signs/SignOnPosts";
 import LobbyPanel, { roomRules } from "./LobbyPanel";
 import RevealPanel from "./RevealPanel";
 import StandingsPanel from "./StandingsPanel";
@@ -32,7 +29,7 @@ export { LobbyPanel, RevealPanel, StandingsPanel, ReactionsBar };
 /** One card on the stage: joining a room, or a message about it. */
 export function Panel({ children }) {
   return (
-    <div className="pe-room-stage absolute inset-0 z-40 flex items-start justify-center overflow-y-auto bg-pe-canvas px-4 py-10 sm:items-center sm:py-16">
+    <div className="pe-room-stage absolute inset-0 z-40 flex items-start justify-center overflow-y-auto px-4 py-10 sm:items-center sm:py-16">
       <Card className="w-full max-w-md">{children}</Card>
     </div>
   );
@@ -53,7 +50,9 @@ export function JoinPanel({ state, defaultName, onJoin, busy, error }) {
   const here = state.players.length;
   return (
     <Panel>
-      <Plate code={room.code} />
+      <span className="pe-plate">
+        <strong className="pe-room-code">{room.code}</strong>
+      </span>
       <h1 className="ui-h1 mt-4 break-words">{room.name}</h1>
       <p className="mt-3 font-semibold text-pe-fg">{type.label}</p>
       <p className="mt-1 text-sm leading-relaxed text-pe-muted">{type.description}</p>
@@ -127,17 +126,16 @@ export function JoinPanel({ state, defaultName, onJoin, busy, error }) {
   );
 }
 
-/** Between rounds: the next one, on a sign on the horizon. */
+/** Between rounds: the next one, over the edge of the room's Earth. */
 function Between({ state, round, note }) {
   return (
-    <SignPage
-      dusk={isLanguageGame(state.room.config)}
-      title={`Round ${round} of ${state.room.roundsTotal}`}
-      note={note}
-      className="z-40"
-      role="status"
-      aria-live="polite"
-    />
+    <div className="pe-between z-40" role="status" aria-live="polite">
+      <div className="pe-swap pe-between-words">
+        <p className="pe-between-title">{`Round ${round} of ${state.room.roundsTotal}`}</p>
+        <p className="pe-between-note">{note}</p>
+        <span className="pe-waiting" aria-hidden="true"><i /><i /><i /></span>
+      </div>
+    </div>
   );
 }
 

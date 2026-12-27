@@ -1,26 +1,28 @@
-/* The voice (ClipPlayer.js): one round button, a picture of speech that
-   fills as it is heard, and a line saying where it has got to. It takes
-   its colour from what it sits on. */
+/* The voice (ClipPlayer.js): a picture of speech that fills as it is heard,
+   one round button, and a line saying where it has got to. */
 .geo-surface .pe-listen {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  grid-template-rows: auto auto;
   align-items: center;
   column-gap: 16px;
-  row-gap: 2px;
-  color: inherit;
   text-align: left;
 }
 .geo-surface .pe-listen-button {
   grid-row: 1 / 3;
   display: grid;
   place-items: center;
-  width: 72px;
-  height: 72px;
+  width: 64px;
+  height: 64px;
+  border: 1.5px solid #fff;
   border-radius: 50%;
+  background: rgb(var(--pe-canvas));
+  color: #fff;
+  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1), background-color 160ms ease, color 160ms ease;
+}
+/* The first thing to press in the round is the one that is white. */
+.geo-surface .pe-listen[data-state="ready"] .pe-listen-button {
   background: #fff;
-  color: rgb(var(--pe-brown));
-  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+  color: rgb(var(--pe-on-action));
 }
 .geo-surface .pe-listen-button:active {
   transform: scale(0.95);
@@ -37,20 +39,18 @@
   --nudge: 2px;
 }
 .geo-surface .pe-listen-wave {
-  align-self: end;
   display: flex;
   align-items: center;
-  gap: 3px;
+  justify-content: space-between;
   height: 44px;
   overflow: hidden;
 }
 .geo-surface .pe-listen-wave span {
-  flex: 1 1 0;
-  max-width: 5px;
+  flex: 0 0 3px;
   height: calc(var(--h) * 1.6px);
-  border-radius: 3px;
-  background: currentColor;
-  opacity: 0.35;
+  border-radius: 2px;
+  background: #fff;
+  opacity: 0.36;
   transition: opacity 200ms linear;
 }
 .geo-surface .pe-listen-wave span[data-heard] {
@@ -60,69 +60,31 @@
   animation: pe-listen-speak 900ms ease-in-out calc(var(--n) * -130ms) infinite alternate;
 }
 .geo-surface .pe-listen-note {
-  align-self: start;
-  font-size: 15px;
-  font-weight: 600;
-}
-.geo-surface .pe-listen[data-size="sm"] {
-  column-gap: 10px;
-}
-.geo-surface .pe-listen[data-size="sm"] .pe-listen-button {
-  width: 44px;
-  height: 44px;
-}
-.geo-surface .pe-listen[data-size="sm"] .pe-listen-wave {
-  height: 24px;
-}
-.geo-surface .pe-listen[data-size="sm"] .pe-listen-wave span {
-  height: calc(var(--h) * 0.9px);
-}
-.geo-surface .pe-listen[data-size="sm"] .pe-listen-note {
   font-size: 13px;
+  line-height: 1.4;
+  color: rgb(var(--pe-muted));
 }
-.geo-surface .pe-room-sentence .pe-listen + *,
-.geo-surface .pe-clue-sign .pe-listen + * {
-  margin-top: 12px;
-}
-
-/* The answer: hear it again, and read it. */
-.geo-surface .pe-clue-sign:has(.pe-listen[data-size="sm"]) {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-}
-.geo-surface .pe-clue-sign:has(.pe-listen[data-size="sm"]) .pe-listen + * {
-  flex: 1;
-  margin-top: 0;
-}
-.geo-surface .pe-clue-sign .pe-listen[data-size="sm"] {
+/* Beside an answer it is a button. */
+.geo-surface .pe-listen[data-size="sm"] {
   flex: none;
   display: block;
-  /* The words may scroll; the button does not go with them. */
-  position: sticky;
-  top: 0;
 }
-.geo-surface .pe-clue-sign .pe-listen[data-size="sm"] .pe-listen-wave,
-.geo-surface .pe-clue-sign .pe-listen[data-size="sm"] .pe-listen-note {
+.geo-surface .pe-listen[data-size="sm"] .pe-listen-button {
+  width: 48px;
+  height: 48px;
+}
+.geo-surface .pe-listen[data-size="sm"] .pe-listen-wave,
+.geo-surface .pe-listen[data-size="sm"] .pe-listen-note {
   display: none;
 }
+
+/* The end of a round in a room: hear it again, and read it. */
 .geo-surface .pe-reveal-heard {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   height: 60px;
   overflow: hidden;
-  /* The words take the panel's white, not the page's ink. */
-  --pe-fg: 255 255 255;
-  --wg-ink: #fff;
-}
-.geo-surface .pe-reveal-heard .pe-listen {
-  flex: none;
-  display: block;
-}
-.geo-surface .pe-reveal-heard .pe-listen-wave,
-.geo-surface .pe-reveal-heard .pe-listen-note {
-  display: none;
 }
 .geo-surface .pe-reveal-heard .wg-script-sample {
   display: -webkit-box;
@@ -133,33 +95,13 @@
   line-height: 1.4 !important;
   text-align: start;
 }
-
-/* With no height to spare the players keep it, and the voice is a button
-   beside the answer. The words are on a taller screen, and in solo. */
 @media (max-height: 600px) {
-  .geo-surface .pe-reveal-inner {
-    position: relative;
+  .geo-surface .pe-foot .pe-listen-button {
+    width: 52px;
+    height: 52px;
   }
-  .geo-surface .pe-reveal-heard {
-    position: absolute;
-    top: 14px;
-    right: 16px;
-    height: 44px;
-  }
-  .geo-surface .pe-reveal-heard .wg-script-sample {
-    display: none;
-  }
-  .geo-surface .pe-reveal-heading:has(+ .pe-reveal-heard) {
-    padding-right: 60px;
-  }
-}
-/* Solo, reading along on a phone: the words scroll and the button stays. */
-@media (max-width: 640px) {
-  .geo-surface .pe-clue-sign:has(.pe-listen[data-size="lg"]) .wg-script-sample {
-    max-height: calc(43dvh - 250px);
-    min-height: 76px;
-    overflow-y: auto;
-    font-size: 17px;
+  .geo-surface .pe-foot .pe-listen-wave {
+    height: 34px;
   }
 }
 

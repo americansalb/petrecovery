@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * The lobby: a signpost on the horizon, and a name plate on it for
- * everybody who has come.
+ * The lobby: everybody who has come, in large letters over the edge of
+ * the Earth.
  *
  * Built for one thumb. The one thing to do next is always the button at
  * the bottom of the screen: invite friends while seats are empty, start
@@ -40,9 +40,7 @@ import {
 import PlayerName from "../PlayerName";
 import { nameList, teamMembers } from "../../lib/matchPresentation";
 import { canShare, copyText, shareOrCopy } from "../../lib/share";
-import { inkOn } from "../../lib/ink";
-import { Horizon } from "../signs/SignOnPosts";
-import Plate from "../signs/Plate";
+import { PlayerBadge } from "./PlayersPanel";
 import RoomDialog from "./RoomDialog";
 
 /** "Script, 5 rounds, 1 min each": what the room plays. */
@@ -54,17 +52,17 @@ export function roomRules(room) {
   return parts.join(" · ");
 }
 
-/** One seat: whoever is in it, on a plate in their colour, or room for somebody. */
-function Seat({ player, onPick }) {
+/** One seat: whoever is in it, or room for somebody. */
+function Seat({ player, onPick, small = false }) {
   const away = player.online === false;
   const status = [player.you ? "You" : "", player.isHost ? "host" : "", away ? "away" : ""].filter(Boolean).join(", ");
   const plate = {
     className: "pe-seat",
     "data-away": away || undefined,
-    style: { "--seat": player.color, "--ink": inkOn(player.color) },
   };
   const inside = (
     <>
+      <PlayerBadge player={player} size={small ? "sm" : "md"} />
       <PlayerName name={player.name} cosmetics={{ color: "" }} className="pe-seat-name" />
       <span className="pe-seat-note">{status ? status[0].toUpperCase() + status.slice(1) : "Ready"}</span>
     </>
@@ -86,17 +84,16 @@ function OpenSeat({ onTake, busy }) {
 
 function Seats({ state, busy, onTeam, onPick, canHost }) {
   const { room, players, me } = state;
-  const script = isLanguageGame(room.config);
   if (room.config?.teams) {
     return (
-      <Horizon dusk={script} className="pe-lobby-teams">
+      <div className="pe-lobby-teams">
         {TEAMS.map((team) => {
           const members = teamMembers(players, team.id);
           return (
             <section key={team.id} style={{ "--side": team.color }} className="pe-lobby-team" aria-label={`${team.name} team`}>
               <h3>{team.name}</h3>
               {members.map((p) => (
-                <Seat key={p.id} player={p} onPick={!p.you && (canHost || p.team !== me?.team) ? onPick : undefined} />
+                <Seat key={p.id} player={p} small onPick={!p.you && (canHost || p.team !== me?.team) ? onPick : undefined} />
               ))}
               {Array.from({ length: Math.max(0, TEAM_SIZE - members.length) }, (_, i) => (
                 <OpenSeat key={i} busy={busy} onTake={me && me.team !== team.id ? () => onTeam({ team: team.id }) : undefined} />
@@ -104,7 +101,7 @@ function Seats({ state, busy, onTeam, onPick, canHost }) {
             </section>
           );
         })}
-      </Horizon>
+      </div>
     );
   }
   const ordered = [...players].sort((a, b) => String(a.id).localeCompare(String(b.id)));
@@ -112,14 +109,14 @@ function Seats({ state, busy, onTeam, onPick, canHost }) {
   // empty chairs for those.
   const open = Math.max(0, Math.min(4, room.size || 4) - players.length);
   return (
-    <Horizon dusk={script} className="pe-lobby-seats">
+    <div>
       {ordered.map((p) => (
         <Seat key={p.id} player={p} onPick={!p.you && canHost ? onPick : undefined} />
       ))}
       {Array.from({ length: open }, (_, i) => (
         <OpenSeat key={i} />
       ))}
-    </Horizon>
+    </div>
   );
 }
 
@@ -218,7 +215,7 @@ export default function LobbyPanel({
   const person = picked ? players.find((p) => p.id === picked) : null;
 
   return (
-    <div className="pe-room-stage pe-lobby absolute inset-0 z-40 bg-pe-canvas">
+    <div className="pe-room-stage pe-lobby absolute inset-0 z-40">
       <div className="pe-lobby-page">
         <header className="pe-lobby-top">
           <p className="min-w-0 truncate text-sm font-medium text-pe-muted">{room.name}</p>
@@ -228,7 +225,7 @@ export default function LobbyPanel({
           </button>
         </header>
 
-        <h1 className="ui-h1">{title}</h1>
+        <h1 className="pe-lobby-title">{title}</h1>
         <p className="mt-1 text-pe-muted" aria-live="polite">{lead}</p>
 
         {duel && !room.config?.matchmaking ? (
@@ -265,7 +262,9 @@ export default function LobbyPanel({
 
         {seatsLeft && !room.config?.matchmaking ? (
           <div className="mt-5 flex flex-wrap items-center gap-3">
-            <Plate code={room.code} />
+            <span className="pe-plate">
+              <strong className="pe-room-code">{room.code}</strong>
+            </span>
             <div className="flex flex-1 gap-2">
               <button type="button" className="ui-btn ui-btn--secondary flex-1" aria-label="Copy invite link" title="Copy invite link" onClick={async () => { if (await copyText(link)) flash("link"); }}>
                 {copied === "link" ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}

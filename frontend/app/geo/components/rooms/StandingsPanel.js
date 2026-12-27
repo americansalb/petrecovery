@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * The end of a match: one sign on the horizon with who won and where
- * everybody finished, and the next game one tap away.
+ * The end of a match: who won, as large as it goes over the edge of the
+ * Earth, where everybody finished, and the next game one tap away.
  *
  * Play again is at the bottom of the screen where the thumb is, like
  * the lobby's Start. In a 2v2 the result belongs to the teams, so they
@@ -13,15 +13,15 @@ import { useState } from "react";
 import Link from "next/link";
 import { Check, LogOut, RefreshCw, Share2 } from "lucide-react";
 import { formatScore, ordinal } from "@/app/lib/geo/distance";
-import { TEAMS, VARIANTS, gameOf, isLanguageGame } from "@/app/lib/geo/rooms";
+import { TEAMS, VARIANTS, gameOf } from "@/app/lib/geo/rooms";
 import { PROVISIONAL_GAMES } from "@/app/lib/geo/rating";
 import PlayerName from "../PlayerName";
 import RankEmblem from "../RankEmblem";
-import SignOnPosts, { Horizon } from "../signs/SignOnPosts";
 import { matchStandings, nameList, placedLeague } from "../../lib/matchPresentation";
 import { useCountUp } from "../../lib/countUp";
 import { shareOrCopy } from "../../lib/share";
 import { inkOn } from "../../lib/ink";
+import { placeName } from "../../lib/placeName";
 import { PlayerBadge } from "./PlayersPanel";
 
 function MatchRating({ player }) {
@@ -75,7 +75,7 @@ function Rounds({ history, players }) {
           const best = round.guesses.find((g) => g.rank === 1 && g.score > 0 && byId[g.playerId]);
           const where = round.scriptAnswer
             ? round.scriptAnswer.name
-            : [round.answer?.city, round.answer?.country?.name].filter(Boolean).join(", ") || "Unnamed place";
+            : placeName(round.answer) || "Unnamed place";
           return (
             <li key={round.index}>
               <span className="pe-finish-round-number">{round.index + 1}</span>
@@ -163,59 +163,55 @@ export default function StandingsPanel({ state, onRematch, onLeave, busy, error 
     : [];
 
   return (
-    <div className="pe-room-stage pe-lobby absolute inset-0 z-40 bg-pe-canvas">
+    <div className="pe-room-stage pe-lobby absolute inset-0 z-40">
       <div className="pe-lobby-page pe-match-finish">
-        <Horizon dusk={isLanguageGame(room.config)} className="pe-finish-scene">
-          <SignOnPosts className="pe-finish-sign">
-            <h1>{title}</h1>
-            {line ? <p>{line}</p> : null}
-            <h2 className="sr-only">Final standings</h2>
-            <ol className="pe-finish-board">
-              {teams
-                ? board.map((t, i) => (
-                    <li key={t.id} className="pe-finish-row pe-finish-row--team" data-first={(hasWinner && t.members[0].placement === 1) || undefined} style={{ "--side": t.color, "--ink": inkOn(t.color), "--arrival": `${450 + i * 120}ms` }}>
-                      <div className="flex w-full items-center gap-3">
-                        <span className="pe-finish-position">{t.members[0].placement}</span>
-                        <strong className="pe-finish-team">{t.name}</strong>
-                        <span className="flex-1" />
-                        <Final value={t.members[0].hp} unit="HP" index={i} />
-                      </div>
-                      {t.members.map((p) => (
-                        <div key={p.id} className="pe-finish-mate">
-                          <PlayerBadge player={p} size="sm" />
-                          <PlayerName name={p.name} cosmetics={p.cosmetics} you={p.you} className="min-w-0 flex-1" />
-                          <span>{formatScore(p.score)} points</span>
-                        </div>
-                      ))}
-                    </li>
-                  ))
-                : standings.map((p, i) => (
-                    <li key={p.id} className="pe-finish-row" data-first={(hasWinner && p.placement === 1) || undefined} style={{ "--arrival": `${450 + i * 90}ms` }}>
-                      <span className="pe-finish-position">{p.placement}</span>
+        <h1 className="pe-finish-title">{title}</h1>
+        {line ? <p>{line}</p> : null}
+        <h2 className="sr-only">Final standings</h2>
+        <ol className="pe-finish-board">
+          {teams
+            ? board.map((t, i) => (
+                <li key={t.id} className="pe-finish-row pe-finish-row--team" data-first={(hasWinner && t.members[0].placement === 1) || undefined} style={{ "--side": t.color, "--ink": inkOn(t.color), "--arrival": `${450 + i * 120}ms` }}>
+                  <div className="flex w-full items-center gap-3">
+                    <span className="pe-finish-position">{t.members[0].placement}</span>
+                    <strong className="pe-finish-team">{t.name}</strong>
+                    <span className="flex-1" />
+                    <Final value={t.members[0].hp} unit="HP" index={i} />
+                  </div>
+                  {t.members.map((p) => (
+                    <div key={p.id} className="pe-finish-mate">
                       <PlayerBadge player={p} size="sm" />
-                      <div className="min-w-0 flex-1">
-                        <PlayerName name={p.name} cosmetics={p.cosmetics} you={p.you} className="pe-finish-name" />
-                        <span className="pe-finish-note">
-                          {[
-                            p.eliminated && Number.isInteger(p.outRound) ? `Out in round ${p.outRound + 1}` : "",
-                            wins(p.roundWins),
-                          ].filter(Boolean).join(" · ") || placedLeague(p) || "No round wins"}
-                        </span>
-                      </div>
-                      <div className="text-right">
-                        <Final value={duel ? p.hp : p.score} unit={duel ? "HP" : "pts"} index={i} data-player={p.name} data-player-hp={duel ? p.hp : undefined} />
-                        {Number.isFinite(p.ratingDelta) ? (
-                          <span className="pe-finish-note">
-                            {p.ratingDelta >= 0 ? "+" : ""}
-                            {p.ratingDelta} rating
-                          </span>
-                        ) : null}
-                      </div>
-                    </li>
+                      <PlayerName name={p.name} cosmetics={p.cosmetics} you={p.you} className="min-w-0 flex-1" />
+                      <span>{formatScore(p.score)} points</span>
+                    </div>
                   ))}
-            </ol>
-          </SignOnPosts>
-        </Horizon>
+                </li>
+              ))
+            : standings.map((p, i) => (
+                <li key={p.id} className="pe-finish-row" data-first={(hasWinner && p.placement === 1) || undefined} style={{ "--arrival": `${450 + i * 90}ms` }}>
+                  <span className="pe-finish-position">{p.placement}</span>
+                  <PlayerBadge player={p} size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <PlayerName name={p.name} cosmetics={p.cosmetics} you={p.you} className="pe-finish-name" />
+                    <span className="pe-finish-note">
+                      {[
+                        p.eliminated && Number.isInteger(p.outRound) ? `Out in round ${p.outRound + 1}` : "",
+                        wins(p.roundWins),
+                      ].filter(Boolean).join(" · ") || placedLeague(p) || "No round wins"}
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <Final value={duel ? p.hp : p.score} unit={duel ? "HP" : "pts"} index={i} data-player={p.name} data-player-hp={duel ? p.hp : undefined} />
+                    {Number.isFinite(p.ratingDelta) ? (
+                      <span className="pe-finish-note">
+                        {p.ratingDelta >= 0 ? "+" : ""}
+                        {p.ratingDelta} rating
+                      </span>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+        </ol>
 
         <MatchRating player={own} />
         <p className="mt-4 text-sm text-pe-muted">

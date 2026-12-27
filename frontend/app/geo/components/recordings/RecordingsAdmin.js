@@ -207,7 +207,7 @@ function Review({ onCounts }) {
               </span>
               <Speaker speaker={item.speaker} />
             </div>
-            <div className="pe-paper mt-4 rounded-3xl bg-pe-surface px-5 py-6 text-center">
+            <div className="mt-4 rounded-3xl bg-pe-surface px-5 py-6 text-center">
               <ScriptSample text={item.text} script={item.language.script} size="lg" />
             </div>
             <div className="mt-4 flex items-center gap-3">
@@ -215,7 +215,7 @@ function Review({ onCounts }) {
                 {playing ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
               </button>
               <div className="h-2 flex-1 overflow-hidden rounded-full bg-pe-canvas">
-                <div className="h-full rounded-full bg-pe-accent transition-[width] duration-100" style={{ width: `${Math.round(progress * 100)}%` }} />
+                <div className="h-full rounded-full bg-pe-fg transition-[width] duration-100" style={{ width: `${Math.round(progress * 100)}%` }} />
               </div>
               <span className="w-14 text-right text-sm tabular-nums text-pe-muted">{seconds(item.durationMs)}</span>
             </div>
@@ -342,7 +342,7 @@ function SpeakerBar({ progress }) {
   return (
     <div className="flex h-2 overflow-hidden rounded-full bg-pe-canvas" aria-hidden="true">
       <div className="h-full bg-pe-good" style={{ width: width(approved) }} />
-      <div className="h-full bg-pe-accent" style={{ width: width(pending) }} />
+      <div className="h-full bg-pe-fg" style={{ width: width(pending) }} />
       <div className="h-full bg-pe-bad" style={{ width: width(rejected) }} />
     </div>
   );

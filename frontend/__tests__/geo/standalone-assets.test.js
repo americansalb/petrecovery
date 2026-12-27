@@ -69,7 +69,7 @@ test('every directory read from process.cwd() at runtime is traced into the buil
 test('the game has its own fonts named, and the files are really there', () => {
   expect(includes).toContain('./app/lib/geo/server/fonts/**');
   const dir = path.join(ROOT, 'app', 'lib', 'geo', 'server', 'fonts');
-  for (const file of ['Inter-Regular.ttf', 'Inter-Bold.ttf', 'Inter-Black.ttf']) {
+  for (const file of ['HankenGrotesk-Medium.ttf', 'HankenGrotesk-SemiBold.ttf']) {
     expect(fs.existsSync(path.join(dir, file))).toBe(true);
   }
 });
