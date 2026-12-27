@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * /geo/record: read sentences aloud for Voices rounds.
+ * /geo/record: read sentences aloud for Listen rounds.
  *
  * Four steps, each on screen only when it is the one to do:
  *   1. sign in (an email address and the code it is sent)

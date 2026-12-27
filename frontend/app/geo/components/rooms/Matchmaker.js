@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { LoaderCircle, Users } from 'lucide-react';
+import { GAMES, GAME_LABELS } from '@/app/lib/geo/rooms';
 import AccountDialog from '../AccountDialog';
 import Button from '../ui/Button';
 import { ensureProfile, profileHeaders } from '../../lib/profile';
@@ -103,7 +104,7 @@ export default function Matchmaker({ game, name, onNameChange, onGameChange, onA
     mounted.current = true;
     let previous;
     try { previous = sessionStorage.getItem(KEY); } catch { /* Storage is optional. */ }
-    if (previous === 'street' || previous === 'script') runRef.current('poll', previous);
+    if (GAMES.includes(previous)) runRef.current('poll', previous);
     return () => { mounted.current = false; clearTimeout(timer.current); };
   }, []);
 
@@ -129,7 +130,7 @@ export default function Matchmaker({ game, name, onNameChange, onGameChange, onA
   useEffect(() => { onActiveChange?.(active); }, [active, onActiveChange]);
 
   const statusText = status === 'waiting'
-    ? `Looking for a ${game === 'script' ? 'Script' : 'Street'} player… ${elapsed}s`
+    ? `Looking for a ${GAME_LABELS[game]} player… ${elapsed}s`
     : status === 'matched'
       ? 'Match found. Opening your game…'
       : status === 'cancelling'
@@ -138,7 +139,7 @@ export default function Matchmaker({ game, name, onNameChange, onGameChange, onA
           ? 'Joining the queue…'
           : 'Starts as soon as another player joins.';
 
-  // The game (Street or Script) is chosen once, for the whole page, by
+  // The game is chosen once, for the whole page, by
   // RoomBrowser. This card had its own Street/Script switch, and so did
   // the room card beside it: two identical switches on one screen
   // (founder, 2026-09-23: "extremely confusing").

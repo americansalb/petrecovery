@@ -13,7 +13,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Check, LogOut, RefreshCw, Share2 } from "lucide-react";
 import { formatScore, ordinal } from "@/app/lib/geo/distance";
-import { TEAMS, VARIANTS } from "@/app/lib/geo/rooms";
+import { TEAMS, VARIANTS, gameOf, isLanguageGame } from "@/app/lib/geo/rooms";
 import { PROVISIONAL_GAMES } from "@/app/lib/geo/rating";
 import PlayerName from "../PlayerName";
 import RankEmblem from "../RankEmblem";
@@ -165,7 +165,7 @@ export default function StandingsPanel({ state, onRematch, onLeave, busy, error 
   return (
     <div className="pe-room-stage pe-lobby absolute inset-0 z-40 bg-pe-canvas">
       <div className="pe-lobby-page pe-match-finish">
-        <Horizon dusk={room.config?.game === "script"} className="pe-finish-scene">
+        <Horizon dusk={isLanguageGame(room.config)} className="pe-finish-scene">
           <SignOnPosts className="pe-finish-sign">
             <h1>{title}</h1>
             {line ? <p>{line}</p> : null}
@@ -246,7 +246,7 @@ export default function StandingsPanel({ state, onRematch, onLeave, busy, error 
       <div className="pe-lobby-bar">
         <div className="pe-lobby-bar-inner">
           {room.config?.matchmaking ? (
-            <Link href={`/geo/rooms?game=${room.config.game === "script" ? "script" : "street"}`} className="ui-btn ui-btn--primary ui-btn--lg flex-1">
+            <Link href={`/geo/rooms?game=${gameOf(room.config.game)}`} className="ui-btn ui-btn--primary ui-btn--lg flex-1">
               <RefreshCw size={18} aria-hidden="true" />
               Find another opponent
             </Link>

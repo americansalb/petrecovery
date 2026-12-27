@@ -13,7 +13,7 @@
  * one of a guest's games for the day, the same as a game of Street, and
  * its first round hands back the `ticket` its later rounds carry.
  *
- * With `voice` in the config it is a Voices round (beta): the token and
+ * With `voice` in the config it is a Listen round: the token and
  * how many clips to play, no text and no script id. The clips come from
  * /api/geo/voice/clip.
  */
@@ -52,7 +52,7 @@ export async function POST(request) {
   let pass = null;
   try {
     const subjects = await roundSubjects(request);
-    pass = await admitGuestRound(prismaRoomStore, { subjects, kind: 'script', seed: config.seed, ticket: body?.ticket, secret: getGeoServerConfig().tokenSecret });
+    pass = await admitGuestRound(prismaRoomStore, { subjects, kind: config.voice ? 'listen' : 'script', seed: config.seed, ticket: body?.ticket, secret: getGeoServerConfig().tokenSecret });
   } catch (error) {
     if (error instanceof GuestPassError) return guestPassErrorResponse(error);
     // An unreadable pass does not stop a round that costs nothing.
@@ -60,8 +60,9 @@ export async function POST(request) {
   }
 
   try {
-    // Voices (beta): drawn only from the languages with a voice switched
-    // on, and sent without its text (server/scriptGame.js, createVoiceRound).
+    // Listen: drawn only from the languages with a voice switched on, and
+    // sent without its text unless the player asked to see the words
+    // (server/scriptGame.js, createVoiceRound).
     const round = config.voice
       ? createVoiceRound({ config, roundIndex, voices: await enabledVoices() })
       : createScriptRound({ config, roundIndex });

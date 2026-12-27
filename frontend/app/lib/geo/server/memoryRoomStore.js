@@ -29,6 +29,9 @@ export function createMemoryRoomStore() {
   const badges = new Map(); // key `${profileId}|${countryCode}`
   const finals = new Map(); // challenge key -> { finalizedAt, prizes }
   const matchmaking = new Map();
+  // Listen needs a database for its audio, so this store starts with no
+  // voices; the tests put some in.
+  let listenVoices = {};
   let matchmakingTail = Promise.resolve();
   let accountTail = Promise.resolve();
   let ratingTail = Promise.resolve();
@@ -49,6 +52,15 @@ export function createMemoryRoomStore() {
   }
 
   const store = {
+    setListenVoices(voices) {
+      listenVoices = voices;
+    },
+    async listenVoices() {
+      return listenVoices;
+    },
+    async listenClip() {
+      return { audio: Buffer.from('audio'), mime: 'audio/mpeg' };
+    },
     async withRatingLock(work) {
       const previous = ratingTail;
       let release;

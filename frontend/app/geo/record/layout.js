@@ -1,5 +1,5 @@
 /**
- * /geo/record: Voices (beta) recordings from the public. A server layout
+ * /geo/record: Voices recordings from the public. A server layout
  * so the link a speaker is sent has its own preview
  * (docs/LINK_PREVIEWS.md), and so the sentences have their fonts: every
  * non-Latin script in the corpus is attached here, as on the Script

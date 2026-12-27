@@ -39,6 +39,7 @@ import Button from "../ui/Button";
 import { latestSavedGame } from '../../lib/savedGame';
 import { safeReturnTo } from '@/app/lib/geo/authReturn';
 import { randomSeedString } from '@/app/lib/geo/random';
+import { GAME_LABELS } from '@/app/lib/geo/rooms';
 import { scriptConfigToQuery } from '@/app/lib/geo/script';
 import { useGuestPass, untilReset } from '../../lib/guestPass';
 import GuestDots from '../guest/GuestDots';
@@ -98,6 +99,9 @@ export default function GameMenu() {
   const pass = useGuestPass();
   const guest = Boolean(pass?.guest);
   const script = game === "script";
+  // Listen is on the menu once it can be played (server/listen.js).
+  const [listenOpen, setListenOpen] = useState(false);
+  const language = game !== "street";
 
   useEffect(() => {
     let live = true;
@@ -124,6 +128,7 @@ export default function GameMenu() {
         if (!live || !d) return;
         const apple = Boolean(d.providers?.apple?.configured);
         setImagery(apple);
+        setListenOpen(Boolean(d.games?.listen));
         // Start Apple's SDK here rather than on the round screen.
         // Measured on the live site: a Street round spent about three and
         // a half seconds initialising MapKit before it could even try its
@@ -143,18 +148,18 @@ export default function GameMenu() {
 
   const start = () => {
     setStarting(true);
-    if (script) router.push(`/geo/script/play?${scriptConfigToQuery({ rounds: 5, seed: randomSeedString() })}`);
+    if (language) router.push(`/geo/${game}/play?${scriptConfigToQuery({ rounds: 5, seed: randomSeedString(), voice: game === "listen" })}`);
     else router.push(`/geo/play?${configToParams(DEFAULT_CONFIG).toString()}`);
   };
 
   return (
     <main className="pe-home pe-home--immersive">
       <section
-        className={`pe-world pe-enter ${script ? "pe-world--script" : ""}`}
+        className={`pe-world pe-enter ${language ? "pe-world--script" : ""}`}
         aria-labelledby="world-title"
       >
         <div className="pe-world-shade" aria-hidden="true" />
-        <Earth dusk={script} className="pe-world-art" />
+        <Earth dusk={language} className="pe-world-art" />
         {/* The sign on the horizon: the question, and what this game
             gives you to answer it with. */}
         <SignOnPosts className="pe-hero-sign">
@@ -162,7 +167,7 @@ export default function GameMenu() {
           {/* Keyed on the game, so choosing Script fades the new line in
               rather than swapping the words under the reader. */}
           <p key={game} className="pe-hero-description pe-swap">
-            {script ? "Find the place from its language." : "Look around. Guess where you are."}
+            {script ? "Find the place from its language." : language ? "Find the place from its voices." : "Look around. Guess where you are."}
           </p>
         </SignOnPosts>
         <section className="pe-dock" aria-label="Choose how to play">
@@ -171,39 +176,45 @@ export default function GameMenu() {
               <strong>Script</strong>
               <small>Written languages</small>
             </button>
-            <button type="button" className="pe-mode-choice" data-board="blue" aria-pressed={!script} onClick={() => setGame("street")}>
+            <button type="button" className="pe-mode-choice" data-board="blue" aria-pressed={!language} onClick={() => setGame("street")}>
               <strong>Street</strong>
               <small>Street views</small>
             </button>
+            {listenOpen ? (
+              <button type="button" className="pe-mode-choice" data-board="brown" aria-pressed={game === "listen"} onClick={() => setGame("listen")}>
+                <strong>Listen</strong>
+                <small>Spoken languages</small>
+              </button>
+            ) : null}
           </div>
           <Button
             onClick={start}
-            disabled={starting || (!script && imagery === false)}
+            disabled={starting || (!language && imagery === false)}
             size="lg"
             block
             data-cold-open-play
             className="pe-play-button"
           >
-            {starting ? "Starting…" : `Play ${script ? "Script" : "Street"}`}
+            {starting ? "Starting…" : `Play ${GAME_LABELS[game]}`}
           </Button>
           <div className="pe-dock-foot">
-            {savedGame?.url ? <Link className="ui-btn ui-btn--secondary" href={safeReturnTo(savedGame.url, '/geo')}>Continue {savedGame.kind === 'script' ? 'Script' : 'Street'}</Link> : null}
+            {savedGame?.url ? <Link className="ui-btn ui-btn--secondary" href={safeReturnTo(savedGame.url, '/geo')}>Continue {GAME_LABELS[savedGame.kind] || 'your game'}</Link> : null}
             <Link className="ui-btn ui-btn--secondary" href={`/geo/rooms?game=${game}`} data-menu-friends>
               <Users size={18} aria-hidden="true" /> Play with friends
             </Link>
           </div>
           <p className="pe-dock-note">
-            {imagery === false && !script
+            {imagery === false && !language
               ? "Street is unavailable here. Try Script."
               : `${DEFAULT_CONFIG.rounds} rounds · No timer · ${guest || !pass ? "No sign-up to play" : "Free"}`}
-            {/* Only beside Script. It said "All Script languages" and
+            {/* Beside the language games only. It said "All Script languages" and
                 led to a list of them; there is no list to show now
                 (app/lib/geo/script.js), and the page it leads to sets
                 the rounds and the timer. */}
-            {script ? (
+            {language ? (
               <>
                 {" "}
-                <Link className="ui-link" href="/geo/script" data-menu-script aria-label="Change the rounds and timer">Change</Link>
+                <Link className="ui-link" href={`/geo/${game}`} data-menu-script aria-label="Change the rounds and timer">Change</Link>
               </>
             ) : null}
           </p>
@@ -309,7 +320,7 @@ export default function GameMenu() {
               <div className="pe-compare-guest">
                 <h3>Playing as a guest</h3>
                 <ul>
-                  <li>Script and Street</li>
+                  <li>{listenOpen ? 'Script, Street and Listen' : 'Script and Street'}</li>
                   <li>{pass.limit} games a day</li>
                   <li>Today&apos;s daily, held until you post it</li>
                   <li>Your games kept on this browser</li>

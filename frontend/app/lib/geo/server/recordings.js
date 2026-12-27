@@ -1,5 +1,5 @@
 /**
- * Voices (beta): recordings from the public, on /geo/record.
+ * Voices: recordings from the public, on /geo/record.
  *
  * Anyone with a game account (an email address, confirmed by a code;
  * server/accounts.js) can read a language's sentences aloud, once they
@@ -414,7 +414,7 @@ export async function approveSet({ setId }, { store = prisma, now = new Date() }
   return { approved: result.count };
 }
 
-/** Put a fully approved set into Voices games, as a voice that is on. */
+/** Put a fully approved set into Listen, as a voice that is on. */
 export async function addSetAsVoice({ setId }, { store = prisma } = {}) {
   const set = typeof setId === 'string' && setId ? await store.geoVoiceSet.findUnique({ where: { id: setId } }) : null;
   if (!set) throw new RecordingError('not_found', 'That set is gone', 404);

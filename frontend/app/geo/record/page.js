@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * /geo/record: read sentences aloud for Voices rounds
+ * /geo/record: read sentences aloud for Listen rounds
  * (components/record/RecordClient.js). The Suspense is for
  * useSearchParams, which carries the language.
  */

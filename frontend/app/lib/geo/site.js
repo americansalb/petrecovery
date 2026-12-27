@@ -66,7 +66,7 @@ export const IMMERSIVE_GAME_ROUTES = ['/geo'];
  * multiplayer lost its navigation and became a dead end. A room in
  * progress covers the screen; choosing one is an ordinary page.
  */
-export const GAME_TAKEOVER_ROUTES = ['/geo/play', '/geo/room/', '/geo/script/play'];
+export const GAME_TAKEOVER_ROUTES = ['/geo/play', '/geo/room/', '/geo/script/play', '/geo/listen/play'];
 /**
  * Nothing is an exact-match takeover any more. `/geo` was, when it was
  * one button on a full-bleed globe; it is the game menu now and carries
@@ -130,11 +130,11 @@ export const GAME_RATE_LIMITS = {
   // "Something wrong?" on the answer screen. A person reports a round
   // or two, not dozens; repeats are also stored once (server/reports.js).
   '/api/geo/script/report': { windowMs: 60000, maxRequests: 10 },
-  // Voices (beta): a round plays two to six clips, and a replay asks for
+  // Voices: a round plays two to six clips, and a replay asks for
   // them again (the browser usually has them). Every clip is reached
   // through a sealed round, so this slows a scraper, not a bill.
   '/api/geo/voice/clip': { windowMs: 60000, maxRequests: 240 },
-  // Voices (beta): /geo/record. A reader keeps a take every few seconds
+  // Voices: /geo/record. A reader keeps a take every few seconds
   // at the fastest, and plays some back; the daily cap in
   // server/recordings.js is what bounds a script.
   '/api/geo/record': { windowMs: 60000, maxRequests: 120 },
@@ -168,7 +168,7 @@ export const GAME_CSP_HOSTS = {
   script: ['https://cdn.apple-mapkit.com', 'https://maps.googleapis.com', 'https://maps.gstatic.com'],
   connect: ['https://*.apple-mapkit.com', 'https://*.ls.apple.com'],
   frame: ['https://*.apple.com', 'https://*.apple-mapkit.com', 'https://maps.apple.com'],
-  // Voices (beta): ElevenLabs' own voice previews on /geo/admin/voices,
+  // Voices: ElevenLabs' own voice previews on /geo/admin/voices,
   // played straight from where ElevenLabs keeps them. Round audio comes
   // from this site, so players never load anything from here.
   media: ['https://storage.googleapis.com', 'https://*.elevenlabs.io'],
@@ -184,10 +184,11 @@ export const GAME_SHORT_PATHS = {
   '/': '/geo',
   '/play': '/geo/play',
   '/script': '/geo/script',
+  '/listen': '/geo/listen',
   '/rooms': '/geo/rooms',
   '/share': '/geo/share',
   '/leaderboard': '/geo/leaderboard',
-  // Voices (beta): the link sent to speakers of a language.
+  // Voices: the link sent to speakers of a language.
   '/record': '/geo/record',
   '/daily': '/geo/play?mode=daily',
 };

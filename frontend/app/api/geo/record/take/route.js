@@ -4,7 +4,7 @@
  * GET  /api/geo/record/take?id=<recording>
  *      one of the signed-in person's own takes, to play back
  *
- * Voices (beta): one sentence read aloud on /geo/record
+ * Voices: one sentence read aloud on /geo/record
  * (server/recordings.js). A new take of a sentence replaces the last and
  * waits for an admin again.
  */

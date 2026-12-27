@@ -10,7 +10,7 @@
  */
 
 import { hashToken, newPlayerToken } from './rooms';
-import { outRoundOf, placeStandings, sanitizeName, sortStandings } from '../rooms';
+import { ladderOf, outRoundOf, placeStandings, sanitizeName, sortStandings } from '../rooms';
 import { LADDERS, PROVISIONAL_GAMES, RATING_DEFAULT, RD_DEFAULT, displayRating, isProvisional, rateGame } from '../rating';
 import { rankingViews } from './rankings';
 import { MAX_ROUND_SCORE } from '../distance';
@@ -217,7 +217,7 @@ export async function profileSummary(store, profile, { now = Date.now() } = {}) 
 
 /** Ratings for the players of a room, keyed by profile id. */
 export async function ratingsForRoom(store, room) {
-  const ladder = room.config?.game === 'script' ? 'script' : room.variant === 'duel' ? 'duel' : 'classic';
+  const ladder = ladderOf(room);
   const ids = [...new Set(room.players.map((p) => p.profileId).filter(Boolean))];
   if (!ids.length) return {};
   const [rows, profiles] = await Promise.all([ensureSeasonRows(store, ids, ladder), store.getProfilesByIds ? store.getProfilesByIds(ids) : []]);
@@ -243,7 +243,7 @@ async function applyRoomRatingsLocked(store, room, now) {
   const claimed = await store.claimRoomRating(room.id, now);
   if (!claimed) return null;
 
-  const ladder = room.config?.game === 'script' ? 'script' : room.variant === 'duel' ? 'duel' : 'classic';
+  const ladder = ladderOf(room);
   const isDuel = room.variant === 'duel';
   // A rating says how one person plays. In 2v2 half the result is your
   // teammate's, so those games are for fun and move nobody's rating.

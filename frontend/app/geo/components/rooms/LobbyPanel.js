@@ -35,6 +35,7 @@ import {
   describeRoomMode,
   matchTypeOf,
   startBlocker,
+  isLanguageGame,
 } from "@/app/lib/geo/rooms";
 import PlayerName from "../PlayerName";
 import { nameList, teamMembers } from "../../lib/matchPresentation";
@@ -47,8 +48,9 @@ import RoomDialog from "./RoomDialog";
 /** "Script, 5 rounds, 1 min each": what the room plays. */
 export function roomRules(room) {
   const parts = [describeRoomMode(room.config), `${room.roundsTotal} rounds`, `${timeLabel(room.config?.time)} each`];
-  const { game, move, pan, zoom } = room.config || {};
-  if (game !== "script" && !(move && pan && zoom)) parts.push(movementLabel(room.config));
+  const { move, pan, zoom, words } = room.config || {};
+  if (words) parts.push("words shown");
+  if (!isLanguageGame(room.config) && !(move && pan && zoom)) parts.push(movementLabel(room.config));
   return parts.join(" · ");
 }
 
@@ -84,7 +86,7 @@ function OpenSeat({ onTake, busy }) {
 
 function Seats({ state, busy, onTeam, onPick, canHost }) {
   const { room, players, me } = state;
-  const script = room.config?.game === "script";
+  const script = isLanguageGame(room.config);
   if (room.config?.teams) {
     return (
       <Horizon dusk={script} className="pe-lobby-teams">

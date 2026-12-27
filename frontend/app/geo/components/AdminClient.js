@@ -4,7 +4,7 @@
  * /geo/admin: the backend.
  *
  * Numbers at the top, then what players reported as wrong, then the way
- * into Voices (beta), then accounts, then rooms. It
+ * into Voices, then accounts, then rooms. It
  * is a working screen rather than a dashboard: everything on it is
  * either a figure somebody acts on or a control that changes something.
  *
@@ -85,7 +85,7 @@ function VoicesLink() {
       <div>
         <p className="flex items-center gap-2 text-lg font-bold text-pe-fg">
           <Mic className="h-5 w-5 text-clay-300" />
-          Voices (beta)
+          Voices
         </p>
         <p className="mt-1 text-sm text-pe-muted">
           The ElevenLabs voices that read Script rounds aloud.

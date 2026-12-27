@@ -14,7 +14,7 @@
 
 import { X } from "lucide-react";
 import { formatScore } from "@/app/lib/geo/distance";
-import { TEAMS } from "@/app/lib/geo/rooms";
+import { TEAMS, isLanguageGame } from "@/app/lib/geo/rooms";
 import { TimerRing } from "../GameHud";
 import { nameList, teamMembers } from "../../lib/matchPresentation";
 import { inkOn } from "../../lib/ink";
@@ -100,7 +100,7 @@ export default function MatchHud({ state, secondsLeft, onLeave }) {
   const myTeam = players.find((p) => p.you)?.team ?? 0;
   const sides = TEAMS.slice().sort((a, b) => Number(b.id === myTeam) - Number(a.id === myTeam));
   return (
-    <div className="pe-match-hud" data-game={room.config?.game === "script" ? "script" : "street"}>
+    <div className="pe-match-hud" data-game={isLanguageGame(room.config) ? "script" : "street"}>
       <div className="pe-match-topline">
         <button type="button" onClick={onLeave} aria-label="Leave the game" title="Leave the game" className="pe-match-leave">
           <X size={20} aria-hidden="true" />

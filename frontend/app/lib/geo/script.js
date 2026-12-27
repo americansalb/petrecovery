@@ -56,11 +56,13 @@ export function normalizeScriptConfig(raw = {}) {
   const rounds = SCRIPT_ROUND_OPTIONS.includes(Number(raw.rounds)) ? Number(raw.rounds) : 5;
   const timer = SCRIPT_TIME_OPTIONS.includes(Number(raw.timer)) ? Number(raw.timer) : 0;
   const seed = typeof raw.seed === 'string' && raw.seed.trim() ? raw.seed.trim().slice(0, 40) : '';
-  // Voices (beta): the same round, heard instead of read, from the
-  // languages an admin has given a voice (server/voice.js). Only carried
-  // when on, so a plain Script link stays exactly what it was.
+  // Listen: the same round, heard instead of read, from the languages an
+  // admin has given a voice (server/listen.js). `words` puts the sentence
+  // on screen as well. Both are only carried when on, so a plain Script
+  // link stays exactly what it was.
   const voice = raw.voice === true || raw.voice === '1' || raw.voice === 'true';
-  return voice ? { rounds, timer, seed, voice } : { rounds, timer, seed };
+  const words = voice && (raw.words === true || raw.words === '1' || raw.words === 'true');
+  return { rounds, timer, seed, ...(voice ? { voice } : {}), ...(words ? { words } : {}) };
 }
 
 /** Settings to a query string, so a link is a whole game. */
@@ -71,6 +73,7 @@ export function scriptConfigToQuery(config) {
   if (normal.timer) params.set('timer', String(normal.timer));
   if (normal.seed) params.set('seed', normal.seed);
   if (normal.voice) params.set('voice', '1');
+  if (normal.words) params.set('words', '1');
   return params.toString();
 }
 

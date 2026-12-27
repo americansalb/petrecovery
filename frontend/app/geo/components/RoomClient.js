@@ -15,7 +15,7 @@ import dynamic from 'next/dynamic';
 import ScriptSample from './script/ScriptSample';
 import { useSearchParams } from 'next/navigation';
 import { AlertTriangle, Check, RotateCcw, X, Map as MapIcon } from 'lucide-react';
-import { DEFAULT_PLAYER_NAME, initials } from '@/app/lib/geo/rooms';
+import { DEFAULT_PLAYER_NAME, initials, isLanguageGame } from '@/app/lib/geo/rooms';
 import { useRoom, useNow, loadName, saveIdentity } from '../lib/useRoom';
 import { useFitClue } from '../lib/useFitClue';
 import { useWakeLock } from '../lib/useWakeLock';
@@ -35,6 +35,7 @@ import SetupNotice from './SetupNotice';
 import AccountDialog from './AccountDialog';
 import { ignoreGameShortcut } from '../lib/mapKeyboard';
 import { SignPage } from './signs/SignOnPosts';
+import ClipPlayer from './listen/ClipPlayer';
 import { JoinPanel, LobbyPanel, LoadingPanel, Panel, ReactionToasts, ReactionsBar, RevealPanel, StandingsPanel, LocatingPanel } from './rooms/RoomPanels';
 
 const MAP_SIZES = ['small', 'medium', 'large'];
@@ -183,7 +184,9 @@ export default function RoomClient({ code }) {
   const phase = room?.phase || '';
   const status = room?.status || '';
   const me = state?.me || null;
-  const isScript = room?.config?.game === 'script';
+  // The two language games share a layout: a clue and a map together.
+  const isScript = isLanguageGame(room?.config);
+  const isListen = room?.config?.game === 'listen';
   // Every room is on Look Around; the provider on a room's config is
   // normalized to apple before it is stored (app/lib/geo/modes.js).
   const imageryConfigured = isScript || Boolean(server?.providers?.apple?.configured);
@@ -479,10 +482,11 @@ export default function RoomClient({ code }) {
       data-room-phase={phase || undefined}
       style={phase === 'reveal' ? { '--reveal-h': `${revealHeight(state)}px` } : undefined}
     >
-      {isScript && joined && phase === 'guessing' && shownRound?.text ? (
-        <section ref={clueRef} className="pe-room-sentence pe-paper" aria-label="Language clue" tabIndex={0}>
+      {isScript && joined && phase === 'guessing' && (shownRound?.text || shownRound?.clipToken) ? (
+        <section ref={clueRef} className="pe-room-sentence pe-paper" aria-label="Language clue" tabIndex={0} data-listen={isListen || undefined}>
           <p className="pe-room-question">Where is this language spoken?</p>
-          <ScriptSample text={shownRound.text} script={shownRound.script} />
+          {isListen ? <ClipPlayer key={shownRound.index} token={shownRound.clipToken} clips={shownRound.clips} auto /> : null}
+          {shownRound.text ? <ScriptSample text={shownRound.text} script={shownRound.script} /> : null}
         </section>
       ) : null}
       {showApple ? (

@@ -19,13 +19,14 @@ import Link from 'next/link';
 import { Play, Tag, Users } from 'lucide-react';
 import { formatScore, ordinal } from '@/app/lib/geo/distance';
 import { ITEM_KINDS } from '@/app/lib/geo/items';
-import { VARIANTS, DEFAULT_PLAYER_NAME } from '@/app/lib/geo/rooms';
+import { VARIANTS, DEFAULT_PLAYER_NAME, GAMES } from '@/app/lib/geo/rooms';
 import {
   LADDERS,
   LADDER_LABELS,
   PROVISIONAL_GAMES,
 } from '@/app/lib/geo/rating';
 import { ensureProfile, profileHeaders } from '../lib/profile';
+import { useListen } from '../lib/useListen';
 import { saveName } from '../lib/useRoom';
 import { ago } from '../lib/time';
 import Card from './ui/Card';
@@ -61,7 +62,7 @@ function LadderCard({ ladder, rating, provisionalGames }) {
           href={
             ladder === 'solo'
               ? '/geo/play?mode=ranked'
-              : `/geo/rooms?game=${ladder === 'script' ? 'script' : 'street'}`
+              : `/geo/rooms?game=${GAMES.includes(ladder) ? ladder : 'street'}`
           }
         >
           Play to place <span aria-hidden="true">→</span>
@@ -260,6 +261,7 @@ function HeaderSkeleton() {
 }
 
 export default function ProfileClient() {
+  const listenOpen = useListen();
   const [profile, setProfile] = useState(null);
   const [shop, setShop] = useState(null);
   const [tab, setTab] = useState('record');
@@ -570,7 +572,7 @@ export default function ProfileClient() {
               </Link>
             </div>
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
-              {LADDERS.filter((ladder) => ladder !== 'classic').map((ladder) => (
+              {LADDERS.filter((ladder) => ladder !== 'classic' && (ladder !== 'listen' || listenOpen || profile.ratings?.listen?.games)).map((ladder) => (
                 <LadderCard
                   key={ladder}
                   ladder={ladder}

@@ -7,7 +7,7 @@
  *   flag    { language, n, note }        say a sentence is wrong instead of reading it
  *   delete  { language? }                delete my recordings (one language, or all)
  *
- * Voices (beta): recordings from the public (server/recordings.js).
+ * Voices: recordings from the public (server/recordings.js).
  * Reading the open languages needs no account; everything else needs a
  * game account, which is an email address confirmed by a code.
  */

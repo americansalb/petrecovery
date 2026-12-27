@@ -11,6 +11,8 @@
 
 import { SkipForward } from "lucide-react";
 import { formatDistance, formatScore } from "@/app/lib/geo/distance";
+import ClipPlayer from "../listen/ClipPlayer";
+import ScriptSample from "../script/ScriptSample";
 import { REACTION_EMOJI, sidesStanding } from "@/app/lib/geo/rooms";
 import { roundOutcome, teamRound } from "../../lib/matchPresentation";
 import { useCountUp } from "../../lib/countUp";
@@ -23,6 +25,8 @@ const TEAM_HEAD = 44;
 const TEAM_ROW = 34;
 const HEAD = 78;
 const FOOT = 60;
+/** Listen: what was said, on one line's height, to read and hear again. */
+const HEARD = 60;
 
 /**
  * How tall the panel is, in CSS pixels, before the screen caps it. The
@@ -34,7 +38,7 @@ export function revealHeight(state) {
   const rows = teams.length
     ? teams.reduce((sum, team) => sum + TEAM_HEAD + team.rows.length * TEAM_ROW, 0)
     : (state?.reveal?.guesses?.length || 0) * ROW;
-  return HEAD + rows + FOOT + 1;
+  return HEAD + (state?.reveal?.heard ? HEARD : 0) + rows + FOOT + 1;
 }
 
 function Points({ guess, index, round }) {
@@ -138,6 +142,12 @@ export default function RevealPanel({ state, secondsLeft, onNext, onReact, busy 
             )}
           </p>
         </div>
+        {reveal?.heard ? (
+          <div className="pe-reveal-heard">
+            <ClipPlayer key={room.roundIndex} token={reveal.heard.token} clips={reveal.heard.clips} size="sm" />
+            <ScriptSample text={reveal.heard.text} script={reveal.heard.script} size="sm" />
+          </div>
+        ) : null}
         <ol className="pe-round-standings" aria-label="This round’s results">
           {teams.length
             ? teams.map((team, i) => <TeamRows key={team.id} team={team} round={room.roundIndex} from={i * 2} />)

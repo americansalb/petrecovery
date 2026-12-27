@@ -3,10 +3,10 @@
  * POST /api/geo/admin/recordings   { action, ... }
  *   review    { id, decision: approve|reject|dismiss, reason? }
  *   approveSet { setId }       every take still waiting in one person's language
- *   addVoice  { setId }        a fully approved set into Voices games
+ *   addVoice  { setId }        a fully approved set into Listen
  *   open      { language, open }  open or close a language on /geo/record
  *
- * Voices (beta): what the public recorded, behind /geo/admin/recordings
+ * Voices: what the public recorded, behind /geo/admin/recordings
  * (server/recordings.js).
  */
 

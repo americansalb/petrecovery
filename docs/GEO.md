@@ -86,6 +86,8 @@ What that buys and what it costs, plainly:
 | `/geo/play?...` | The game. Every setting is in the query string, so a link is a whole game | full screen; the X in the HUD returns to `/geo` |
 | `/geo/script` | The script game's lobby: read a sentence, pin where the language is spoken ("Script" below) | universal bar + game subtabs |
 | `/geo/script/play?...` | A script game. Settings are in the query string, so a link is a whole game | full screen; the X returns to `/geo/script` |
+| `/geo/listen` | Listen's setup: hear somebody speak, pin where the language is spoken ("Listen" below) | universal bar + game subtabs |
+| `/geo/listen/play?...` | A Listen game | full screen; the X returns to `/geo/listen` |
 | `/geo/share?s=<code>` | A finished game as a page with its own link preview (server page, `generateMetadata`) | universal bar + game subtabs |
 | `/geo/rooms` | Multiplayer: choose Free for all or 2v2 and open a room, join by code, return to a room you were in, or pick a public room | universal bar + game subtabs |
 | `/geo/room/<code>` | A room of up to four: join, lobby with its seats or teams, rounds on a shared clock, reveal with everyone's pins, standings, rematch. Link unfurls with the room's name and players | full screen; X leads to `/geo/rooms` |
@@ -97,7 +99,8 @@ browser, the rankings, the profile and the share page are ordinary pages under
 the universal ReunitePets bar (Dashboard, account menu and all), with the
 game's own subtabs below it (`app/geo/components/GeoHeader.js`: Play,
 Script, Rooms, Rankings, Daily, Profile). Only a round or a room in
-progress (`/geo/play`, `/geo/room/<code>`, `/geo/script/play`) covers the
+progress (`/geo/play`, `/geo/room/<code>`, `/geo/script/play`,
+`/geo/listen/play`) covers the
 screen, and each carries an X back out. On a build of the game's own site (`NEXT_PUBLIC_SITE=geo`,
 see "Hosting on another domain") there is no pet chrome at all and the
 same row is the site's header, with a ReunitePets link as the way out.
@@ -600,9 +603,43 @@ once the fix ships. The founder asked for it after questioning French on
 Haiti's map: one person disagreeing is an opinion, the same complaint
 from many people is a bug (`app/lib/geo/server/reports.js`).
 
-**Voices (beta)** (2026-09-27). The same round, heard instead of read:
-`/geo/script/play?voice=1`. The founder asked for the languages he knows
-ElevenLabs v3 speaks well to be the beta, with no files to download or
+**Listen** (2026-12-27). A game of its own beside Street and Script:
+somebody speaks, and you pin where the language is spoken. It was a beta
+inside Script; the founder asked for "its own mode", because there will
+never be a voice for every language Script has, and because listening "is
+another challenge" from reading. So it draws only from languages with a
+voice and has its own ranking (`listen` in `LADDERS`).
+
+- *When it shows.* The front page, the room form, the rankings tab and
+  Quick match offer it once enough languages have a voice for the longest
+  game (10 rounds) not to repeat one (`LISTEN_MIN_LANGUAGES`,
+  `server/listen.js`). `GET /api/geo/config` says yes or no in
+  `games.listen` and never how many. `/geo/admin/voices` says how far
+  along it is. Its solo address works from the first voice, so an admin
+  can try it before players see it.
+- *Show the words.* One switch, off to start with, in solo and in a
+  room's settings: the sentence is on screen as well. That is the
+  "scripts plus languages" the founder asked for, as a switch rather than
+  a fourth game.
+- *Rooms.* Free for all, 2v2 and Quick match, exactly as Script. The round
+  is dealt by `dealListenRound`: it makes the round's audio before the
+  clock starts, passes over a language whose audio cannot be made, never
+  repeats a language, and makes the next round's audio while this one is
+  played. Waiting for audio is capped at seven seconds.
+- *The answer stays secret.* A room's players get a clip token, sealed
+  under its own key, which plays the audio and opens nothing else. The
+  round's own token would have been enough to ask the solo game for the
+  answer.
+- *Sound on a phone.* A browser starts sound only from a press, so the
+  first round has a Play button. Every round plays through one audio
+  element (`app/geo/lib/clipAudio.js`), which the first press unlocks, and
+  later rounds start by themselves. Clips are fetched once and played from
+  memory (`components/listen/ClipPlayer.js`). The clip route answers
+  `Range` requests, which is how Safari asks for media.
+- *The answer* shows what was said, with a button to hear it again.
+
+**The voices** (2026-09-27). The founder asked for the languages he knows
+ElevenLabs v3 speaks well to come first, with no files to download or
 upload, and for every language to have more than one voice.
 
 *Where it is run.* `/geo/admin/voices` lists every Script language
@@ -620,12 +657,12 @@ normal, more: weights 1, 2, 4) and v3's delivery (creative, natural,
 robust: stability 0, 0.5, 1). A language goes on once it has a voice that
 is on, and goes off by itself when its last voice does.
 
-*What a round sends.* A Voices game draws only from languages that are
+*What a round sends.* A Listen game draws only from languages that are
 on, then one of the language's voices by weight, from the seed, so a
 replay hears the same voices. The voice's id is sealed into the round
 token with the answer. The browser gets the token and how many sentences
-there are, and nothing else: no text and no script id, because for Tamil
-or Thai the alphabet is the answer. Each sentence is its own clip,
+there are, and nothing else unless the words were asked for: no text and
+no script id, because for Tamil or Thai the alphabet is the answer. Each sentence is its own clip,
 fetched through the token from `GET /api/geo/voice/clip?t=&n=`, so a
 player can only hear a round the server dealt, and a voice switched off
 stops at once, mid-round included. The guess is scored by the Script
@@ -647,11 +684,11 @@ stored audio still plays and nothing new can be made or looked up. The
 Voice Library previews play from ElevenLabs' storage, which is why the
 CSP has a `media-src` (`GAME_CSP_HOSTS.media` in `app/lib/geo/site.js`)
 (`app/lib/geo/server/voice.js`, `app/geo/components/voices/`,
-`app/geo/components/script/VoicePrompt.js`).
+`app/geo/components/listen/`).
 
 **Recordings from the public** (2026-09-27). `/geo/record` (and
 `/record` on the game's own domain) lets speakers read the Script
-sentences aloud, so a Voices round can play a person instead of
+sentences aloud, so a Listen round can play a person instead of
 ElevenLabs. The founder asked for it modelled on the AALB Academy's
 Recording Studio, with email-confirmed accounts and an admin who
 approves every take.
@@ -1177,7 +1214,7 @@ numbers below.
 
 | | Guest | Account |
 |---|---|---|
-| Street and Script | 3 games a day, both together | no guest limit (the play meter's ceiling still applies) |
+| Street, Script and Listen | 3 games a day, all together | no guest limit (the play meter's ceiling still applies) |
 | The daily | playable; the score is held off the board | on the board |
 | Ranked, weekly cup | refused (`account_required`), with a practice game on the same rules | yes |
 | Multiplayer | needs an account, as before | yes |

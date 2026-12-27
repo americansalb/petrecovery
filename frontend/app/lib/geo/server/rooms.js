@@ -37,6 +37,7 @@ import {
   describeRoomRules,
   duelDamages,
   isGameOver,
+  isLanguageGame,
   normalizeRoomConfig,
   openTeam,
   outRoundOf,
@@ -58,7 +59,8 @@ import { checkRoomEntry, recordRoomRound, subjectsForPlayer } from './meter';
 import { awardRoomFinish, awardRoomRound, reactionsForProfile } from './points';
 import { allReactionEmoji } from '../items';
 import { applyRoomRatings, ratingsForRoom } from './profiles';
-import { createScriptRound, evaluateScriptGuess } from './scriptGame';
+import { dealListenRound, listenReady } from './listen';
+import { createScriptRound, evaluateScriptGuess, ScriptGameError } from './scriptGame';
 
 export class RoomError extends Error {
   constructor(code, message, status = 400) {
@@ -67,6 +69,11 @@ export class RoomError extends Error {
     this.code = code;
     this.status = status;
   }
+}
+
+/** Listen is only offered once enough languages have a voice (listen.js). */
+export async function requireListenReady(store) {
+  if (!(await listenReady(store))) throw new RoomError('listen_not_ready', 'Listen is not open yet.', 409);
 }
 
 const toMs = (value) => {
@@ -177,6 +184,7 @@ export async function createRoom(store, { name, hostName, settings = {}, profile
   // has no prepaid rounds, does not open a room. The solo allowance is
   // not checked here.
   if (subjects) await checkRoomEntry(store, { subjects, now });
+  if (config.game === 'listen') await requireListenReady(store);
   config.seed = randomSeedString();
   let room = null;
   for (let i = 0; i < 6 && !room; i++) {
@@ -468,8 +476,11 @@ async function revealRound(store, room, now) {
  */
 function roomSafeError(error, tag) {
   if (error instanceof GeoGameError || error instanceof GeoSamplerError) return error.message;
+  // Of the language games' errors only this one is written for a player:
+  // the others name a language or a setting.
+  if (error instanceof ScriptGameError && error.code === 'no_audio') return error.message;
   console.error(tag, error?.message || error);
-  return 'Could not find imagery for the next round. Trying again.';
+  return 'Could not start the next round. Trying again.';
 }
 
 /** The game is over: claim the ending once, then rate it and pay it out. */
@@ -549,8 +560,14 @@ async function buildRound(store, room, index, now, fetchImpl) {
   const left = room.rounds.find((r) => r.index === index);
   const writeRound = ({ roomId, ...data }) => (left ? store.updateRound(left.id, data) : store.createRound({ roomId, ...data }));
   try {
-    if (room.config.game === 'script') {
-      const sample = createScriptRound({ config: { rounds: room.config.rounds, seed: room.config.seed }, roundIndex: index, now });
+    if (isLanguageGame(room.config)) {
+      const asked = Date.now();
+      const sample = room.config.game === 'listen'
+        ? await dealListenRound(store, room, index, now)
+        : createScriptRound({ config: { rounds: room.config.rounds, seed: room.config.seed }, roundIndex: index, now });
+      // The clock starts when there is something to hear, not when the
+      // server set out to make it.
+      now += Date.now() - asked;
       await writeRound({
         roomId: room.id, index, panoId: '', heading: 0,
         lat: 0, lng: 0, sizeKm: 20000,
@@ -654,7 +671,7 @@ async function submitGuess(store, room, me, body, now) {
   if (body?.lat == null || body?.lng == null || body.lat === '' || body.lng === '' || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
     throw new RoomError('bad_guess', 'A guess needs a latitude and a longitude', 400);
   }
-  const scripted = room.config.game === 'script'
+  const scripted = isLanguageGame(room.config)
     ? evaluateScriptGuess({ token: round.stats.script.token, guess: { lat, lng }, now })
     : null;
   const distanceKm = scripted ? scripted.distanceKm : haversineKm({ lat, lng }, { lat: round.lat, lng: round.lng });
@@ -990,12 +1007,16 @@ export async function listRooms(store, { now = Date.now() } = {}) {
 function revealOf(round, room) {
   // Use the round's creation time to decode after the match: the server owns
   // this token and the stored result must remain viewable after token expiry.
-  const scriptResult = room.config.game === 'script' && round.stats?.script
+  const scriptResult = isLanguageGame(room.config) && round.stats?.script
     ? evaluateScriptGuess({ token: round.stats.script.token, now: toMs(round.startedAt) })
     : null;
   return {
     index: round.index,
     scriptAnswer: scriptResult?.answer || null,
+    // Listen: what was said, now that it can be read, and heard again.
+    heard: scriptResult && round.stats.script.clips
+      ? { text: scriptResult.text, script: scriptResult.answer.script, clips: round.stats.script.clips, token: round.stats.script.clipToken }
+      : null,
     answer: {
       lat: round.lat,
       lng: round.lng,
@@ -1104,6 +1125,7 @@ export function serialize(stored, me, now = Date.now(), ratings = {}, extras = {
         matchmaking: Boolean(config.matchmaking),
         teams,
         game: config.game || 'street',
+        words: Boolean(config.words),
         provider: config.provider || 'google',
         mode: config.mode,
         region: config.region || '',
@@ -1148,9 +1170,14 @@ export function serialize(stored, me, now = Date.now(), ratings = {}, extras = {
             coordinate: me && config.provider === 'apple' ? { lat: current.lat, lng: current.lng } : null,
             deadline: toMs(current.deadline),
             startedAt: toMs(current.startedAt),
-            text: me && config.game === 'script' ? current.stats?.script?.text : null,
-            script: me && config.game === 'script' ? current.stats?.script?.script : null,
-            stats: config.game === 'script' ? null : current.stats || null,
+            // Script's sentence, or Listen's when its words are shown.
+            text: me && isLanguageGame(config) ? current.stats?.script?.text || null : null,
+            script: me && isLanguageGame(config) ? current.stats?.script?.script || null : null,
+            // Listen: how many clips there are and the token that plays
+            // them, which opens nothing else (listen.js).
+            clips: me && config.game === 'listen' ? current.stats?.script?.clips || 0 : 0,
+            clipToken: me && config.game === 'listen' ? current.stats?.script?.clipToken || null : null,
+            stats: isLanguageGame(config) ? null : current.stats || null,
             // 2v2: where your teammate has locked in. Theirs only, and
             // only once it can no longer change.
             mates: teams && me

@@ -163,6 +163,29 @@ export function initials(name) {
 }
 
 /**
+ * The games a room can play. Script and Listen share their languages'
+ * regions, their scoring and their reveal: one is read and the other is
+ * heard. `isLanguageGame` is what the two have in common.
+ */
+export const GAME_LABELS = Object.freeze({ street: 'Street', script: 'Script', listen: 'Listen' });
+export const GAMES = Object.freeze(Object.keys(GAME_LABELS));
+
+/** A game id from any input. Rooms from before games had ids are Street. */
+export function gameOf(value, fallback = 'street') {
+  return GAMES.includes(value) ? value : fallback;
+}
+
+export function isLanguageGame(config) {
+  return config?.game === 'script' || config?.game === 'listen';
+}
+
+/** The rating ladder a room counts on: a game of its own has its own. */
+export function ladderOf({ config, variant } = {}) {
+  if (isLanguageGame(config)) return config.game;
+  return variant === 'duel' ? 'duel' : 'classic';
+}
+
+/**
  * Room settings from any input. A room plays on either imagery, needs a
  * timer so rounds end, and leaves out the modes that are not a shared
  * clock's business: the daily, the cup, the streak, Everywhere, Kidnapped.
@@ -183,7 +206,10 @@ export function normalizeRoomConfig(input = {}) {
   });
   // The solo game's timer options differ; rooms have their own list.
   config.time = ROOM_TIME_OPTIONS.includes(Number(raw.time)) ? Number(raw.time) : DEFAULT_ROOM_TIME;
-  config.game = raw.game === 'script' ? 'script' : 'street';
+  config.game = gameOf(raw.game);
+  // Listen, with the sentence on screen as well: easier, and the way in
+  // for anybody who wants to read along.
+  config.words = config.game === 'listen' && raw.words === true;
   const variant = VARIANTS[raw.variant] ? raw.variant : 'classic';
   // 2v2 is a duel between two teams. There are no classic teams.
   config.teams = variant === 'duel' && raw.teams === true;
@@ -398,7 +424,7 @@ export function describeRoomStatus(room) {
 }
 
 export function describeRoomMode(config) {
-  if (config?.game === 'script') return 'Script';
+  if (isLanguageGame(config)) return GAME_LABELS[config.game];
   const mode = MODES[config?.mode];
   // A room made before the region modes were retired still says so in
   // its config; it plays, and reads, as World.
@@ -408,7 +434,7 @@ export function describeRoomMode(config) {
 
 /** "City streets, No Move, on Apple Look Around": the room card's one line. */
 export function describeRoomRules(config) {
-  if (config?.game === 'script') return 'Script';
+  if (isLanguageGame(config)) return config.words ? `${GAME_LABELS[config.game]}, words shown` : GAME_LABELS[config.game];
   const parts = [describeRoomMode(config)];
   if (formatOf(config) !== 'moving') parts.push(formatLabel(config));
   if (config?.provider && config.provider !== PRIMARY_PROVIDER) parts.push(`on ${PROVIDERS[config.provider]?.label || config.provider}`);

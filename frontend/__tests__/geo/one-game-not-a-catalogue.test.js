@@ -44,9 +44,8 @@ jest.mock('@/app/geo/lib/profile', () => ({
   profileHeaders: () => ({}),
 }));
 jest.mock('@/app/geo/lib/savedGame', () => ({ latestSavedGame: async () => null }));
-jest.mock('@/app/geo/lib/serverConfig', () => ({
-  loadGeoConfig: async () => ({ providers: { apple: { configured: true } } }),
-}));
+const mockConfig = { providers: { apple: { configured: true } } };
+jest.mock('@/app/geo/lib/serverConfig', () => ({ loadGeoConfig: async () => mockConfig }));
 jest.mock('@/app/geo/lib/appleMapKit', () => ({ initializeMapKit: jest.fn(async () => {}) }));
 const { ensureProfile } = require('@/app/geo/lib/profile');
 
@@ -66,6 +65,19 @@ describe('the front door', () => {
     const toggle = screen.queryByRole('group', { name: 'Play with' });
     expect(toggle).toBeNull();
     expect(screen.queryByRole('button', { name: /Multiplayer/ })).toBeNull();
+  });
+
+  test('Listen is a third game once it can be played, and is not mentioned before', async () => {
+    const before = render(<GameMenu />);
+    await act(async () => {});
+    expect(before.container).not.toHaveTextContent(/Listen/);
+    before.unmount();
+    mockConfig.games = { listen: true };
+    await act(async () => { render(<GameMenu />); });
+    fireEvent.click(screen.getByRole('button', { name: /Listen/ }));
+    expect(screen.getByRole('button', { name: 'Play Listen' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Play with friends/ })).toHaveAttribute('href', '/geo/rooms?game=listen');
+    delete mockConfig.games;
   });
 
   test('the one decision on it is which game, and Play starts it', async () => {

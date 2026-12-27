@@ -30,6 +30,9 @@ import {
   VARIANTS,
   describeRoomStatus,
   normalizeRoomCode,
+  GAME_LABELS,
+  gameOf,
+  isLanguageGame,
 } from "@/app/lib/geo/rooms";
 import {
   listRecentRooms,
@@ -88,8 +91,14 @@ function forgetDraft() {
   }
 }
 
-/** Script unless Street was asked for: Script is the game a page opens on (founder, 2026-09-25). */
-const gameOf = (value) => (value === 'street' ? 'street' : 'script');
+/** Script unless another was asked for: Script is the game a page opens on (founder, 2026-09-25). */
+const startGame = (value) => gameOf(value, 'script');
+
+const GAME_LINES = {
+  script: 'Guess where a language is written.',
+  street: 'Guess where a street photo was taken.',
+  listen: 'Guess where a language is spoken.',
+};
 
 export default function RoomBrowser({ initialGame, resumeRequest }) {
   const router = useRouter();
@@ -100,7 +109,8 @@ export default function RoomBrowser({ initialGame, resumeRequest }) {
   const [form, setForm] = useState({
     roomName: "",
     variant: "duel",
-    game: gameOf(initialGame),
+    game: startGame(initialGame),
+    words: false,
     provider: PRIMARY_PROVIDER,
     rounds: 5,
     time: 60,
@@ -141,7 +151,7 @@ export default function RoomBrowser({ initialGame, resumeRequest }) {
       } catch { /* The retained draft can still continue without a receipt. */ }
     }
     if (draft?.name) setName(draft.name);
-    if (draft?.form) setForm((current) => ({ ...current, ...draft.form, game: gameOf(initialGame || draft.form.game), variant: "duel" }));
+    if (draft?.form) setForm((current) => ({ ...current, ...draft.form, game: startGame(initialGame || draft.form.game), variant: "duel" }));
     if (draft?.code) setCode(draft.code);
     fetch('/api/geo/auth/me', { cache: 'no-store' })
       .then((response) => (response.ok ? response.json() : null))
@@ -174,7 +184,13 @@ export default function RoomBrowser({ initialGame, resumeRequest }) {
     if (signedIn && hydrated && pendingAction.current) continueRef.current?.();
   }, [signedIn, hydrated]);
 
-  const configured = form.game === 'script' || Boolean(server?.providers?.apple?.configured);
+  // Listen is offered once it can be played (server/listen.js). A link or
+  // a draft that asks for it before then falls back to Script.
+  const listenOpen = Boolean(server?.games?.listen);
+  useEffect(() => {
+    if (server && !listenOpen) setForm((f) => (f.game === 'listen' ? { ...f, game: 'script' } : f));
+  }, [server, listenOpen, form.game]);
+  const configured = isLanguageGame(form) || Boolean(server?.providers?.apple?.configured);
   const update = (patch) => setForm((f) => ({ ...f, ...patch }));
 
   const settings = useMemo(
@@ -182,6 +198,7 @@ export default function RoomBrowser({ initialGame, resumeRequest }) {
       variant: form.variant,
       teams: form.teams === true,
       game: form.game,
+      words: form.words === true,
       provider: form.provider,
       // A room is played on the whole of what is covered. The host used
       // to choose a continent or a country, from a list that showed what
@@ -280,7 +297,8 @@ export default function RoomBrowser({ initialGame, resumeRequest }) {
   const roomSummary = [
     `${form.rounds} rounds`,
     `${timeLabel(form.time)} each`,
-    ...(game !== 'script' ? [FORMATS[form.format]?.label] : []),
+    ...(game === 'street' ? [FORMATS[form.format]?.label] : []),
+    ...(game === 'listen' && form.words ? ['Words shown'] : []),
     form.visibility === 'public' ? 'Open to anyone' : 'Link only',
   ].filter(Boolean).join(' · ');
 
@@ -316,16 +334,14 @@ export default function RoomBrowser({ initialGame, resumeRequest }) {
           each had their own Street/Script switch, side by side. */}
       <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="ui-seg" role="group" aria-label="Game">
-          {['script', 'street'].map((choice) => (
+          {['script', 'street', ...(listenOpen ? ['listen'] : [])].map((choice) => (
             <button key={choice} type="button" aria-pressed={game === choice} disabled={searching} onClick={() => update({ game: choice })}>
-              {choice === 'street' ? 'Street' : 'Script'}
+              {GAME_LABELS[choice]}
             </button>
           ))}
         </div>
         <p className="text-sm text-pe-muted">
-          {game === 'script'
-            ? 'Guess where a language is written.'
-            : 'Guess where a street photo was taken.'}
+          {GAME_LINES[game]}
         </p>
       </div>
 
@@ -426,7 +442,19 @@ export default function RoomBrowser({ initialGame, resumeRequest }) {
                     ))}
                   </select>
                 </Field>
-                {game !== 'script' ? (
+                {game === 'listen' ? (
+                  <Field label="Show the words" hint="Everyone can read along while they listen.">
+                    <select
+                      value={form.words ? 'on' : 'off'}
+                      onChange={(e) => update({ words: e.target.value === 'on' })}
+                      className={select}
+                    >
+                      <option value="off">Off</option>
+                      <option value="on">On</option>
+                    </select>
+                  </Field>
+                ) : null}
+                {game === 'street' ? (
                   <Field label="Moving" hint={FORMATS[form.format]?.description}>
                     <select
                       value={form.format}

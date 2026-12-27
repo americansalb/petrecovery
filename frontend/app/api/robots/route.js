@@ -34,6 +34,7 @@ Disallow: /settings/
 # already says noindex.
 Disallow: /geo/play
 Disallow: /geo/script/play
+Disallow: /geo/listen/play
 Disallow: /geo/me
 
 # Crawl delay

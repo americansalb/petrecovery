@@ -137,7 +137,7 @@ export function createScriptRound({ config: rawConfig, roundIndex = 0, now = Dat
 }
 
 /**
- * A Voices round (beta): the same round, heard instead of read.
+ * A Listen round: the same round, heard instead of read.
  *
  * `voices` is { code: [voice] } for the languages that are on
  * (server/voice.js, enabledVoices). The language is drawn only from
@@ -150,11 +150,25 @@ export function createScriptRound({ config: rawConfig, roundIndex = 0, now = Dat
  * how many clips to play, and each clip is fetched through the token
  * (app/api/geo/voice/clip), so nothing on the page names the answer
  * before the guess. The guess is scored by the Script endpoint, which
- * hands the text back with the reveal.
+ * hands the text back with the reveal. With `words` in the config the
+ * player asked to read along, so the text and its script id go too.
+ *
+ * `skip` is the languages a room has already had or whose audio could
+ * not be made (server/listen.js). With it the pick is made on its own
+ * instead of from the whole game's draw, because the languages with a
+ * voice can change between two rounds of the same game.
  */
-export function createVoiceRound({ config: rawConfig, roundIndex = 0, now = Date.now(), env, voices = {} } = {}) {
+export function createVoiceRound({ config: rawConfig, roundIndex = 0, now = Date.now(), env, voices = {}, skip = null } = {}) {
   const pool = LANGUAGES.filter((language) => voices[language.code]?.length);
-  const { config, tokenSecret, index, language } = dealRound({ config: rawConfig, roundIndex, env, pool, empty: 'No languages have a voice yet' });
+  const dealt = dealRound({ config: rawConfig, roundIndex, env, pool, empty: 'No languages have a voice yet' });
+  const { config, tokenSecret, index } = dealt;
+  let { language } = dealt;
+  if (skip) {
+    const fresh = pool.filter((entry) => !skip.includes(entry.code));
+    const from = fresh.length ? fresh : pool;
+    const pick = createRng(saltedSeed(`${roundSeed(config.seed || 'script', index)}#${skip.join()}`, 'listen', tokenSecret));
+    language = from[weightedIndex(pick, from.map(weightFor))];
+  }
   const choices = voices[language.code];
   const rng = createRng(saltedSeed(roundSeed(config.seed || 'script', index), 'voice', tokenSecret));
   const voice = choices[weightedIndex(rng, choices.map((choice) => Number(choice.weight) || 1))];
@@ -166,6 +180,7 @@ export function createVoiceRound({ config: rawConfig, roundIndex = 0, now = Date
   return {
     roundIndex: index,
     clips,
+    ...(config.words ? { text: passageFor(language, config.seed, index, tokenSecret), script: language.script } : {}),
     token: sealToken({ c: language.code, i: index, seed: config.seed || '', v: voice.id }, { secret: tokenSecret, now }),
   };
 }
@@ -241,7 +256,7 @@ export function scriptRoundFromToken({ token, now = Date.now(), env } = {}) {
     language,
     roundIndex: payload.i,
     text: passageFor(language, payload.seed, payload.i, tokenSecret),
-    // Voices (beta): the GeoVoice that read the round, if it was heard.
+    // Voices: the GeoVoice that read the round, if it was heard.
     voice: typeof payload.v === 'string' && payload.v ? payload.v : null,
   };
 }
@@ -278,7 +293,7 @@ export function evaluateScriptGuess({ token, guess, now = Date.now(), env } = {}
   return {
     kind: 'script',
     // What the round showed, or in Voices what it said: the reveal needs
-    // it there, because a Voices round never sent it.
+    // it there, because a Listen round never sent it.
     text,
     roundIndex: payload.i,
     seed: payload.seed || '',

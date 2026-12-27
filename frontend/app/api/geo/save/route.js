@@ -34,7 +34,7 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Invalid saved game.' }, { status: 400, ...options });
     }
     const path = safeReturnTo(saved?.url, '');
-    const expected = saved?.kind === 'street' ? '/geo/play' : saved?.kind === 'script' ? '/geo/script/play' : '';
+    const expected = saved?.kind === 'street' ? '/geo/play' : saved?.kind === 'script' ? '/geo/script/play' : saved?.kind === 'listen' ? '/geo/listen/play' : '';
     if (!expected || path.split('?')[0] !== expected || !saved.snapshot || !Array.isArray(saved.snapshot.rounds || saved.snapshot.history)) {
       return NextResponse.json({ error: 'Invalid saved game.' }, { status: 400, ...options });
     }

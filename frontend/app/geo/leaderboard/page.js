@@ -13,7 +13,8 @@ import {
   LADDER_LABELS,
   PROVISIONAL_GAMES,
 } from '@/app/lib/geo/rating';
-import { VARIANTS } from '@/app/lib/geo/rooms';
+import { VARIANTS, GAMES, GAME_LABELS } from '@/app/lib/geo/rooms';
+import { useListen } from '../lib/useListen';
 import { profileHeaders } from '../lib/profile';
 import Card from '../components/ui/Card';
 import Tabs from '../components/ui/Tabs';
@@ -51,9 +52,10 @@ export default function GeoLeaderboardPage() {
     };
   }, [ladder]);
 
+  const listenOpen = useListen();
   const you = board?.you;
 
-  const playHref = ladder === 'solo' ? '/geo/play?mode=ranked' : `/geo/rooms?game=${ladder === 'script' ? 'script' : 'street'}`;
+  const playHref = ladder === 'solo' ? '/geo/play?mode=ranked' : `/geo/rooms?game=${GAMES.includes(ladder) ? ladder : 'street'}`;
 
   return (
     <main className="ui-page">
@@ -85,9 +87,9 @@ export default function GeoLeaderboardPage() {
 
       <div className="mt-8">
         <Tabs
-          items={LADDERS.filter((id) => id !== 'classic').map((id) => ({
+          items={LADDERS.filter((id) => id !== 'classic' && (id !== 'listen' || listenOpen)).map((id) => ({
             id,
-            label: id === 'duel' ? 'Street' : id === 'script' ? 'Script' : id === 'solo' ? 'Ranked solo' : LADDER_LABELS[id] || VARIANTS[id]?.label || id,
+            label: id === 'duel' ? 'Street' : GAME_LABELS[id] ? GAME_LABELS[id] : id === 'solo' ? 'Ranked solo' : LADDER_LABELS[id] || VARIANTS[id]?.label || id,
           }))}
           value={ladder}
           onChange={setLadder}
@@ -165,7 +167,7 @@ export default function GeoLeaderboardPage() {
             <p className="mt-4 text-sm text-pe-muted">
               No rated games yet.{' '}
               <Link href={playHref} className="ui-link">
-                {ladder === 'solo' ? "Play this hour's five" : `Play ${ladder === 'script' ? 'Script' : 'Street'} multiplayer`}
+                {ladder === 'solo' ? "Play this hour's five" : `Play ${GAME_LABELS[ladder] || 'Street'} multiplayer`}
               </Link>{' '}
               to start placing.
             </p>

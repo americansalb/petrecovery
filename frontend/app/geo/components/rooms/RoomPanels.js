@@ -15,6 +15,7 @@ import {
   MATCH_TYPES,
   VARIANTS,
   matchTypeOf,
+  isLanguageGame,
 } from "@/app/lib/geo/rooms";
 import Card from "../ui/Card";
 import { nameList } from "../../lib/matchPresentation";
@@ -130,7 +131,7 @@ export function JoinPanel({ state, defaultName, onJoin, busy, error }) {
 function Between({ state, round, note }) {
   return (
     <SignPage
-      dusk={state.room.config?.game === "script"}
+      dusk={isLanguageGame(state.room.config)}
       title={`Round ${round} of ${state.room.roundsTotal}`}
       note={note}
       className="z-40"
@@ -142,7 +143,8 @@ function Between({ state, round, note }) {
 
 export function LoadingPanel({ state }) {
   const next = Math.min(state.room.roundsTotal, state.room.roundIndex + 2);
-  const note = state.room.config?.game === "script" ? "Choosing a language" : "Finding a place with imagery";
+  const game = state.room.config?.game;
+  const note = game === "listen" ? "Getting the voice ready" : game === "script" ? "Choosing a language" : "Finding a place with imagery";
   return <Between state={state} round={next} note={note} />;
 }
 

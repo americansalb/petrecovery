@@ -1,7 +1,9 @@
 'use client';
 
 /**
- * /geo/script/play: the script game.
+ * /geo/script/play and /geo/listen/play: a language game on your own.
+ * Script gives you the sentence to read and Listen gives you somebody
+ * saying it (ClipPlayer); everything after that is the same.
  *
  * Read a sentence, pin where that language is used. Settings come
  * from the query string (app/lib/geo/script.js), so a link is a whole
@@ -27,6 +29,7 @@ import { useSearchParams } from 'next/navigation';
 import { ArrowRight, Flag, Loader2, MapPin, RotateCcw, X } from 'lucide-react';
 import { formatDistance, formatScore } from '@/app/lib/geo/distance';
 import { randomSeedString } from '@/app/lib/geo/random';
+import { GAME_LABELS } from '@/app/lib/geo/rooms';
 import {
   highlightMarkers,
   normalizeScriptConfig,
@@ -40,7 +43,7 @@ import {
 } from '../../lib/appleMapKit';
 import AppleScriptMap from './AppleScriptMap';
 import ScriptSample from './ScriptSample';
-import VoicePrompt from './VoicePrompt';
+import ClipPlayer from '../listen/ClipPlayer';
 import SaveScore from '../guest/SaveScore';
 import GuestTag from '../guest/GuestTag';
 import { useSavedGame } from '../../lib/savedGame';
@@ -107,7 +110,7 @@ const LeafletScriptMap = dynamic(() => import('./LeafletScriptMap'), {
   loading: () => <div className="h-full w-full bg-[#a9d9ec]" />,
 });
 
-export default function ScriptPlayClient() {
+export default function ScriptPlayClient({ game: asked = 'script' }) {
   const params = useSearchParams();
   const seed = normalizeScriptConfig({ seed: params.get('seed') }).seed;
   useEffect(() => {
@@ -122,16 +125,19 @@ export default function ScriptPlayClient() {
     // link sat on "Opening game" for good. Next copies its state across.
     window.history.replaceState(null, '', `${window.location.pathname}?${canonical}${window.location.hash}`);
   }, [params, seed]);
-  if (!seed) return <SignPage dusk title="Script" note="Opening game" className="pe-between--page" role="status" />;
-  return <ScriptPlayGame key={params.toString()} params={params} />;
+  if (!seed) return <SignPage dusk title={GAME_LABELS[asked]} note="Opening game" className="pe-between--page" role="status" />;
+  return <ScriptPlayGame key={params.toString()} params={params} asked={asked} />;
 }
 
-function ScriptPlayGame({ params }) {
+function ScriptPlayGame({ params, asked }) {
   const config = useMemo(() => {
     const raw = Object.fromEntries(params?.entries?.() || []);
-    const normal = normalizeScriptConfig(raw);
+    const normal = normalizeScriptConfig(asked === 'listen' ? { ...raw, voice: true } : raw);
     return { ...normal, seed: normal.seed || randomSeedString() };
-  }, [params]);
+  }, [params, asked]);
+  // From the config rather than the address, so a link from the Voices
+  // beta (/geo/script/play?voice=1) is a Listen game as well.
+  const game = config.voice ? 'listen' : 'script';
 
   const [roundIndex, setRoundIndex] = useState(0);
   const [round, setRound] = useState(null);
@@ -168,9 +174,9 @@ function ScriptPlayGame({ params }) {
     return () => observer.disconnect();
   }, [result]);
   const playthrough = params.get('replay');
-  const resumeUrl = `/geo/script/play?${scriptConfigToQuery(config)}${playthrough ? `&replay=${encodeURIComponent(playthrough)}` : ''}&resume=1`;
+  const resumeUrl = `/geo/${game}/play?${scriptConfigToQuery(config)}${playthrough ? `&replay=${encodeURIComponent(playthrough)}` : ''}&resume=1`;
   const { ready: saveReady, saveError } = useSavedGame({
-    kind: 'script', url: resumeUrl,
+    kind: game, url: resumeUrl,
     snapshot: { config, roundIndex, history, result },
     enabled: Boolean(result) || history.length >= config.rounds,
     // A refresh is still this playthrough. A deliberate replay has a fresh
@@ -268,7 +274,7 @@ function ScriptPlayGame({ params }) {
         // The play profile and this game's ticket, so the guest pass counts
         // the game once however many rounds and reloads it takes.
         headers: { 'Content-Type': 'application/json', ...profileHeaders() },
-        body: JSON.stringify({ config, roundIndex, ticket: ticketFor('script', config.seed) }),
+        body: JSON.stringify({ config, roundIndex, ticket: ticketFor(game, config.seed) }),
       }))
       .then(async (response) => {
         const data = await response.json().catch(() => ({}));
@@ -278,7 +284,7 @@ function ScriptPlayGame({ params }) {
         }
         if (!response.ok)
           throw new Error(data?.error || 'Could not start the round');
-        takeRoundReply('script', config.seed, data);
+        takeRoundReply(game, config.seed, data);
         if (live) {
           setRound(data.round);
           setSecondsLeft(config.timer || 0);
@@ -289,7 +295,7 @@ function ScriptPlayGame({ params }) {
     return () => {
       live = false;
     };
-  }, [config, roundIndex, saveReady, history.length, attempt]);
+  }, [config, game, roundIndex, saveReady, history.length, attempt]);
 
   const submit = useCallback(
     async (guess) => {
@@ -309,7 +315,7 @@ function ScriptPlayGame({ params }) {
         setResult(data.result);
         setHistory((rows) => [
           ...rows,
-          // A Voices round never had its text: the guess brings it back.
+          // A Listen round never had its text: the guess brings it back.
           { ...data.result, text: round.text ?? data.result.text, script: round.script ?? data.result.answer?.script },
         ]);
       } catch (failure) {
@@ -357,6 +363,7 @@ function ScriptPlayGame({ params }) {
   if (done) {
     return (
       <Summary
+        game={game}
         config={config}
         history={history}
         total={total}
@@ -400,7 +407,7 @@ function ScriptPlayGame({ params }) {
                   languages too, and there is one set now, which is not
                   named anywhere (app/lib/geo/script.js). */}
               <span className="text-xs font-medium text-pe-muted">
-                Script
+                {GAME_LABELS[game]}
               </span>
               <span className="text-sm font-semibold">
                 {saveReady ? <>Round {Math.min(roundIndex + 1, config.rounds)} of {config.rounds}</> : 'Opening game…'}
@@ -422,7 +429,7 @@ function ScriptPlayGame({ params }) {
               <TimerRing secondsLeft={secondsLeft} total={config.timer} />
             ) : null}
             <Link
-              href="/geo/script"
+              href={`/geo/${game}`}
               className={ICON_BUTTON}
               aria-label="Leave the game"
               title="Leave the game"
@@ -448,18 +455,21 @@ function ScriptPlayGame({ params }) {
                 <button type="button" className="ui-btn ui-btn--primary" onClick={() => setAttempt((n) => n + 1)}>
                   Try again
                 </button>
-                <Link href="/geo/script" className="ui-btn ui-btn--secondary">
-                  Back to Script
+                <Link href={`/geo/${game}`} className="ui-btn ui-btn--secondary">
+                  Back to {GAME_LABELS[game]}
                 </Link>
               </div>
             </div>
           ) : round ? (
             <div key={roundIndex} className="wg-sentence-in pe-clue-sign pe-board" data-board="brown">
               {config.voice ? (
-                // Voices (beta): heard first, and the text shown with the answer.
+                // Heard first. The words come with the answer, or beside the
+                // voice for a player who asked for them.
                 <>
-                  <VoicePrompt token={round.token} clips={round.clips} compact={Boolean(result)} />
-                  {result?.text ? <ScriptSample text={result.text} script={result.answer?.script} size="sm" /> : null}
+                  <ClipPlayer key={round.token || roundIndex} token={round.token} clips={round.clips} auto={!result} size={result ? 'sm' : 'lg'} />
+                  {round.text || result?.text ? (
+                    <ScriptSample text={round.text || result.text} script={round.script || result.answer?.script} size="sm" />
+                  ) : null}
                 </>
               ) : (
                 <ScriptSample text={round.text} script={round.script} size={result ? 'sm' : 'lg'} />
@@ -673,7 +683,7 @@ function ReportMistake({ token, answer, guess, heard }) {
     ['area', 'Where it is spoken'],
     ['hint', 'A hint'],
     ['language', `It is not ${answer.name}`],
-    // Voices (beta): the voice or its pronunciation, sent with which
+    // Listen: the voice or its pronunciation, sent with which
     // voice read the round so the admin can drop a bad one.
     ...(heard ? [['voice', 'How it sounds']] : []),
     ['other', 'Something else'],
@@ -788,16 +798,16 @@ function Tells({ answer, text, script }) {
 }
 
 /** The end of a game. */
-function Summary({ config, history, total, resumeUrl, saveError }) {
-  const replay = `/geo/script/play?${scriptConfigToQuery({ ...config, seed: randomSeedString() })}`;
+function Summary({ game, config, history, total, resumeUrl, saveError }) {
+  const replay = `/geo/${game}/play?${scriptConfigToQuery({ ...config, seed: randomSeedString() })}`;
   // A same-URL Link leaves the completed component mounted. Change only the
   // playthrough key, not the seed/rules, so replay starts at round one.
-  const same = `/geo/script/play?${scriptConfigToQuery(config)}&replay=${randomSeedString()}`;
+  const same = `/geo/${game}/play?${scriptConfigToQuery(config)}&replay=${randomSeedString()}`;
   return (
     <div className="pe-script-summary pe-paper fixed inset-0 z-[60] overflow-y-auto bg-pe-canvas text-pe-fg">
       <div className="mx-auto max-w-2xl px-5 py-10">
         <p className="text-sm font-medium text-pe-muted">
-          Script
+          {GAME_LABELS[game]}
         </p>
         <h1 className="pe-script-total mt-2 text-3xl font-bold">
           {formatScore(total)}
@@ -823,7 +833,7 @@ function Summary({ config, history, total, resumeUrl, saveError }) {
           </Link>
           {/* It said "Choose other languages". There are none to choose:
               every game draws from the one pool (app/lib/geo/script.js). */}
-          <Link href="/geo/script" className="ui-btn ui-btn--ghost ui-btn--lg">
+          <Link href={`/geo/${game}`} className="ui-btn ui-btn--ghost ui-btn--lg">
             Rounds and timer
           </Link>
         </div>

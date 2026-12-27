@@ -478,6 +478,21 @@ describe('GET /api/geo/voice/clip', () => {
     return createVoiceRound({ config: { rounds: 5, seed, voice: true }, env, voices });
   };
 
+  test('answers a request for part of a clip with that part, which is how an iPhone asks', async () => {
+    await voiced('fra', [[ADAM]]);
+    process.env.ELEVENLABS_API_KEY = 'test-key';
+    global.fetch = jest.fn(async () => okAudio('clip'));
+    const round = await dealt('pieces');
+    const piece = (range) => getClip({ ...getRequest(clipUrl(round.token, 0)), headers: new Headers({ range }) });
+    const start = await piece('bytes=0-1');
+    expect(start.status).toBe(206);
+    expect(start.headers.get('content-range')).toBe('bytes 0-1/8');
+    expect(await text(start)).toBe('ID');
+    expect(await text(await piece('bytes=4-'))).toBe('clip');
+    expect(await text(await piece('bytes=-2'))).toBe('ip');
+    expect((await piece('bytes=99-'))).toMatchObject({ status: 416 });
+  });
+
   test('plays each sentence of the round in the voice it was dealt, made once', async () => {
     await voiced('fra', [[ADAM, { delivery: 'robust' }]]);
     process.env.ELEVENLABS_API_KEY = 'test-key';
