@@ -44,7 +44,7 @@ const part = (source, from, to) => source.slice(source.indexOf(from), source.ind
 describe('helping search never leaves the page', () => {
   test('the main button of a lost pet opens the search here, on a computer and on a phone', () => {
     expect(page).toMatch(/<AreaButton flow=\{flow\} name=\{name\} fallbackHref=\{missionHref\} \/>\}\s*\{stepCard\(true\)\}/);
-    expect(page).toMatch(/<AreaButton flow=\{flow\} name=\{seenName\} fallbackHref=\{missionHref\} size="md" align="start" dark=\{false\} \/>/);
+    expect(page).toMatch(/<AreaButton id=\{SEARCH_ID\} flow=\{flow\} name=\{seenName\} fallbackHref=\{missionHref\} size="md" align="start" dark=\{false\} \/>/);
     // On a phone a step of the search rides first in the sheet, under the map.
     expect(page).toMatch(/\{stepCard\(false\)\}\s*\{top\}/);
     // No button that says "Help search" is a link to the search screen any more.
@@ -53,7 +53,7 @@ describe('helping search never leaves the page', () => {
 
   test('where there is ground to give it is a button, and it names the area to search next', () => {
     const button = part(steps, 'export function AreaButton(', '/** One area:');
-    expect(button).toMatch(/<Lit onClick=\{\(\) => flow\.open\(\)\} size=\{size\} align=\{align\} tone=\{tone\}>\s*<span className="truncate">\{next \? searchLabel\(next\) : `Help search for \$\{name\}`\}<\/span>/);
+    expect(button).toMatch(/<Lit id=\{id\} onClick=\{\(\) => flow\.open\(\)\} size=\{size\} align=\{align\} tone=\{tone\}>\s*<span className=\{`rf-words \$\{align === 'start' \? 'text-left' : 'text-center'\}`\}>\{next \? searchLabel\(next\) : `Help search for \$\{name\}`\}<\/span>/);
     // The search screen is the way only where this page has no search to run: no ground yet, or the pet's owner.
     expect(button).toMatch(/if \(!flow\.on \|\| \(flow\.ready && !flow\.has\)\) \{\s*return \(\s*<Lit href=\{fallbackHref\}/);
     expect(button.match(/href=/g)).toHaveLength(1);
@@ -74,7 +74,7 @@ describe('helping search never leaves the page', () => {
   test('an area on the map or in the list opens its card: "like I can click here"', () => {
     expect(map).toMatch(/if \(tap\) \{\s*shape\.on\('click', \(e\) => \{\s*L\.DomEvent\.stopPropagation\(e\);\s*tap\(area\.key, search\.caseId\);/);
     expect(page).toMatch(/const pickArea = hasGround && flow\.has && !flow\.held && !flow\.just && !seeing\.open \? openArea : null;/);
-    expect(page).toMatch(/<SearchCard search=\{search\} name=\{name\} onPick=\{pickArea\} \/>/);
+    expect(page).toMatch(/<SearchCard search=\{search\} name=\{name\} onPick=\{pickArea\} trail=\{flow\.trail\} \/>/);
     expect(page).toMatch(/<button type="button" onClick=\{\(\) => onPick\(area\.key\)\}/);
     // The map marks the area to search next, the one whose card is open and the one this person took.
     expect(page).toMatch(/next: plainPage \? flow\.next\?\.key \|\| null : null,/);
@@ -250,7 +250,61 @@ describe('out on an area: two controls, and the rest under More', () => {
 
   test('the pinned bar is not laid across a step of the search', () => {
     expect(page).toMatch(/const plainPage = shownStep === 'look';/);
-    expect(page).toMatch(/if \(status\.key === 'lost' && !isOwner && plainPage\) \{\s*bar = \(/);
+    expect(page).toMatch(/if \(status\.key === 'lost' && !isOwner && plainPage && hasGround\) \{/);
+  });
+});
+
+describe('the main button\'s words are never cut', () => {
+  // Seen at 375px on 2026-12-27: the force's card read "Go to where Whiskers was s...". The button names the area
+  // to search, so its words take a second line inside the same button before they are cut.
+  test('on the pet\'s page and on the force\'s card the words can wrap, and the button keeps its height', () => {
+    const css = read(`${TABS}/force.css`);
+    const rule = css.slice(css.indexOf('.rf-beam .rf-words {'), css.indexOf('}', css.indexOf('.rf-beam .rf-words {')));
+    for (const line of ['white-space: normal;', '-webkit-line-clamp: 2;', 'display: -webkit-box;', 'overflow: hidden;', 'line-height: 1.15;']) expect(rule).toContain(line);
+    const tab = read(`${TABS}/PetsTab.js`);
+    expect(tab).toMatch(/<span className=\{`rf-words \$\{compact \? 'text-left' : 'text-center'\}`\}>\{next \? searchLabel\(next\) : `Help search for \$\{pet\.name\}`\}<\/span>/);
+    expect(code(tab)).not.toMatch(/<span className="truncate">\{next \? searchLabel/);
+    expect(code(steps)).not.toMatch(/<span className="truncate">\{next \? searchLabel/);
+    // Two lines of the button's type fit its height: 2 x 17px x 1.15 is under 54px, 2 x 16px x 1.15 under 52px.
+    expect(read(`${TABS}/kit.js`)).toMatch(/lg: 'h-\[54px\] rounded-\[14px\] px-\[18px\] text-\[17px\]',\s*md: 'h-\[52px\] rounded-\[14px\] px-\[18px\] text-base',/);
+  });
+});
+
+describe('the game came with the search onto the pet\'s page', () => {
+  // CLAUDE.md, "Sarama guides, and helping is a game": paw prints for an area searched and for its debrief, ranks,
+  // and one goal the whole team sees. Nothing for speed, for the answer given, or for going near the animal, and
+  // no board of who has the most.
+  const debriefStep = steps.slice(steps.indexOf('function DebriefStep'), steps.indexOf('\n}\n', steps.indexOf('function DebriefStep')));
+
+  test('the debrief card shows the prints the search left, and one more once it is answered', () => {
+    expect(debriefStep).toMatch(/const paws = pawsLeft\(flow\.just\);/);
+    expect(debriefStep).toMatch(/<PawRow count=\{paws\.search\} words=\{`paw prints on \$\{name\}'s search`\} dark=\{dark\} \/>/);
+    expect(debriefStep).toMatch(/\{covered && <PawRow count=\{paws\.debrief\} words="paw print for telling us how it went" dark=\{dark\} \/>\}/);
+    // The one print is for the debrief, not for its answer: it does not depend on which answer was given.
+    expect(debriefStep).not.toMatch(/covered === 'ALL' &&[^\n]*PawRow|PawRow[^\n]*covered ===/);
+    expect(steps).toMatch(/function PawRow\(\{ count, words, dark \}\) \{\s*if \(!\(count > 0\)\) return null;/);
+    expect(steps).toMatch(/<DebriefStep key=\{flow\.just\.id\} flow=\{flow\} t=\{t\} dark=\{dark\} name=\{name\} \/>/);
+  });
+
+  test('the prints are the board\'s own count: the page works none out and keeps none', () => {
+    expect(hook).toMatch(/trail: board\?\.trail \|\| null,/);
+    expect(code(hook)).not.toMatch(/pawsFor|trailOf|localStorage|sessionStorage/);
+    expect(page).toMatch(/<SearchCard search=\{search\} name=\{name\} onPick=\{pickArea\} trail=\{flow\.trail\} \/>/);
+    expect(page).toMatch(/const mine = myTrailLine\(trail, name\);\s*const team = teamTrailLine\(trail\);/);
+    expect(page).toMatch(/\{mine && <p className="text-sm font-bold leading-5 text-midnight-900">\{mine\}<\/p>\}/);
+  });
+
+  test('there is no board of who has the most, no chance and no clock in the game', () => {
+    for (const source of [code(steps), code(page), code(read('app/lib/areaSearch.js'))]) {
+      expect(source).not.toMatch(/leaderboard|top searcher|most paw|ranking of|fastest|per hour/i);
+      expect(source).not.toMatch(/% chance|probab/i);
+    }
+  });
+
+  test('the prints land gently, and not at all for someone who asked for less motion', () => {
+    const css = read(`${TABS}/force.css`);
+    expect(css).toMatch(/\.rf-paw \{\s*animation: rf-paw-in 0\.36s/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.rf-paw \{\s*animation: none;/);
   });
 });
 

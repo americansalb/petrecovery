@@ -232,6 +232,13 @@ controls and see my location etc". So:
   someone to ask to search: a visitor or a crawler must not start it.
 - The owner's desk is still the search screen (`/mission-control`). Do not
   add a new link from a helper's button to `/mission-control`.
+- On a phone the pinned bar carries both things to do, for everyone: the
+  area to search next and "I've seen". Before 2026-12-27 someone not signed
+  in was given "I've seen" alone, and on a first screen it lay across the
+  search button. The bar leaves out its own search button while the card's
+  is on the screen above it, and says a sighting's circle shortly ("Go to
+  the sighting"). Built without a drawing and shown to him as a before and
+  after picture: what he thinks of it was not known when this was written.
 
 "Join to help" is "Join the force", and quiet beside the main button: he
 could not tell the two apart ("Now, how do I help? Do I join that, or do I
@@ -424,7 +431,16 @@ brief's and the training's. The game is
 debrief, ranks, and one goal the whole team sees, keeping the map green.
 It pays only for what helps a search: nothing for speed, for the answer
 given in a debrief, or for going near the animal, and there is no board of
-who has the most. To the person running the search she is calm and nothing
+who has the most. The game is on the pet's page too, since the search moved onto it
+(2026-12-27): the debrief card shows the prints a search left and the one
+its debrief adds, and "The search for Max" says the reader's own count and
+rank and the team's, in the search screen's words (`pawsLeft`,
+`myTrailLine` and `teamTrailLine` in `frontend/app/lib/areaSearch.js`,
+from the board's own count). A force's page says a signed-in reader's
+own prints in its goal card, as the canvas drew it ("Your paw prints: 12.
+Tracker on Maximilian's search": `myPrints` in
+`frontend/app/lib/forceToday.js`), counted the way the board counts them
+(`leftNoPrints` in `frontend/app/lib/searchZones.js`). To the person running the search she is calm and nothing
 cheers, because their pet is missing. She is drawn in poses, one for each thing she does
 (`frontend/app/mission-control/lib/saramaArt.js`; founder, 2026-11-13: "You
 can redraw her using claude design and make dynamic images"): sitting when

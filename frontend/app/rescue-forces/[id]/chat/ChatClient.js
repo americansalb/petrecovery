@@ -110,7 +110,9 @@ export default function ChatClient({ forceId, userId, canSend }) {
           atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
         }}
         aria-label="Messages"
-        className="h-[55vh] min-h-[18rem] space-y-3 overflow-y-auto p-4"
+        // On a phone the list is short enough that the box to write in stands above the tab bar on the first
+        // screen: at 55vh it began under it, and a member opened the chat to a box they could not see.
+        className="h-[42vh] min-h-[14rem] space-y-3 overflow-y-auto p-4 sm:h-[55vh] sm:min-h-[18rem]"
       >
         {messages.length === 0 && <li className="py-10 text-center text-midnight-500">No messages yet.</li>}
         {messages.map((m) => {

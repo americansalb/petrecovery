@@ -32,12 +32,12 @@
  * `AreaCard` is every step after it. `flow` is useAreaSearch's.
  */
 import { useState } from 'react';
-import { ChevronDown, Eye, LocateFixed, Phone, Printer, TriangleAlert } from 'lucide-react';
+import { ChevronDown, Eye, LocateFixed, PawPrint, Phone, Printer, TriangleAlert } from 'lucide-react';
 import ReadSheet from '@/app/mission-control/components/ReadSheet';
 import { SAFETY_RULES, SAFETY_AGREEMENT, searchTraining } from '@/app/lib/safetyRules';
 import { briefFor } from '@/app/lib/brief';
 import { inWords } from '@/app/lib/searchCircle';
-import { COVER_CHOICES, areaLine, canTake, cautionLines, fullLine, inOrder, mineLine, minutesLine, searchLabel, takeLabel, whereLine } from '@/app/lib/areaSearch';
+import { COVER_CHOICES, areaLine, canTake, cautionLines, fullLine, inOrder, mineLine, minutesLine, pawsLeft, searchLabel, takeLabel, whereLine } from '@/app/lib/areaSearch';
 import { Ghost, Lit } from '@/app/rescue-forces/[id]/(tabs)/kit';
 import { EYEBROW, TITLE, FIELD, TONES, capital, Problem, Back } from './stepKit';
 
@@ -75,7 +75,7 @@ function Fold({ label, t, children }) {
  * where a search has no ground to give it is the way to the search screen,
  * as it was.
  */
-export function AreaButton({ flow, name, fallbackHref, size = 'lg', align = 'center', dark = true }) {
+export function AreaButton({ flow, name, fallbackHref, size = 'lg', align = 'center', dark = true, id = undefined }) {
   if (flow.on && flow.step !== 'look') return null;
   const tone = dark ? 'sun' : 'ink';
   if (!flow.on || (flow.ready && !flow.has)) {
@@ -89,8 +89,8 @@ export function AreaButton({ flow, name, fallbackHref, size = 'lg', align = 'cen
   const note = next ? [areaLine(next), minutesLine(next)].filter(Boolean).join('. ') : '';
   return (
     <>
-      <Lit onClick={() => flow.open()} size={size} align={align} tone={tone}>
-        <span className="truncate">{next ? searchLabel(next) : `Help search for ${name}`}</span>
+      <Lit id={id} onClick={() => flow.open()} size={size} align={align} tone={tone}>
+        <span className={`rf-words ${align === 'start' ? 'text-left' : 'text-center'}`}>{next ? searchLabel(next) : `Help search for ${name}`}</span>
       </Lit>
       {note && <p className={`-mt-0.5 text-[13px] font-medium leading-[19px] ${TONES[dark ? 'dark' : 'light'].soft}`}>{note}.</p>}
     </>
@@ -375,7 +375,30 @@ function TakenStep({ flow, t, dark, seenName, lines, phone, callWho, kitReady, o
  * (founder, 2026-11-13, on a bare "searched": "A real search and rescue
  * team would find this superficial and comical").
  */
-function DebriefStep({ flow, t, dark }) {
+/**
+ * The paw prints something leaves on the search, landing one after another
+ * (app/lib/trail.js). Nothing for none: a search far shorter than its area
+ * takes leaves no prints, and the card says only why the map barely shows it.
+ */
+function PawRow({ count, words, dark }) {
+  if (!(count > 0)) return null;
+  return (
+    <p className={`flex items-center gap-1.5 text-[15px] font-bold leading-[21px] ${dark ? 'text-emerald-300' : 'text-emerald-700'}`}>
+      {/* The words beside them say how many: the prints themselves are for the eye. */}
+      <span className="flex items-center gap-1" aria-hidden="true">
+        {Array.from({ length: Math.min(count, 6) }, (_, i) => (
+          <PawPrint key={i} size={20} aria-hidden="true" className="rf-paw" style={{ animationDelay: `${0.15 + i * 0.12}s` }} />
+        ))}
+      </span>
+      <span>
+        +{count} {words}
+      </span>
+    </p>
+  );
+}
+
+function DebriefStep({ flow, t, dark, name }) {
+  const paws = pawsLeft(flow.just);
   const [covered, setCovered] = useState(null);
   const [note, setNote] = useState('');
   const [noted, setNoted] = useState(false);
@@ -398,6 +421,7 @@ function DebriefStep({ flow, t, dark }) {
     <section aria-label="About your search" className="flex flex-col gap-2.5">
       <h2 className={`${TITLE} ${t.head}`}>{capital(inWords(flow.just.name))} is down as searched</h2>
       <p className={`text-[15px] font-medium leading-[21px] ${t.body}`}>Thank you.</p>
+      <PawRow count={paws.search} words={`paw prints on ${name}'s search`} dark={dark} />
       {/* A search far shorter than the area takes counts for next to nothing on the map, by design ("Searched" is
           a record, and nothing is paid for speed). Said here, or the area stays white and nobody knows why. */}
       {flow.just.short && flow.just.minutes > 0 && (
@@ -428,6 +452,8 @@ function DebriefStep({ flow, t, dark }) {
           </div>
         </div>
       )}
+      {/* One more for saying how it went, whatever the answer: a print for "all of it" would buy the answer. */}
+      {covered && <PawRow count={paws.debrief} words="paw print for telling us how it went" dark={dark} />}
       {noted && <p className={`text-[13px] font-semibold leading-[19px] ${t.soft}`}>Noted. Thank you.</p>}
       <Problem t={t}>{problem}</Problem>
       <Lit onClick={flow.endDebrief} size="md" tone={dark ? 'sun' : 'ink'}>
@@ -450,7 +476,7 @@ export function AreaCard({ flow, name, seenName = name, pet, dark = false, owner
   const t = TONES[dark ? 'dark' : 'light'];
   const lines = briefFor({ way: 'foot', pet });
   let body;
-  if (flow.step === 'debrief') body = <DebriefStep key={flow.just.id} flow={flow} t={t} dark={dark} />;
+  if (flow.step === 'debrief') body = <DebriefStep key={flow.just.id} flow={flow} t={t} dark={dark} name={name} />;
   else if (flow.step === 'taken') body = <TakenStep flow={flow} t={t} dark={dark} seenName={seenName} lines={lines} phone={phone} callWho={callWho} kitReady={kitReady} onSeen={onSeen} place={place} />;
   else if (flow.step === 'join') body = <JoinStep flow={flow} t={t} dark={dark} name={name} ownerName={ownerName} hasForce={hasForce} />;
   else if (flow.step === 'before') body = <BeforeStep flow={flow} t={t} dark={dark} name={name} />;

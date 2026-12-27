@@ -125,7 +125,7 @@ describe("the phone's page", () => {
   test('a visitor who is not signed in gets the two ways to help, and no job picker or force needs', () => {
     expect(phoneBranch).toMatch(/\{signedIn && !isOwner && help\}/);
     // The search opens here, in the sheet: the button names the area to search next (area-search.test.js).
-    expect(phoneBranch).toMatch(/<AreaButton flow=\{flow\} name=\{seenName\} fallbackHref=\{missionHref\} size="md" align="start" dark=\{false\} \/>/);
+    expect(phoneBranch).toMatch(/<AreaButton id=\{SEARCH_ID\} flow=\{flow\} name=\{seenName\} fallbackHref=\{missionHref\} size="md" align="start" dark=\{false\} \/>/);
     // "I've seen" opens the sighting's card here (sighting-in-page.test.js).
     expect(phoneBranch).toMatch(/<Ghost onClick=\{openSeen\} tint="seen" dark=\{false\}/);
   });
@@ -138,7 +138,7 @@ describe("the phone's page", () => {
     expect(phoneBranch).toMatch(/\{!ownerView && \(\s*<IfYouSee/);
     expect(phoneBranch).toMatch(/\{!ownerView && others\}/);
     // Nor is the bar pinned across a step of the search, which has its own controls.
-    expect(phoneBranch).toMatch(/if \(status\.key === 'lost' && !isOwner && plainPage\) \{\s*bar = \(/);
+    expect(phoneBranch).toMatch(/if \(status\.key === 'lost' && !isOwner && plainPage && hasGround\) \{/);
     expect(phoneBranch).toMatch(/<OwnerPanel \{\.\.\.ownerPanelProps\} reunitedButton=\{false\} \/>/);
     expect(phoneBranch).toMatch(/Open \$\{shortName\}'s search/);
   });
@@ -150,11 +150,49 @@ describe("the phone's page", () => {
     expect(phoneBranch).toMatch(/<span className="truncate">I&apos;ve seen \{seenName\}<\/span>/);
   });
 
-  test('the bar\'s search button says its words whole, on two lines of the same 44px button', () => {
-    // Beside three other buttons, "Go to where Max was seen" read "Go to where Max ..." on one line.
-    expect(page).toMatch(/const BAR_WORDS = 'line-clamp-2 min-w-0 whitespace-normal text-left text-\[15px\] leading-\[1\.15\]'/);
-    expect(phoneBranch).toMatch(/<span className=\{BAR_WORDS\}>\{flow\.held \? 'Your area' : flow\.next \? searchLabel\(flow\.next\) : 'Search on the map'\}<\/span>/);
+  test('the bar carries both things to do, for everyone: the area to search next, and "I\'ve seen"', () => {
+    // Until 2026-12-27 someone not signed in was given "I've seen" alone. On a phone's first screen it lay across
+    // the search button, whose top edge showed above it: the one way to help search was out of sight.
+    const bar = phoneBranch.slice(phoneBranch.indexOf("if (status.key === 'lost' && !isOwner && plainPage && hasGround) {"), phoneBranch.indexOf("} else if (status.key === 'lost' && !isOwner && plainPage) {"));
+    expect(bar).toMatch(/<StickyActions watchId=\{ACTIONS_ID\} partId=\{SEARCH_ID\} compact>/);
+    expect(bar).toMatch(/<button type="button" onClick=\{\(\) => openArea\(\)\} className=\{BAR_SEARCH\}>\s*<span className=\{BAR_WORDS\}>\{flow\.held \? 'Your area' : flow\.next \? searchLabelShort\(flow\.next\) : `Help search for \$\{barSeen\}`\}<\/span>/);
+    expect(bar).toMatch(/<button type="button" onClick=\{openSeen\} aria-label=\{`I've seen \$\{name\}`\} className=\{BAR_SEEN\}>/);
+    // The same bar whether or not they are signed in.
+    expect(bar).not.toMatch(/signedIn/);
+    // The owner's number is one tap from the bar where there is one, said whole to a screen reader. Share is on
+    // the map's corner, and takes the number's place where there is none.
+    expect(bar).toMatch(/\{phone \? \(\s*<a href=\{`tel:\$\{phone\.tel\}`\} aria-label=\{`Call \$\{callWho\}, \$\{phone\.display\}`\} className=\{ICON_BUTTON\}>/);
+    expect(bar).toMatch(/<button type="button" onClick=\{share\} aria-label="Share" className=\{ICON_BUTTON\}>/);
+  });
+
+  test('the bar\'s words are whole: two lines inside the same 44px button, and a sighting said shortly', () => {
+    // Beside the other buttons, "Go to where Max was seen" read "Go to where Max ..." on one line.
+    expect(page).toMatch(/const BAR_WORDS = 'line-clamp-2 min-w-0 whitespace-normal text-left text-sm leading-\[1\.15\] min-\[390px\]:text-\[15px\]'/);
+    expect(page).toMatch(/const BAR_SMALL = 'line-clamp-2 min-w-0 whitespace-normal text-left text-sm leading-\[1\.15\]'/);
+    expect(page).toMatch(/const BAR_SEARCH = 'inline-flex h-11 min-w-0 flex-\[1\.3\] /);
+    expect(page).toMatch(/const BAR_SEEN = 'inline-flex h-11 min-w-0 flex-1 /);
+    // A long name is "this dog" on the bar, where there is room for few words.
+    expect(phoneBranch).toMatch(/const barSeen = petName\.length > 10 \? `this \$\{species\}` : name;/);
     expect(phoneBranch).not.toMatch(/<span className="truncate">\{flow\.held/);
+  });
+
+  test('the bar does not say "search" twice: its own button goes while the card\'s is on the screen above it', () => {
+    const bar = phoneBranch.slice(phoneBranch.indexOf("if (status.key === 'lost' && !isOwner && plainPage && hasGround) {"), phoneBranch.indexOf("} else if (status.key === 'lost' && !isOwner && plainPage) {"));
+    expect(bar).toMatch(/\{\(\{ partSeen \}\) => \(/);
+    expect(bar).toMatch(/\{!partSeen && \(\s*<button type="button" onClick=\{\(\) => openArea\(\)\} className=\{BAR_SEARCH\}>/);
+    // Then "I've seen" has the bar's width and its full words, as it had before.
+    expect(bar).toMatch(/\{partSeen \? \(\s*<button type="button" onClick=\{openSeen\} className=\{BAR_PRIMARY\}>\s*<Eye[^>]*\/>\s*<span className="truncate">I&apos;ve seen \{seenName\}<\/span>/);
+    expect(page).toMatch(/<AreaButton id=\{SEARCH_ID\} flow=\{flow\}/);
+    // "On the screen" is above the tab bar and above the bar itself: a button the bar lies across is not seen.
+    expect(sticky).toMatch(/const part = partId \? document\.getElementById\(partId\) : null;/);
+    expect(sticky).toMatch(/setPartSeen\(entry\.intersectionRatio >= 0\.6\), \{ rootMargin: '0px 0px -120px 0px'/);
+    expect(sticky).toMatch(/const inside = typeof children === 'function' \? children\(\{ partSeen \}\) : children;/);
+  });
+
+  test('a search this page cannot give ground for keeps the way to the search screen, and "I\'ve seen" for everyone', () => {
+    const rest = phoneBranch.slice(phoneBranch.indexOf("} else if (status.key === 'lost' && !isOwner && plainPage) {"), phoneBranch.indexOf('} else if (placing) {'));
+    expect(rest).toMatch(/<Link href=\{missionHref\} className=\{BAR_DARK\}>/);
+    expect(rest).toMatch(/<span className="truncate">I&apos;ve seen \{seenName\}<\/span>/);
   });
 
   test('a found pet\'s call button is pinned only once the card\'s own has left the screen', () => {

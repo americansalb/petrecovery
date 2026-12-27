@@ -19,6 +19,41 @@
 import { RING, inWords, rankAreas } from '@/app/lib/searchCircle';
 import { timeAgo } from '@/app/lib/caseLabels';
 import { hazardLines, searchStrength } from '@/app/mission-control/lib/ground';
+import { PAWS, rankOf, nextRank } from '@/app/lib/trail';
+
+/**
+ * The game (app/lib/trail.js; founder, 2026-11-13: "This has to feel like a
+ * fun game and drive engagement, not feel like a chore"). The search screen
+ * showed a helper the paw prints a search leaves, their own count and rank
+ * on the pet's search, and the team's. When searching moved onto the pet's
+ * page (2026-12-27) none of that came with it. These are the same counts
+ * and the same words, for the pet's page. Nothing is worked out here: the
+ * prints are the record of searches, counted by the board.
+ *
+ * `pawsLeft`: what the search just made leaves, and what its debrief adds.
+ * A search far shorter than the area takes leaves none, and neither does a
+ * debrief on it: nothing is paid for speed.
+ */
+export function pawsLeft(just) {
+  if (!just || just.short) return { search: 0, debrief: 0 };
+  return { search: PAWS.SEARCH, debrief: PAWS.DEBRIEF };
+}
+
+const prints = (n) => `${n} paw ${n === 1 ? 'print' : 'prints'}`;
+
+/** "You have 7 paw prints on Max's search. Scout. 1 more to Tracker.", or '' before the first print. */
+export function myTrailLine(trail, name) {
+  const mine = trail?.mine;
+  if (!(mine?.paws > 0)) return '';
+  const next = nextRank(mine.paws);
+  return `You have ${prints(mine.paws)} on ${name}'s search. ${rankOf(mine.paws)}.${next ? ` ${next.need} more to ${next.name}.` : ''}`;
+}
+
+/** "3 helpers have left 12 paw prints on this search.", or '' while there are none. The team's count: there is no board of who has the most. */
+export function teamTrailLine(trail) {
+  if (!(trail?.paws > 0)) return '';
+  return `${trail.helpers === 1 ? '1 helper has' : `${trail.helpers} helpers have`} left ${prints(trail.paws)} on this search.`;
+}
 
 /** The debrief's answer to "How much of it did you cover?", as the search keeps it (app/lib/searchZones.js, COVERED). */
 export const COVER_CHOICES = [
@@ -81,6 +116,17 @@ export function inOrder(areas = []) {
 export function searchLabel(area) {
   if (!area) return '';
   return `${isSeen(area) ? 'Go to' : 'Search'} ${inWords(area.name)}`;
+}
+
+/**
+ * The same where there is room for few words (a phone's pinned bar, beside
+ * "I've seen"): the circle round a sighting is "Go to the sighting",
+ * whatever the pet is called. "Go to where Princess Peach was seen" does
+ * not fit two lines of half a phone's width.
+ */
+export function searchLabelShort(area) {
+  if (!area) return '';
+  return isSeen(area) ? 'Go to the sighting' : searchLabel(area);
 }
 
 /** The button that takes an area: "I'll search the south side", "I'll go to where Max was seen". */
