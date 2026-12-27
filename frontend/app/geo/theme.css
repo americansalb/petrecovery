@@ -511,7 +511,9 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   padding-bottom: env(safe-area-inset-bottom);
-  background: rgb(var(--pe-canvas) / 0.82);
+  /* Nearly solid: at 0.82 the words under it could be read between the
+     labels. */
+  background: rgb(var(--pe-canvas) / 0.96);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
 }
