@@ -31,6 +31,12 @@ discussions, larger rescue groups and a forum. Both are drawn in Claude
 Design first and built only from a design he has picked. Mission Control is
 being redesigned in another session.
 
+The Rescue Force page was drawn that way the same day (the canvas "Rescue
+Force page redesign" in Claude Design), he picked it ("start replacing the
+rescue forces with this design, I love it"), and its Pets tab is built from
+it: `frontend/app/rescue-forces/[id]/(tabs)/PetsTab.js`, described in
+`docs/APP_MAP.md`.
+
 Sections 3 to 7 are the analysis and the proposal as first written. Section 4
 was not adopted.
 

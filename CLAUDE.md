@@ -82,6 +82,39 @@ are fixed by the ReunitePets design system in Claude Design: the phone's tab
 bar is Home, Pet Care, Report, Lost & Found, Shelters, and the display face
 is for the homepage alone. Enforced by `frontend/__tests__/front-door.test.js`.
 
+The first page built this way is a Rescue Force's own (`/rescue-forces/[id]`,
+the Pets tab). He asked for it to "feel like an EXPERIENCE"; the canvas is
+"Rescue Force page redesign" in Claude Design, and on 2026-12-26 he said of
+it "Oh wow, now we are talking!", then "start replacing the rescue forces
+with this design, I love it". The map is the page, and what a member can do
+today floats over it (`frontend/app/rescue-forces/[id]/(tabs)/PetsTab.js`,
+`docs/APP_MAP.md`). Its buttons are lit glass
+(`frontend/app/rescue-forces/[id]/(tabs)/kit.js`, `force.css`), because he
+called the flat yellow one "clip-art looking" beside it ("it should look
+more.. Interactive/futuristic", then "I like the button but make it more
+highlighted"). That is this page's; Report Pet in the top bar and the phone's
+Report button are the design system's and were not changed. Enforced by
+`frontend/__tests__/force-today.test.js`.
+
+### Nobody is said to be somewhere unless the site is tracking them
+
+Founder, 2026-12-26, on a Rescue Force page drawn with "Dana is here now"
+and "Sarah is there now" on its map: "Don't say they are there now FYI
+unless we are literally tracking its gps". The site tracks nobody. Mission
+Control takes one reading of a phone's place when a searcher asks for the
+nearest area (`frontend/app/mission-control/hooks/useSearch.js`) and keeps
+nothing running. What it knows about a person is that they took an area and
+when, that they finished one, and that they said they are going to a search
+party. So say that: "Dana took it 12 minutes ago", "Taken 12 minutes ago"
+to someone who is not a member, "2 areas taken". Never "is there", "is here
+now", "is out" or "is searching it", and never a person's face or dot at a
+place on a map: a map marks pets, sightings and areas. The force's page
+reads its ground from `frontend/app/lib/forceGround.js`, which has no place
+for a person in it. Mission Control's own words from before this rule
+("is searching it", "is there", "out looking") are that screen's to change.
+Enforced on the force's page by `frontend/__tests__/force-today.test.js` and
+`frontend/__tests__/lib/force-ground.test.js`.
+
 ### Site copy is written plain, never "AI slop"
 
 Founder rule. Headlines name the thing ("Medical records"); bodies say
@@ -185,8 +218,9 @@ sits under a card's own heading, and appears only where she says
 something the card does not (founder, 2026-11-17, on the phone:
 "saRama keeps getting in the way"): never a greeting, never what the
 heading or the map already says, not on joining or "Before you go out". Her
-lines are all in `frontend/app/mission-control/lib/sarama.js`: short, warm
-and plain, no puns, no promise that a search works, nobody hurried. What
+lines are all in `frontend/app/mission-control/lib/sarama.js`, and the ones
+she says on a Rescue Force's page in `frontend/app/lib/forceGuide.js`: short,
+warm and plain, no puns, no promise that a search works, nobody hurried. What
 she says must be useful (founder, 2026-11-13: "seems like you designed her
 to get in the way ... make the text actually useful and teaches people
 where to look"): to a newcomer their own home first and what to do on

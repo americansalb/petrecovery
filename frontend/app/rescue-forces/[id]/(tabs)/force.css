@@ -1,0 +1,497 @@
+/* A Rescue Force's page (app/rescue-forces/[id]/(tabs)): what a class name
+   cannot say in the markup. The lit buttons' hover, press and moving
+   light; the map's pulse, its taken areas and its outline drawing in; the
+   panels arriving. Everything is scoped to .rf-* so no other page is
+   touched. The design is the canvas "Rescue Force page redesign" in
+   Claude Design, picked by the founder on 2026-12-26. */
+
+@keyframes rf-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes rf-beacon {
+  from {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  to {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+@keyframes rf-walk {
+  to {
+    stroke-dashoffset: -26;
+  }
+}
+@keyframes rf-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+@keyframes rf-glow {
+  from {
+    stroke-opacity: 0.55;
+  }
+  to {
+    stroke-opacity: 1;
+  }
+}
+@keyframes rf-from-left {
+  from {
+    transform: translateX(-28px);
+    opacity: 0;
+  }
+}
+@keyframes rf-from-right {
+  from {
+    transform: translateX(28px);
+    opacity: 0;
+  }
+}
+@keyframes rf-arrive {
+  from {
+    transform: translateY(-10px);
+    opacity: 0;
+  }
+}
+
+/* ---- The main action: dark glass with a lit edge. The light inside
+   follows the pointer (--mx, --my are set on the button as it moves), and
+   a press floods it yellow. ---- */
+.rf-beam {
+  position: relative;
+  display: flex;
+  box-sizing: border-box;
+  padding: 2.5px;
+  overflow: hidden;
+  isolation: isolate;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow:
+    0 0 0 1px rgba(253, 224, 71, 0.4),
+    0 0 40px rgba(250, 204, 21, 0.62),
+    0 10px 24px rgba(2, 6, 23, 0.45);
+  transition:
+    transform 0.15s,
+    box-shadow 0.2s;
+}
+.rf-beam.is-small {
+  box-shadow: 0 0 22px rgba(250, 204, 21, 0.5);
+}
+.rf-beam::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 200%;
+  aspect-ratio: 1;
+  margin: -100% 0 0 -100%;
+  z-index: -1;
+  background: conic-gradient(#eab308 0 52%, #fde047 68%, #fffbe6 80%, #fde047 92%, #eab308);
+  animation: rf-spin 3.4s linear infinite;
+}
+.rf-beam > span {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #fef9c3;
+  font-weight: 800;
+  white-space: nowrap;
+  text-shadow: 0 0 16px rgba(250, 204, 21, 0.75);
+  background:
+    radial-gradient(75% 110% at var(--mx, 50%) var(--my, 112%), rgba(253, 224, 71, 0.8), rgba(253, 224, 71, 0) 72%),
+    linear-gradient(180deg, rgba(250, 204, 21, 0.3), rgba(250, 204, 21, 0.12)),
+    linear-gradient(180deg, #1c2a47, #0a101d);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 0 20px rgba(250, 204, 21, 0.3);
+}
+.rf-beam:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 0 0 1px rgba(253, 224, 71, 0.6),
+    0 0 52px rgba(250, 204, 21, 0.85),
+    0 12px 26px rgba(2, 6, 23, 0.5);
+}
+.rf-beam:active {
+  transform: translateY(1px);
+}
+.rf-beam:active > span {
+  background: linear-gradient(#fde047, #facc15);
+  color: #0f172a;
+  text-shadow: none;
+}
+.rf-beam:focus-visible,
+.rf-ghost:focus-visible,
+.rf-key:focus-visible,
+.rf-line:focus-visible {
+  outline: 2px solid #fde047;
+  outline-offset: 2px;
+}
+.rf-beam[disabled] {
+  opacity: 0.6;
+  cursor: default;
+}
+.rf-cap {
+  position: absolute;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: linear-gradient(#fde047, #facc15);
+  color: #0f172a;
+  box-shadow:
+    0 0 18px rgba(253, 224, 71, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  text-shadow: none;
+}
+.rf-go {
+  transition: transform 0.2s;
+}
+.rf-beam:hover .rf-go,
+.rf-key:hover .rf-go {
+  transform: translateX(3px);
+}
+
+/* ---- The second action: clear glass, with an edge in the color of what it reports. ---- */
+.rf-ghost,
+.rf-key,
+.rf-line,
+.rf-chip {
+  transition:
+    transform 0.15s,
+    box-shadow 0.2s,
+    border-color 0.2s;
+}
+.rf-ghost {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.rf-ghost.is-seen {
+  border: 1px solid rgba(251, 146, 60, 0.6);
+}
+.rf-ghost.is-found {
+  border: 1px solid rgba(56, 189, 248, 0.6);
+}
+.rf-ghost.is-dark {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02));
+  color: #ffffff;
+}
+.rf-ghost.is-dark.is-seen {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 0 18px rgba(251, 146, 60, 0.12);
+}
+.rf-ghost.is-dark.is-found {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 0 18px rgba(56, 189, 248, 0.12);
+}
+.rf-ghost.is-light {
+  background: #ffffff;
+  color: #0f172a;
+}
+.rf-ghost.is-seen:hover {
+  border-color: #fb923c;
+  box-shadow:
+    inset 0 0 22px rgba(251, 146, 60, 0.22),
+    0 0 18px rgba(251, 146, 60, 0.4);
+}
+.rf-ghost.is-found:hover {
+  border-color: #38bdf8;
+  box-shadow:
+    inset 0 0 22px rgba(56, 189, 248, 0.22),
+    0 0 18px rgba(56, 189, 248, 0.4);
+}
+
+/* ---- An action on a card: a dark key with a lit top edge. ---- */
+.rf-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #26344f, #0f172a);
+  color: #ffffff;
+  font-family: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 0 0 1px rgba(148, 163, 184, 0.28),
+    0 6px 14px rgba(15, 23, 42, 0.25);
+}
+.rf-key:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 0 0 1px rgba(253, 224, 71, 0.8),
+    0 0 18px rgba(250, 204, 21, 0.42),
+    0 8px 18px rgba(15, 23, 42, 0.3);
+}
+.rf-key[disabled],
+.rf-line[disabled] {
+  opacity: 0.6;
+  cursor: default;
+}
+.rf-key-cap {
+  display: flex;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* ---- A quiet action: an outline that lights when the pointer is on it. ---- */
+.rf-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.rf-line:hover,
+.rf-chip:hover {
+  border-color: #eab308;
+  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.28);
+}
+.rf-ghost:active,
+.rf-key:active,
+.rf-line:active,
+.rf-chip:active {
+  transform: translateY(1px);
+}
+
+/* ---- The map ---- */
+/* A taken area: a dashed edge that moves. */
+.leaflet-container path.rf-taken {
+  animation: rf-walk 1.6s linear infinite;
+}
+/* The force's yellow line draws itself in when the page opens. */
+.leaflet-container path.rf-outline {
+  stroke-dasharray: 100;
+  animation: rf-draw 1.1s ease-out backwards;
+}
+.leaflet-container path.rf-lit {
+  filter: drop-shadow(0 0 12px rgba(250, 204, 21, 0.9));
+  animation: rf-glow 1.8s ease-in-out infinite alternate;
+}
+/* A pet's pin when it is the one the card is about: a wider ring and a pulse in its color. */
+.force-pet-wrap.is-selected a.force-pet-pin {
+  box-shadow:
+    0 0 0 3px #ffffff,
+    0 0 0 6px #0f172a,
+    0 10px 20px rgba(15, 23, 42, 0.4);
+}
+.force-pet-wrap.is-selected::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 3px solid var(--rf-pin, #dc2626);
+  box-sizing: border-box;
+  pointer-events: none;
+  animation: rf-beacon 2.2s ease-out infinite;
+}
+.rf-seen-dot {
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border-radius: 9999px;
+  border: 3px solid #ffffff;
+  background: #ea580c;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.35);
+}
+/* The dial round a lost pet's pin: a picture of its search, drawn by ForceMap.js. */
+.rf-dial {
+  position: absolute;
+  left: -29px;
+  top: -29px;
+  width: 100px;
+  height: 100px;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 5px rgba(15, 23, 42, 0.3));
+  /* Smaller on the pets the card is not about, so neighbours' dials do not run together. */
+  transform: scale(0.68);
+  transition: transform 0.2s ease-out;
+}
+.force-pet-wrap.is-selected .rf-dial {
+  transform: scale(1);
+}
+/* What is known about the search, said beside the pin of the pet the card is about. */
+.rf-map-label {
+  position: absolute;
+  top: 50%;
+  display: none;
+  padding: 2px 9px;
+  border-radius: 8px;
+  background: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 19px;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+  pointer-events: none;
+}
+.force-pet-wrap.is-selected .rf-map-label {
+  display: block;
+}
+.rf-map-label.is-seen {
+  left: calc(100% + 36px);
+  transform: translateY(-135%);
+  border: 1px solid #ea580c;
+  color: #c2410c;
+}
+.rf-map-label.is-taken {
+  right: calc(100% + 36px);
+  transform: translateY(-50%);
+  border: 1px solid #cbd5e1;
+  color: #115e59;
+}
+/* On a phone the card under the map says these things, and there is no room beside a pin. */
+@media (max-width: 1023px) {
+  .force-pet-wrap.is-selected .rf-map-label {
+    display: none;
+  }
+}
+/* Close in, the ground is drawn to scale and says these things itself. */
+.force-map.is-close .rf-dial,
+.force-map.is-close .rf-map-label {
+  display: none;
+}
+.rf-ground-label {
+  position: absolute;
+  padding: 2px 9px;
+  border-radius: 8px;
+  background: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 19px;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+}
+.rf-ground-label.is-taken {
+  transform: translate(-50%, -50%);
+  border: 1px solid #cbd5e1;
+  color: #115e59;
+}
+.rf-ground-seen {
+  position: relative;
+}
+.rf-ground-seen .rf-seen-dot {
+  position: absolute;
+  left: -9px;
+  top: -9px;
+}
+.rf-ground-seen .rf-ground-label {
+  left: 14px;
+  top: -12px;
+  border: 1px solid #ea580c;
+  color: #c2410c;
+}
+.leaflet-tooltip.rf-tip {
+  border: 0;
+  border-radius: 8px;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 19px;
+  padding: 3px 9px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.3);
+}
+.leaflet-tooltip.rf-tip::before {
+  display: none;
+}
+
+/* The map's own corner controls, moved clear of what floats over it: the
+   duty switch and the sheet on a phone, the panels on a computer. */
+.force-map.is-stage .leaflet-bottom {
+  bottom: 104px;
+}
+@media (min-width: 1024px) {
+  .force-map.is-stage .leaflet-bottom {
+    bottom: 8px;
+  }
+  .force-map.is-stage .leaflet-bottom.leaflet-left {
+    left: 408px;
+  }
+}
+@media (min-width: 1280px) {
+  .force-map.is-stage .leaflet-bottom.leaflet-right {
+    right: 364px;
+  }
+}
+
+/* ---- The panels arrive ---- */
+.rf-from-left {
+  animation: rf-from-left 0.5s ease-out backwards;
+}
+.rf-from-right {
+  animation: rf-from-right 0.5s ease-out backwards;
+}
+.rf-arrive {
+  animation: rf-arrive 0.5s ease-out;
+}
+/* A lit dot on a filter that is on. */
+.rf-led {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 9999px;
+}
+/* The pets as cards on a phone: one at a time, the next showing at the edge. */
+.rf-cards {
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.rf-cards::-webkit-scrollbar {
+  display: none;
+}
+.rf-cards > * {
+  scroll-snap-align: start;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rf-beam::before,
+  .leaflet-container path.rf-taken,
+  .leaflet-container path.rf-outline,
+  .leaflet-container path.rf-lit,
+  .force-pet-wrap.is-selected::before,
+  .rf-from-left,
+  .rf-from-right,
+  .rf-arrive {
+    animation: none;
+  }
+}
