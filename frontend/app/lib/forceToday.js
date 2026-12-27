@@ -27,6 +27,8 @@ import { forceGuide } from '@/app/lib/forceGuide';
 import { listNeeds } from '@/app/lib/forceNeeds';
 import { nearText } from '@/app/lib/forcePage';
 import { inWords } from '@/app/lib/searchCircle';
+import { leftNoPrints } from '@/app/lib/searchZones';
+import { trailOf } from '@/app/lib/trail';
 import { agoShort } from '@/app/mission-control/lib/ground';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -122,6 +124,33 @@ export function whereNext(lost = [], ground = { searches: [] }, { max = NEXT_SHO
     .map(({ group, order, ...row }) => row);
 }
 
+/**
+ * The reader's own paw prints on the force's searches, for the goal card
+ * (the canvas drew "Your paw prints: 12. Tracker on Maximilian's search"):
+ * the search they have the most on, since a rank is of one pet's search
+ * (app/lib/trail.js). `visits` are their finished searches of these pets,
+ * each with its area's minutes; a search far shorter than its area takes
+ * leaves none, as on the search's own board. Null before the first print.
+ * `{ paws, rank, name, caseNumber }`.
+ */
+export function myPrints(visits = [], lost = [], userId = null) {
+  if (!userId || !visits.length) return null;
+  const byPet = new Map();
+  for (const v of visits) {
+    if (!v || v.searcherId !== userId) continue;
+    const list = byPet.get(v.caseId) || [];
+    list.push({ ...v, short: leftNoPrints(v, v.zone?.minutes) });
+    byPet.set(v.caseId, list);
+  }
+  let best = null;
+  // The pets in the page's own order, so two searches with the same count name the one lost most lately.
+  for (const pet of lost) {
+    const mine = byPet.has(pet.id) ? trailOf(byPet.get(pet.id), userId).mine : null;
+    if (mine?.paws > 0 && (!best || mine.paws > best.paws)) best = { paws: mine.paws, rank: mine.rank, name: pet.name, caseNumber: pet.caseNumber };
+  }
+  return best;
+}
+
 /** "2 areas taken. 3 of 5 searched in the last 12 hours.", from what the ground read counted. */
 export function groundWords(search, hours = FRESH_HOURS) {
   if (!search?.started || !search.total) return 'No area has been searched yet.';
@@ -136,7 +165,7 @@ export async function readForceToday(forceId, data, { now = Date.now() } = {}) {
   const lost = data.pets.filter((p) => p.status === 'lost');
   const home = data.pets.filter((p) => p.status === 'home');
 
-  const [ground, needs, partyRow, postRows, caseRows, homeRow, dutyRows, around] = await Promise.all([
+  const [ground, needs, partyRow, postRows, caseRows, homeRow, dutyRows, around, myVisits] = await Promise.all([
     readForceGround(lost, { withNames: member, now }),
     listNeeds(forceId, { userId: data.viewer.isMember ? userId : null, member }),
     prisma.squadPost.findFirst({
@@ -174,6 +203,17 @@ export async function readForceToday(forceId, data, { now = Date.now() } = {}) {
     }),
     // The forces whose areas border this one, for the map (app/lib/forceAround.js). Never throws.
     readForcesAround(data.force),
+    // The reader's own finished searches of these pets, for their paw prints. Theirs alone: nobody else's are read.
+    userId && lost.length
+      ? prisma.searchZoneVisit
+          .findMany({
+            where: { caseId: { in: lost.map((p) => p.id) }, searcherId: userId, outcome: 'SEARCHED', endedAt: { not: null } },
+            orderBy: { endedAt: 'desc' },
+            take: 400,
+            select: { caseId: true, searcherId: true, outcome: true, covered: true, startedAt: true, endedAt: true, zone: { select: { minutes: true } } },
+          })
+          .catch(() => [])
+      : [],
   ]);
 
   const iAmGoing =
@@ -228,6 +268,8 @@ export async function readForceToday(forceId, data, { now = Date.now() } = {}) {
     pick: pickPet(lost, ground, now),
     next: whereNext(lost, ground, { now }),
     around,
+    // Null for someone not signed in, and before their first print.
+    prints: myPrints(myVisits || [], lost, userId),
     needs: needs.slice(0, NEEDS_SHOWN).map((n) => ({
       id: n.id,
       title: n.title,

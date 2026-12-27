@@ -144,6 +144,18 @@ export function pawsForSearch(minutes, areaMinutes) {
   return isShortSearch({ minutes }, { minutes: areaMinutes }) ? 0 : PAWS.SEARCH;
 }
 
+/**
+ * Whether a finished search ({ outcome, startedAt, endedAt }) left no
+ * prints because it was far shorter than its area takes: the trail's
+ * `short`, word for word as the board works it out where it reads a
+ * search's areas (readZones). For the force's page, which counts a
+ * reader's own prints across its searches (app/lib/forceToday.js): the
+ * two must count the same way.
+ */
+export function leftNoPrints(visit, areaMinutes) {
+  return visit?.outcome === 'SEARCHED' && pawsForSearch(minutesSpent(visit.startedAt, visit.endedAt, areaMinutes), areaMinutes) === 0;
+}
+
 /** "north" from "north", "north-east" from "outer-north-east": the way an area lies, or null for a whole circle. */
 function wayOf(key) {
   if (key === 'middle' || String(key).startsWith('seen-')) return null;

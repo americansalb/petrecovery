@@ -384,7 +384,8 @@ function PawRow({ count, words, dark }) {
   if (!(count > 0)) return null;
   return (
     <p className={`flex items-center gap-1.5 text-[15px] font-bold leading-[21px] ${dark ? 'text-emerald-300' : 'text-emerald-700'}`}>
-      <span className="flex items-center gap-1" role="img" aria-label={`${count} paw ${count === 1 ? 'print' : 'prints'}`}>
+      {/* The words beside them say how many: the prints themselves are for the eye. */}
+      <span className="flex items-center gap-1" aria-hidden="true">
         {Array.from({ length: Math.min(count, 6) }, (_, i) => (
           <PawPrint key={i} size={20} aria-hidden="true" className="rf-paw" style={{ animationDelay: `${0.15 + i * 0.12}s` }} />
         ))}

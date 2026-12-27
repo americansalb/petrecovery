@@ -277,25 +277,42 @@ function PetRow({ pet, card, toMap, on, onPoint, onOpen }) {
 }
 
 /** The shared goal: how much of the force's ground was searched lately. A count anyone can check, never a chance. */
-function GoalCard({ goal, hours }) {
+function GoalCard({ goal, hours, prints = null }) {
   if (!goal?.total) return null;
   const around = 2 * Math.PI * 26;
   const part = Math.min(1, goal.fresh / goal.total) * around;
   return (
-    <section className={`${CARD} flex items-center gap-3.5 p-4`} aria-label="Keep the map green">
-      <svg width="60" height="60" viewBox="0 0 64 64" className="shrink-0" role="img" aria-label={`${goal.fresh} of ${goal.total} areas`}>
-        <circle cx="32" cy="32" r="26" fill="none" stroke="#e2e8f0" strokeWidth="8" />
-        {goal.fresh > 0 && <circle cx="32" cy="32" r="26" fill="none" stroke="#059669" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${part.toFixed(1)} ${around.toFixed(1)}`} transform="rotate(-90 32 32)" />}
-        <text x="32" y="38" textAnchor="middle" fontSize="18" fontWeight="800" fill="#0f172a">
-          {goal.fresh}
-        </text>
-      </svg>
-      <div className="min-w-0 flex-1">
-        <h2 className="text-[17px] font-bold leading-6 tracking-tight text-midnight-900">Keep the map green</h2>
-        <p className="text-[13px] font-medium leading-[19px] text-midnight-600">
-          {goal.fresh} of {goal.total} areas searched in the last {hours} hours or taken by someone.
-        </p>
+    <section className={`${CARD} p-4`} aria-label="Keep the map green">
+      <div className="flex items-center gap-3.5">
+        <svg width="60" height="60" viewBox="0 0 64 64" className="shrink-0" role="img" aria-label={`${goal.fresh} of ${goal.total} areas`}>
+          <circle cx="32" cy="32" r="26" fill="none" stroke="#e2e8f0" strokeWidth="8" />
+          {goal.fresh > 0 && <circle cx="32" cy="32" r="26" fill="none" stroke="#059669" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${part.toFixed(1)} ${around.toFixed(1)}`} transform="rotate(-90 32 32)" />}
+          <text x="32" y="38" textAnchor="middle" fontSize="18" fontWeight="800" fill="#0f172a">
+            {goal.fresh}
+          </text>
+        </svg>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[17px] font-bold leading-6 tracking-tight text-midnight-900">Keep the map green</h2>
+          <p className="text-[13px] font-medium leading-[19px] text-midnight-600">
+            {goal.fresh} of {goal.total} areas searched in the last {hours} hours or taken by someone.
+          </p>
+        </div>
       </div>
+      {/* The game (app/lib/trail.js): the reader's own prints, on the search they have the most on. Theirs alone,
+          and nothing before the first print. */}
+      {prints && (
+        <div className="mt-3 flex items-center gap-3 border-t border-midnight-200 pt-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200" aria-hidden="true">
+            <PawPrint className="h-[18px] w-[18px]" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-[15px] font-bold leading-[21px] text-midnight-900">Your paw prints: {prints.paws}</p>
+            <p className="truncate text-[13px] font-medium leading-[19px] text-midnight-600">
+              {prints.rank} on {prints.name}&apos;s search
+            </p>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -870,7 +887,7 @@ export default function PetsTab({ justCreated = false, today }) {
   );
   const forceRight = (
     <>
-      <GoalCard goal={today.ground.goal} hours={today.freshHours} />
+      <GoalCard goal={today.ground.goal} hours={today.freshHours} prints={today.prints} />
       <NextCard rows={today.next} onOpen={openPet} />
       <NeedsCard needs={today.needs} more={today.needsMore} />
       {today.party && <PartyCard party={today.party} />}

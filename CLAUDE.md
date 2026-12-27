@@ -436,7 +436,11 @@ who has the most. The game is on the pet's page too, since the search moved onto
 its debrief adds, and "The search for Max" says the reader's own count and
 rank and the team's, in the search screen's words (`pawsLeft`,
 `myTrailLine` and `teamTrailLine` in `frontend/app/lib/areaSearch.js`,
-from the board's own count). To the person running the search she is calm and nothing
+from the board's own count). A force's page says a signed-in reader's
+own prints in its goal card, as the canvas drew it ("Your paw prints: 12.
+Tracker on Maximilian's search": `myPrints` in
+`frontend/app/lib/forceToday.js`), counted the way the board counts them
+(`leftNoPrints` in `frontend/app/lib/searchZones.js`). To the person running the search she is calm and nothing
 cheers, because their pet is missing. She is drawn in poses, one for each thing she does
 (`frontend/app/mission-control/lib/saramaArt.js`; founder, 2026-11-13: "You
 can redraw her using claude design and make dynamic images"): sitting when
