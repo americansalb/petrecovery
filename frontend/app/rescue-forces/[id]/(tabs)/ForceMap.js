@@ -20,6 +20,13 @@
  * goes and the ground itself is drawn to scale, each area saying on hover
  * when it was last searched.
  *
+ * One search is drawn at a time: the open pet's, or else the pet the card
+ * is about. Drawn all at once, the searches of pets lost near each other
+ * lay across one another (founder, 2026-12-27, of the live map: "thsi is
+ * unnaceptable"). And pins that would cover each other at the zoom the map
+ * is at are one pin with a count; a tap lists the pets, each of which opens
+ * in place (app/lib/pinStacks.js).
+ *
  * Nothing here places a person: the site knows who took an area and when,
  * not where anyone is (founder, 2026-12-26). A taken area says "taken"
  * and how long ago.
@@ -38,12 +45,13 @@
  */
 
 import { TILE_URL, tileLayerOptions } from '@/app/lib/maps/tiles';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { PET_COLOR } from '@/app/lib/petColors';
 import { RING, heartOf, outlineOf } from '@/app/lib/searchCircle';
 import { placeGroundLabels } from '@/app/lib/groundLabels';
+import { stackPins, stackKey } from '@/app/lib/pinStacks';
 import { timeAgo } from '@/app/lib/caseLabels';
 
 const WORLD = [
@@ -189,6 +197,62 @@ function pinFor(pet, search) {
   return wrap;
 }
 
+/** Pets on one spot: the first one's pin, up to two more showing behind it, and how many there are. */
+function stackFor(members) {
+  const wrap = pinFor(members[0], null);
+  wrap.classList.add('is-stack');
+  const link = wrap.querySelector('a.force-pet-pin');
+  link.setAttribute('aria-label', `${members.length} pets here: ${members.map((m) => m.name).join(', ')}`);
+  link.title = `${members.length} pets here`;
+  const behind = members.slice(1, 3);
+  behind.forEach((m, i) => {
+    const face = node('span', 'force-pet-behind');
+    face.style.setProperty('--i', String(i + 1));
+    face.style.borderColor = PET_COLOR[m.status] || PET_COLOR.closed;
+    if (m.photo) {
+      const img = node('img');
+      img.alt = '';
+      img.src = m.photo;
+      img.addEventListener('error', () => img.remove());
+      face.appendChild(img);
+    }
+    wrap.insertBefore(face, wrap.firstChild);
+  });
+  wrap.style.setProperty('--behind', String(behind.length));
+  wrap.appendChild(node('span', 'force-pet-count', String(members.length)));
+  return wrap;
+}
+
+/** The pets of a stack as a list. A row is a link to the pet's page; a plain tap opens the pet in place. */
+function listFor(members, open) {
+  const box = node('div', 'rf-stack-list');
+  box.appendChild(node('div', 'rf-stack-title', `${members.length} pets here`));
+  members.forEach((m) => {
+    const row = node('a', 'rf-stack-row');
+    row.href = `/cases/${encodeURIComponent(m.caseNumber)}`;
+    if (m.photo) {
+      const img = node('img');
+      img.alt = '';
+      img.src = m.photo;
+      img.addEventListener('error', () => img.replaceWith(node('span', 'rf-stack-letter', (m.name || '?').charAt(0).toUpperCase())));
+      row.appendChild(img);
+    } else {
+      row.appendChild(node('span', 'rf-stack-letter', (m.name || '?').charAt(0).toUpperCase()));
+    }
+    const words = node('span', 'rf-stack-words');
+    words.appendChild(node('b', '', m.name));
+    words.appendChild(node('span', `is-${m.status}`, m.when));
+    row.appendChild(words);
+    row.addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      open(m.caseNumber);
+    });
+    box.appendChild(row);
+  });
+  return box;
+}
+
 /**
  * The ground of one search, to scale: each area an outline filled by how
  * lately it was searched. `named`: the search of the pet that is open, whose
@@ -230,7 +294,8 @@ function groundFor(search, group, named = false) {
     const wrap = node('div', 'rf-ground-seen');
     wrap.appendChild(node('span', 'rf-seen-dot'));
     wrap.appendChild(node('span', 'rf-ground-label is-seen', `Seen ${timeAgo(search.seen.at)}`));
-    group.addLayer(L.marker([search.seen.lat, search.seen.lng], { icon: L.divIcon({ className: '', html: wrap, iconSize: [0, 0] }), interactive: false, keyboard: false }));
+    // Over other pets' pins, like the words on the sides: a pin across it left "Seen 1 ... ago".
+    group.addLayer(L.marker([search.seen.lat, search.seen.lng], { icon: L.divIcon({ className: '', html: wrap, iconSize: [0, 0] }), interactive: false, keyboard: false, zIndexOffset: LABEL_RISE }));
   }
 }
 
@@ -285,6 +350,10 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
   const petRef = useRef(pet);
   const seenRef = useRef(null);
   const wasPet = useRef(null);
+  // Which pins are gathered depends on the zoom, so a zoom that changes what overlaps makes the pins again.
+  const [restack, setRestack] = useState(0);
+  const builtRef = useRef('');
+  const restackRef = useRef(null);
   openRef.current = onOpen;
   selectRef.current = onSelect;
   closeRef.current = onClose;
@@ -299,6 +368,25 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
           // of the sheet. The pet's own pill is in the corner, beside the round of its search.
           { paddingTopLeft: [16, 60], paddingBottomRight: [16, petRef.current ? 44 : 116] }
         : { padding: wide ? [24, 24] : [10, 10] };
+
+  /** The pins that would cover each other at the zoom the map is at, gathered (app/lib/pinStacks.js). */
+  const stacksNow = () => {
+    const map = mapRef.current;
+    if (!map) return [];
+    const points = [];
+    pets.forEach((p, i) => {
+      // The pet whose page is open is on the map whatever the filters say, while its search is open.
+      const open = pet?.near && p.id === pet.id;
+      if (p.lat == null || p.lng == null || (!shown.has(p.status) && !open)) return;
+      const at = map.latLngToLayerPoint([p.lat, p.lng]);
+      // The open pet leads its stack, then lost pets, then found ones, then pets that are home.
+      points.push({ id: p.id, x: at.x, y: at.y, rank: (open ? -1 : p.status === 'lost' ? 0 : p.status === 'found' ? 1 : 2) * 1000 + i });
+    });
+    return stackPins(points);
+  };
+  restackRef.current = () => {
+    if (stackKey(stacksNow()) !== builtRef.current) setRestack((n) => n + 1);
+  };
 
   /** Where the map goes for a pet: round its search, or round the pet when nobody has searched yet. */
   const petBounds = (p) => {
@@ -386,6 +474,7 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
         if (close) placeLabels(map, layer);
       }
       closeRef.current?.(close);
+      restackRef.current?.();
     };
     // A new zoom or a new size of window is a new size of search on the screen, so its words are placed again.
     map.on('zoomend resize', near);
@@ -404,30 +493,47 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The pins, each lost pet's with the dial of its search.
+  // The pins, each lost pet's with the dial of its search. Pets on one spot are one pin with a count.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     if (pinsRef.current) pinsRef.current.remove();
     const searchOf = new Map((ground?.searches || []).map((s) => [s.caseId, s]));
+    const byId = new Map(pets.map((p) => [p.id, p]));
     const wraps = new Map();
     const markers = new Map();
     const group = L.layerGroup();
-    pets.forEach((p) => {
-      // The pet whose page is open is on the map whatever the filters say, while its search is open.
-      const open = pet?.near && p.id === pet.id;
-      if (p.lat == null || p.lng == null || (!shown.has(p.status) && !open)) return;
-      const wrap = pinFor(p, p.status === 'lost' ? searchOf.get(p.id) : null);
-      wraps.set(p.id, wrap);
-      const marker = L.marker([p.lat, p.lng], {
+    const stacks = stacksNow();
+    builtRef.current = stackKey(stacks);
+    stacks.forEach((stack) => {
+      const members = stack.ids.map((id) => byId.get(id)).filter(Boolean);
+      const head = members[0];
+      const many = members.length > 1;
+      const wrap = many ? stackFor(members) : pinFor(head, head.status === 'lost' ? searchOf.get(head.id) : null);
+      const marker = L.marker([head.lat, head.lng], {
         icon: L.divIcon({ className: '', html: wrap, iconSize: [42, 42], iconAnchor: [21, 21] }),
         keyboard: false, // the link inside takes focus
         riseOnHover: true,
-        zIndexOffset: p.status === 'lost' ? 200 : 0,
+        zIndexOffset: head.status === 'lost' ? 200 : 0,
       });
-      marker.on('click', () => openRef.current(p.caseNumber));
-      marker.on('mouseover', () => selectRef.current?.(p.id));
-      markers.set(p.id, marker);
+      marker.rfRest = head.status === 'lost' ? 200 : 0;
+      // On a computer a click on a stack lists its pets, and a click on one of them opens it in place. On a
+      // phone the map is too small to hold a list under its own buttons: a tap opens the pet that leads the
+      // stack, and the pet's own screen steps on to the next.
+      if (many && wide) {
+        marker.bindPopup(listFor(members, (caseNumber) => {
+          map.closePopup();
+          openRef.current(caseNumber);
+          // A long list scrolls in its box, and the map moves to show it clear of the buttons over the map.
+        }), { className: 'rf-stack-pop', closeButton: false, offset: [0, -16], minWidth: 220, maxWidth: 260, maxHeight: 236, autoPanPaddingTopLeft: [12, 64], autoPanPaddingBottomRight: [12, 28] });
+      } else {
+        marker.on('click', () => openRef.current(head.caseNumber));
+      }
+      marker.on('mouseover', () => selectRef.current?.(head.id));
+      members.forEach((m) => {
+        wraps.set(m.id, wrap);
+        markers.set(m.id, marker);
+      });
       group.addLayer(marker);
     });
     group.addTo(map);
@@ -435,7 +541,7 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
     wrapsRef.current = wraps;
     markersRef.current = markers;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pets, shown, ground, pet?.id, pet?.near]);
+  }, [pets, shown, ground, pet?.id, pet?.near, restack]);
 
   // The ground to scale: kept ready, and on the map only from close in.
   useEffect(() => {
@@ -445,14 +551,16 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
     groundRef.current = null;
     if (!ground?.searches?.length || !shown.has('lost')) return;
     const group = L.layerGroup();
-    // While a pet's page is open the ground drawn is that pet's alone: its neighbours' searches, which can lie
-    // across it, are for the force's own view (seen on the live page, 2026-12-27, with six pets on one street).
-    const drawn = pet?.near ? ground.searches.filter((search) => search.caseId === pet.id) : ground.searches;
-    drawn.forEach((search) => groundFor(search, group, search.caseId === pet?.id));
+    // One search at a time: the open pet's, or else the pet the card is about. Drawn all at once, the searches
+    // of pets lost near each other lay across one another (founder, 2026-12-27, of four on one street: "the
+    // circles are extremely confusing", "thsi is unnaceptable").
+    const one = pet?.near ? pet.id : selected;
+    const drawn = ground.searches.filter((search) => search.caseId === one);
+    drawn.forEach((search) => groundFor(search, group, true));
     groundRef.current = group;
     map.rfNear?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ground, shown, pet?.id, pet?.near]);
+  }, [ground, shown, pet?.id, pet?.near, selected]);
 
   // The pet that is open: the map flies to it, and back out to the whole area when it closes.
   useEffect(() => {
@@ -498,9 +606,12 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
 
   // Which pet the card is about.
   useEffect(() => {
-    wrapsRef.current.forEach((wrap, id) => wrap.classList.toggle('is-selected', id === selected));
+    // Several pets can share one pin (a stack), so the ring goes on the pin that holds the pet, once.
+    const on = wrapsRef.current.get(selected) || null;
+    new Set(wrapsRef.current.values()).forEach((wrap) => wrap.classList.toggle('is-selected', wrap === on));
     // The pet the card is about stands over its neighbours, with its dial at full size.
-    markersRef.current.forEach((marker, id) => marker.setZIndexOffset(id === selected ? 1000 : pets.find((p) => p.id === id)?.status === 'lost' ? 200 : 0));
+    const top = markersRef.current.get(selected) || null;
+    new Set(markersRef.current.values()).forEach((marker) => marker.setZIndexOffset(marker === top ? 1000 : marker.rfRest || 0));
     const map = mapRef.current;
     // With a pet's page open the map is flown to that pet, and a pan would stop the flight: the pan is for
     // looking through the force's cards.
@@ -510,7 +621,7 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
     // The pins are made again when a pet's page opens or closes (above), so the ring is put back on then too:
     // a pet opened from the row the pointer was on is already the one selected.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, pets, shown, ground, pet?.id, pet?.near]);
+  }, [selected, pets, shown, ground, pet?.id, pet?.near, restack]);
 
   // On duty: the area is lit.
   useEffect(() => {

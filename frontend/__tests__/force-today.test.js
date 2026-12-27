@@ -220,7 +220,8 @@ describe('nothing the page had is gone', () => {
     // The lit button on the card is the other one-tap way in, for everyone.
     expect(tab).toMatch(/<Lit href=\{map\} size=\{compact \? 'md' : 'lg'\}/);
     expect(tab).toMatch(/onOpen=\{openPet\}/);
-    expect(read(`${TABS}/ForceMap.js`)).toMatch(/marker\.on\('click', \(\) => openRef\.current\(p\.caseNumber\)\)/);
+    // A pin opens its pet; a pin that holds several pets lists them, and a row opens the pet (pin-stacks.test.js).
+    expect(read(`${TABS}/ForceMap.js`)).toMatch(/marker\.on\('click', \(\) => openRef\.current\(head\.caseNumber\)\)/);
   });
 
   test('the filters, the report link, the new force\'s welcome and the things needed are all still here', () => {
