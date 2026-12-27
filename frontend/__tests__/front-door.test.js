@@ -21,10 +21,25 @@ describe('the bars are the design system\'s own', () => {
     expect(hrefs(nav.slice(start, nav.indexOf('];', start)))).toEqual(['/care', '/lost-and-found', '/rescue-forces', '/shelters', '/hub']);
   });
 
-  test('the tab bar: Home, Pet Care, Report, Lost & Found, Shelters', () => {
+  test('the tab bar: Home, Lost & Found, Report, Rescue Forces, Pet Care', () => {
+    // Founder, 2026-12-27: "in the phone in the bottom, I think rescue forces needs to be more visible, because
+    // right now it takes way too many clicks to get to the rescue forces page." The bar holds four tabs, so
+    // Shelters is in the menu on a phone (it lists the same five links as the top bar) and in the top bar.
     const start = tabs.indexOf('const LEFT_TABS = [');
-    expect(hrefs(tabs.slice(start, tabs.indexOf('export default function')))).toEqual(['/home', '/care', '/lost-and-found', '/shelters']);
+    expect(hrefs(tabs.slice(start, tabs.indexOf('export default function')))).toEqual(['/home', '/lost-and-found', '/rescue-forces/mine', '/care']);
     expect(tabs).toMatch(/Report: the one action that matters most/);
+    expect(tabs).toMatch(/href: '\/rescue-forces\/mine', icon: Shield, label: 'Rescue Forces', alsoActive: \['\/rescue-forces', '\/divisions'\]/);
+    // Shelters is still one of the five links the phone's menu lists.
+    expect(nav).toMatch(/\{CENTER_LINKS\.map\(\(\{ href, label, icon, activePrefixes \}\) => \(\s*<MobileNavLink/);
+  });
+
+  test('the Rescue Forces tab lands on your own force, or on the list', () => {
+    const route = read('app/rescue-forces/mine/route.js');
+    expect(route).toMatch(/forceId \? `\/rescue-forces\/\$\{encodeURIComponent\(forceId\)\}` : '\/rescue-forces'/);
+    expect(route).toMatch(/const base = getBaseUrl\(\);/);
+    expect(route).not.toMatch(/request\.url|NEXTAUTH_URL/);
+    // It only reads, and a read that fails still lands on the list.
+    expect(route.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/\.(create|update|upsert|delete)\w*\(/);
   });
 
   test('Home is the dashboard for a member and the homepage for a visitor, never a sign-in wall', () => {

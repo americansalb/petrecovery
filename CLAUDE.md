@@ -78,9 +78,15 @@ you think it's actually worth getting rid of"). Show a design to him as
 screenshots or mockups (he asks for Claude Design) and get his pick before
 building or merging any change to how a page looks, and never ship a page
 with less on it than the one it replaces. The bars, the type and the colors
-are fixed by the ReunitePets design system in Claude Design: the phone's tab
-bar is Home, Pet Care, Report, Lost & Found, Shelters, and the display face
-is for the homepage alone. Enforced by `frontend/__tests__/front-door.test.js`.
+are fixed by the ReunitePets design system in Claude Design, and the display
+face is for the homepage alone. The phone's tab bar is Home, Lost & Found,
+Report, Rescue Forces, Pet Care. Rescue Forces took its tab on 2026-12-27
+(founder: "in the phone in the bottom, I think rescue forces needs to be
+more visible, because right now it takes way too many clicks to get to the
+rescue forces page"); the bar holds four, so Shelters is in the phone's menu
+and in the top bar. The tab goes to `/rescue-forces/mine`, which lands a
+member on their own force's page and anyone else on the list. Enforced by
+`frontend/__tests__/front-door.test.js`.
 
 The first page built this way is a Rescue Force's own (`/rescue-forces/[id]`,
 the Pets tab). He asked for it to "feel like an EXPERIENCE"; the canvas is
@@ -95,6 +101,14 @@ more.. Interactive/futuristic", then "I like the button but make it more
 highlighted"). That is this page's; Report Pet in the top bar and the phone's
 Report button are the design system's and were not changed. Enforced by
 `frontend/__tests__/force-today.test.js`.
+
+What comes next for that page (founder, 2026-12-27): "the rescue forces page
+and the individual pet page have to be integrated into a single thing. It
+has to be a seamless experience. They have to be like a part of one." Today
+a pet still opens a page of its own (`/cases/[caseNumber]`) that looks
+nothing like the force's. The design that joins them is drawn on the same
+canvas and built once he has picked it; anything done to either page in the
+meantime should bring them closer, not further apart.
 
 ### Nobody is said to be somewhere unless the site is tracking them
 
