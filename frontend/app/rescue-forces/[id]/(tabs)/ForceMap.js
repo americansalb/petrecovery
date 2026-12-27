@@ -212,7 +212,10 @@ function groundFor(search, group, named = false) {
       const label = node('span', `rf-ground-label is-area ${area.taken ? 'is-held' : area.strength > 0 ? 'is-green' : ''}`);
       label.appendChild(node('b', '', area.name));
       label.appendChild(node('span', '', areaState(area)));
-      const marker = L.marker([heart.lat, heart.lng], { icon: L.divIcon({ className: '', html: label, iconSize: [0, 0] }), interactive: false, keyboard: false });
+      // Over a neighbour's pin, never under it: two pets lost from one home stand a few steps apart, and a pin
+      // across the words left "ot searched" (seen on the live page, 2026-12-27). The open pet's own pin is
+      // kept clear of by where the words are placed.
+      const marker = L.marker([heart.lat, heart.lng], { icon: L.divIcon({ className: '', html: label, iconSize: [0, 0] }), interactive: false, keyboard: false, zIndexOffset: LABEL_RISE });
       group.addLayer(marker);
       // Kept with what places it: where the words stand depends on how large the search is on the screen.
       if (!group.rfLabels) group.rfLabels = [];
@@ -246,6 +249,9 @@ function placeLabels(map, group) {
     if (spots[i].show) l.marker.setLatLng(map.unproject(L.point(spots[i].x, spots[i].y)));
   });
 }
+
+/** How far the words on the open pet's ground stand above the pins of other pets (a lost pet's is at 200). */
+const LABEL_RISE = 800;
 
 /** From this zoom in, the ground of the pet that is open is drawn: its search can be wider than a phone at CLOSE_ZOOM. */
 const PET_ZOOM = 13;
@@ -487,11 +493,15 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
     // The pet the card is about stands over its neighbours, with its dial at full size.
     markersRef.current.forEach((marker, id) => marker.setZIndexOffset(id === selected ? 1000 : pets.find((p) => p.id === id)?.status === 'lost' ? 200 : 0));
     const map = mapRef.current;
-    if (!map || !follow || !selected) return;
-    const pet = pets.find((p) => p.id === selected);
-    if (pet?.lat != null && map.getZoom() < CLOSE_ZOOM) map.panTo([pet.lat, pet.lng], { animate: true, duration: 0.5 });
+    // With a pet's page open the map is flown to that pet, and a pan would stop the flight: the pan is for
+    // looking through the force's cards.
+    if (!map || !follow || !selected || petRef.current) return;
+    const one = pets.find((p) => p.id === selected);
+    if (one?.lat != null && map.getZoom() < CLOSE_ZOOM) map.panTo([one.lat, one.lng], { animate: true, duration: 0.5 });
+    // The pins are made again when a pet's page opens or closes (above), so the ring is put back on then too:
+    // a pet opened from the row the pointer was on is already the one selected.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, pets, shown, ground]);
+  }, [selected, pets, shown, ground, pet?.id, pet?.near]);
 
   // On duty: the area is lit.
   useEffect(() => {
