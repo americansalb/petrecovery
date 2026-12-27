@@ -23,7 +23,7 @@ export const dynamic = 'force-dynamic';
 const NO_STORE = { headers: { 'Cache-Control': 'no-store' } };
 
 export async function POST(request) {
-  const limit = await withRateLimitAsync(request, RateLimitPresets.PUBLIC_READ, 'geo-profile');
+  const limit = await withRateLimitAsync(request, RateLimitPresets.PLAY, 'geo-profile');
   if (!limit.success) return rateLimitResponse(limit);
   let body = {};
   try {

@@ -19,6 +19,25 @@ const NAME_KEY = 'geo:name';
 const KEEP_ROOMS = 20;
 const REQUEST_TIMEOUT_MS = 10000;
 
+/**
+ * Whether `next` is an older look at the room than `previous`.
+ *
+ * Four browsers poll the same room, and an answer that left the server
+ * first can arrive second. The version settles most of it. Two answers
+ * can carry the same version, though, when the room moved on between
+ * one's read and its write, and then the round is what decides: a room
+ * never goes from a reveal back to the guessing it came from.
+ */
+const ORDER = { lobby: 0, loading: 1, locating: 2, guessing: 3, reveal: 4, finished: 5 };
+export function isOlderState(previous, next) {
+  const a = previous?.room;
+  const b = next?.room;
+  if (!a || !b) return false;
+  if (a.version !== b.version) return a.version > b.version;
+  if ((a.roundIndex ?? -1) !== (b.roundIndex ?? -1)) return (a.roundIndex ?? -1) > (b.roundIndex ?? -1);
+  return (ORDER[a.phase] ?? 0) > (ORDER[b.phase] ?? 0);
+}
+
 async function roomRequest(url, options) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -118,8 +137,7 @@ export function useRoom(code) {
     (json) => {
       if (json && json.state) {
         if (codeRef.current !== code || (json.state.room?.code && json.state.room.code !== code)) return;
-        const previous = stateRef.current;
-        if (previous?.room?.version > json.state.room?.version) return;
+        if (isOlderState(stateRef.current, json.state)) return;
         stateRef.current = json.state;
         offsetRef.current = (json.state.serverNow || Date.now()) - Date.now();
         setState(json.state);
@@ -191,7 +209,7 @@ export function useRoom(code) {
       }
       if (stopped) return;
       const phase = stateRef.current?.room?.phase;
-      const busy = phase === 'guessing' || phase === 'reveal' || phase === 'loading';
+      const busy = phase === 'guessing' || phase === 'reveal' || phase === 'loading' || phase === 'locating';
       timer = setTimeout(loop, busy ? 1500 : 3000);
     };
     loop();

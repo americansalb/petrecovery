@@ -26,7 +26,7 @@ import { scriptRoundFromToken } from './scriptGame';
 
 /**
  * What a player can say is wrong, in the order the answer screen offers
- * them. `voice` ("How it sounds") is offered only after a Voices round,
+ * them. `voice` ("How it sounds") is offered only after a Listen round,
  * and the report keeps which voice read it (server/voice.js).
  */
 export const REPORT_KINDS = Object.freeze(['area', 'hint', 'language', 'voice', 'other']);

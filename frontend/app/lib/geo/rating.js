@@ -13,7 +13,7 @@
  * margin: a narrow win counts less than a rout. Everyone's update is
  * computed from the pre-game numbers, so order does not matter.
  *
- * Ladders are separate (classic, duel, solo). Pure JavaScript.
+ * Ladders are separate (classic, duel, script, listen, solo). Pure JavaScript.
  */
 
 /**
@@ -22,7 +22,7 @@
  * opponent is everyone else who played that same hour, taken together
  * as one. They are separate ladders because they are separate games.
  */
-export const LADDERS = ['classic', 'duel', 'script', 'solo'];
+export const LADDERS = ['classic', 'duel', 'script', 'listen', 'solo'];
 /**
  * What each ladder is called on screen. Room variants have their own
  * labels in rooms.js, but `solo` is not a room, so the ladders need a
@@ -32,6 +32,7 @@ export const LADDER_LABELS = Object.freeze({
   classic: 'Classic',
   duel: 'Street multiplayer',
   script: 'Script multiplayer',
+  listen: 'Listen multiplayer',
   solo: 'Ranked solo',
 });
 

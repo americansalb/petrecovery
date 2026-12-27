@@ -66,7 +66,7 @@ export const IMMERSIVE_GAME_ROUTES = ['/geo'];
  * multiplayer lost its navigation and became a dead end. A room in
  * progress covers the screen; choosing one is an ordinary page.
  */
-export const GAME_TAKEOVER_ROUTES = ['/geo/play', '/geo/room/', '/geo/script/play'];
+export const GAME_TAKEOVER_ROUTES = ['/geo/play', '/geo/room/', '/geo/script/play', '/geo/listen/play'];
 /**
  * Nothing is an exact-match takeover any more. `/geo` was, when it was
  * one button on a full-bleed globe; it is the game menu now and carries
@@ -99,10 +99,13 @@ export const GAME_RATE_LIMITS = {
   // plus guesses and reactions; one bucket for the whole prefix.
   '/api/geo/rooms': { windowMs: 60000, maxRequests: 180 },
   '/api/geo/matchmaking': { windowMs: 60000, maxRequests: 60 },
-  '/api/geo/profile': { windowMs: 60000, maxRequests: 30 },
+  // Profile, save, config and the MapKit token carry no player token, or
+  // none yet, so the whole address shares them: sized for a room of
+  // friends on one Wi-Fi.
+  '/api/geo/profile': { windowMs: 60000, maxRequests: 120 },
   // The guest pass count: the header reads it once a page.
   '/api/geo/guest': { windowMs: 60000, maxRequests: 60 },
-  '/api/geo/save': { windowMs: 60000, maxRequests: 30 },
+  '/api/geo/save': { windowMs: 60000, maxRequests: 120 },
   '/api/geo/leaderboard': { windowMs: 60000, maxRequests: 30 },
   // Sign-in sends mail, so it gets the strictest bucket in the game:
   // five a minute per address is more than a person needs and far less
@@ -116,6 +119,12 @@ export const GAME_RATE_LIMITS = {
   '/api/geo/auth/phone/verify': { windowMs: 60000, maxRequests: 5 },
   // Deleting an account is not something a person does twice.
   '/api/geo/auth/delete': { windowMs: 60000, maxRequests: 5 },
+  // "Who am I": a cookie read and one row, which the header and a room
+  // each ask on every page and every return to the tab. It sent no mail
+  // and guessed no code, but it shared the sixty below with the whole
+  // address, and players joining one room from one Wi-Fi used them up:
+  // the next one to press Join was told "No connection".
+  '/api/geo/auth/me': { windowMs: 60000, maxRequests: 600 },
   '/api/geo/auth': { windowMs: 60000, maxRequests: 60 },
   // The backend. Every request here is refused outright unless the
   // session belongs to an admin, so the bucket is not what protects it;
@@ -130,11 +139,11 @@ export const GAME_RATE_LIMITS = {
   // "Something wrong?" on the answer screen. A person reports a round
   // or two, not dozens; repeats are also stored once (server/reports.js).
   '/api/geo/script/report': { windowMs: 60000, maxRequests: 10 },
-  // Voices (beta): a round plays two to six clips, and a replay asks for
+  // Voices: a round plays two to six clips, and a replay asks for
   // them again (the browser usually has them). Every clip is reached
   // through a sealed round, so this slows a scraper, not a bill.
   '/api/geo/voice/clip': { windowMs: 60000, maxRequests: 240 },
-  // Voices (beta): /geo/record. A reader keeps a take every few seconds
+  // Voices: /geo/record. A reader keeps a take every few seconds
   // at the fastest, and plays some back; the daily cap in
   // server/recordings.js is what bounds a script.
   '/api/geo/record': { windowMs: 60000, maxRequests: 120 },
@@ -143,11 +152,11 @@ export const GAME_RATE_LIMITS = {
   // must not lock them out.
   '/api/geo/round': { windowMs: 60000, maxRequests: 40 },
   '/api/geo/guess': { windowMs: 60000, maxRequests: 60 },
-  '/api/geo/config': { windowMs: 60000, maxRequests: 30 },
+  '/api/geo/config': { windowMs: 60000, maxRequests: 120 },
   // A MapKit token, minted per host and cached by the page that asked.
   // One a page, plus whatever MapKit asks for on refresh, so this is
   // sized for someone moving around the game rather than sitting still.
-  '/api/geo/mapkit-token': { windowMs: 60000, maxRequests: 30 },
+  '/api/geo/mapkit-token': { windowMs: 60000, maxRequests: 120 },
   // The share card is rendered on demand and cached by the browser.
   '/api/geo/og': { windowMs: 60000, maxRequests: 30 },
   '/api/geo/daily': { windowMs: 60000, maxRequests: 30 },
@@ -168,7 +177,7 @@ export const GAME_CSP_HOSTS = {
   script: ['https://cdn.apple-mapkit.com', 'https://maps.googleapis.com', 'https://maps.gstatic.com'],
   connect: ['https://*.apple-mapkit.com', 'https://*.ls.apple.com'],
   frame: ['https://*.apple.com', 'https://*.apple-mapkit.com', 'https://maps.apple.com'],
-  // Voices (beta): ElevenLabs' own voice previews on /geo/admin/voices,
+  // Voices: ElevenLabs' own voice previews on /geo/admin/voices,
   // played straight from where ElevenLabs keeps them. Round audio comes
   // from this site, so players never load anything from here.
   media: ['https://storage.googleapis.com', 'https://*.elevenlabs.io'],
@@ -184,10 +193,11 @@ export const GAME_SHORT_PATHS = {
   '/': '/geo',
   '/play': '/geo/play',
   '/script': '/geo/script',
+  '/listen': '/geo/listen',
   '/rooms': '/geo/rooms',
   '/share': '/geo/share',
   '/leaderboard': '/geo/leaderboard',
-  // Voices (beta): the link sent to speakers of a language.
+  // Voices: the link sent to speakers of a language.
   '/record': '/geo/record',
   '/daily': '/geo/play?mode=daily',
 };

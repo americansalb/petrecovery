@@ -19,10 +19,7 @@ import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Check,
-  Compass,
   Lock,
-  Play,
-  SlidersHorizontal,
   Users,
 } from "lucide-react";
 import {
@@ -36,12 +33,15 @@ import { untilText } from "@/app/lib/geo/meter";
 import { profileHeaders } from "../../lib/profile";
 import { loadGeoConfig } from "../../lib/serverConfig";
 import { initializeMapKit } from "../../lib/appleMapKit";
-import { prefersReducedMotion } from "../../lib/motion";
-import ScriptArtwork from "./ScriptArtwork";
+import Earth from "../earth/Earth";
+import { FACES } from "../earth/Sky";
+import GameChoice from "../marks/GameChoice";
+import { GAME_WORDS } from "../../lib/gameWords";
 import Button from "../ui/Button";
 import { latestSavedGame } from '../../lib/savedGame';
 import { safeReturnTo } from '@/app/lib/geo/authReturn';
 import { randomSeedString } from '@/app/lib/geo/random';
+import { GAME_LABELS } from '@/app/lib/geo/rooms';
 import { scriptConfigToQuery } from '@/app/lib/geo/script';
 import { useGuestPass, untilReset } from '../../lib/guestPass';
 import GuestDots from '../guest/GuestDots';
@@ -58,7 +58,7 @@ function MenuRow({ href, marker, title, detail, status = "", access = null }) {
     <Link
       href={href}
       {...{ [marker]: "" }}
-      className="group flex min-h-[64px] items-center gap-4 px-4 py-3.5 transition-colors hover:bg-pe-raised sm:px-5"
+      className="group flex min-h-[64px] items-center gap-4 py-3.5 transition-colors hover:text-pe-fg"
     >
       <div className="min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-6">
         <h3 className="font-semibold text-pe-fg sm:w-36 sm:shrink-0">{title}</h3>
@@ -101,6 +101,9 @@ export default function GameMenu() {
   const pass = useGuestPass();
   const guest = Boolean(pass?.guest);
   const script = game === "script";
+  // Listen is on the menu once it can be played (server/listen.js).
+  const [listenOpen, setListenOpen] = useState(false);
+  const language = game !== "street";
 
   useEffect(() => {
     let live = true;
@@ -127,6 +130,7 @@ export default function GameMenu() {
         if (!live || !d) return;
         const apple = Boolean(d.providers?.apple?.configured);
         setImagery(apple);
+        setListenOpen(Boolean(d.games?.listen));
         // Start Apple's SDK here rather than on the round screen.
         // Measured on the live site: a Street round spent about three and
         // a half seconds initialising MapKit before it could even try its
@@ -146,173 +150,55 @@ export default function GameMenu() {
 
   const start = () => {
     setStarting(true);
-    if (script) router.push(`/geo/script/play?${scriptConfigToQuery({ rounds: 5, seed: randomSeedString() })}`);
+    if (language) router.push(`/geo/${game}/play?${scriptConfigToQuery({ rounds: 5, seed: randomSeedString(), voice: game === "listen" })}`);
     else router.push(`/geo/play?${configToParams(DEFAULT_CONFIG).toString()}`);
   };
 
   return (
-    <main className="pe-home pe-home--immersive">
-      <section
-        className={`pe-world pe-enter ${script ? "pe-world--script" : ""}`}
-        aria-labelledby="world-title"
-      >
-        <div className="pe-world-art" aria-hidden="true" />
-        <div className="pe-world-shade" aria-hidden="true" />
-        <div className="pe-stage-content">
-          <div className="pe-hero-copy">
-            <h1 id="world-title">
-              Where on<br /><em>Earth?</em>
-            </h1>
-            {/* Keyed on the game, so choosing Script fades the new line in
-                rather than swapping the words under the reader. */}
-            <p key={script ? "script" : "street"} className="pe-hero-description pe-swap">
-              {script
-                ? "Find the place from its language."
-                : "Look around. Guess where you are."}
-            </p>
-          </div>
-          <section
-            className="pe-play-dock pe-enter"
-            aria-label="Choose how to play"
-          >
-            <div className="pe-dock-body">
-              <div
-                className="pe-game-choices"
-                role="group"
-                aria-label="Game"
-              >
-                  <>
-                    <button
-                      type="button"
-                      className="pe-mode-choice"
-                      aria-pressed={game === "script"}
-                      onClick={() => setGame("script")}
-                    >
-                      <span className="pe-mode-glyph" lang="ja">
-                        あ
-                      </span>
-                      <span>
-                        <strong>Script</strong>
-                        <small>Written languages</small>
-                      </span>
-                      <span className="pe-choice-dot" />
-                    </button>
-                    <button
-                      type="button"
-                      className="pe-mode-choice"
-                      aria-pressed={game === "street"}
-                      onClick={() => setGame("street")}
-                    >
-                      <span className="pe-mode-thumb" />
-                      <span>
-                        <strong>Street</strong>
-                        <small>Street views</small>
-                      </span>
-                      <span className="pe-choice-dot" />
-                    </button>
-                  </>
-              </div>
-              <div className="pe-launch">
-                <Button
-                  onClick={start}
-                  disabled={starting || (!script && imagery === false)}
-                  size="lg"
-                  data-cold-open-play
-                  className="pe-play-button"
-                >
-                  <Play size={19} fill="currentColor" />
-                  {starting
-                    ? "Let’s go…"
-                    : `Play ${script ? "Script" : "Street"}`}
-                  <ArrowRight size={20} />
-                </Button>
-                <p>
-                  {imagery === false && !script
-                    ? "Street is unavailable here. Try Script."
-                    : `${DEFAULT_CONFIG.rounds} rounds · No timer · ${guest || !pass ? "No sign-up to play" : "Free"}`}
-                </p>
-              </div>
-              {/* The guest pass, said up front: how many games are left
-                  and what an account adds, so the end of the third game
-                  is never the first a guest hears of it. */}
-              {guest ? (
-                <div className="pe-guest-note pe-fade-in" data-guest-note>
-                  <GuestDots left={pass.left} limit={pass.limit} size={10} />
-                  {pass.left > 0 ? (
-                    <p>
-                      <strong>
-                        {pass.left === pass.limit
-                          ? `You have ${pass.limit} guest games today.`
-                          : `${pass.left} of ${pass.limit} guest games left today.`}
-                      </strong>{" "}
-                      To save your scores, go on the boards and play more,{" "}
-                      <button type="button" onClick={() => setAsking(true)}>make an account</button>. It takes your email
-                      and nothing else.
-                    </p>
-                  ) : (
-                    <p>
-                      <strong>
-                        {pass.network
-                          ? "Guest games on this network are used up for today."
-                          : `You've played your ${pass.limit} guest games today.`}
-                      </strong>{" "}
-                      <button type="button" onClick={() => setAsking(true)}>Make an account</button> to keep playing now, or
-                      come back in <span className="pe-num">{untilReset(pass.resetAt)}</span>.
-                    </p>
-                  )}
-                </div>
-              ) : null}
-            </div>
-            <div className="pe-dock-foot">
-              {savedGame?.url ? <Link href={safeReturnTo(savedGame.url, '/geo')}><Play size={15} /> Continue {savedGame.kind === 'script' ? 'Script' : 'Street'}</Link> : null}
-              {/* Only beside Script. It said "All Script languages" and
-                  led to a list of them; there is no list to show now
-                  (app/lib/geo/script.js), and the page it leads to sets
-                  the rounds and the timer. */}
-              {script ? (
-                <Link href="/geo/script" data-menu-script>
-                  <SlidersHorizontal size={15} /> Rounds and timer{" "}
-                  <ArrowRight size={14} />
-                </Link>
-              ) : null}
-              <Link href={`/geo/rooms?game=${game}`} data-menu-friends>
-                <Users size={15} /> Play with a friend <ArrowRight size={14} />
-              </Link>
-            </div>
-          </section>
+    <main className="pe-home">
+      <section className="pe-world" aria-labelledby="world-title">
+        {/* The Earth turns to face a different part of the world for each
+            game, and sound rings leave it for Listen. */}
+        <Earth face={FACES[game]} rings={game === "listen"} className="pe-world-art" />
+        <div className="pe-world-top">
+          <h1 id="world-title">Where on Earth?</h1>
+          {/* Keyed on the game, so choosing another fades its line in
+              rather than swapping the words under the reader. */}
+          <p key={game} className="pe-hero-description pe-swap">{GAME_WORDS[game].line}</p>
+          <GameChoice
+            games={["script", "street", ...(listenOpen ? ["listen"] : [])]}
+            value={game}
+            onChange={setGame}
+            notes={Object.fromEntries(Object.entries(GAME_WORDS).map(([name, { what }]) => [name, what]))}
+          />
         </div>
-        {/* Each is a fresh element when the game changes, so each arrives
-            (pe-swap) instead of being there. Both are positioned with a
-            transform of their own - a tilt, and a smaller scale on a
-            phone - which the arrival keeps, because it moves them with
-            the separate `translate` property (motion.css). */}
-        {script ? (
-          <ScriptArtwork className="pe-swap" />
-        ) : (
-          <div className="pe-world-marker pe-swap" aria-hidden="true">
-            <div className="pe-marker-pin">
-              <Compass size={32} strokeWidth={1.5} />
-            </div>
-            <i />
-          </div>
-        )}
-        {/* Glides down to the challenges rather than jumping there. The
-            hash stays for a page that has not hydrated yet. */}
-        <a
-          className="pe-scene-next"
-          href="#compete-title"
-          onClick={(event) => {
-            const target = document.querySelector(".pe-home-challenges");
-            if (!target) return;
-            event.preventDefault();
-            target.scrollIntoView({
-              behavior: prefersReducedMotion() ? "auto" : "smooth",
-              block: "start",
-            });
-          }}
-        >
-          Daily challenges & rankings <ArrowRight size={15} />
-        </a>
+        <section className="pe-dock" aria-label="Choose how to play">
+          <Button
+            onClick={start}
+            disabled={starting || (!language && imagery === false)}
+            size="lg"
+            block
+            data-cold-open-play
+          >
+            {starting ? "Starting…" : `Play ${GAME_LABELS[game]}`}
+          </Button>
+          {savedGame?.url ? <Link className="ui-btn ui-btn--glass ui-btn--block" href={safeReturnTo(savedGame.url, '/geo')}>Continue {GAME_LABELS[savedGame.kind] || 'your game'}</Link> : null}
+          <Link className="ui-btn ui-btn--glass ui-btn--block" href={`/geo/rooms?game=${game}`} data-menu-friends>
+            <Users size={18} aria-hidden="true" /> Play with friends
+          </Link>
+          <p className="pe-dock-note">
+            {imagery === false && !language
+              ? "Street is unavailable here. Try Script."
+              : <span>{`${DEFAULT_CONFIG.rounds} rounds · No timer`}<span className="pe-dock-more">{guest || !pass ? " · No sign-up to play" : " · Free"}</span></span>}
+            {/* Beside the language games only. It said "All Script languages" and
+                led to a list of them; there is no list to show now
+                (app/lib/geo/script.js), and the page it leads to sets
+                the rounds and the timer. */}
+            {language ? (
+              <Link className="ui-link pe-dock-change" href={`/geo/${game}`} data-menu-script aria-label="Change the rounds and timer">Change</Link>
+            ) : null}
+          </p>
+        </section>
       </section>
 
       {/* What else there is, as two short lists: one line per thing,
@@ -320,6 +206,36 @@ export default function GameMenu() {
           They were three icon tiles in 10px type and a collapsed
           "More ways to play" that most people never opened. */}
       <div className="pe-home-more mx-auto max-w-[1200px] px-4 sm:px-6">
+        {/* The guest pass, said up front: how many games are left
+            and what an account adds, so the end of the third game
+            is never the first a guest hears of it. */}
+        {guest ? (
+          <div className="pe-guest-note pe-fade-in" data-guest-note>
+            <GuestDots left={pass.left} limit={pass.limit} size={10} />
+            {pass.left > 0 ? (
+              <p>
+                <strong>
+                  {pass.left === pass.limit
+                    ? `You have ${pass.limit} guest games today.`
+                    : `${pass.left} of ${pass.limit} guest games left today.`}
+                </strong>{" "}
+                To save your scores, go on the boards and play more,{" "}
+                <button type="button" onClick={() => setAsking(true)}>make an account</button>. It takes your email
+                and nothing else.
+              </p>
+            ) : (
+              <p>
+                <strong>
+                  {pass.network
+                    ? "Guest games on this network are used up for today."
+                    : `You've played your ${pass.limit} guest games today.`}
+                </strong>{" "}
+                <button type="button" onClick={() => setAsking(true)}>Make an account</button> to keep playing now, or
+                come back in <span className="pe-num">{untilReset(pass.resetAt)}</span>.
+              </p>
+            )}
+          </div>
+        ) : null}
         <section className="pe-home-challenges scroll-mt-20 pt-12 sm:pt-16" aria-labelledby="compete-title">
           <div className="flex items-center justify-between gap-4">
             <h2 id="compete-title" className="ui-h2">Challenges</h2>
@@ -330,7 +246,7 @@ export default function GameMenu() {
               Rankings <ArrowRight size={16} aria-hidden="true" />
             </Link>
           </div>
-          <div className="mt-2 divide-y divide-pe-line overflow-hidden rounded-xl border border-pe-line bg-pe-surface">
+          <div className="mt-2 divide-y divide-pe-line border-y border-pe-line">
             <MenuRow
               href="/geo/play?mode=daily"
               marker="data-menu-daily"
@@ -384,7 +300,7 @@ export default function GameMenu() {
               <div className="pe-compare-guest">
                 <h3>Playing as a guest</h3>
                 <ul>
-                  <li>Script and Street</li>
+                  <li>{listenOpen ? 'Script, Street and Listen' : 'Script and Street'}</li>
                   <li>{pass.limit} games a day</li>
                   <li>Today&apos;s daily, held until you post it</li>
                   <li>Your games kept on this browser</li>
@@ -410,7 +326,7 @@ export default function GameMenu() {
 
         <section className="pe-home-practice pt-10" aria-labelledby="more-title">
           <h2 id="more-title" className="ui-h2">More ways to play</h2>
-          <div className="mt-4 divide-y divide-pe-line overflow-hidden rounded-xl border border-pe-line bg-pe-surface">
+          <div className="mt-4 divide-y divide-pe-line border-y border-pe-line">
             <MenuRow
               href="/geo/play?mode=streak"
               marker="data-menu-streak"

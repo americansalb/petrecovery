@@ -9,11 +9,12 @@
 import { createHash } from 'node:crypto';
 import { countryByCode } from './countries';
 import { profileSubject } from './meter';
+import { GUEST_BUCKET } from './guestPass';
 import { dayKey } from '../meter';
 import { POINTS, badgeEarned, earningAllowed, roomFinishPoints, roomRoundPoints, roundPoints } from '../points';
 import { ITEMS, canBuy, canUse, equippedView, itemById, normalizeEquipped, reactionsFor, SLOTS } from '../items';
-import { REACTION_EMOJI, sortStandings } from '../rooms';
-import { LADDERS, placementsFrom, TIERS } from '../rating';
+import { REACTION_EMOJI, outRoundOf, placeStandings, sortStandings } from '../rooms';
+import { LADDERS, TIERS } from '../rating';
 import { rankingViews } from './rankings';
 
 /** Add points for an event. Returns the ledger row, or null when the event was already paid. */
@@ -50,10 +51,20 @@ export async function spend(store, { profileId, amount, reason, ref, now = Date.
   return true;
 }
 
-/** Rounds this profile started today, from the play meter. */
+/**
+ * Rounds this profile started today, from the play meter.
+ *
+ * A guest's round is written down twice: once under the imagery it used
+ * and once under the guest pass, which counts every guest round, imagery
+ * or not. Adding the two made a guest's first round their second, so the
+ * points for the first round of the day never came, and the day's
+ * earning stopped at half its rounds. The guest row covers everything
+ * played as a guest, so the larger of the two is the day.
+ */
 export async function roundsPlayedToday(store, profileId, now = Date.now()) {
   const rows = await store.listUsage([profileSubject(profileId)], dayKey(now));
-  return rows.reduce((sum, r) => sum + (r.rounds || 0), 0);
+  const rounds = (guest) => rows.filter((r) => (r.provider === GUEST_BUCKET) === guest).reduce((sum, r) => sum + (r.rounds || 0), 0);
+  return Math.max(rounds(true), rounds(false));
 }
 
 const ordinal = (n) => `${n}${['th', 'st', 'nd', 'rd'][((n % 100) - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th'}`;
@@ -150,11 +161,18 @@ export async function awardRoomRound(store, room, round, guesses, now = Date.now
   return out;
 }
 
-/** Points for finishing a room, by placement among those who stayed. Returns { [playerId]: points }. */
+/**
+ * Points for finishing a room, by placement among those who stayed. In
+ * 2v2 both players on a team are paid for the team's place. Returns
+ * { [playerId]: points }.
+ */
 export async function awardRoomFinish(store, room, now = Date.now()) {
   const isDuel = room.variant === 'duel';
-  const stayed = sortStandings(room.players.filter((p) => !p.leftAt), room.variant);
-  const placements = placementsFrom(stayed, (p) => (isDuel ? (p.eliminated ? 0 : p.hp || 0) : p.score || 0));
+  const stayed = sortStandings(
+    room.players.filter((p) => !p.leftAt).map((p) => ({ ...p, outRound: outRoundOf(p, room.rounds) })),
+    room.variant
+  );
+  const placements = placeStandings(stayed, { variant: room.variant, teams: room.config?.teams === true });
   const out = {};
   for (let i = 0; i < stayed.length; i++) {
     const p = stayed[i];

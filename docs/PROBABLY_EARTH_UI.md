@@ -6,6 +6,50 @@ decisions already made, and the order.
 
 `docs/GEO.md` is what the game does. This is only what the player sees.
 
+## The look now: the real Earth (2026-12-27)
+
+Three looks were drawn side by side and the founder picked the third:
+"number 3 is definitely the best look. I would add a little bit of one into
+that, like the street one should actually, maybe that one can look like a
+street sign. The script one can be a little calligraphy, and the listening
+one can, I don't know, have some waveforms."
+
+What came before, and why it is not coming back: dark navy panels ("the
+design sucks"), then road signs with drawn hills and a car for every player
+("looks like a bad cartoon but I like the street sign theme"), then enamel
+signs on sunset pictures ("the interface right now sucks").
+
+- **Black space and one satellite Earth.** It is the same globe on every
+  screen (`components/earth`), and it never cuts: it turns when a game is
+  chosen, comes up close for a language round, flies to the answer, and goes
+  back. Nothing is drawn behind the game that is not the Earth.
+- **A language round is played on it.** Tap to pin, drag to turn, pinch or
+  the wheel to zoom. The answer is orange, your pin is white, a room's pins
+  are in their players' colours, and an arc goes from each guess to the
+  answer. A street round guesses on Apple's map, because a street needs
+  roads, and its answer is on the Earth, or on that map when the guess was
+  close enough to see streets.
+- **The three games are lettered the way they are played**
+  (`components/marks`): Street on a green street sign, Script in calligraphy,
+  Listen as a sound wave. They are shapes, not fonts. The street sign is also
+  the name of the place at a Street reveal and a room's code, and nothing
+  else is a sign.
+- **One white button.** Everything else to press is dark grey. Blue is only
+  for links in a sentence.
+- **Large type, few words, no boxes round words.** Hanken Grotesk for
+  everything, 600 for what matters. Overpass is only for the words on a sign.
+- **Words over the Earth sit where it is dark**: at the top over space, or at
+  the foot where it fades to black. `lib/useInset.js` measures the panels
+  (`data-covers`) and puts the globe in what is left, so an answer is never
+  under a list.
+- **Colours** are the `--pe-*` tokens in `theme.css` and nowhere else.
+- **Moving a place on the screen is arithmetic in one file**, `lib/globe.js`,
+  used by the picture, the pins and the taps. `globe.test.js` holds it.
+- **A browser with no WebGL** gets the lit edge of the planet in CSS on every
+  page, and a flat map (`LeafletScriptMap`) in a language round.
+- **Link previews are a picture of the same Earth** (`public/geo-card.jpg`,
+  `server/ShareCard.jsx`), as JPEGs, because WhatsApp skips a large PNG.
+
 ## Why it is being thrown out rather than fixed
 
 The lobby was not designed. It accreted: a card at a time, over weeks,
@@ -153,8 +197,7 @@ when all of it is done, and there is a test that says so.
   ask (`KeepThis`), then the share actions. The ask renders for guests
   only, says what an account is for rather than what it unlocks, and
   gates nothing. `appleSolo` asserts a guest sees it. Since 2026-10-09
-  the ask is Save this score (`guest/SaveScore.js`), framed in the
-  action colour with the email field in it, and a held daily says the
+  the ask is Save this score (`guest/SaveScore.js`), with the email field in it, and a held daily says the
   place it would take.
 - **5. Accounts.** Done, ahead of 3 and 4 because the founder asked for
   the account layers directly. Guest, signed in, role and tier: see

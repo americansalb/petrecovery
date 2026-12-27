@@ -12,10 +12,19 @@ import { appleKeyboard } from '../lib/mapKeyboard';
 import { REVEAL, alongMercator, easeInOut, playTimeline } from '../lib/motion';
 import { cameraFor } from '../lib/mapCamera';
 import { regionAround } from '../lib/mapRegion';
+import { inkOn } from '../lib/ink';
 
 export { regionAround, MAPKIT_WORLD_PX } from '../lib/mapRegion';
 
-export default function AppleGuessMap({ mapkit, pin, onPin, results = [], mode = 'guess', interactive = true, className = '' }) {
+// One empty list for every render that has none (see `mates` below).
+const NOBODY = [];
+
+/**
+ * `mates` are a room's teammates who have locked in, shown while you are
+ * still choosing: `{ lat, lng, color, label, title }`. `pinColor` is your
+ * own colour in a room, so your pin matches your badge.
+ */
+export default function AppleGuessMap({ mapkit, pin, onPin, results = [], mode = 'guess', interactive = true, className = '', mates = NOBODY, pinColor = '#ffffff' }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   // Every programmatic move goes through here: MapKit drops a move made
@@ -40,10 +49,13 @@ export default function AppleGuessMap({ mapkit, pin, onPin, results = [], mode =
       showsZoomControl: true,
       showsUserLocationControl: false,
       isRotationEnabled: false,
-      colorScheme: mapkit.Map.ColorSchemes.Light,
+      colorScheme: mapkit.Map.ColorSchemes.Dark || mapkit.Map.ColorSchemes.Light,
     });
     try {
       map.showsPointsOfInterest = false;
+      // The picture from space with the names on it, so the map a guess is
+      // made on is the Earth the answer is shown on.
+      if (mapkit.Map.MapTypes?.Hybrid) map.mapType = mapkit.Map.MapTypes.Hybrid;
     } catch {
       /* not on this build */
     }
@@ -75,9 +87,21 @@ export default function AppleGuessMap({ mapkit, pin, onPin, results = [], mode =
       pinRef.current = null;
     }
     if (!pin || mode !== 'guess') return;
-    pinRef.current = new mapkit.MarkerAnnotation(new mapkit.Coordinate(pin.lat, pin.lng), { color: '#facc15', title: 'Your guess' });
+    pinRef.current = new mapkit.MarkerAnnotation(new mapkit.Coordinate(pin.lat, pin.lng), { color: pinColor, glyphColor: inkOn(pinColor), title: 'Your guess' });
     map.addAnnotation(pinRef.current);
-  }, [mapkit, pin, mode]);
+  }, [mapkit, pin, mode, pinColor]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapkit || !map || mode !== 'guess' || !mates.length) return undefined;
+    const markers = mates.map(
+      (mate) => new mapkit.MarkerAnnotation(new mapkit.Coordinate(mate.lat, mate.lng), { color: mate.color, glyphColor: inkOn(mate.color), glyphText: mate.label, title: mate.title })
+    );
+    map.addAnnotations(markers);
+    return () => {
+      if (mapRef.current === map) map.removeAnnotations(markers);
+    };
+  }, [mapkit, mates, mode]);
 
   /*
    * The frame the map sits in changes size after the camera has been
@@ -156,7 +180,7 @@ export default function AppleGuessMap({ mapkit, pin, onPin, results = [], mode =
       if (r.answer && (r.answerMarker ?? true)) {
         answers.push(
           new mapkit.MarkerAnnotation(coordinate(r.answer), {
-            color: '#22c55e',
+            color: '#ff5a36',
             // A number only where there are several to tell apart. On a
             // single reveal every answer was "1", whichever round it was.
             glyphText: r.answerLabel || r.label || (rounds ? String(i + 1) : undefined),
@@ -168,7 +192,8 @@ export default function AppleGuessMap({ mapkit, pin, onPin, results = [], mode =
       if (r.guess) {
         guesses.push(
           new mapkit.MarkerAnnotation(coordinate(r.guess), {
-            color: r.color || '#facc15',
+            color: r.color || '#ffffff',
+            glyphColor: r.color ? undefined : '#0a0a0c',
             glyphText: r.color && r.label ? r.label : rounds ? String(i + 1) : undefined,
             title: r.title || 'Your guess',
             ...titles,
@@ -184,7 +209,7 @@ export default function AppleGuessMap({ mapkit, pin, onPin, results = [], mode =
           to: r.answer,
           overlay: new mapkit.PolylineOverlay(
             [coordinate(r.guess), coordinate(r.answer)],
-            { style: new mapkit.Style({ lineWidth: 3, strokeColor: r.color || '#facc15', lineCap: 'round' }) }
+            { style: new mapkit.Style({ lineWidth: 3, strokeColor: r.color || '#ffffff', lineCap: 'round' }) }
           ),
         });
       }

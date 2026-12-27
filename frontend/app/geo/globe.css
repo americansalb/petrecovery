@@ -1,0 +1,374 @@
+/* A round on the globe: Script and Listen, alone or in a room, and the end
+   of any round. The Earth fills the screen and everything else lies over
+   it, in the dark round its edges.
+
+   On a phone held up the clue is over the globe and the button under it.
+   With room to the side (a computer, a phone on its side) the words are a
+   column on the left and the globe has the rest. */
+
+.geo-surface .pe-clue,
+.geo-surface .pe-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 30;
+}
+/* The words. Dark behind them, and gone by the last line, so a globe that
+   has been zoomed in goes under them and not through them. */
+.geo-surface .pe-clue {
+  top: var(--clue-top, 66px);
+  max-height: calc(100dvh - var(--clue-top, 66px) - 296px);
+  padding: 8px 20px 34px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  background: rgb(var(--pe-canvas) / 0.82);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 34px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 34px), transparent);
+}
+.geo-surface .pe-clue::-webkit-scrollbar {
+  display: none;
+}
+.geo-surface .pe-clue .wg-script-sample {
+  font-size: var(--clue-size, 24px);
+  /* Over the line height ScriptSample sets inline, and only once
+     useFitClue has asked for tighter lines. */
+  line-height: var(--clue-line, 1.6) !important;
+}
+.geo-surface .pe-clue-question {
+  margin-bottom: 4px;
+  font-size: 15px;
+  font-weight: 500;
+  color: rgb(var(--pe-muted));
+}
+.geo-surface .pe-foot {
+  bottom: 0;
+  display: grid;
+  gap: 10px;
+  padding: 26px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(transparent, rgb(var(--pe-canvas) / 0.86) 30px);
+  pointer-events: none;
+}
+.geo-surface .pe-foot > * {
+  pointer-events: auto;
+}
+.geo-surface .pe-foot > .ui-btn {
+  width: 100%;
+}
+/* Before there is a pin the button is the instruction, so it has to be
+   readable, not a ghost of itself. */
+.geo-surface .ui-btn[data-geo-guess]:disabled {
+  opacity: 1;
+  background: rgb(var(--pe-raised));
+  color: rgb(var(--pe-fg));
+}
+.geo-surface .pe-foot-note {
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+  color: rgb(var(--pe-muted));
+}
+.geo-surface .pe-foot-note[data-tone="bad"] {
+  font-weight: 600;
+  color: rgb(var(--pe-bad));
+}
+
+/* The dark at the edges the words are on, whatever part of the Earth has
+   been brought under them. It is over the globe and under the panels, and
+   a finger goes through it. */
+.geo-surface .pe-scrim {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 5;
+  height: calc(var(--clue-top, 66px) + 24px);
+  background: linear-gradient(rgb(var(--pe-canvas) / 0.86) 30%, transparent);
+  pointer-events: none;
+}
+.geo-surface [data-revealed] > .pe-scrim {
+  height: calc(var(--clue-top, 66px) + 118px);
+  background: linear-gradient(rgb(var(--pe-canvas) / 0.88) 55%, transparent);
+}
+
+/* The bar over a solo round: the way out, the round, the score, the time. */
+.geo-surface .pe-roundbar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 66px;
+  padding: 8px 12px;
+  pointer-events: none;
+}
+.geo-surface .pe-roundbar > * {
+  pointer-events: auto;
+}
+.geo-surface .pe-roundbar-words {
+  min-width: 0;
+  margin-right: auto;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.7);
+}
+.geo-surface .pe-roundbar-words small {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: rgb(var(--pe-muted));
+}
+
+/* ---- The answer ----------------------------------------------------- */
+
+/* What it was, large, over the top of the globe. */
+.geo-surface .pe-answer {
+  position: absolute;
+  top: var(--clue-top, 66px);
+  left: 0;
+  right: 0;
+  z-index: 34;
+  padding: 0 20px 6px;
+  animation: pe-answer-in 0.7s 0.1s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  pointer-events: none;
+}
+.geo-surface .pe-answer-name {
+  overflow: hidden;
+  padding-bottom: 0.08em;
+  font-size: clamp(22px, calc((var(--panel, 100vw) - 44px) / (var(--chars, 10) * 0.56)), 46px);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-shadow: 0 2px 18px rgb(0 0 0 / 0.7);
+}
+.geo-surface .pe-answer-name i {
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: rgb(var(--pe-muted));
+}
+/* A street, on a street sign. */
+.geo-surface .pe-answer-plate {
+  gap: 10px;
+  min-height: 52px;
+  padding-block: 8px;
+  margin-bottom: 8px;
+}
+/* One line where it fits, and a taller sign where it does not. */
+.geo-surface .pe-answer-plate > strong {
+  font-size: clamp(18px, calc((var(--panel, 100vw) - 136px) / (var(--chars, 10) * 0.6)), 30px);
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.geo-surface .pe-answer-plate > span {
+  font-size: 22px;
+  line-height: 1;
+}
+.geo-surface .pe-answer-line {
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.8), 0 1px 12px rgb(0 0 0 / 0.8);
+}
+/* What it came to, out of the dark at the foot of the globe. */
+.geo-surface .pe-reveal {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 40;
+  background: rgb(var(--pe-canvas));
+  animation: pe-answer-in 0.5s 0.06s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+.geo-surface .pe-reveal::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: 56px;
+  background: linear-gradient(transparent, rgb(var(--pe-canvas)));
+  pointer-events: none;
+}
+
+@media (min-width: 768px) and (orientation: landscape), (min-width: 1101px), (orientation: landscape) and (max-height: 500px) {
+  .geo-surface .pe-clue,
+  .geo-surface .pe-foot {
+    left: max(28px, calc(50vw - 640px));
+    right: auto;
+    width: min(38vw, 500px);
+    padding-inline: 0;
+    background: none;
+  }
+  .geo-surface .pe-clue {
+    top: calc(var(--clue-top, 66px) + 24px);
+    max-height: calc(100dvh - var(--clue-top, 66px) - 190px);
+  }
+  .geo-surface .pe-clue .wg-script-sample {
+    font-size: var(--clue-size, 30px);
+  }
+  .geo-surface .pe-clue-question {
+    margin-bottom: 14px;
+    font-size: 17px;
+  }
+  .geo-surface .pe-foot {
+    bottom: 28px;
+  }
+  .geo-surface .pe-foot-note {
+    text-align: left;
+  }
+  /* The answer and what it came to are the same column. */
+  .geo-surface .pe-answer,
+  .geo-surface .pe-reveal {
+    --panel: min(38vw, 500px);
+    left: max(28px, calc(50vw - 640px));
+    right: auto;
+    width: var(--panel);
+    padding-inline: 0;
+  }
+  .geo-surface .pe-answer {
+    top: calc(var(--clue-top, 66px) + 18px);
+  }
+  .geo-surface .pe-reveal {
+    top: calc(var(--clue-top, 66px) + 124px);
+    bottom: 24px;
+    height: auto;
+    max-height: none;
+    background: none;
+  }
+  .geo-surface .pe-reveal::before {
+    display: none;
+  }
+  .geo-surface .pe-reveal-inner {
+    max-width: none;
+    padding: 0;
+  }
+  /* The end of a game is a page of its own, down the whole side. */
+  .geo-surface .pe-solo-finish {
+    top: 0;
+    bottom: 0;
+  }
+  .geo-surface .pe-solo-finish-page {
+    height: 100%;
+    max-height: none;
+    padding: 40px 8px 24px 0;
+  }
+  .geo-surface [data-summary] > .pe-scrim {
+    background: linear-gradient(90deg, rgb(var(--pe-canvas)) 70%, transparent);
+  }
+  .geo-surface .pe-match-result-map {
+    top: 84px;
+    left: calc(max(28px, 50vw - 640px) + min(38vw, 500px) + 36px);
+    right: 24px;
+    bottom: 24px;
+  }
+  .geo-surface .pe-scrim,
+  .geo-surface [data-revealed] > .pe-scrim {
+    inset: 0 auto 0 0;
+    width: calc(max(28px, 50vw - 640px) + min(38vw, 500px) + 110px);
+    height: auto;
+    background: linear-gradient(90deg, rgb(var(--pe-canvas) / 0.9) 62%, transparent);
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .geo-surface .pe-clue,
+  .geo-surface .pe-foot {
+    left: 14px;
+    width: 42vw;
+  }
+  .geo-surface .pe-clue {
+    top: calc(var(--clue-top, 58px) + 4px);
+    max-height: calc(100dvh - var(--clue-top, 58px) - 74px);
+    padding-bottom: 20px;
+  }
+  .geo-surface .pe-clue .wg-script-sample {
+    font-size: var(--clue-size, 22px);
+  }
+  .geo-surface .pe-clue-question {
+    display: none;
+  }
+  .geo-surface .pe-foot {
+    bottom: 10px;
+    gap: 6px;
+    padding: 0;
+  }
+  .geo-surface .pe-scrim,
+  .geo-surface [data-revealed] > .pe-scrim {
+    width: calc(42vw + 80px);
+  }
+  .geo-surface .pe-answer,
+  .geo-surface .pe-reveal {
+    --panel: 42vw;
+    left: 14px;
+  }
+  .geo-surface .pe-answer {
+    top: 60px;
+  }
+  .geo-surface .pe-reveal {
+    top: 128px;
+    bottom: 10px;
+  }
+  .geo-surface .pe-solo-reveal {
+    top: 150px;
+    min-height: 0;
+  }
+  .geo-surface .pe-match-result-map {
+    top: 64px;
+    left: calc(42vw + 28px);
+    right: 12px;
+    bottom: 10px;
+  }
+  .geo-surface .pe-solo-finish {
+    top: 0;
+    bottom: 0;
+  }
+  .geo-surface .pe-solo-finish-page {
+    padding-top: 14px;
+  }
+  /* A room's list is as tall as the screen, so it has the other side. */
+  .geo-surface .pe-room .pe-answer {
+    --panel: 48vw;
+  }
+  .geo-surface .pe-room .pe-match-result-map {
+    top: 126px;
+    left: 12px;
+    right: calc(50vw + 8px);
+  }
+  .geo-surface .pe-room .pe-reveal {
+    top: 0;
+    bottom: 0;
+    left: auto;
+    right: 0;
+    width: 50vw;
+    padding-right: max(14px, env(safe-area-inset-right, 0px));
+    background: rgb(var(--pe-canvas));
+  }
+  .geo-surface .pe-room .pe-reveal::before {
+    display: block;
+    inset: 0 100% 0 auto;
+    width: 60px;
+    height: auto;
+    background: linear-gradient(90deg, transparent, rgb(var(--pe-canvas)));
+  }
+  .geo-surface .pe-room[data-revealed] > .pe-scrim {
+    inset: 0 0 auto;
+    width: auto;
+    height: 118px;
+    background: linear-gradient(rgb(var(--pe-canvas) / 0.88) 55%, transparent);
+  }
+}
+@keyframes pe-answer-in {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .geo-surface .pe-answer,
+  .geo-surface .pe-reveal {
+    animation: none;
+  }
+}

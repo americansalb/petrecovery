@@ -161,12 +161,12 @@ export default function ScriptSample({ text, script, size = 'lg' }) {
         dir={rtl ? 'rtl' : 'ltr'}
         lang={script}
         style={{ fontFamily: stack, lineHeight: lineHeightFor(script) }}
-        className={`wg-script-sample select-none break-words text-sand-900 ${textSize} ${rtl ? 'text-right' : ''}`}
+        className={`wg-script-sample select-none break-words text-pe-fg ${textSize} ${rtl ? 'text-right' : ''}`}
       >
         {text}
       </p>
       {tofu ? (
-        <p className="mt-4 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
+        <p className="mt-4 flex items-start gap-2 rounded-lg border border-pe-warm bg-pe-surface p-3 text-sm text-pe-warm">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
             Your device has no font for this writing system, so the text above is showing as empty boxes. The round still

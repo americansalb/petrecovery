@@ -1,5 +1,5 @@
 /**
- * Voices (beta): Script rounds heard instead of read.
+ * Voices: Script rounds heard instead of read.
  *
  * A language can have several ElevenLabs voices (GeoVoice), and a round
  * picks one of the ones that are on, weighted by how often the admin
@@ -107,7 +107,7 @@ export async function charactersToday({ store = prisma, now = Date.now() } = {})
 // ---- What rounds play ------------------------------------------------------
 
 /**
- * The voices a Voices round can use, as { code: [voice] }, for languages
+ * The voices a Listen round can use, as { code: [voice] }, for languages
  * that are on and only their voices that are on. Oldest first, so the
  * weighted pick for a seed does not move when an unrelated row changes.
  * A recorded voice (a person, server/recordings.js) counts only while
@@ -218,7 +218,7 @@ export async function languageVoices(code, { store = prisma } = {}) {
   };
 }
 
-/** Switch a language in or out of Voices rounds. On needs a voice that is on. */
+/** Switch a language in or out of Listen rounds. On needs a voice that is on. */
 export async function setLanguageEnabled({ language: code, enabled }, { store = prisma } = {}) {
   const language = knownLanguage(code);
   if (enabled) {

@@ -5,12 +5,10 @@
  * pet site's font bundle (docs/PROBABLY_EARTH_SPLIT.md, phase 1.5).
  *
  * satori and @resvg/resvg-js both need real TTF buffers: neither reads
- * woff2, and neither may fetch a font at render time. So the three
- * weights the card actually uses are vendored next to this file (Inter,
- * OFL, see LICENSE.txt) and read from disk once, at import.
- *
- * ShareCard.jsx sets 400 for its body, 700 for the wordmark and 900 for
- * the score. Adding a weight to the card means adding the file here.
+ * woff2, and neither may fetch a font at render time. So the two weights
+ * the card uses are vendored next to this file (Hanken Grotesk, OFL, see
+ * LICENSE.txt; the same cut as app/fonts/files) and read from disk once,
+ * at import. Adding a weight to ShareCard.jsx means adding the file here.
  *
  * Node runtime only.
  */
@@ -28,20 +26,18 @@ function load(file) {
   return readFileSync(join(DIR, file));
 }
 
-export const INTER_REGULAR = load('Inter-Regular.ttf');
-export const INTER_BOLD = load('Inter-Bold.ttf');
-export const INTER_BLACK = load('Inter-Black.ttf');
+export const HANKEN_MEDIUM = load('HankenGrotesk-Medium.ttf');
+export const HANKEN_SEMIBOLD = load('HankenGrotesk-SemiBold.ttf');
 
 /** satori wants { name, data, weight, style }. */
 export const SATORI_FONTS = [
-  { name: 'Inter', data: INTER_REGULAR, weight: 400, style: 'normal' },
-  { name: 'Inter', data: INTER_BOLD, weight: 700, style: 'normal' },
-  { name: 'Inter', data: INTER_BLACK, weight: 900, style: 'normal' },
+  { name: 'Hanken Grotesk', data: HANKEN_MEDIUM, weight: 500, style: 'normal' },
+  { name: 'Hanken Grotesk', data: HANKEN_SEMIBOLD, weight: 600, style: 'normal' },
 ];
 
 /** resvg wants raw buffers, a default family, and no system fonts. */
 export const RESVG_FONT = {
-  fontBuffers: [INTER_REGULAR, INTER_BOLD, INTER_BLACK],
-  defaultFontFamily: 'Inter',
+  fontBuffers: [HANKEN_MEDIUM, HANKEN_SEMIBOLD],
+  defaultFontFamily: 'Hanken Grotesk',
   loadSystemFonts: false,
 };

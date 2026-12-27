@@ -13,6 +13,7 @@ import { RateLimitPresets, rateLimitResponse, withRateLimitAsync } from '@/app/l
 import { getGeoServerConfig } from '@/app/lib/geo/server/config';
 import { prismaRoomStore } from '@/app/lib/geo/server/roomStore';
 import { NO_STORE, playerSubjects, roomErrorResponse } from '@/app/lib/geo/server/roomRoute';
+import { ROOM_SIZE } from '@/app/lib/geo/rooms';
 import { listRooms } from '@/app/lib/geo/server/rooms';
 import { createRoomOnce } from '@/app/lib/geo/server/roomCreation';
 import { requireAccount } from '@/app/lib/geo/server/requireAccount';
@@ -57,8 +58,11 @@ export async function POST(request) {
       hostName: body?.hostName,
       settings: {
         ...(body?.settings && typeof body.settings === 'object' ? body.settings : body || {}),
-        // New matches use one ruleset. Existing classic rooms can still finish.
+        // New matches use one ruleset, for up to four, either everyone
+        // for themselves or 2v2 (settings.teams). Existing classic rooms
+        // can still finish.
         variant: 'duel',
+        size: ROOM_SIZE,
       },
       profileId,
       subjects,

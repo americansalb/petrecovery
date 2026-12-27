@@ -48,6 +48,28 @@ test('a tap on the map does not draw the keyboard instructions over it', () => {
   expect(screen.getByText(/Arrow keys move ·/)).toBeVisible();
 });
 
+/**
+ * "Space or Enter guesses too" is written under the map. A click left the
+ * focus on it, and the next Enter moved the pin to the middle of the map.
+ */
+test('Enter after a click is left for the guess, and the arrows take it back', () => {
+  const place = jest.fn(() => ({ lat: 0, lng: 0 })), gameKey = jest.fn();
+  render(<div onKeyDown={gameKey}><KeyboardMap interactive pan={jest.fn()} zoom={jest.fn()} place={place}><span>Tiles</span></KeyboardMap></div>);
+  const map = screen.getByRole('group', { name: 'Guess map' });
+  fireEvent.pointerDown(map);
+  act(() => map.focus());
+  fireEvent.keyDown(map, { key: 'Enter' });
+  expect(place).not.toHaveBeenCalled();
+  expect(gameKey).toHaveBeenCalledTimes(1);
+  expect(ignoreGameShortcut({ target: map })).toBe(false);
+  fireEvent.keyDown(map, { key: 'ArrowLeft' });
+  expect(screen.getByText(/Arrow keys move ·/)).toBeVisible();
+  expect(ignoreGameShortcut({ target: map })).toBe(true);
+  fireEvent.keyDown(map, { key: 'Enter' });
+  expect(place).toHaveBeenCalledTimes(1);
+  expect(gameKey).toHaveBeenCalledTimes(1);
+});
+
 test('Apple keyboard adapter wraps longitude, bounds zoom and uses the visible centre', () => {
   const mapkit = {
     Coordinate: function (latitude, longitude) { Object.assign(this, { latitude, longitude }); },
@@ -71,11 +93,12 @@ test('Apple keyboard adapter wraps longitude, bounds zoom and uses the visible c
 });
 
 test('global game shortcuts leave links, controls, dialogs and keyboard maps alone', () => {
-  const view = render(<div><button><span>Button child</span></button><a href="/geo">Link</a><div data-keyboard-map><span>Map child</span></div><dialog open><p>Account form</p></dialog><p>Game background</p></div>);
+  const view = render(<div><button><span>Button child</span></button><a href="/geo">Link</a><div data-keyboard-map="steering"><span>Map child</span></div><div data-keyboard-map=""><span>Clicked map child</span></div><dialog open><p>Account form</p></dialog><p>Game background</p></div>);
   for (const label of ['Button child', 'Link', 'Map child', 'Account form']) {
     expect(ignoreGameShortcut({ target: screen.getByText(label) })).toBe(true);
   }
   expect(ignoreGameShortcut({ target: screen.getByText('Game background') })).toBe(false);
+  expect(ignoreGameShortcut({ target: screen.getByText('Clicked map child') })).toBe(false);
   expect(ignoreGameShortcut({ defaultPrevented: true })).toBe(true);
   view.unmount();
 });

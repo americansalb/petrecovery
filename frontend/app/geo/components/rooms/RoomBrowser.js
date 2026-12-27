@@ -1,14 +1,19 @@
 "use client";
 
 /**
- * The room browser: open a room, join one by code, or pick a public
- * room that is waiting for players.
+ * The multiplayer page: open a room for your friends, join one by code,
+ * play whoever is looking right now, or pick a public room.
+ *
+ * Playing with friends comes first, because it is what the page is
+ * mostly for, and its one real question is asked in the open: everyone
+ * for themselves, or two against two. The rest has a sensible answer
+ * already and stays under Room settings.
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight, Plus, Swords, Users } from "lucide-react";
 import {
   FORMATS,
   FORMAT_ORDER,
@@ -19,12 +24,14 @@ import {
 import Button from "../ui/Button";
 import {
   DEFAULT_PLAYER_NAME,
-  MAX_PLAYERS,
+  MATCH_TYPES,
   ROOM_ROUND_OPTIONS,
   ROOM_TIME_OPTIONS,
   VARIANTS,
   describeRoomStatus,
   normalizeRoomCode,
+  gameOf,
+  isLanguageGame,
 } from "@/app/lib/geo/rooms";
 import {
   listRecentRooms,
@@ -38,6 +45,9 @@ import { ago } from "../../lib/time";
 import SetupNotice from "../SetupNotice";
 import AccountDialog from "../AccountDialog";
 import Matchmaker from './Matchmaker';
+import { PageHead } from '../earth/Sky';
+import GameChoice from '../marks/GameChoice';
+import { GAME_WORDS } from '../../lib/gameWords';
 
 function Field({ label, hint, children }) {
   // The hint sits outside the label so the label reads as its name alone.
@@ -83,8 +93,8 @@ function forgetDraft() {
   }
 }
 
-/** Script unless Street was asked for: Script is the game a page opens on (founder, 2026-09-25). */
-const gameOf = (value) => (value === 'street' ? 'street' : 'script');
+/** Script unless another was asked for: Script is the game a page opens on (founder, 2026-09-25). */
+const startGame = (value) => gameOf(value, 'script');
 
 export default function RoomBrowser({ initialGame, resumeRequest }) {
   const router = useRouter();
@@ -95,12 +105,16 @@ export default function RoomBrowser({ initialGame, resumeRequest }) {
   const [form, setForm] = useState({
     roomName: "",
     variant: "duel",
-    game: gameOf(initialGame),
+    game: startGame(initialGame),
+    words: false,
     provider: PRIMARY_PROVIDER,
     rounds: 5,
     time: 60,
     format: "moving",
-    visibility: "public",
+    teams: false,
+    // Four seats, and the link goes to three friends: a stranger off the
+    // open list would be sitting in one of them.
+    visibility: "private",
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -133,7 +147,7 @@ export default function RoomBrowser({ initialGame, resumeRequest }) {
       } catch { /* The retained draft can still continue without a receipt. */ }
     }
     if (draft?.name) setName(draft.name);
-    if (draft?.form) setForm((current) => ({ ...current, ...draft.form, game: gameOf(initialGame || draft.form.game), variant: "duel" }));
+    if (draft?.form) setForm((current) => ({ ...current, ...draft.form, game: startGame(initialGame || draft.form.game), variant: "duel" }));
     if (draft?.code) setCode(draft.code);
     fetch('/api/geo/auth/me', { cache: 'no-store' })
       .then((response) => (response.ok ? response.json() : null))
@@ -166,13 +180,21 @@ export default function RoomBrowser({ initialGame, resumeRequest }) {
     if (signedIn && hydrated && pendingAction.current) continueRef.current?.();
   }, [signedIn, hydrated]);
 
-  const configured = form.game === 'script' || Boolean(server?.providers?.apple?.configured);
+  // Listen is offered once it can be played (server/listen.js). A link or
+  // a draft that asks for it before then falls back to Script.
+  const listenOpen = Boolean(server?.games?.listen);
+  useEffect(() => {
+    if (server && !listenOpen) setForm((f) => (f.game === 'listen' ? { ...f, game: 'script' } : f));
+  }, [server, listenOpen, form.game]);
+  const configured = isLanguageGame(form) || Boolean(server?.providers?.apple?.configured);
   const update = (patch) => setForm((f) => ({ ...f, ...patch }));
 
   const settings = useMemo(
     () => ({
       variant: form.variant,
+      teams: form.teams === true,
       game: form.game,
+      words: form.words === true,
       provider: form.provider,
       // A room is played on the whole of what is covered. The host used
       // to choose a continent or a country, from a list that showed what
@@ -271,12 +293,13 @@ export default function RoomBrowser({ initialGame, resumeRequest }) {
   const roomSummary = [
     `${form.rounds} rounds`,
     `${timeLabel(form.time)} each`,
-    ...(game !== 'script' ? [FORMATS[form.format]?.label] : []),
-    form.visibility === 'public' ? 'Public' : 'Private',
+    ...(game === 'street' ? [FORMATS[form.format]?.label] : []),
+    ...(game === 'listen' && form.words ? ['Words shown'] : []),
+    form.visibility === 'public' ? 'Open to anyone' : 'Link only',
   ].filter(Boolean).join(' · ');
 
   return (
-    <main className="ui-page">
+    <main>
       {accountGate ? (
         <AccountDialog
           onClose={() => {
@@ -298,50 +321,19 @@ export default function RoomBrowser({ initialGame, resumeRequest }) {
         />
       ) : null}
 
-      <header className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="ui-h1">Multiplayer</h1>
-          <p className="ui-lead mt-2">Play live against other people.</p>
-        </div>
-        <form method="post" onSubmit={joinByCode} className="ui-field sm:w-72">
-          <label className="ui-label" htmlFor="join-room-code">Have a room code?</label>
-          <div className="flex gap-2">
-            <input
-              id="join-room-code"
-              className="ui-input font-mono uppercase tracking-[0.2em]"
-              disabled={searching}
-              type="text"
-              value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase())}
-              maxLength={8}
-              placeholder="ABC123"
-              aria-label="Room code"
-              autoComplete="off"
-              spellCheck={false}
-            />
-            <button type="submit" className="ui-btn ui-btn--secondary shrink-0" aria-label="Join room" disabled={searching}>
-              Join
-            </button>
-          </div>
-        </form>
-      </header>
-
       {/* One choice of game for the whole page. Quick match and a room
           each had their own Street/Script switch, side by side. */}
-      <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="ui-seg" role="group" aria-label="Game">
-          {['script', 'street'].map((choice) => (
-            <button key={choice} type="button" aria-pressed={game === choice} disabled={searching} onClick={() => update({ game: choice })}>
-              {choice === 'street' ? 'Street' : 'Script'}
-            </button>
-          ))}
-        </div>
-        <p className="text-sm text-pe-muted">
-          {game === 'script'
-            ? 'Guess where a language is written. Does not change your Street rating.'
-            : 'Guess where a street photo was taken.'}
-        </p>
-      </div>
+      <PageHead title="Multiplayer" lead="Play live with your friends, up to four at a time." game={game}>
+        <GameChoice
+          row
+          games={['script', 'street', ...(listenOpen ? ['listen'] : [])]}
+          value={game}
+          disabled={searching}
+          onChange={(choice) => update({ game: choice })}
+        />
+        <p key={game} className="pe-swap mt-2 text-sm text-pe-muted">{GAME_WORDS[game].line}</p>
+      </PageHead>
+      <div className="ui-page">
 
       {error ? (
         <p role="alert" className="ui-error mt-4">
@@ -359,9 +351,7 @@ export default function RoomBrowser({ initialGame, resumeRequest }) {
         </div>
       ) : null}
 
-      <div className="mt-6 grid gap-4 md:grid-cols-2">
-        <Matchmaker game={form.game} name={name} onNameChange={setName} onGameChange={(choice) => update({ game: choice })} onActiveChange={setSearching} />
-
+      <div className="mt-4 grid items-start gap-4 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <form
           method="post"
           onSubmit={create}
@@ -371,10 +361,21 @@ export default function RoomBrowser({ initialGame, resumeRequest }) {
           <fieldset disabled={searching} className="contents">
             <legend className="sr-only">Create a room</legend>
             <h2 className="ui-h2">Play with friends</h2>
-            <p className="mt-1 text-sm text-pe-muted">
-              Open a room and send the link. Everyone gets the same places; better guesses deal damage, and the last player standing wins.
-            </p>
-            <div className="pt-6">
+            <p className="mt-1 text-sm text-pe-muted">Open a room, send the link, and start when everyone is in.</p>
+            <div className="pe-match-types" role="group" aria-label="Match type">
+              {[MATCH_TYPES.ffa, MATCH_TYPES.teams].map((type) => {
+                const Icon = type.id === 'teams' ? Swords : Users;
+                const chosen = (form.teams === true) === (type.id === 'teams');
+                return (
+                  <button key={type.id} type="button" aria-pressed={chosen} onClick={() => update({ teams: type.id === 'teams' })}>
+                    <Icon size={22} aria-hidden="true" />
+                    <strong>{type.label}</strong>
+                    <span>{type.summary}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="pt-4">
               <Button type="submit" size="lg" block disabled={busy || !configured}>
                 <Plus size={18} />
                 {busy ? "Creating your room…" : "Create room"}
@@ -382,9 +383,9 @@ export default function RoomBrowser({ initialGame, resumeRequest }) {
               <p className="mt-3 text-sm text-pe-muted">{roomSummary}</p>
             </div>
             {searching ? <p className="ui-small mt-2">Cancel your search before opening a room.</p> : null}
-            <details className="mt-4 border-t border-pe-line pt-3">
-              <summary className="cursor-pointer py-1 text-sm font-medium text-pe-accent-fg">Room settings</summary>
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <details className="mt-3 border-t border-pe-line pt-1">
+              <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-pe-accent-fg">Room settings</summary>
+              <div className="mt-2 grid gap-4 sm:grid-cols-2">
                 <Field label="Room name">
                   <input
                     type="text"
@@ -401,8 +402,8 @@ export default function RoomBrowser({ initialGame, resumeRequest }) {
                     onChange={(e) => update({ visibility: e.target.value })}
                     className={select}
                   >
-                    <option value="public">Anyone (listed below)</option>
                     <option value="private">Only people with the link</option>
+                    <option value="public">Anyone (listed below)</option>
                   </select>
                 </Field>
                 <Field label="Rounds">
@@ -431,7 +432,19 @@ export default function RoomBrowser({ initialGame, resumeRequest }) {
                     ))}
                   </select>
                 </Field>
-                {game !== 'script' ? (
+                {game === 'listen' ? (
+                  <Field label="Show the words" hint="Everyone can read along while they listen.">
+                    <select
+                      value={form.words ? 'on' : 'off'}
+                      onChange={(e) => update({ words: e.target.value === 'on' })}
+                      className={select}
+                    >
+                      <option value="off">Off</option>
+                      <option value="on">On</option>
+                    </select>
+                  </Field>
+                ) : null}
+                {game === 'street' ? (
                   <Field label="Moving" hint={FORMATS[form.format]?.description}>
                     <select
                       value={form.format}
@@ -450,6 +463,33 @@ export default function RoomBrowser({ initialGame, resumeRequest }) {
             </details>
           </fieldset>
         </form>
+
+        <div className="grid gap-4">
+          <form method="post" onSubmit={joinByCode} className="ui-card ui-field p-5 sm:p-6">
+            <label className="ui-h2" htmlFor="join-room-code">Have a room code?</label>
+            <div className="flex gap-2">
+              <input
+                id="join-room-code"
+                className="ui-input min-w-0 font-mono uppercase tracking-[0.2em]"
+                disabled={searching}
+                type="text"
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                maxLength={8}
+                placeholder="ABC123"
+                aria-label="Room code"
+                autoComplete="off"
+                autoCapitalize="characters"
+                enterKeyHint="go"
+                spellCheck={false}
+              />
+              <button type="submit" className="ui-btn ui-btn--secondary shrink-0" aria-label="Join room" disabled={searching}>
+                Join
+              </button>
+            </div>
+          </form>
+          <Matchmaker game={form.game} name={name} onNameChange={setName} onGameChange={(choice) => update({ game: choice })} onActiveChange={setSearching} />
+        </div>
       </div>
 
       <section className="mt-10" aria-labelledby="open-rooms-title">
@@ -472,17 +512,24 @@ export default function RoomBrowser({ initialGame, resumeRequest }) {
                 <div className="min-w-0 flex-1">
                   <strong className="block truncate font-semibold text-pe-fg">{room.name}</strong>
                   <span className="block text-sm text-pe-muted">
-                    {VARIANTS[room.variant]?.label || room.variant} · {room.players}/{room.maxPlayers || MAX_PLAYERS} players · {describeRoomStatus(room)}
+                    {room.match || VARIANTS[room.variant]?.label || room.variant} · {room.players} of {room.maxPlayers || 4} in · {describeRoomStatus(room)}
                   </span>
                 </div>
-                <Link
-                  href={`/geo/room/${room.code}${name.trim() ? `?name=${encodeURIComponent(name.trim())}` : ""}`}
-                  aria-disabled={searching || undefined}
-                  onClick={(event) => { if (searching) event.preventDefault(); }}
-                  className="ui-btn ui-btn--secondary ui-btn--sm shrink-0"
-                >
-                  {room.status === "playing" && room.variant === "duel" ? "Watch" : "Join"}
-                </Link>
+                {/* A game that has started takes nobody new, and a full
+                    room has no seat. Both had a button that led to a
+                    page saying so ("Watch" among them). */}
+                {room.status === "playing" ? null : room.players >= (room.maxPlayers || 4) ? (
+                  <span className="shrink-0 px-3 text-sm text-pe-subtle">Full</span>
+                ) : (
+                  <Link
+                    href={`/geo/room/${room.code}${name.trim() ? `?name=${encodeURIComponent(name.trim())}` : ""}`}
+                    aria-disabled={searching || undefined}
+                    onClick={(event) => { if (searching) event.preventDefault(); }}
+                    className="ui-btn ui-btn--secondary ui-btn--sm shrink-0"
+                  >
+                    Join
+                  </Link>
+                )}
               </li>
             ))}
           </ul>
@@ -512,6 +559,7 @@ export default function RoomBrowser({ initialGame, resumeRequest }) {
           </ul>
         </section>
       ) : null}
+      </div>
     </main>
   );
 }

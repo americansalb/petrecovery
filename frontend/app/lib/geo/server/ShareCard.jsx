@@ -10,72 +10,47 @@
  * is the one thing docs/GEO.md says share cards must not do.
  */
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { GAME_NAME } from '../meta';
 
-const NAVY = '#0f172a';
-const NAVY_SOFT = '#1e293b';
-const YELLOW = '#facc15';
-const PAPER = '#f8fafc';
-const MUTED = '#94a3b8';
+// The game's own Earth, as a picture (public/geo/earth/README.md).
+const EARTH = `data:image/jpeg;base64,${readFileSync(join(process.cwd(), 'public', 'geo', 'earth', 'still.jpg')).toString('base64')}`;
 
-function barColor(score) {
-  if (score >= 4500) return '#22c55e';
-  if (score >= 3000) return YELLOW;
-  if (score >= 1000) return '#f97316';
-  return '#ef4444';
-}
+// The --pe-* colours from app/geo/theme.css, which satori cannot read.
+const CANVAS = '#040509';
+const MUTED = '#d6dce8';
+const MISS = '#ff7a6c';
 
 export function ShareCard({ headline, subline, rounds, footer, mode, wordmark = GAME_NAME, site = '' }) {
   const isStreak = mode === 'streak';
   const bars = rounds.slice(0, 12);
   return (
-    <div
-      style={{
-        width: '100%',
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-        backgroundColor: NAVY,
-        color: PAPER,
-        padding: '56px 64px',
-        fontFamily: 'Inter',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center' }}>
-          <div style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: YELLOW, marginRight: 14 }} />
-          <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: -0.5 }}>{wordmark}</div>
+    <div style={{ width: '100%', height: '100%', display: 'flex', position: 'relative', backgroundColor: CANVAS, color: '#fff', fontFamily: 'Hanken Grotesk', fontWeight: 500 }}>
+      <img src={EARTH} width={1200} height={630} style={{ position: 'absolute', top: 0, left: 0 }} />
+      {/* The words are on the left and along the foot, so the Earth goes dark there. */}
+      <div style={{ position: 'absolute', top: 0, left: 0, width: 1200, height: 630, backgroundImage: 'linear-gradient(90deg, rgba(4,5,9,0.86) 30%, rgba(4,5,9,0) 78%)' }} />
+      <div style={{ position: 'absolute', bottom: 0, left: 0, width: 1200, height: 300, backgroundImage: 'linear-gradient(180deg, rgba(4,5,9,0), rgba(4,5,9,0.94))' }} />
+      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', width: '100%', height: '100%', padding: '48px 56px 50px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 34, letterSpacing: -0.7 }}>
+          <div style={{ fontWeight: 600 }}>{wordmark}</div>
+          <div style={{ fontSize: 28 }}>{site}</div>
         </div>
-        <div style={{ fontSize: 24, color: MUTED }}>{site}</div>
-      </div>
-
-      <div style={{ display: 'flex', flexDirection: 'column' }}>
-        <div style={{ fontSize: 116, fontWeight: 900, letterSpacing: -4, lineHeight: 1 }}>{headline}</div>
-        <div style={{ fontSize: 34, color: MUTED, marginTop: 18 }}>{subline}</div>
-      </div>
-
-      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'flex-end', height: 120 }}>
-          {bars.map((round, i) => {
-            const height = isStreak ? (round.correct ? 120 : 24) : Math.max(10, Math.round((round.score / 5000) * 120));
-            const color = isStreak ? (round.correct ? '#22c55e' : '#ef4444') : barColor(round.score);
-            return (
-              <div
-                key={i}
-                style={{
-                  width: 44,
-                  height,
-                  marginRight: 14,
-                  borderRadius: 8,
-                  backgroundColor: color,
-                }}
-              />
-            );
-          })}
-          {bars.length === 0 ? <div style={{ height: 120, width: 4, backgroundColor: NAVY_SOFT }} /> : null}
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <div style={{ fontSize: 132, fontWeight: 600, letterSpacing: -6, lineHeight: 1 }}>{headline}</div>
+          <div style={{ fontSize: 36, letterSpacing: -0.5, marginTop: 14 }}>{subline}</div>
         </div>
-        <div style={{ fontSize: 26, color: MUTED }}>{footer}</div>
+        <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+          {/* How each round went: a bar the height of its score. */}
+          <div style={{ display: 'flex', alignItems: 'flex-end', height: 110 }}>
+            {bars.map((round, i) => {
+              const height = isStreak ? (round.correct ? 110 : 24) : Math.max(12, Math.round((round.score / 5000) * 110));
+              return <div key={i} style={{ width: 22, height, marginRight: 14, borderRadius: 11, backgroundColor: isStreak && !round.correct ? MISS : '#fff' }} />;
+            })}
+            {bars.length === 0 ? <div style={{ height: 110, width: 4 }} /> : null}
+          </div>
+          <div style={{ fontSize: 28, color: MUTED }}>{footer}</div>
+        </div>
       </div>
     </div>
   );

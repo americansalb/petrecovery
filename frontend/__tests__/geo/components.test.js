@@ -29,8 +29,6 @@ const UI = path.join(GEO, 'components/ui');
  * unconverted one.
  */
 const NOT_CARDS = {
-  'components/PlayClient.js': 'the map frame, and the sheet a phone slides the map up in',
-  'components/RoomClient.js': 'the same map frame, plus the two toasts over the imagery',
   'components/SetupNotice.js': 'a tinted notice, not a surface things sit on',
 };
 

@@ -13,13 +13,15 @@ import {
   LADDER_LABELS,
   PROVISIONAL_GAMES,
 } from '@/app/lib/geo/rating';
-import { VARIANTS } from '@/app/lib/geo/rooms';
+import { VARIANTS, GAMES, GAME_LABELS } from '@/app/lib/geo/rooms';
+import { useListen } from '../lib/useListen';
 import { profileHeaders } from '../lib/profile';
 import Card from '../components/ui/Card';
 import Tabs from '../components/ui/Tabs';
 import Button from '../components/ui/Button';
 import PlayerName from '../components/PlayerName';
 import RankPath from '../components/RankPath';
+import { PageHead } from '../components/earth/Sky';
 
 function RatingCell({ row }) {
   return (
@@ -51,43 +53,46 @@ export default function GeoLeaderboardPage() {
     };
   }, [ladder]);
 
+  const listenOpen = useListen();
   const you = board?.you;
 
-  const playHref = ladder === 'solo' ? '/geo/play?mode=ranked' : `/geo/rooms?game=${ladder === 'script' ? 'script' : 'street'}`;
+  const playHref = ladder === 'solo' ? '/geo/play?mode=ranked' : `/geo/rooms?game=${GAMES.includes(ladder) ? ladder : 'street'}`;
 
   return (
-    <main className="ui-page">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="ui-h1">Rankings</h1>
-          {/* The line is always there. It used to appear when the board
-              arrived and push the table down 28px while the page was being
-              read, so the shape is held with a placeholder the height of
-              one line of text. */}
-          {board?.season ? (
-            <p className="ui-lead mt-2" data-season>
-              {board.season.label} &middot; {board.season.daysLeft}{' '}
-              {board.season.daysLeft === 1 ? 'day' : 'days'} left
-            </p>
-          ) : !error ? (
-            <p className="mt-2 flex h-5 items-center" aria-hidden="true">
-              <span className="pe-skeleton h-3 w-56" />
-            </p>
-          ) : null}
-        </div>
-        {/* The way into the ladder on screen. Solo is a solo ladder: it
-            can only be entered by playing the ranked hour, and sending
-            an unplaced player to open a room was the bug. */}
-        <Button href={playHref} data-ladder-play>
-          {ladder === 'solo' ? "Play this hour's five" : 'Play multiplayer'}
-        </Button>
-      </header>
+    <main>
+      {/* The way into the ladder on screen. Solo is a solo ladder: it
+          can only be entered by playing the ranked hour, and sending
+          an unplaced player to open a room was the bug. */}
+      <PageHead
+        title="Rankings"
+        aside={(
+          <Button href={playHref} data-ladder-play>
+            {ladder === 'solo' ? "Play this hour's five" : 'Play multiplayer'}
+          </Button>
+        )}
+      >
+        {/* The line is always there. It used to appear when the board
+            arrived and push the table down 28px while the page was being
+            read, so the shape is held with a placeholder the height of
+            one line of text. */}
+        {board?.season ? (
+          <p className="ui-lead mt-2" data-season>
+            {board.season.label} &middot; {board.season.daysLeft}{' '}
+            {board.season.daysLeft === 1 ? 'day' : 'days'} left
+          </p>
+        ) : !error ? (
+          <p className="mt-2 flex h-6 items-center" aria-hidden="true">
+            <span className="pe-skeleton h-3 w-56" />
+          </p>
+        ) : null}
+      </PageHead>
 
-      <div className="mt-8">
+      <div className="ui-page">
+      <div>
         <Tabs
-          items={LADDERS.filter((id) => id !== 'classic').map((id) => ({
+          items={LADDERS.filter((id) => id !== 'classic' && (id !== 'listen' || listenOpen)).map((id) => ({
             id,
-            label: id === 'duel' ? 'Street' : id === 'script' ? 'Script' : id === 'solo' ? 'Ranked solo' : LADDER_LABELS[id] || VARIANTS[id]?.label || id,
+            label: id === 'duel' ? 'Street' : GAME_LABELS[id] ? GAME_LABELS[id] : id === 'solo' ? 'Ranked solo' : LADDER_LABELS[id] || VARIANTS[id]?.label || id,
           }))}
           value={ladder}
           onChange={setLadder}
@@ -165,7 +170,7 @@ export default function GeoLeaderboardPage() {
             <p className="mt-4 text-sm text-pe-muted">
               No rated games yet.{' '}
               <Link href={playHref} className="ui-link">
-                {ladder === 'solo' ? "Play this hour's five" : `Play ${ladder === 'script' ? 'Script' : 'Street'} multiplayer`}
+                {ladder === 'solo' ? "Play this hour's five" : `Play ${GAME_LABELS[ladder] || 'Street'} multiplayer`}
               </Link>{' '}
               to start placing.
             </p>
@@ -230,7 +235,7 @@ export default function GeoLeaderboardPage() {
               </tr>
             ) : null}
             {(board?.rows || []).map((row) => (
-              <tr key={row.profileId} className={row.profileId === you?.profileId ? 'bg-pe-accent/10' : 'transition-colors hover:bg-pe-raised/60'}>
+              <tr key={row.profileId} className={row.profileId === you?.profileId ? 'bg-pe-raised' : 'transition-colors hover:bg-pe-raised/60'}>
                 <td className="px-4 py-3 tabular-nums text-pe-subtle">{row.rank}</td>
                 <td className="px-4 py-3 font-semibold">
                   <PlayerName name={row.name} cosmetics={row.cosmetics} />
@@ -261,7 +266,7 @@ export default function GeoLeaderboardPage() {
             the Rating column. */}
         <RankPath />
         <ul className="mt-3 list-disc space-y-1 pl-5">
-          <li>Street, Script and Ranked solo have separate ratings, based on your results against other players.</li>
+          <li>{listenOpen ? 'Street, Script, Listen and Ranked solo' : 'Street, Script and Ranked solo'} have separate ratings, based on your results against other players.</li>
           <li>Ranked solo rates this hour&apos;s five places against everyone who played them.</li>
           <li>Finish {PROVISIONAL_GAMES} placement matches to join the rankings.</li>
           <li>Leagues follow your position among placed players this season. Small pools round each percentile cutoff up to a whole player.</li>
@@ -269,6 +274,7 @@ export default function GeoLeaderboardPage() {
           <li>Your league can change when other players move past you. Rating ties are ordered by games played, then a stable player ID.</li>
         </ul>
       </details>
+      </div>
     </main>
   );
 }

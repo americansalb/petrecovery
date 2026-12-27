@@ -19,19 +19,21 @@ import Link from 'next/link';
 import { Play, Tag, Users } from 'lucide-react';
 import { formatScore, ordinal } from '@/app/lib/geo/distance';
 import { ITEM_KINDS } from '@/app/lib/geo/items';
-import { VARIANTS, DEFAULT_PLAYER_NAME } from '@/app/lib/geo/rooms';
+import { VARIANTS, DEFAULT_PLAYER_NAME, GAMES } from '@/app/lib/geo/rooms';
 import {
   LADDERS,
   LADDER_LABELS,
   PROVISIONAL_GAMES,
 } from '@/app/lib/geo/rating';
 import { ensureProfile, profileHeaders } from '../lib/profile';
+import { useListen } from '../lib/useListen';
 import { saveName } from '../lib/useRoom';
 import { ago } from '../lib/time';
 import Card from './ui/Card';
 import Tabs from './ui/Tabs';
 import SignInCard from './SignInCard';
 import AccountRole from './AccountRole';
+import { PageHead } from './earth/Sky';
 
 const KIND_ORDER = ['pin', 'color', 'title', 'frame', 'reactions'];
 const TABS = [
@@ -61,7 +63,7 @@ function LadderCard({ ladder, rating, provisionalGames }) {
           href={
             ladder === 'solo'
               ? '/geo/play?mode=ranked'
-              : `/geo/rooms?game=${ladder === 'script' ? 'script' : 'street'}`
+              : `/geo/rooms?game=${GAMES.includes(ladder) ? ladder : 'street'}`
           }
         >
           Play to place <span aria-hidden="true">→</span>
@@ -205,7 +207,7 @@ function ItemCard({ item, busy, onBuy, onEquip, equippedId, index = 0 }) {
   return (
     <li
       style={{ '--i': index }}
-      className={`flex items-center gap-3 rounded-xl border p-3 ${wearing ? 'border-pe-accent bg-pe-accent/10' : 'border-pe-line bg-pe-surface'}`}
+      className={`flex items-center gap-3 rounded-xl border p-3 ${wearing ? 'border-pe-fg bg-pe-raised' : 'border-pe-line bg-pe-surface'}`}
     >
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-pe-raised">
         {item.kind === 'pin' ? (
@@ -260,6 +262,7 @@ function HeaderSkeleton() {
 }
 
 export default function ProfileClient() {
+  const listenOpen = useListen();
   const [profile, setProfile] = useState(null);
   const [shop, setShop] = useState(null);
   const [tab, setTab] = useState('record');
@@ -417,9 +420,10 @@ export default function ProfileClient() {
   };
 
   return (
-    <main className="ui-page">
+    <main>
+      <PageHead>
       {profile ? (
-        <header className="pe-fade-in flex items-center gap-4">
+        <div className="pe-fade-in flex items-center gap-4">
           <span
             className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-pe-raised text-lg font-bold text-pe-fg sm:h-16 sm:w-16 sm:text-xl"
             style={
@@ -466,13 +470,15 @@ export default function ProfileClient() {
                 takes. */}
             <p className="text-xs text-pe-muted sm:text-sm">points to spend</p>
           </div>
-        </header>
+        </div>
       ) : (
         <HeaderSkeleton />
       )}
+      </PageHead>
+      <div className="ui-page">
 
       {profile && !profile.signedIn ? (
-        <Card pad="sm" className="pe-fade-in mt-6 flex flex-wrap items-center justify-between gap-3">
+        <Card pad="sm" className="pe-fade-in flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-pe-muted">
             Your games are saved in this browser only. Sign up or sign in to
             keep them on every device. It&apos;s the same step.
@@ -492,7 +498,7 @@ export default function ProfileClient() {
           than checking for a blank. Every signup path asks for a name
           now, so an account in this state was made before they did. */}
       {profile?.signedIn && (!profile.name || profile.name === DEFAULT_PLAYER_NAME) ? (
-        <Card pad="sm" className="pe-fade-in mt-6 flex flex-wrap items-center justify-between gap-3">
+        <Card pad="sm" className="pe-fade-in flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-pe-muted">Your account has no name yet, so scoreboards show you as Player.</p>
           <button
             type="button"
@@ -551,7 +557,7 @@ export default function ProfileClient() {
               </Link>
               <Link href="/geo/rooms" className="ui-btn ui-btn--secondary">
                 <Users className="h-4 w-4" aria-hidden="true" />
-                Play with a friend
+                Play with friends
               </Link>
             </div>
           </Card>
@@ -570,7 +576,7 @@ export default function ProfileClient() {
               </Link>
             </div>
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
-              {LADDERS.filter((ladder) => ladder !== 'classic').map((ladder) => (
+              {LADDERS.filter((ladder) => ladder !== 'classic' && (ladder !== 'listen' || listenOpen || profile.ratings?.listen?.games)).map((ladder) => (
                 <LadderCard
                   key={ladder}
                   ladder={ladder}
@@ -806,6 +812,7 @@ export default function ProfileClient() {
           <AccountRole />
         </div>
       ) : null}
+      </div>
     </main>
   );
 }

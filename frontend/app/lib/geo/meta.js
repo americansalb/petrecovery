@@ -40,12 +40,12 @@ export const FALLBACK_SHARE_IMAGE =
   // page with nothing of its own to show. A pet rescue logo on a
   // geography game was the old answer and it was the wrong one.
   //
-  // PNG, not the SVG it is drawn from: Facebook, Slack, iMessage,
+  // JPEG, not the SVG it is drawn from: Facebook, Slack, iMessage,
   // WhatsApp, X and LinkedIn all decline an SVG og:image, so pointing
   // here at geo-card.svg unfurled the lobby - the URL people actually
   // paste - with no picture at all. scripts/build-geo-card.js renders
   // it; __tests__/link-previews.test.js keeps it from sliding back.
-  '/geo-card.png';
+  '/geo-card.jpg';
 
 /**
  * The game's own home, which is what its cards must point at.

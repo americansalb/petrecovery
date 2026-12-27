@@ -65,7 +65,7 @@ describe('holding a shape while it loads', () => {
 
   test('the season line keeps its place before it knows the season', () => {
     const page = read('app/geo/leaderboard/page.js');
-    expect(page).toMatch(/!error \? \(\s*<p className="mt-2 flex h-5 items-center" aria-hidden="true">/);
+    expect(page).toMatch(/!error \? \(\s*<p className="mt-2 flex h-6 items-center" aria-hidden="true">/);
   });
 
   test("a player's own card is reserved before the first paint, and only for somebody with a profile", () => {

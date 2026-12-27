@@ -1,8 +1,8 @@
-import { createRoom, joinRoom, roomAction, hashToken, RoomError } from './rooms';
+import { createRoom, joinRoom, roomAction, hashToken, requireListenReady, RoomError } from './rooms';
 import { accountSeatToken } from './roomSeat';
 import { getGeoServerConfig } from './config';
 import { sealToken, openToken } from './tokens';
-import { sanitizeName } from '../rooms';
+import { GAMES, GAME_LABELS, ladderOf, sanitizeName } from '../rooms';
 import { RATING_DEFAULT } from '../rating';
 import { seasonFor } from '../season';
 
@@ -27,7 +27,8 @@ export function chooseOpponent(mine, candidates, rows, now) {
 /** All queue changes and room allocation commit together, across all instances. */
 export async function matchmaking(store, { subjects, game = 'street', action = 'join', now = Date.now() }) {
   if (!subjects?.signedIn || !subjects.profileId) throw new RoomError('sign_in_required', 'Sign in to find a match.', 401);
-  if (!['street', 'script'].includes(game) || !['join', 'poll', 'cancel'].includes(action)) throw new RoomError('bad_queue', 'Choose Street or Script.', 400);
+  if (!GAMES.includes(game) || !['join', 'poll', 'cancel'].includes(action)) throw new RoomError('bad_queue', 'Choose Street, Script or Listen.', 400);
+  if (game === 'listen' && action === 'join') await requireListenReady(store);
   const profileId = subjects.profileId;
   const result = await store.withMatchmakingLock(async (locked) => {
     let ticket = await locked.getMatchmakingTicket(profileId);
@@ -64,7 +65,7 @@ export async function matchmaking(store, { subjects, game = 'street', action = '
       lastSeenAt: new Date(now), roomCode: null, playerId: null, token: null,
     };
     const candidates = await locked.listMatchmakingOpponents({ game, profileId, since: now - QUEUE_LEASE_MS });
-    const rows = await locked.getRatings([profileId, ...candidates.map((c) => c.profileId)], game === 'script' ? 'script' : 'duel', seasonFor(now).key);
+    const rows = await locked.getRatings([profileId, ...candidates.map((c) => c.profileId)], ladderOf({ config: { game }, variant: 'duel' }), seasonFor(now).key);
     const opponent = chooseOpponent(mine, candidates, rows, now);
     if (!opponent) {
       await locked.putMatchmakingTicket(mine);
@@ -72,7 +73,7 @@ export async function matchmaking(store, { subjects, game = 'street', action = '
     }
     const otherSubjects = { signedIn: true, profileId: opponent.profileId, ipHash: opponent.ipHash };
     const host = await createRoom(locked, {
-      hostName: opponent.name, name: `${game === 'script' ? 'Script' : 'Street'} match`,
+      hostName: opponent.name, name: `${GAME_LABELS[game]} match`,
       profileId: opponent.profileId, subjects: otherSubjects, now,
       settings: { game, variant: 'duel', visibility: 'private', provider: 'apple', mode: 'balanced', rounds: 5, time: 60 },
     });

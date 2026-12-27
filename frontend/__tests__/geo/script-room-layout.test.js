@@ -25,10 +25,15 @@ beforeEach(() => { guessed = false; action.mockClear(); global.fetch = jest.fn(a
 test('Script keeps clue and geographic map together, with no mobile drawer step', async () => {
   await act(async () => render(<RoomClient code="ABC123" />));
   expect(screen.getByText('A shared language clue.')).toBeTruthy();
-  const map = screen.getByRole('group', { name: 'Test geographic map' }).closest('.geo-map-frame');
-  expect(map.className).toContain('pe-room-script-map');
-  expect(map.className).not.toMatch(/invisible|9999|pointer-events-none/);
+  // The Earth is the room itself, not a card inside it: nothing hides it,
+  // and the frame a street's map slides up in is not there.
+  const map = screen.getByRole('group', { name: 'Test geographic map' });
+  expect(map.closest('.pe-earth')).not.toBeNull();
+  expect(map.closest('.geo-map-frame')).toBeNull();
+  expect(map.closest('.pe-earth').className).not.toMatch(/invisible|9999|pointer-events-none/);
   expect(screen.queryByRole('button', { name: 'Map', exact: true })).toBeNull();
+  // The button says what is missing until there is a pin.
+  expect(screen.getByRole('button', { name: 'Pin where it is spoken' }).disabled).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'Place test pin' }));
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Lock in guess' })));
   expect(action).toHaveBeenCalledWith('guess', { lat: 10, lng: 20 });
@@ -39,5 +44,5 @@ test('locking a Script guess keeps the map visible but prevents another pin', as
   await act(async () => render(<RoomClient code="ABC123" />));
   expect(screen.getByRole('button', { name: 'Place test pin' }).disabled).toBe(true);
   expect(screen.getByRole('status').textContent).toContain('Guess locked in');
-  expect(screen.getByRole('group', { name: 'Test geographic map' }).closest('.geo-map-frame').className).not.toContain('invisible');
+  expect(screen.getByRole('group', { name: 'Test geographic map' }).closest('.pe-earth').className).not.toContain('invisible');
 });

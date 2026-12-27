@@ -29,6 +29,9 @@ export function createMemoryRoomStore() {
   const badges = new Map(); // key `${profileId}|${countryCode}`
   const finals = new Map(); // challenge key -> { finalizedAt, prizes }
   const matchmaking = new Map();
+  // Listen needs a database for its audio, so this store starts with no
+  // voices; the tests put some in.
+  let listenVoices = {};
   let matchmakingTail = Promise.resolve();
   let accountTail = Promise.resolve();
   let ratingTail = Promise.resolve();
@@ -49,6 +52,15 @@ export function createMemoryRoomStore() {
   }
 
   const store = {
+    setListenVoices(voices) {
+      listenVoices = voices;
+    },
+    async listenVoices() {
+      return listenVoices;
+    },
+    async listenClip() {
+      return { audio: Buffer.from('audio'), mime: 'audio/mpeg' };
+    },
     async withRatingLock(work) {
       const previous = ratingTail;
       let release;
@@ -102,7 +114,9 @@ export function createMemoryRoomStore() {
       const room = rooms.get(roomId);
       if (!room) return false;
       if (expectVersion !== undefined && room.version !== expectVersion) return false;
-      Object.assign(room, data);
+      // The one database operation rooms use: { version: { increment } }.
+      const version = Number.isInteger(data.version?.increment) ? room.version + data.version.increment : data.version;
+      Object.assign(room, data, data.version === undefined ? null : { version });
       return true;
     },
     async createPlayer(data) {

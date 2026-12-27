@@ -47,7 +47,7 @@ export const DEFAULT_GUEST_LIMITS = Object.freeze({
 /** How long a game's ticket lasts. Long enough to finish, not to keep. */
 export const TICKET_TTL_MS = 6 * 60 * 60 * 1000;
 
-const KINDS = ['street', 'script'];
+const KINDS = ['street', 'script', 'listen'];
 
 function num(value, fallback) {
   if (value === undefined || value === null || value === '') return fallback;

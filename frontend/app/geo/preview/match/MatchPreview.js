@@ -3,8 +3,10 @@
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import MatchHud from "../../components/rooms/MatchHud";
-import { RevealPanel, StandingsPanel } from "../../components/rooms/RoomPanels";
+import { LoadingPanel, RevealPanel, StandingsPanel } from "../../components/rooms/RoomPanels";
+import { revealHeight } from "../../components/rooms/RevealPanel";
 import RankPath from "../../components/RankPath";
+import { PLAYER_COLORS, TEAMS, describeMatchType } from "@/app/lib/geo/rooms";
 import "../../components/round.css";
 import "./preview.css";
 
@@ -33,22 +35,27 @@ const NAMES = [
   "Ash",
   "Remy",
 ];
-const COLORS = ["#c8dba0", "#e9ad88", "#8ecbd0", "#d8bf7e"];
+// Two on each team: you and the third player against the other two.
+const SEATS = [0, 1, 0, 1];
 
 export default function MatchPreview() {
   const [view, setView] = useState("results");
-  const [variant, setVariant] = useState("duel");
-  const [count, setCount] = useState(2);
+  const [match, setMatch] = useState("ffa");
+  const [seats, setSeats] = useState(4);
   const [newPlayer, setNewPlayer] = useState(false);
   const [guest, setGuest] = useState(false);
   const [rematch, setRematch] = useState(false);
   const [lost, setLost] = useState(false);
   const [urgent, setUrgent] = useState(false);
   const [note, setNote] = useState("");
+  const variant = match === "classic" ? "classic" : "duel";
+  const teams = match === "teams";
+  const count = teams ? 4 : seats;
   const players = Array.from({ length: count }, (_, i) => ({
     id: `p${i}`,
     name: NAMES[i],
-    color: COLORS[i % 4],
+    team: teams ? SEATS[i] : null,
+    color: teams ? TEAMS[SEATS[i]].shades[i < 2 ? 0 : 1] : PLAYER_COLORS[i % 4],
     you: i === 0,
     isHost: guest ? i === 1 : i === 0,
     online: true,
@@ -72,9 +79,15 @@ export default function MatchPreview() {
     roundWins: i === 0 ? 3 : 1,
     pointsEarned: i === 0 ? 35 : 15,
   }));
+  // One health bar a team, and one result.
+  if (teams)
+    players.forEach((p) => {
+      const won = (p.team === 0) !== lost;
+      Object.assign(p, { hp: won ? 3800 : 0, eliminated: !won, placement: won ? 1 : 2, ratingDelta: null });
+    });
   const live = players.map((p, i) => ({
     ...p,
-    hp: i === 0 ? 3800 : 2100,
+    hp: (teams ? p.team : i) === 0 ? 3800 : 2100,
     eliminated: false,
   }));
   const state = {
@@ -82,6 +95,8 @@ export default function MatchPreview() {
       code: "PREVIEW",
       name: "Friday night",
       variant,
+      match: describeMatchType({ variant, config: { teams } }),
+      size: teams ? 4 : Math.max(4, count),
       status: view === "results" ? "finished" : "playing",
       phase: view === "round" ? "guessing" : "reveal",
       roundIndex: 3,
@@ -89,6 +104,7 @@ export default function MatchPreview() {
       rematchCode: rematch ? "PREVIEW" : null,
       config: {
         time: 60,
+        teams,
         mode: "balanced",
         provider: "apple",
         rounds: 5,
@@ -130,7 +146,7 @@ export default function MatchPreview() {
       <header className="pe-preview-controls">
         <strong>DESIGN PREVIEW · SAMPLE PLAYERS</strong>
         <nav aria-label="Preview screen">
-          {["round", "reveal", "results", "leagues"].map((v) => (
+          {["round", "reveal", "between", "results", "leagues"].map((v) => (
             <button
               key={v}
               type="button"
@@ -143,18 +159,20 @@ export default function MatchPreview() {
         </nav>
         <select
           aria-label="Game type"
-          value={variant}
-          onChange={(e) => setVariant(e.target.value)}
+          value={match}
+          onChange={(e) => setMatch(e.target.value)}
         >
-          <option value="duel">Duel</option>
+          <option value="ffa">Free for all</option>
+          <option value="teams">2v2</option>
           <option value="classic">Classic</option>
         </select>
         <select
           aria-label="Player count"
           value={count}
-          onChange={(e) => setCount(Number(e.target.value))}
+          disabled={teams}
+          onChange={(e) => setSeats(Number(e.target.value))}
         >
-          {[2, 4, 12].map((n) => (
+          {[2, 3, 4].map((n) => (
             <option key={n} value={n}>
               {n} players
             </option>
@@ -189,7 +207,11 @@ export default function MatchPreview() {
           Low timer
         </button>
       </header>
-      <div className="pe-preview-stage">
+      <div
+        className="pe-preview-stage pe-room"
+        data-room-phase={state.room.phase}
+        style={view === "reveal" ? { "--reveal-h": `${revealHeight(state)}px` } : undefined}
+      >
         <div className="pe-preview-landscape" aria-hidden="true" />
         {view === "round" || view === "reveal" ? (
           <MatchHud
@@ -228,6 +250,7 @@ export default function MatchPreview() {
             />
           </>
         ) : null}
+        {view === "between" ? <LoadingPanel state={state} /> : null}
         {view === "results" ? (
           <StandingsPanel
             state={state}

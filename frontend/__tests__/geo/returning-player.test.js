@@ -112,7 +112,10 @@ test('and can skip it', async () => {
   const code = await toCodeStep();
   await act(async () => fireEvent.change(code, { target: { value: '123456' } }));
   await screen.findByLabelText('Player name');
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Continue' })));
+  // Only on purpose: the code sends itself, and a tap meant for its
+  // button must not go through this one with no name.
+  expect(screen.getByRole('button', { name: 'Save and continue' })).toBeDisabled();
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Skip for now' })));
   expect(onAuthenticated).toHaveBeenCalledTimes(1);
   expect(ensureProfile).not.toHaveBeenCalledWith(expect.stringMatching(/\S/));
 });

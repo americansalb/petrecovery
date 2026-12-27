@@ -3,7 +3,7 @@
  * GET  /api/geo/admin/voices?language=<code>  one language: its voices and sentences
  * POST /api/geo/admin/voices                 { action, ... }
  *
- * The Voices (beta) settings behind /geo/admin/voices (server/voice.js).
+ * The Voices settings behind /geo/admin/voices (server/voice.js).
  * POST actions:
  *   language  { language, enabled }             switch a language in or out
  *   add       { language, voiceId, name, about, previewUrl, ownerId? }
@@ -27,6 +27,8 @@ import {
   voiceOverview,
   VoiceError,
 } from '@/app/lib/geo/server/voice';
+import { listenProgress } from '@/app/lib/geo/server/listen';
+import { prismaRoomStore } from '@/app/lib/geo/server/roomStore';
 import { schemaErrorBody } from '@/app/lib/geo/server/schemaError';
 
 export const dynamic = 'force-dynamic';
@@ -49,7 +51,7 @@ export async function GET(request) {
   try {
     await requireAdmin(request);
     const code = new URL(request.url).searchParams.get('language');
-    const body = code ? { language: await languageVoices(code) } : await voiceOverview();
+    const body = code ? { language: await languageVoices(code) } : { ...(await voiceOverview()), listen: await listenProgress(prismaRoomStore) };
     return NextResponse.json(body, { headers: NO_STORE });
   } catch (error) {
     return failure(error, 'GET');

@@ -23,7 +23,7 @@ const FONT_DIR = path.join(__dirname, '..', '..', 'app', 'lib', 'geo', 'server',
 
 describe("the game's fonts", () => {
   test('the vendored files are real TrueType, and their licence travels with them', () => {
-    const files = ['Inter-Regular.ttf', 'Inter-Bold.ttf', 'Inter-Black.ttf'];
+    const files = ['HankenGrotesk-Medium.ttf', 'HankenGrotesk-SemiBold.ttf'];
     for (const file of files) {
       const buffer = fs.readFileSync(path.join(FONT_DIR, file));
       expect(buffer.length).toBeGreaterThan(50000);
@@ -35,13 +35,20 @@ describe("the game's fonts", () => {
 
   test('the bundle offers every weight the card asks for', async () => {
     const fonts = await import('@/app/lib/geo/server/fonts/index.js');
-    // ShareCard.jsx sets 400 for its body, 700 for the wordmark, 900 for the score.
-    const inter = fonts.SATORI_FONTS.filter((f) => f.name === 'Inter');
-    expect(inter.map((f) => f.weight).sort()).toEqual([400, 700, 900]);
-    for (const face of inter) expect(Buffer.isBuffer(face.data)).toBe(true);
+    const card = fs.readFileSync(path.join(FONT_DIR, '..', 'ShareCard.jsx'), 'utf8');
+    const asked = [...new Set([...card.matchAll(/fontWeight: (\d+)/g)].map((m) => Number(m[1])))].sort();
+    expect(fonts.SATORI_FONTS.map((f) => f.weight).sort()).toEqual(asked);
+    for (const face of fonts.SATORI_FONTS) expect(Buffer.isBuffer(face.data)).toBe(true);
     expect(fonts.RESVG_FONT.loadSystemFonts).toBe(false);
-    expect(fonts.RESVG_FONT.defaultFontFamily).toBe('Inter');
-    expect(fonts.RESVG_FONT.fontBuffers).toHaveLength(3);
+    expect(fonts.RESVG_FONT.defaultFontFamily).toBe('Hanken Grotesk');
+    expect(fonts.RESVG_FONT.fontBuffers).toHaveLength(2);
+  });
+
+  test('the picture behind the words is there, and is one resvg can read', () => {
+    const still = fs.readFileSync(path.join(FONT_DIR, '..', '..', '..', '..', '..', 'public', 'geo', 'earth', 'still.jpg'));
+    expect([...still.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+    // It is inside every card that is drawn, on a small server.
+    expect(still.length).toBeLessThan(200000);
   });
 
 });

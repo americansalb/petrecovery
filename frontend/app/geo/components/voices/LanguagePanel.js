@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * One language on /geo/admin/voices: whether it is in Voices games, its
+ * One language on /geo/admin/voices: whether it is in Listen, its
  * voices with their settings, and a way to add more.
  *
  * Each voice can be heard three ways before it goes near a player: the
@@ -323,8 +323,8 @@ export default function LanguagePanel({ code, onBack, onOverviewChanged }) {
             </p>
           </div>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-pe-subtle">In Voices games</p>
-            <div className="ui-seg mt-1" role="group" aria-label="In Voices games">
+            <p className="text-xs font-semibold uppercase tracking-wide text-pe-subtle">In Listen</p>
+            <div className="ui-seg mt-1" role="group" aria-label="In Listen">
               <button type="button" aria-pressed={language.enabled} disabled={switching || (!language.enabled && !voicesOn)} onClick={() => !language.enabled && setEnabled(true)}>On</button>
               <button type="button" aria-pressed={!language.enabled} disabled={switching} onClick={() => language.enabled && setEnabled(false)}>Off</button>
             </div>

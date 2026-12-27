@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { LoaderCircle, Users } from 'lucide-react';
+import { GAMES, GAME_LABELS } from '@/app/lib/geo/rooms';
 import AccountDialog from '../AccountDialog';
 import Button from '../ui/Button';
 import { ensureProfile, profileHeaders } from '../../lib/profile';
@@ -103,7 +104,7 @@ export default function Matchmaker({ game, name, onNameChange, onGameChange, onA
     mounted.current = true;
     let previous;
     try { previous = sessionStorage.getItem(KEY); } catch { /* Storage is optional. */ }
-    if (previous === 'street' || previous === 'script') runRef.current('poll', previous);
+    if (GAMES.includes(previous)) runRef.current('poll', previous);
     return () => { mounted.current = false; clearTimeout(timer.current); };
   }, []);
 
@@ -129,7 +130,7 @@ export default function Matchmaker({ game, name, onNameChange, onGameChange, onA
   useEffect(() => { onActiveChange?.(active); }, [active, onActiveChange]);
 
   const statusText = status === 'waiting'
-    ? `Looking for a ${game === 'script' ? 'Script' : 'Street'} player… ${elapsed}s`
+    ? `Looking for a ${GAME_LABELS[game]} player… ${elapsed}s`
     : status === 'matched'
       ? 'Match found. Opening your game…'
       : status === 'cancelling'
@@ -138,14 +139,14 @@ export default function Matchmaker({ game, name, onNameChange, onGameChange, onA
           ? 'Joining the queue…'
           : 'Starts as soon as another player joins.';
 
-  // The game (Street or Script) is chosen once, for the whole page, by
+  // The game is chosen once, for the whole page, by
   // RoomBrowser. This card had its own Street/Script switch, and so did
   // the room card beside it: two identical switches on one screen
   // (founder, 2026-09-23: "extremely confusing").
   return <section className="ui-card flex flex-col p-5 sm:p-6" aria-labelledby="matchmaker-title" data-matchmaker>
     {gate ? <AccountDialog name={name} onNameChange={onNameChange} returnTo={`/geo/rooms?game=${game}`} onClose={() => setGate(false)} onAuthenticated={() => { setGate(false); runRef.current('join'); }} /> : null}
     <h2 id="matchmaker-title" className="ui-h2">Quick match</h2>
-    <p className="mt-1 text-sm text-pe-muted">Play one other person who is looking right now. Five rounds, one minute per guess.</p>
+    <p className="mt-1 text-sm text-pe-muted">One against one, with whoever is looking right now. Five rounds, one minute per guess.</p>
     <div className="pt-6">
       {active
         ? <Button variant="secondary" size="lg" block onClick={cancel} disabled={status !== 'waiting'}><LoaderCircle size={18} className="animate-spin" />{status === 'matched' ? 'Opening game' : 'Cancel search'}</Button>

@@ -11,7 +11,7 @@ describe('coverage lists', () => {
     expect(Object.keys(APPLE_COVERAGE_NAMES).sort()).toEqual([...APPLE_COVERAGE].sort());
     const sentence = appleCoverageSentence();
     expect(sentence.startsWith('the United States, Canada, the UK')).toBe(true);
-    expect(sentence.endsWith(' and Israel')).toBe(true);
+    expect(sentence.endsWith(' and Gibraltar')).toBe(true);
     expect(sentence.split(', ')).toHaveLength(APPLE_COVERAGE.size - 1);
   });
 

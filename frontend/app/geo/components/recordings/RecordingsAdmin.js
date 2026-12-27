@@ -9,7 +9,7 @@
  *              again. Sentences people flagged as wrong are listed under it.
  *   Speakers   each person's language: how far it has got, approve what
  *              is left, and once every sentence is approved, one button
- *              puts them in Voices games as a voice.
+ *              puts them in Listen as a voice.
  *   Languages  which languages the public page offers, each with the
  *              link to send to its speakers.
  */
@@ -207,7 +207,7 @@ function Review({ onCounts }) {
               </span>
               <Speaker speaker={item.speaker} />
             </div>
-            <div className="pe-paper mt-4 rounded-3xl bg-[#fffdf8] px-5 py-6 text-center">
+            <div className="mt-4 rounded-3xl bg-pe-surface px-5 py-6 text-center">
               <ScriptSample text={item.text} script={item.language.script} size="lg" />
             </div>
             <div className="mt-4 flex items-center gap-3">
@@ -215,7 +215,7 @@ function Review({ onCounts }) {
                 {playing ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
               </button>
               <div className="h-2 flex-1 overflow-hidden rounded-full bg-pe-canvas">
-                <div className="h-full rounded-full bg-pe-accent transition-[width] duration-100" style={{ width: `${Math.round(progress * 100)}%` }} />
+                <div className="h-full rounded-full bg-pe-fg transition-[width] duration-100" style={{ width: `${Math.round(progress * 100)}%` }} />
               </div>
               <span className="w-14 text-right text-sm tabular-nums text-pe-muted">{seconds(item.durationMs)}</span>
             </div>
@@ -342,8 +342,8 @@ function SpeakerBar({ progress }) {
   return (
     <div className="flex h-2 overflow-hidden rounded-full bg-pe-canvas" aria-hidden="true">
       <div className="h-full bg-pe-good" style={{ width: width(approved) }} />
-      <div className="h-full bg-pe-accent" style={{ width: width(pending) }} />
-      <div className="h-full bg-red-500" style={{ width: width(rejected) }} />
+      <div className="h-full bg-pe-fg" style={{ width: width(pending) }} />
+      <div className="h-full bg-pe-bad" style={{ width: width(rejected) }} />
     </div>
   );
 }
@@ -401,12 +401,12 @@ function Speakers() {
                     ) : null}
                     {set.voice ? (
                       <Link href={`/geo/admin/voices?lang=${set.language.code}`} className="ui-btn ui-btn--ghost ui-btn--sm">
-                        <Check className="h-4 w-4" aria-hidden="true" /> In Voices games{set.voice.enabled ? '' : ' (off)'}
+                        <Check className="h-4 w-4" aria-hidden="true" /> In Listen{set.voice.enabled ? '' : ' (off)'}
                       </Link>
                     ) : (
                       <button type="button" className="ui-btn ui-btn--primary ui-btn--sm" disabled={!set.complete || Boolean(busy)} onClick={() => act(set.id, 'addVoice')} title={set.complete ? '' : 'Every sentence has to be approved first'}>
                         {busy === `${set.id}:addVoice` ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-                        Add to Voices games
+                        Add to Listen
                       </button>
                     )}
                   </div>
@@ -566,7 +566,7 @@ export default function RecordingsAdmin() {
         <div className="max-w-2xl">
           <h1 className="text-3xl font-bold tracking-tight text-pe-fg">Recordings</h1>
           <p className="mt-1 text-pe-muted">
-            Sentences the public read aloud for Voices (beta). Approve the good takes. When every sentence of a language is approved for one person, add them to Voices games as a voice.
+            Sentences the public read aloud for Voices. Approve the good takes. When every sentence of a language is approved for one person, add them to Listen as a voice.
           </p>
         </div>
         <Link href="/geo/record" target="_blank" className="ui-btn ui-btn--secondary">

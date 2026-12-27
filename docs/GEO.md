@@ -20,7 +20,7 @@ along with the three modes only its imagery could do, the two keys, the
 billing account and the per-view bill.
 
 The trade is real and was made with open eyes: a Look Around view costs
-nothing per view, and the price is 23 countries of city streets instead
+nothing per view, and the price is 36 countries of city streets instead
 of most of the world. Script mode, which needs no imagery at all, is
 what covers the rest.
 
@@ -30,13 +30,15 @@ What that buys and what it costs, plainly:
   under Apple's daily quota (250,000 map views a day per developer
   account), which the play meter keeps the whole site under. There is no
   per-player allowance and none is needed.
-- **Coverage.** City streets in 23 countries (`APPLE_COVERAGE` in
+- **Coverage.** City streets in 36 countries (`APPLE_COVERAGE` in
   `app/lib/geo/coverage.js`): the US, Canada, the UK, Ireland, Japan,
-  Australia, New Zealand, Singapore, Hong Kong, Israel and thirteen in
-  Europe. No countryside anywhere, no Africa, no South America, no Asia
-  beyond Japan, Singapore and Hong Kong. Apple keeps adding countries; the
+  Taiwan, Australia, New Zealand, Singapore, Hong Kong, Israel and the
+  rest in Europe. No countryside anywhere, no Africa, no South America,
+  no mainland China or South Korea. Apple keeps adding countries; the
   list is maintained by hand and should be checked against Apple's
-  coverage page when it grows.
+  coverage page when it grows. Thirteen were added on 2026-12-26 from
+  published lists, not from opening each one: a city Apple does not have
+  costs the player one retry, because the next candidate opens instead.
 - **Coverage is a secret.** Players are never shown which countries are
   covered, or how many (founder decision, 2026-09-23: players should not
   know what could come up). There is no country or continent to choose;
@@ -80,13 +82,15 @@ What that buys and what it costs, plainly:
 
 | Route | What | Chrome |
 |---|---|---|
-| `/geo` | The front door: a turning globe you can spin, one Play button, and four text links (Play with friends, Daily, Rankings, Script). Nothing to decide on the way in | universal bar + game subtabs |
+| `/geo` | The front door: the Earth, the names of the games in their own lettering, and one white button. Choosing a name turns the globe. Below the fold, Daily and what an account is for | universal bar + game subtabs |
 | `/geo/play?...` | The game. Every setting is in the query string, so a link is a whole game | full screen; the X in the HUD returns to `/geo` |
 | `/geo/script` | The script game's lobby: read a sentence, pin where the language is spoken ("Script" below) | universal bar + game subtabs |
 | `/geo/script/play?...` | A script game. Settings are in the query string, so a link is a whole game | full screen; the X returns to `/geo/script` |
+| `/geo/listen` | Listen's setup: hear somebody speak, pin where the language is spoken ("Listen" below) | universal bar + game subtabs |
+| `/geo/listen/play?...` | A Listen game | full screen; the X returns to `/geo/listen` |
 | `/geo/share?s=<code>` | A finished game as a page with its own link preview (server page, `generateMetadata`) | universal bar + game subtabs |
-| `/geo/rooms` | Multiplayer: open a room, join by code, return to a room you were in, or pick a public room | universal bar + game subtabs |
-| `/geo/room/<code>` | A room: join, lobby, rounds on a shared clock, reveal with everyone's pins, standings, rematch. Link unfurls with the room's name and players | full screen; X leads to `/geo/rooms` |
+| `/geo/rooms` | Multiplayer: choose Free for all or 2v2 and open a room, join by code, return to a room you were in, or pick a public room | universal bar + game subtabs |
+| `/geo/room/<code>` | A room of up to four: join, lobby with its seats or teams, rounds on a shared clock, reveal with everyone's pins, standings, rematch. Link unfurls with the room's name and players | full screen; X leads to `/geo/rooms` |
 | `/geo/leaderboard` | The ladders (classic, duel, ranked solo) for the season and your own rating, plus every mode that is not the default: Ranked, the daily and the weekly cup with their boards, then country streak | universal bar + game subtabs |
 | `/geo/me` | Your profile: name, rating, points, country badges, today's meter, recent points, the cosmetics shop, and signing in ("Signing in" below) | universal bar + game subtabs |
 
@@ -95,7 +99,8 @@ browser, the rankings, the profile and the share page are ordinary pages under
 the universal ReunitePets bar (Dashboard, account menu and all), with the
 game's own subtabs below it (`app/geo/components/GeoHeader.js`: Play,
 Script, Rooms, Rankings, Daily, Profile). Only a round or a room in
-progress (`/geo/play`, `/geo/room/<code>`, `/geo/script/play`) covers the
+progress (`/geo/play`, `/geo/room/<code>`, `/geo/script/play`,
+`/geo/listen/play`) covers the
 screen, and each carries an X back out. On a build of the game's own site (`NEXT_PUBLIC_SITE=geo`,
 see "Hosting on another domain") there is no pet chrome at all and the
 same row is the site's header, with a ReunitePets link as the way out.
@@ -110,7 +115,7 @@ API, all under `frontend/app/api/geo/`:
 | `guess` | POST `{ token, guess }` | Scores the guess against the token and reveals the answer. `guess` is `{lat,lng}`, `{countryCode}` for streaks, or `null` when the timer ran out. |
 | `og` | GET `?s=<code>` | The 1200x630 link-preview PNG for a share code (satori + resvg, same pipeline as the lost-pet social cards). |
 | `rooms` | GET / POST `{ name, hostName, settings }` | Public rooms active in the last 20 minutes / open a room (returns the host's player token). |
-| `rooms/:code` | GET / POST `{ action, ... }` | The room as you see it (`x-geo-player` header) / `join`, `start`, `guess`, `next`, `react`, `leave`, `rematch`. Every call moves the room's clock first. |
+| `rooms/:code` | GET / POST `{ action, ... }` | The room as you see it (`x-geo-player` header) / `join`, `setup`, `team`, `shuffle`, `remove`, `start`, `guess`, `next`, `react`, `leave`, `rematch`. Every call moves the room's clock first. |
 | `profile` | POST `{ name }` | Who you are across rooms, for ratings; mints an anonymous token on first call (`x-geo-profile`), binds to the account when signed in. |
 | `leaderboard` | GET `?ladder=classic\|duel` | The ladder plus your own row. |
 
@@ -122,17 +127,25 @@ Rate limits are in `frontend/middleware.js` next to the other API entries.
    seeded generator (`app/lib/geo/random.js`). Every mode is a draw from
    the curated city list (`app/lib/geo/coverage.js`), because that is
    the whole of what Apple covers: *World*, *Daily*, *Ranked*, *Cup* and
-   *Streak* pick a covered country first, weighted by the square root of
+   *Streak* pick a covered country first, weighted by the fourth root of
    its area so small countries still come up, then one of its cities.
    *Continent* and *Country* drew from one part of the list and are
    retired (see "Coverage is a secret"); a room created with one before
    then plays World.
 
-   The square root is the lever. Weighting by raw area makes Russia,
-   Canada and the United States almost the whole game; weighting every
-   country equally makes Monaco as likely as Brazil, and the meta
-   becomes learning a list. The square root sits between the two and is
-   the setting the founder signed off on.
+   The root is the lever. Weighting by raw area makes Canada, the
+   United States and Australia almost the whole game; weighting every
+   country equally makes Monaco as likely as France, and the meta
+   becomes learning a list. The square root was the first setting, and
+   with Apple's countries it still gave those three 53% of all rounds:
+   players asked why the game was only the USA (2026-12-26). The fourth
+   root leaves the biggest at about one round in eleven.
+   `__tests__/geo/even-draw.test.js` holds it there.
+
+   Boards people share cannot change under them, so Daily, Cup and
+   Ranked games that open before `EVEN_DRAW_FROM` (2027-01-01 UTC) keep
+   the old list and the old weights. If this ships after that date, move
+   the date to a day that has not started.
 2. **The imagery probe.** MapKit JS has no availability call, so the
    round goes out as twelve candidate coordinates and the browser
    creates a Look Around view for each in turn, listening for `load` or
@@ -191,6 +204,19 @@ Google: Kidnapped drove the Street View car for you, and Everywhere drew
 from the countries Google never entered, on user photo spheres. Apple
 has neither road links nor photo spheres, so both went when Google did
 (2026-09-16). A link to either opens World.
+
+**If Google comes back.** It is the only way to add South America,
+Africa and most of Asia, and the founder's objection to mixing the two
+(2026-12-26) is that a step looks different: Apple glides from one sharp
+picture to the next, Google smears the old one and stays blurred for
+about half a second. That is Google's own transition and there is no
+setting for it, but it can be avoided. A prototype on real Google imagery
+stacks two panoramas with `linksControl` and `clickToGo` off, loads the
+next place in the hidden one at the same heading (about 380 ms), then
+eases for 620 ms: the front scales 1 to 1.55, the back 1/1.55 to 1, and
+they cross-fade between 25% and 75% of the way. Not built into the game,
+and not yet compared side by side with Look Around. Two panoramas a round
+may count as two billed loads, so check that before switching it on.
 
 ## Not Earth
 
@@ -378,58 +404,37 @@ the answer can be read from.
 
 
 
-**The screen.** A script round is the one screen in the game with no
-imagery on it, so it is the one screen that is light: warm paper, a pale
-sea, dark type. The sentence has the top of the screen and the map has
-the rest, rather than floating over it. The pin drops, the answer's
-regions fade in, the map flies to fit both, and the score counts up; all
-of it is off under `prefers-reduced-motion`.
+**The screen.** A script round has no imagery on it. The sentence is at
+the top, over space, and the Earth has the rest: turn it, zoom it, tap where
+you think the language is spoken. The pin drops, the answer's regions fade
+in, the globe flies to fit them and an arc runs from the pin to the border it
+was measured to; all of it is a cut under `prefers-reduced-motion`.
 
-**The map is Apple's**
-(`app/geo/components/script/AppleScriptMap.js`): Muted Standard, the
-answer drawn as polygon overlays and the miss as a dashed line to the
-border it was measured to. Apple's tiles are Apple's, and their terms do
-not allow storing or re-serving them, so there is no cache to build:
-every view is a view against the 250,000 a day the token covers.
+**The map is the game's own Earth** (`app/geo/components/earth`), alone and
+in a room, and it has been since 2026-12-27; it was Apple's map before.
+`engine.js` is the picture: one WebGL canvas for the whole site, moved from
+screen to screen, drawn only when something changed. `Earth.js` is everything
+over it: borders, names, pins, arcs, taps, dragging and the keyboard.
+`lib/globe.js` is the arithmetic both use. The pictures are files in
+`public/geo/earth` (NASA and Natural Earth, public domain), loaded in three
+sizes as you zoom, so a round costs nothing and nothing is asked of anybody
+while it is played.
 
-**Apple writes nothing on it.** `map.labels = false` stops the tiles
-carrying any text at all, and points of interest are off separately.
-This is not a preference, it is what makes Apple's map usable for this
-round: half the South Asian languages are named after the state they
-are spoken in, so a map that writes "Tamil Nadu", "Punjab", "Gujarat", "Karnataka"
-or "West Bengal" on itself has answered the round before the player has.
-The names on the map are the game's own instead, the same 10 KB of
-Natural Earth label anchors the keyless map uses
-(`app/lib/geo/data/country-labels.json`), at the zooms its cartographers
-set: countries, and nothing smaller, on either map. The harness asserts
-it, by reading every name drawn on the map and checking it against that
-file.
+**It names countries and nothing smaller.** This is not a preference: half
+the South Asian languages are named after the state they are spoken in, so a
+map that writes "Tamil Nadu", "Punjab", "Gujarat", "Karnataka" or "West
+Bengal" on itself has answered the round before the player has. The names are
+10 KB of Natural Earth label anchors (`app/lib/geo/data/country-labels.json`),
+at the zooms its cartographers set.
 
-**When MapKit says no, the game draws the world itself**
+**The answer is shown whole when it fits on the side facing you**, and by the
+region nearest each guess when it does not (Portuguese). A region too small
+to see gets a pin.
+
+**A browser that cannot draw the Earth gets a flat map in its place**
 (`app/geo/components/script/LeafletScriptMap.js`): Leaflet over the same
-Natural Earth polygons the server scores with, and the same country
-names over the top. No key, no quota, no account, and no bill. That last
-one is the reason there is no third map: a fallback billed per load
-would charge for exactly the days Apple is not drawing, which is a worse
-problem than the one it solves.
-
-**"Says no" means an error, not a silence.** This used to give MapKit
-three seconds to confirm the token after the script landed and treat the
-silence as a refusal. Any page where the `Initialized` event had already
-fired before the screen mounted, and any connection slow enough to miss
-the window, drew the keyless map on a site where Apple works perfectly
-well, which is how it came to be in front of real players on
-reunitepets.org. There is one clock now, for MapKit never arriving at
-all, and it only fires while no map has been chosen yet. Apple gets the
-benefit of the doubt, because Apple is what the rest of the game runs
-on.
-
-A refusal is still latched for the rest of the game, so a token that
-recovers mid-round does not swap the map out from under a pin.
-
-`npm run geo:check-mapkit` says which hosts the tokens on hand actually
-cover, which is the thing to check first if the keyless map is showing
-up where it should not.
+Natural Earth polygons the server scores with, and the same country names
+over the top. No key, no quota, no account, and no bill.
 
 **Country names are all of them or none of them**
 (`app/geo/lib/countryLabels.js`). Natural Earth gives every country an
@@ -578,9 +583,43 @@ once the fix ships. The founder asked for it after questioning French on
 Haiti's map: one person disagreeing is an opinion, the same complaint
 from many people is a bug (`app/lib/geo/server/reports.js`).
 
-**Voices (beta)** (2026-09-27). The same round, heard instead of read:
-`/geo/script/play?voice=1`. The founder asked for the languages he knows
-ElevenLabs v3 speaks well to be the beta, with no files to download or
+**Listen** (2026-12-27). A game of its own beside Street and Script:
+somebody speaks, and you pin where the language is spoken. It was a beta
+inside Script; the founder asked for "its own mode", because there will
+never be a voice for every language Script has, and because listening "is
+another challenge" from reading. So it draws only from languages with a
+voice and has its own ranking (`listen` in `LADDERS`).
+
+- *When it shows.* The front page, the room form, the rankings tab and
+  Quick match offer it once enough languages have a voice for the longest
+  game (10 rounds) not to repeat one (`LISTEN_MIN_LANGUAGES`,
+  `server/listen.js`). `GET /api/geo/config` says yes or no in
+  `games.listen` and never how many. `/geo/admin/voices` says how far
+  along it is. Its solo address works from the first voice, so an admin
+  can try it before players see it.
+- *Show the words.* One switch, off to start with, in solo and in a
+  room's settings: the sentence is on screen as well. That is the
+  "scripts plus languages" the founder asked for, as a switch rather than
+  a fourth game.
+- *Rooms.* Free for all, 2v2 and Quick match, exactly as Script. The round
+  is dealt by `dealListenRound`: it makes the round's audio before the
+  clock starts, passes over a language whose audio cannot be made, never
+  repeats a language, and makes the next round's audio while this one is
+  played. Waiting for audio is capped at seven seconds.
+- *The answer stays secret.* A room's players get a clip token, sealed
+  under its own key, which plays the audio and opens nothing else. The
+  round's own token would have been enough to ask the solo game for the
+  answer.
+- *Sound on a phone.* A browser starts sound only from a press, so the
+  first round has a Play button. Every round plays through one audio
+  element (`app/geo/lib/clipAudio.js`), which the first press unlocks, and
+  later rounds start by themselves. Clips are fetched once and played from
+  memory (`components/listen/ClipPlayer.js`). The clip route answers
+  `Range` requests, which is how Safari asks for media.
+- *The answer* shows what was said, with a button to hear it again.
+
+**The voices** (2026-09-27). The founder asked for the languages he knows
+ElevenLabs v3 speaks well to come first, with no files to download or
 upload, and for every language to have more than one voice.
 
 *Where it is run.* `/geo/admin/voices` lists every Script language
@@ -598,12 +637,12 @@ normal, more: weights 1, 2, 4) and v3's delivery (creative, natural,
 robust: stability 0, 0.5, 1). A language goes on once it has a voice that
 is on, and goes off by itself when its last voice does.
 
-*What a round sends.* A Voices game draws only from languages that are
+*What a round sends.* A Listen game draws only from languages that are
 on, then one of the language's voices by weight, from the seed, so a
 replay hears the same voices. The voice's id is sealed into the round
 token with the answer. The browser gets the token and how many sentences
-there are, and nothing else: no text and no script id, because for Tamil
-or Thai the alphabet is the answer. Each sentence is its own clip,
+there are, and nothing else unless the words were asked for: no text and
+no script id, because for Tamil or Thai the alphabet is the answer. Each sentence is its own clip,
 fetched through the token from `GET /api/geo/voice/clip?t=&n=`, so a
 player can only hear a round the server dealt, and a voice switched off
 stops at once, mid-round included. The guess is scored by the Script
@@ -625,11 +664,11 @@ stored audio still plays and nothing new can be made or looked up. The
 Voice Library previews play from ElevenLabs' storage, which is why the
 CSP has a `media-src` (`GAME_CSP_HOSTS.media` in `app/lib/geo/site.js`)
 (`app/lib/geo/server/voice.js`, `app/geo/components/voices/`,
-`app/geo/components/script/VoicePrompt.js`).
+`app/geo/components/listen/`).
 
 **Recordings from the public** (2026-09-27). `/geo/record` (and
 `/record` on the game's own domain) lets speakers read the Script
-sentences aloud, so a Voices round can play a person instead of
+sentences aloud, so a Listen round can play a person instead of
 ElevenLabs. The founder asked for it modelled on the AALB Academy's
 Recording Studio, with email-confirmed accounts and an admin who
 approves every take.
@@ -797,16 +836,42 @@ same rounds on the same server clock.
   (`updateMany` on `(id, version)`), so two polls that see the deadline at
   once reveal it once. All of it is in `app/lib/geo/server/rooms.js`, tested
   against `memoryRoomStore.js`.
-- **Players are anonymous**: a token per room (stored hashed), a name, a
-  colour. The host starts, can cut a round short or skip the reveal, and
-  hands the room on if they leave. Up to 12 players; late joiners are fine
-  in classic, not in a duel.
-- **Variants**: classic totals points; duel starts everyone at 6,000 HP and
-  each round the best guess deals the point gap as damage to everyone else,
-  times a multiplier that climbs every three rounds. Last one standing wins.
+- **Four seats** (`ROOM_SIZE`). A room plays one of two match types, picked
+  on the setup page and changeable in the lobby (`setup {teams}`), because
+  how many friends turn up is only known there:
+  - **Free for all** (two to four players): everyone starts on 6,000 health.
+    Each round the best guess deals the point gap as damage to everyone else,
+    times a multiplier that climbs every three rounds. Last one standing wins.
+  - **2v2** (exactly four, two on each team, `need_teams` otherwise): a team
+    shares one 6,000 health bar and counts the better of its two guesses. The
+    difference between the teams' best guesses is the damage. Teammates see
+    each other's pin once it is locked in (`round.mates`); the other team's
+    is not sent before the reveal. A player who leaves does not take the
+    team with them. 2v2 is not rated: a rating is one person's.
+
+  A free place on a team is given to whoever joins; `team {team}` moves to
+  the other side while it has room, `team {with}` swaps with somebody on it,
+  and the host can `shuffle` or `remove` a player from the lobby.
+- **Classic** (points, up to twelve players) is the variant rooms had before
+  match types. Nothing opens one now; one that exists still plays and reads.
+- **Players** need an account to join. In the room they are a token (stored
+  hashed), a name and a colour. The host starts, can skip the reveal, and
+  hands the room on if they leave. A host whose phone has been gone for 45 s
+  (`HOST_AWAY_MS`) does not hold everyone up: any player can then start, skip
+  or change the match type.
+- **A pin that was placed counts.** The page sends it 1.5 s before the
+  deadline if the player never locked it in, as solo play does at zero.
+- **Rooms open by link only** unless the host picks "Anyone": with four seats
+  a stranger from the public list takes a friend's place.
 - **The answer stays on the server** until the reveal; the reveal map shows
   every pin in the player's colour. Reactions (six emoji) are broadcast
-  through the same poll.
+  through the same poll, and are offered once a player has locked in.
+- **The screen** is built for four phones. The bar over a round gives every
+  player (or team) an equal column, you first, in an order that never changes.
+  `match.css` works from two heights, `--hud-h` and `--reveal-h`, so the map
+  takes whatever the players leave it; a phone on its side has its own
+  layout. An answer that arrives out of order is dropped (`isOlderState` in
+  `useRoom.js`), so a screen never steps back a phase.
 - **Rematch** opens a new room with the same settings and links it from the
   old one; others follow with one click.
 - **Apple Look Around rooms** (the default; any mode the room form
@@ -825,7 +890,7 @@ same rounds on the same server clock.
 
 Finished rooms with two or more registered players are rated. The system is
 Glicko (`app/lib/geo/rating.js`): a rating and a deviation per ladder
-(classic, duel). A room is one rating period; every player is compared with
+(classic, duel). 2v2 games are not rated. A room is one rating period; every player is compared with
 every other player, the pair's result graded by margin (a rout counts more
 than a squeaker), and everyone updated from the pre-game numbers. Newcomers
 and long-absent players carry a large deviation, so they move fast and barely
@@ -1026,7 +1091,7 @@ all night gains nothing.
 |---|---|
 | A solo round | 2, plus up to 8 by accuracy; the daily pays double; a streak pays 3 per country named right |
 | A room round | 3, plus up to 8 by accuracy, for a guess that scored |
-| Finishing a room | 30, 20, 10 for the top three among those who stayed, 5 otherwise; a duel won adds 40 |
+| Finishing a room | 30, 20, 10 for the top three among those who stayed, 5 otherwise; a game won adds 40, to both players in a 2v2 |
 | A country badge | 25, once per country, for a guess within 100 km of the answer inside it |
 | The first round of the day | 10 |
 
@@ -1071,7 +1136,7 @@ The site's day is the only one that is not about abuse. Apple's quota is
 ReunitePets' shelter maps, so burning the day here would blank the maps
 there. The game stops first.
 
-**Rooms are not rationed.** A room holds twelve, so metering rooms taxes
+**Rooms are not rationed.** A room holds four, so metering rooms taxes
 the one thing that brings players in. A seat costs nothing and goes
 through the same door as a solo round: the ceiling and the site's day,
 and nothing else.
@@ -1129,7 +1194,7 @@ numbers below.
 
 | | Guest | Account |
 |---|---|---|
-| Street and Script | 3 games a day, both together | no guest limit (the play meter's ceiling still applies) |
+| Street, Script and Listen | 3 games a day, all together | no guest limit (the play meter's ceiling still applies) |
 | The daily | playable; the score is held off the board | on the board |
 | Ranked, weekly cup | refused (`account_required`), with a practice game on the same rules | yes |
 | Multiplayer | needs an account, as before | yes |
@@ -1436,12 +1501,13 @@ node scripts/geo-e2e/run.js                      # BASE_URL, CHROME_PATH, GEO_E2
 GEO_E2E_ONLY=pinGame node scripts/geo-e2e/run.js    # one scenario
 ```
 
-Fifteen scenarios: the cold open, the admin backend, a pin game with
+The scenarios include the cold open, the admin backend, a pin game with
 keyboard shortcuts, a country streak, a timed NMPZ round that runs out,
 the mobile map sheet, a two-browser room played to standings and a
-rematch, a solo game on Look Around, a room on it, a refused token, the
+rematch, a 2v2 on four phones (`fourPhones`), a solo game on Look Around, a room on it, a refused token, the
 first-run screen, the daily board, the ranked board, the profile and its
-shop, and a script game with and without a map key. The ones that
+shop, and a script game on the Earth and on the flat map a browser
+without WebGL gets. They run against `npx next start` as well. The ones that
 write to the database need `DATABASE_URL`.
 
 ## Terms that shape the design
@@ -1449,7 +1515,7 @@ write to the database need `DATABASE_URL`.
 - Apple's logo and copyright are drawn by Look Around itself and must
   stay visible. The HUD keeps clear of the bottom edge; the corner map
   sits above it.
-- Look Around covers city streets in 23 countries and nothing outside
+- Look Around covers city streets in 36 countries and nothing outside
   them, so every mode is a draw from the city list. The line that once
   said the guess map and the panorama had to come from the same company
   went with the other company.

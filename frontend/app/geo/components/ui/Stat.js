@@ -12,9 +12,9 @@ export default function Stat({ label, value, sub = null, tone = 'plain', classNa
   const colour = tone === 'bright' ? 'text-pe-warm' : 'text-pe-fg';
   return (
     <div className={className}>
-      <p className="text-xs font-semibold uppercase tracking-wide text-white/60">{label}</p>
+      <p className="text-xs font-semibold text-pe-muted">{label}</p>
       <p className={`mt-0.5 text-2xl font-bold tabular-nums ${colour}`}>{value}</p>
-      {sub ? <p className="text-xs text-white/60">{sub}</p> : null}
+      {sub ? <p className="text-xs text-pe-muted">{sub}</p> : null}
     </div>
   );
 }

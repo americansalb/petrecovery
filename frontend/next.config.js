@@ -122,6 +122,17 @@ const nextConfig = {
         ],
       },
       {
+        // The game's Earth: megabytes of pictures that do not change. A new
+        // one is a new file name.
+        source: '/geo/earth/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=2592000, stale-while-revalidate=604800',
+          },
+        ],
+      },
+      {
         // API responses - short cache with revalidation
         source: '/api/:path*',
         headers: [

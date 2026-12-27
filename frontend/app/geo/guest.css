@@ -83,23 +83,17 @@
   gap: 6px;
   min-height: 44px;
   padding: 0 14px;
-  border: 1px dashed rgb(var(--pe-line-strong));
-  border-radius: 999px;
-  background: rgb(var(--pe-canvas) / 0.8);
-  color: rgb(var(--pe-muted));
+  border-radius: 14px;
+  background: rgb(var(--pe-surface));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 6px 16px -4px rgb(0 0 0 / 0.35);
+  color: rgb(var(--pe-fg));
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
 }
 .geo-surface .pe-guest-tag:hover {
-  color: rgb(var(--pe-fg));
-  border-style: solid;
-}
-.geo-surface .pe-paper .pe-guest-tag {
-  background: rgb(var(--pe-surface) / 0.95);
+  background: rgb(var(--pe-raised));
 }
 
 /* ---- The note under Play -------------------------------------------- */
@@ -113,7 +107,7 @@
   padding: 14px 16px;
   border: 1px solid rgb(var(--pe-line));
   border-radius: 14px;
-  background: rgb(var(--pe-surface) / 0.85);
+  background: rgb(var(--pe-surface));
 }
 .geo-surface .pe-guest-note .pe-guest-dots {
   padding-top: 6px;
@@ -234,15 +228,14 @@
   display: grid;
   gap: 14px;
   padding: 24px;
-  border: 2px solid rgb(var(--pe-action));
-  border-radius: 20px;
+  border: 1px solid rgb(var(--pe-line-strong));
+  border-radius: 28px;
   background: rgb(var(--pe-surface));
-  box-shadow: 0 24px 60px rgb(var(--pe-action) / 0.12);
 }
 .geo-surface .pe-save-score h2 {
   margin: 0;
   font-size: 30px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.05;
   color: rgb(var(--pe-fg));
 }
@@ -279,7 +272,6 @@
 }
 .geo-surface .pe-save-score--done {
   border-color: rgb(var(--pe-good));
-  box-shadow: none;
 }
 .geo-surface .pe-save-score-done {
   display: flex;
@@ -391,7 +383,7 @@
   margin: 0;
   padding: 12px 14px;
   border-radius: 12px;
-  background: rgb(var(--pe-accent) / 0.12);
+  background: rgb(var(--pe-raised));
   font-size: 14px;
   line-height: 1.5;
   color: rgb(var(--pe-muted));

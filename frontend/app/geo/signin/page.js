@@ -23,6 +23,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import SignInCard from '../components/SignInCard';
+import { PageHead } from '../components/earth/Sky';
 import { safeReturnTo } from '@/app/lib/geo/authReturn';
 
 function SignInForm() {
@@ -33,19 +34,26 @@ function SignInForm() {
 
 export default function GeoSignInPage() {
   return (
-    <main className="ui-page ui-page--narrow">
-      <Link href="/geo" className="ui-btn ui-btn--ghost ui-btn--sm -ml-3">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        Back
-      </Link>
-      <h1 className="ui-h1 mt-6">Sign up or sign in</h1>
-      <p className="ui-lead mt-2">One step for both. Your account keeps your scores, rating and badges on every device.</p>
-      <div className="ui-card mt-8 p-5 sm:p-6">
+    <main>
+      <PageHead
+        className="pe-pagehead--narrow"
+        title="Sign up or sign in"
+        lead="One step for both. Your account keeps your scores, rating and badges on every device."
+        before={(
+          <Link href="/geo" className="ui-btn ui-btn--ghost ui-btn--sm -ml-3 mb-2">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Back
+          </Link>
+        )}
+      />
+      <div className="ui-page ui-page--narrow">
+      <div className="ui-card p-5 sm:p-6">
         {/* useSearchParams needs a boundary or the whole route opts out
             of static rendering at build time. */}
         <Suspense fallback={<SignInCard requireName returnTo="/geo/me" continueTo="/geo/me" />}>
           <SignInForm />
         </Suspense>
+      </div>
       </div>
     </main>
   );

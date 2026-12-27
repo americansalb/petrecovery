@@ -5,10 +5,8 @@
  * title from the shop (docs/GEO.md, "Points and cosmetics"). Used in
  * rooms, on the rankings, and on the daily board.
  *
- * It took a `dark` prop, for the one screen that rendered it on paper.
- * The rankings are dark now like the rest of the game, so the light
- * branch had no caller and only looked like a choice somebody still
- * had.
+ * The shop's colours are bright, and the page is light, so a name is set
+ * in its colour mixed with ink: the same hue, dark enough to read.
  */
 
 export default function PlayerName({ name, cosmetics = null, you = false, className = '' }) {
@@ -16,12 +14,12 @@ export default function PlayerName({ name, cosmetics = null, you = false, classN
   const title = cosmetics?.title || '';
   return (
     <span className={`inline-flex min-w-0 items-center gap-1.5 ${className}`}>
-      <span className="truncate" style={color ? { color } : undefined}>
+      <span className="truncate" style={color ? { color: `color-mix(in srgb, ${color} 45%, rgb(var(--pe-fg)))` } : undefined}>
         {name}
         {you ? ' (you)' : ''}
       </span>
       {title ? (
-        <span className="shrink-0 rounded-full bg-white/10 px-1.5 text-[10px] font-bold uppercase tracking-wide text-white/70">{title}</span>
+        <span className="shrink-0 rounded bg-pe-raised px-1.5 text-xs font-semibold text-pe-fg">{title}</span>
       ) : null}
     </span>
   );

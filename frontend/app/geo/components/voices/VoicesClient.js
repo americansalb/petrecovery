@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * /geo/admin/voices: Voices (beta), where Script languages get the
+ * /geo/admin/voices: Voices, where Script languages get the
  * ElevenLabs voices that read them aloud (server/voice.js).
  *
  * Built for many languages with many voices each: the languages down
@@ -31,7 +31,7 @@ const DENIALS = {
 
 const FILTERS = [
   ['v3', 'v3', 'The languages ElevenLabs lists for v3', (row) => row.v3],
-  ['on', 'On', 'In Voices games', (row) => row.enabled],
+  ['on', 'On', 'In Listen', (row) => row.enabled],
   ['voiced', 'Voiced', 'Has at least one voice, on or off', (row) => row.voices > 0],
   ['all', 'All', 'Every Script language', () => true],
 ];
@@ -47,7 +47,7 @@ function Usage({ usedToday, cap }) {
         {usedToday.toLocaleString('en-US')} of {cap.toLocaleString('en-US')} characters
       </p>
       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-pe-canvas" aria-hidden="true">
-        <div className={`h-full rounded-full ${share >= 0.9 ? 'bg-pe-bad' : 'bg-pe-accent'}`} style={{ width: `${Math.round(share * 100)}%` }} />
+        <div className={`h-full rounded-full ${share >= 0.9 ? 'bg-pe-bad' : 'bg-pe-fg'}`} style={{ width: `${Math.round(share * 100)}%` }} />
       </div>
       <p className="ui-hint mt-1">GEO_VOICE_DAILY_CHARACTERS in Render sets the limit.</p>
     </div>
@@ -161,14 +161,14 @@ export default function VoicesClient() {
           <header className="mt-2 flex flex-wrap items-end justify-between gap-4">
             <div className="max-w-2xl">
               <h1 className="flex items-center gap-2 text-3xl font-bold tracking-tight text-pe-fg">
-                <Mic className="h-7 w-7 text-pe-warm" aria-hidden="true" /> Voices (beta)
+                <Mic className="h-7 w-7 text-pe-warm" aria-hidden="true" /> Voices
               </h1>
               <p className="mt-1 text-pe-muted">
-                Script rounds read aloud by ElevenLabs v3. Give a language a few voices, listen to them, then switch the language on. Each sentence is made the first time it is needed and stored, so it is paid for once per voice.
+                The voices Listen plays, made by ElevenLabs v3. Give a language a few voices, listen to them, then switch the language on. Each sentence is made the first time it is needed and stored, so it is paid for once per voice.
               </p>
             </div>
-            <Link href="/geo/script/play?voice=1" className="ui-btn ui-btn--primary">
-              <Play className="h-4 w-4" aria-hidden="true" /> Play a Voices game
+            <Link href="/geo/listen/play" className="ui-btn ui-btn--primary">
+              <Play className="h-4 w-4" aria-hidden="true" /> Play a Listen game
             </Link>
           </header>
 
@@ -184,6 +184,12 @@ export default function VoicesClient() {
                 </p>
               )}
               <Usage usedToday={overview.usedToday} cap={overview.cap} />
+              {/* Players see Listen once there are enough (server/listen.js). */}
+              <p className="w-full text-sm text-pe-muted" data-listen-open={overview.listen?.open || undefined}>
+                {overview.listen?.open
+                  ? `Listen is open to players. On, with a voice: ${overview.listen.ready}.`
+                  : `Players do not see Listen yet. On, with a voice: ${overview.listen?.ready || 0} of the ${overview.listen?.needed || 0} it needs.`}
+              </p>
             </Card>
           ) : null}
         </div>
@@ -200,7 +206,7 @@ export default function VoicesClient() {
             <Card tone="sunken" className="hidden lg:block">
               <p className="font-semibold text-pe-fg">Pick a language</p>
               <p className="ui-hint mt-1">
-                A filled dot is a language in Voices games; a ring has voices but is off. The v3 filter shows the languages ElevenLabs lists for its v3 model, which is where to start.
+                A filled dot is a language in Listen; a ring has voices but is off. The v3 filter shows the languages ElevenLabs lists for its v3 model, which is where to start.
               </p>
             </Card>
           )}

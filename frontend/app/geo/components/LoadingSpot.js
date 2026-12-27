@@ -17,8 +17,9 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { SLOW_AFTER_MS } from '../lib/lookAround';
+import { SkyPage } from './earth/Sky';
 
 export default function LoadingSpot({ roundNumber, appleAttempt, appleTotal, leaving = false }) {
   const [slow, setSlow] = useState(false);
@@ -40,22 +41,24 @@ export default function LoadingSpot({ roundNumber, appleAttempt, appleTotal, lea
     : 'Picking a street';
 
   return (
-    <div className={`absolute inset-0 z-40 flex flex-col items-center justify-center bg-pe-canvas/95 px-6 text-center ${leaving ? 'pe-fade-out' : 'pe-fade-in'}`} role={leaving ? undefined : 'status'} aria-live="polite" aria-hidden={leaving || undefined}>
-      <Loader2 className="h-10 w-10 animate-spin text-pe-accent-fg" />
-      <p className="mt-5 text-lg font-semibold text-pe-fg">Round {roundNumber}</p>
-      <p className="mt-1 text-sm text-pe-muted">{message}</p>
+    <SkyPage
+      game="street"
+      title={`Round ${roundNumber}`}
+      // A slow connection is the usual reason now: a spot is waited for
+      // while Apple keeps sending it data, and on a slow link that
+      // measured 26 to 41 seconds (lib/lookAround.js).
+      note={slow ? 'Still loading. Street imagery can take a while on a slow connection.' : message}
+      className={`z-40 ${leaving ? 'pe-fade-out' : 'pe-fade-in'}`}
+      role={leaving ? undefined : 'status'}
+      aria-live="polite"
+      aria-hidden={leaving || undefined}
+    >
       {slow ? (
-        <>
-          {/* A slow connection is the usual reason now: a spot is waited
-              for while Apple keeps sending it data, and on a slow link
-              that measured 26 to 41 seconds (lib/lookAround.js). */}
-          <p className="mt-4 max-w-xs text-sm text-pe-muted">Still loading. Street imagery can take a while on a slow connection.</p>
-          <Link href="/geo" className="ui-btn ui-btn--secondary mt-4">
-            <ArrowLeft className="h-4 w-4" />
-            Back to the start
-          </Link>
-        </>
+        <Link href="/geo" className="ui-btn ui-btn--glass">
+          <ArrowLeft className="h-4 w-4" />
+          Back to the start
+        </Link>
       ) : null}
-    </div>
+    </SkyPage>
   );
 }

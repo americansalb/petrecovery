@@ -26,8 +26,10 @@ const hud = fs.readFileSync(
 
 /** The one shared backing every floating control in the HUD uses. */
 test('the pill backing is what the HUD floats things on', () => {
-  // Dark glass: the canvas colour, mostly opaque (theme.css tokens).
-  expect(hud).toMatch(/const pill =\s*\n?\s*'pe-hud-pill[^']*bg-pe-canvas\/[6-9]\d/);
+  // A white plate, solid: no photograph shows through it.
+  expect(hud).toMatch(/const pill =\s*\n?\s*'pe-hud-pill/);
+  const css = fs.readFileSync(path.resolve(__dirname, '../../app/geo/experience.css'), 'utf8');
+  expect(css).toMatch(/\.pe-hud-pill \{[^}]*background: rgb\(var\(--pe-surface\)\);/);
 });
 
 test('the look-around hint is backed, not bare text on a photograph', () => {

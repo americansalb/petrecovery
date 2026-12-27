@@ -23,7 +23,9 @@ const { createRoom, joinRoom, roomAction, getRoomView } = require('@/app/lib/geo
 async function locate(store, code, token, now) {
   return roomAction(store, { code, token, action: 'locate', body: { index: 0 }, now, fetchImpl: hitFetch }).catch(() => null);
 }
-const { recordRound } = require('@/app/lib/geo/server/meter');
+const { recordRound, profileSubject } = require('@/app/lib/geo/server/meter');
+const { GUEST_BUCKET } = require('@/app/lib/geo/server/guestPass');
+const { dayKey } = require('@/app/lib/geo/meter');
 const { REACTION_EMOJI } = require('@/app/lib/geo/rooms');
 
 const T0 = Date.parse('2026-09-07T12:00:00Z');
@@ -180,6 +182,24 @@ describe('the ledger', () => {
     }
     // the round once, the first of the day once, the badge once
     expect(paid).toBe(POINTS.roundBase + POINTS.roundBonusMax + POINTS.firstOfDay + POINTS.badge);
+  });
+
+  test('a guest round, metered as imagery and as a guest game, is one round', async () => {
+    const store = createMemoryRoomStore();
+    const ada = await player(store, 'Ada');
+    const subjects = { profileId: ada.id, signedIn: false, ipHash: null };
+    const round = async () => {
+      await recordRound(store, { subjects, provider: 'apple', source: 'apple', now: T0 });
+      await store.bumpUsage(profileSubject(ada.id), dayKey(T0), GUEST_BUCKET, { rounds: 1 });
+    };
+    await round();
+    const first = await awardSoloRound(store, { profileId: ada.id, result: pinResult(), now: T0 });
+    expect(first.lines.map((l) => l.reason)).toContain('First round of the day');
+    for (let i = 1; i < 30; i++) await round();
+    // Thirty rounds is inside the fifty that earn; counted twice it was not.
+    const thirtieth = await awardSoloRound(store, { profileId: ada.id, result: pinResult({ roundIndex: 29 }), now: T0 });
+    expect(thirtieth.allowed).toBe(true);
+    expect(thirtieth.earned).toBeGreaterThan(0);
   });
 
   test('a solo round: the round, the first of the day, a badge once per country, and the cap after 50 rounds', async () => {

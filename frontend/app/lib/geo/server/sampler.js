@@ -12,7 +12,8 @@
 import { createRng, randomPointInDisk, randomSeedString, roundSeed, weightedIndex } from '../random';
 import { WORLD_SIZE_KM } from '../distance';
 import { RADIUS_PRESETS } from '../modes';
-import { citiesFor, hasAppleCoverage } from '../coverage';
+import { APPLE_COVERAGE, APPLE_COVERAGE_2026, citiesFor } from '../coverage';
+import { challengeWindow } from './challenges';
 import { countryByCode, getCountries } from './countries';
 
 export class GeoSamplerError extends Error {
@@ -35,6 +36,26 @@ export class GeoSamplerError extends Error {
  */
 export const APPLE_SPREAD = 1.5;
 
+/**
+ * Boards that open from this moment draw from the 2026-12-26 list.
+ *
+ * Everybody on a daily, a cup or a ranked board plays the same places, and
+ * the places come from the board's own seed, so a board already open has to
+ * go on drawing from the list it opened with or it holds two sets of them.
+ */
+export const EVEN_DRAW_FROM = Date.UTC(2027, 0, 1);
+
+/** Which countries a seed draws from, and how much each country's size counts. */
+export function drawFor(seed) {
+  const opened = challengeWindow(String(seed || '').replace('-', ':'))?.start;
+  if (opened !== undefined && opened < EVEN_DRAW_FROM) return { covered: APPLE_COVERAGE_2026, power: 0.5 };
+  // The square root gave Canada, the United States and Australia 53% of
+  // all rounds between them, and players asked why it was only America.
+  // The fourth root leaves big countries the likeliest and no more than
+  // about one round in eleven each.
+  return { covered: APPLE_COVERAGE, power: 0.25 };
+}
+
 /** Search radius for a country: the preset, shrunk for small countries. */
 export function radiusForCountry(country, presetKm) {
   const area = country?.areaKm2 || 0;
@@ -50,9 +71,9 @@ export function radiusForCountry(country, presetKm) {
  * spots in order until Look Around loads one. The list is the whole
  * Apple world; adding a covered city to it is how that world grows.
  *
- *   balanced,  a covered country first, weighted like the Google pool
- *   daily, cup,  (square root of area, so small ones still come up),
- *   ranked,    then one of its cities
+ *   balanced,  a covered country first, weighted by the fourth root of
+ *   daily, cup,  its area (drawFor, above), then one of its cities
+ *   ranked,
  *   streak
  *
  * There were continent and country modes too, drawing from one part of
@@ -60,7 +81,8 @@ export function radiusForCountry(country, presetKm) {
  * because choosing a place showed the player what is covered.
  */
 function appleSource(config, rng, presetKm) {
-  const cities = citiesFor('apple');
+  const { covered, power } = drawFor(config.seed);
+  const cities = citiesFor('apple', covered);
   if (!cities.length) throw new GeoSamplerError('no_cities', 'No cities for Apple Look Around');
   const byCountry = new Map();
   for (const city of cities) {
@@ -78,7 +100,7 @@ function appleSource(config, rng, presetKm) {
   const fromCountries = (countries) => {
     const pool = countries.filter((c) => byCountry.has(c.cca2));
     if (!pool.length) return null;
-    const weights = pool.map((c) => Math.sqrt(Math.max(1, c.areaKm2 || 1)));
+    const weights = pool.map((c) => Math.max(1, c.areaKm2 || 1) ** power);
     return () => {
       const list = byCountry.get(pool[weightedIndex(rng, weights)].cca2);
       return spot(list[Math.floor(rng() * list.length)]);
@@ -96,7 +118,7 @@ function appleSource(config, rng, presetKm) {
     // mode in the config it was created with, and plays World.
     case 'continent':
     case 'country':
-      next = fromCountries(getCountries().filter((c) => c.cca2 && hasAppleCoverage(c.cca2)));
+      next = fromCountries(getCountries().filter((c) => c.cca2 && covered.has(c.cca2)));
       break;
     default:
       throw new GeoSamplerError('unknown_mode', `${config.mode} is not a mode Apple Look Around can play`);

@@ -19,8 +19,9 @@ test('a phone sees which round it is on, beside what it is playing', () => {
   const { container } = render(<GameHud {...base} config={{ mode: 'balanced', time: 0 }} roundNumber={2} roundsTotal={5} />);
   const short = container.querySelector('[data-geo-round-short]');
   expect(short).toHaveTextContent('· 2/5');
-  // Phones only: the desktop has the full "Round 2 of 5" in the middle.
-  expect(short).toHaveClass('sm:hidden');
+  // A phone either way up: a wide screen has the full "Round 2 of 5" in
+  // the middle, and on a phone on its side the two ran into each other.
+  expect(short).toHaveClass('lg:hidden');
   expect(container).toHaveTextContent('Round 2 of 5');
 });
 

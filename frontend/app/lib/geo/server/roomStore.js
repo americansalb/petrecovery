@@ -13,6 +13,7 @@
 import prisma from '@/app/lib/geo/server/db';
 import { seasonFor } from '@/app/lib/geo/season';
 import { createMemoryRoomStore } from './memoryRoomStore';
+import { enabledVoices, voiceClip } from './voice';
 
 const include = {
   players: { orderBy: { joinedAt: 'asc' } },
@@ -43,6 +44,13 @@ export function databaseStoreFor(prisma) { return {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(73041927)`;
       return work(databaseStoreFor(tx));
     }, { maxWait: 10000, timeout: 10000 });
+  },
+  // Listen (server/listen.js): the voices that are on, and one clip.
+  listenVoices() {
+    return enabledVoices({ store: prisma });
+  },
+  listenClip(clip) {
+    return voiceClip(clip, { store: prisma });
   },
   getMatchmakingTicket(profileId) {
     return prisma.geoMatchmakingTicket.findUnique({ where: { profileId } });
@@ -163,7 +171,7 @@ export function databaseStoreFor(prisma) { return {
   deleteLoginTokensForEmail(email) {
     return prisma.geoLoginToken.deleteMany({ where: { email } });
   },
-  // Voices (beta): a contributor's recordings, sets and terms, and any
+  // Voices: a contributor's recordings, sets and terms, and any
   // voice made from them (server/recordings.js).
   async deleteVoiceContributions(accountId) {
     await prisma.geoVoiceRecording.deleteMany({ where: { accountId } });

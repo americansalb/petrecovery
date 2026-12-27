@@ -1,35 +1,23 @@
 'use client';
 
 /**
- * The script game's map when Apple will not draw one.
+ * The flat map behind a language round, for a browser that cannot draw the
+ * Earth (components/earth/Earth.js puts it in the same place).
  *
- * A script round is played on Apple Maps like the rest of the game
- * (AppleScriptMap). This is what happens when it cannot be: the MapKit
- * token this repository ships is locked to the reunitepets.org origin,
- * so on localhost, on a preview deployment or on a clone with an empty
- * environment MapKit refuses, and the day's quota can refuse as well.
- * The round is a sentence and a pin, so it needs a map with edges on it
- * and nothing else. This one is drawn from files already in the bundle:
- * no key, no account, no quota, and nothing fetched from anyone while a
- * round is played.
- *
- * It was the map this screen shipped with, on CARTO's raster tiles
- * until those stopped being free without a key: in September 2026 every
- * tile came back stamped "API KEY REQUIRED". A world outline needs no
- * tile server. The country polygons the server already scores with
- * (Natural Earth 1:110m, the world-atlas package) are drawn here as
- * vector shapes, and the country names come from Natural Earth's own
- * label anchors.
+ * It is drawn from files already in the bundle: no key, no account, no
+ * quota, and nothing fetched from anyone while a round is played. The
+ * country polygons are the ones the server scores with (Natural Earth
+ * 1:110m, the world-atlas package) and the country names come from Natural
+ * Earth's own label anchors.
  *
  * **Countries are named, nothing smaller is.** Reading a country from
  * its silhouette is a different game and a worse one: this round asks
  * which language, not whether you can pick Paraguay out of a line-up.
  * A state or a city name would hand over the answer, so the map has
- * neither, and that is the only reason the world is drawn without them.
+ * neither.
  *
- * Same contract as AppleScriptMap so the play client does not care
- * which it has: tap to pin, and on the reveal draw where the language
- * is spoken, because the answer is an area rather than a point.
+ * Same contract as the Earth: tap to pin, and on the reveal draw where the
+ * language is spoken, because the answer is an area rather than a point.
  *
  * If the outline chunk cannot be loaded (a captive network on a first
  * visit), a latitude and longitude grid is drawn in its place and
@@ -40,16 +28,16 @@
 
 import 'leaflet/dist/leaflet.css';
 import './script-round.css';
+import { inkOn } from '../../lib/ink';
 import { useEffect, useRef, useState } from 'react';
 import { chooseLabels } from '../../lib/countryLabels';
 import { revealMapPadding } from '../../lib/mapFit';
 import KeyboardMap from '../KeyboardMap';
 
-const ANSWER = '#16a34a';
-const GUESS = '#e08c0a';
-// Warm land on a pale sea, matching script-round.css. A map reads
-// better as paper than as a hole in the dark.
-const LAND = { fillColor: '#f7f2e7', fillOpacity: 1, color: '#cbbda6', weight: 0.7, opacity: 1 };
+// The Earth's own colours, laid flat: orange for the answer, white for you.
+const ANSWER = '#ff5a36';
+const GUESS = '#ffffff';
+const LAND = { fillColor: '#33452f', fillOpacity: 1, color: '#8b987f', weight: 0.8, opacity: 1 };
 const MIN_ZOOM = 0;
 // 1:110m coastlines are simplified; past this they read as polygons
 // rather than coasts, and nothing in the round needs closer.
@@ -60,6 +48,29 @@ function showWorld(map) {
   const size = map.getSize();
   if (size.x < 32 || size.y < 32) return;
   map.fitBounds([[-55, -180], [75, 180]], { padding: [12, 12], animate: false });
+}
+
+/**
+ * Take a map down with nothing left running.
+ *
+ * remove() deletes the panes but not what is still moving them, and each
+ * of these threw afterwards, reading a pane that was gone: a zoom ending
+ * on its own timer; a flick, which starts its glide a frame after the
+ * finger lifts; and the pan back inside maxBounds, which stop() itself
+ * sets going again by firing moveend, leaving a frame loop nothing can
+ * cancel. They happen when a round ends under a map that is moving.
+ */
+export function closeMap(map) {
+  try {
+    map.setMaxBounds(null);
+    map.stop();
+    map.remove();
+  } catch {
+    /* already gone */
+  }
+  map._panAnim?.off();
+  map._animatingZoom = false;
+  map.panBy = () => map;
 }
 
 /**
@@ -150,10 +161,25 @@ function splitAtAntimeridian(collection) {
 function dot(L, color, label) {
   return L.divIcon({
     className: '',
-    html: `<div class="wg-pin" style="width:18px;height:18px;border-radius:50%;background:${color};border:3px solid #fffdf8;box-shadow:0 2px 8px rgba(43,38,32,.35)" title="${label}"></div>`,
+    html: `<div class="wg-pin" style="width:18px;height:18px;border-radius:50%;background:${color};border:3px solid #fff;box-shadow:0 2px 6px rgba(22,32,27,.45)" title="${label}"></div>`,
     iconSize: [18, 18],
     iconAnchor: [9, 9],
   });
+}
+
+/**
+ * A player's pin in a room: their colour, with their initials in it.
+ * Built as an element rather than a string of markup, because a player's
+ * name is whatever they typed.
+ */
+function playerDot(L, { color, label, title }) {
+  const node = document.createElement('div');
+  node.className = 'wg-player-pin';
+  node.style.backgroundColor = color;
+  node.style.color = inkOn(color);
+  node.textContent = label || '';
+  node.title = title || '';
+  return L.divIcon({ className: '', html: node, iconSize: [26, 26], iconAnchor: [13, 13] });
 }
 
 /**
@@ -219,7 +245,18 @@ function addLabels(L, map, rows) {
   };
 }
 
-export default function LeafletScriptMap({ pin, onPin, answer = null, guess = null, nearestPoint = null, selectedRegion = null, mode = 'guess', className = '', onMapTrouble }) {
+// One empty list for every render that has none, so the effects below are
+// never handed a "new" one.
+const NOBODY = [];
+
+/**
+ * `mates` are a room's teammates who have locked in, shown while you are
+ * still choosing. `results` are everybody's guesses at a room's reveal,
+ * and take the place of the single `guess` of a solo round. Both are
+ * `{ lat, lng, color, label, title }`; results may carry `nearestPoint`.
+ * `mark` is `{ color, label }`, and puts your own pin in those too.
+ */
+export default function LeafletScriptMap({ pin, onPin, answer = null, guess = null, nearestPoint = null, selectedRegion = null, mode = 'guess', className = '', onMapTrouble, mates = NOBODY, results = NOBODY, mark = null }) {
   const hostRef = useRef(null);
   const mapRef = useRef(null);
   const leafletRef = useRef(null);
@@ -234,6 +271,8 @@ export default function LeafletScriptMap({ pin, onPin, answer = null, guess = nu
   // already at its reveal, when Apple refuses mid-game, and the answer
   // still has to be drawn.
   const [ready, setReady] = useState(false);
+  const markColor = mark?.color || '';
+  const markLabel = mark?.label || '';
   const interactiveRef = useRef(mode === 'guess');
   onPinRef.current = onPin;
   onTroubleRef.current = onMapTrouble;
@@ -304,17 +343,7 @@ export default function LeafletScriptMap({ pin, onPin, answer = null, guess = nu
     return () => {
       cancelled = true;
       stopLabels?.();
-      try {
-        // stop() before remove(): a pan, zoom or fly still animating
-        // will fire its transitionend after the panes are gone and throw
-        // reading _leaflet_pos off an undefined pane. Reproduced by
-        // finishing a game, where the reveal's fit was still running
-        // when the summary replaced the map.
-        mapRef.current?.stop();
-        mapRef.current?.remove();
-      } catch {
-        /* already gone */
-      }
+      if (mapRef.current) closeMap(mapRef.current);
       mapRef.current = null;
       setReady(false);
     };
@@ -344,8 +373,20 @@ export default function LeafletScriptMap({ pin, onPin, answer = null, guess = nu
       pinRef.current = null;
     }
     if (!pin || mode !== 'guess') return;
-    pinRef.current = L.marker([pin.lat, pin.lng], { icon: dot(L, GUESS, 'Your guess'), keyboard: false }).addTo(map);
-  }, [pin, mode, ready]);
+    pinRef.current = L.marker([pin.lat, pin.lng], { icon: markColor ? playerDot(L, { color: markColor, label: markLabel, title: 'Your guess' }) : dot(L, GUESS, 'Your guess'), keyboard: false }).addTo(map);
+  }, [pin, mode, ready, markColor, markLabel]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const L = leafletRef.current;
+    if (!map || !L || mode !== 'guess') return undefined;
+    const markers = mates.map((mate) =>
+      L.marker([mate.lat, mate.lng], { icon: playerDot(L, mate), keyboard: false, interactive: false }).addTo(map)
+    );
+    return () => {
+      if (mapRef.current === map) markers.forEach((marker) => map.removeLayer(marker));
+    };
+  }, [mates, mode, ready]);
 
   // The reveal: where the language is spoken, and how far off the pin was.
   useEffect(() => {
@@ -366,7 +407,7 @@ export default function LeafletScriptMap({ pin, onPin, answer = null, guess = nu
     const drawn = [];
     let focusedShape = null;
     for (const region of answer.regions || []) {
-      const style = { color: ANSWER, weight: 2, fillColor: ANSWER, fillOpacity: 0.22, className: 'wg-region' };
+      const style = { color: ANSWER, weight: 2, fillColor: ANSWER, fillOpacity: 0.38, className: 'wg-region' };
       // South Asian languages are drawn as the states, districts and
       // divisions they are spoken in, clipped where a language covers
       // part of one; the rest of the corpus is still a disc, and says
@@ -377,7 +418,14 @@ export default function LeafletScriptMap({ pin, onPin, answer = null, guess = nu
       drawn.push(shape.addTo(map).bindTooltip(`${region.name} (${answer.name})`));
       if (answer.regions.indexOf(region) === selectedRegion) focusedShape = shape;
     }
-    if (guess) {
+    for (const g of results) {
+      const nearest = g.nearestPoint || nearestRegion(g, answer.regions || []);
+      if (nearest) {
+        drawn.push(L.polyline([[g.lat, g.lng], [nearest.lat, nearest.lng]], { color: g.color, weight: 2.5, dashArray: '6 6', className: 'wg-line' }).addTo(map));
+      }
+      drawn.push(L.marker([g.lat, g.lng], { icon: playerDot(L, g), keyboard: false }).addTo(map));
+    }
+    if (guess && !results.length) {
       drawn.push(L.marker([guess.lat, guess.lng], { icon: dot(L, GUESS, 'Your guess'), keyboard: false }).addTo(map));
       // To the nearest point on the region's edge when the server
       // measured one, which is where the language actually starts;
@@ -417,7 +465,7 @@ export default function LeafletScriptMap({ pin, onPin, answer = null, guess = nu
     } catch (error) {
       console.warn('[Script map] Could not frame the answer', error?.message || error);
     }
-  }, [answer, guess, nearestPoint, selectedRegion, mode, ready]);
+  }, [answer, guess, results, nearestPoint, selectedRegion, mode, ready]);
 
   return <KeyboardMap className={className} interactive={mode === 'guess' && Boolean(onPin)} label={mode === 'guess' ? 'Guess map' : 'Answer map'}
     pan={(x, y) => mapRef.current?.panBy([x * 80, y * 80], { animate: false })}
@@ -429,7 +477,7 @@ export default function LeafletScriptMap({ pin, onPin, answer = null, guess = nu
       onPinRef.current?.(point);
       return point;
     }}>
-    <div ref={hostRef} className="h-full w-full" style={{ background: '#dce9f2', '--wg-label': '#6a6050' }} data-script-map="leaflet" data-map-mode={mode} />
+    <div ref={hostRef} className="h-full w-full" data-script-map="leaflet" data-map-mode={mode} />
   </KeyboardMap>;
 }
 
@@ -444,13 +492,13 @@ export default function LeafletScriptMap({ pin, onPin, answer = null, guess = nu
 function drawGraticule(L, map) {
   const line = (points, weight, color) => L.polyline(points, { color, weight, opacity: 0.5, interactive: false }).addTo(map);
   for (let lng = -180; lng <= 180; lng += 30) {
-    line([[-85, lng], [85, lng]], lng === 0 ? 1.5 : 0.75, lng === 0 ? '#8a7f6c' : '#b6a892');
+    line([[-85, lng], [85, lng]], lng === 0 ? 1.5 : 0.75, lng === 0 ? '#9fb0c8' : '#6f819c');
   }
   for (let lat = -60; lat <= 60; lat += 30) {
-    line([[lat, -180], [lat, 180]], lat === 0 ? 1.5 : 0.75, lat === 0 ? '#8a7f6c' : '#b6a892');
+    line([[lat, -180], [lat, 180]], lat === 0 ? 1.5 : 0.75, lat === 0 ? '#9fb0c8' : '#6f819c');
   }
   // The tropics, which are where most of the world's languages are.
-  for (const lat of [23.44, -23.44]) line([[lat, -180], [lat, 180]], 0.75, '#c8bba4');
+  for (const lat of [23.44, -23.44]) line([[lat, -180], [lat, 180]], 0.75, '#6f819c');
 }
 
 /** Straight-line nearest by squared degrees: only used to draw a line. */

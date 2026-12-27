@@ -16,6 +16,8 @@ import { getGeoServerConfig } from '@/app/lib/geo/server/config';
 import { countryOptions } from '@/app/lib/geo/server/countries';
 import { PRIMARY_PROVIDER, dailySeed } from '@/app/lib/geo/modes';
 import { limitsFromEnv } from '@/app/lib/geo/meter';
+import { listenReady } from '@/app/lib/geo/server/listen';
+import { prismaRoomStore } from '@/app/lib/geo/server/roomStore';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,8 +30,13 @@ export async function GET() {
   // to set the one variable the game is trying to stop needing.
   const missing = cfg.tokenSecret ? [] : ['GEO_TOKEN_SECRET'];
 
+  // A yes or no, never how many languages have a voice. A database that
+  // cannot say is a no: the other two games do not need it to start.
+  const listen = await listenReady(prismaRoomStore).catch(() => false);
+
   return NextResponse.json(
     {
+      games: { listen },
       providers: {
         apple: { configured: cfg.appleConfigured && Boolean(cfg.tokenSecret), missing },
       },

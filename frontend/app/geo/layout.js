@@ -12,6 +12,7 @@ import './geo.css';
 import './experience.css';
 import './home.css';
 import './match.css';
+import './globe.css';
 import './accounts.css';
 // The interface's colours, type and controls (v2). After the per-screen
 // sheets above, which it replaces screen by screen.
@@ -36,15 +37,12 @@ export const metadata = { ...buildShareMetadata({
 }), manifest: '/geo/manifest.webmanifest' };
 
 /**
- * The game is dark, on every screen.
+ * One surface for the whole game, set here so no page can forget it.
  *
- * The front door is a globe at night and the round is a photograph, and
- * between them sat Rooms, Rankings and Profile on cream paper with a
- * dark bar over the top. Going from the front door to the one page
- * whose job is multiplayer looked like leaving the game for its admin
- * panel. One surface, set here, so no page can forget it and nothing
- * flashes white between two of them: the body underneath is the pet
- * site's near-white, which shows through for a frame otherwise.
+ * Rooms, Rankings and Profile were once a different colour from the front
+ * door and the round, and going from one to the other looked like leaving
+ * the game for its admin panel. The colour is `--pe-canvas` in theme.css:
+ * change it there, never on a page.
  */
 export default function GeoLayout({ children }) {
   return (

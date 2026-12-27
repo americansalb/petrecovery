@@ -22,7 +22,7 @@ import Link from 'next/link';
 const TONES = {
   panel: 'border-pe-line bg-pe-surface',
   sunken: 'border-pe-line bg-pe-canvas',
-  marked: 'border-pe-accent bg-pe-surface',
+  marked: 'border-pe-line-strong bg-pe-raised',
 };
 
 const PADS = { md: 'p-5 sm:p-6', sm: 'p-4', none: '' };

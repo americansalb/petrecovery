@@ -30,7 +30,7 @@ jest.mock('@/app/geo/lib/appleMapKit', () => ({ initializeMapKit: (...a) => init
 jest.mock('@/app/geo/lib/serverConfig', () => ({ loadGeoConfig: async () => config }));
 jest.mock('@/app/geo/lib/profile', () => ({ profileHeaders: () => ({}) }));
 jest.mock('@/app/geo/lib/savedGame', () => ({ latestSavedGame: async () => null }));
-jest.mock('@/app/geo/components/home/ScriptArtwork', () => function Art() { return null; });
+jest.mock('@/app/geo/components/earth/Earth', () => function Earth() { return null; });
 
 const GameMenu = require('@/app/geo/components/home/GameMenu').default;
 

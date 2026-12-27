@@ -32,8 +32,13 @@ export function appleKeyboard(mapRef, mapkit, onPin) {
   };
 }
 
+/**
+ * Keys the game leaves alone, because what has the focus wants them. The
+ * map is one of those only while it is being steered by keyboard
+ * (KeyboardMap): a click focuses it as well, and then Enter is the guess.
+ */
 export function ignoreGameShortcut(event) {
   return event.defaultPrevented || Boolean(event.target?.closest?.(
-    'input, textarea, select, button, a, [contenteditable="true"], [role="tab"], [role="dialog"], dialog, [data-keyboard-map]'
+    'input, textarea, select, button, a, [contenteditable="true"], [role="tab"], [role="dialog"], dialog, [data-keyboard-map="steering"]'
   ));
 }

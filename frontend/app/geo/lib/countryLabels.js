@@ -32,17 +32,17 @@
  *
  * Measuring text properly means a canvas and a font that has finished
  * loading, and the answer has to be ready before the first frame. The
- * names are one known style, uppercase with letter spacing, so a width
+ * names are one known style, bold and mixed case, so a width
  * per character is close enough: the cost of being a little wide is a
  * name dropped that would just have fitted, and the cost of being
  * narrow is the overlap this exists to prevent. Wide is the safe way to
  * be wrong.
  */
-const CHAR_WIDTH = 0.72;
+const CHAR_WIDTH = 0.62;
 const LINE_HEIGHT = 1.35;
 
 /** The default sizes, matching .wg-country-label in script-round.css. */
-export const LABEL_FONT = { big: 13, small: 11 };
+export const LABEL_FONT = { big: 15, small: 13 };
 
 export function labelBox(row, point, fontSize) {
   const width = row.n.length * fontSize * CHAR_WIDTH;

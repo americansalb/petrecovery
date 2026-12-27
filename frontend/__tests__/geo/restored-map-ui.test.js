@@ -5,7 +5,7 @@ import LeafletScriptMap from '@/app/geo/components/script/LeafletScriptMap';
 
 const mockBounds = { isValid: () => true };
 const mockMap = {
-  stop: jest.fn(), getSize: () => ({ x: 390, y: 210 }),
+  stop: jest.fn(), setMaxBounds: jest.fn(), getSize: () => ({ x: 390, y: 210 }),
   fitBounds: jest.fn(), flyToBounds: jest.fn(),
   setView: jest.fn(function () { return this; }),
   on: jest.fn(), off: jest.fn(), remove: jest.fn(), removeLayer: jest.fn(),
@@ -24,6 +24,10 @@ jest.mock('leaflet', () => ({
 jest.mock('world-atlas/countries-110m.json', () => ({ objects: { countries: {} } }));
 jest.mock('topojson-client', () => ({ feature: () => ({ features: [] }) }));
 jest.mock('@/app/lib/geo/data/country-labels.json', () => ({ labels: [] }));
+
+// One map stands in for every one opened here, and closing a map
+// retires its panBy (closeMap in LeafletScriptMap.js).
+beforeEach(() => { mockMap.panBy = jest.fn(); });
 
 test('mounting directly into a saved reveal frames the answer without an interruptible flight', async () => {
   const view = render(<LeafletScriptMap mode="result" answer={{ name: 'Test', regions: [
