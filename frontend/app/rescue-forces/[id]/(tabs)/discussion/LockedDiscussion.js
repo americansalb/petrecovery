@@ -24,7 +24,7 @@ export default function LockedDiscussion() {
         className="mx-auto mt-5 flex h-[52px] items-center justify-center gap-2 rounded-[14px] bg-flash-400 px-7 text-base font-extrabold text-midnight-900 shadow-[0_2px_6px_rgba(202,138,4,0.28)] disabled:opacity-60"
       >
         {joining ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <UserPlus className="h-5 w-5" aria-hidden="true" />}
-        Join to help
+        Join the force
       </button>
     </div>
   );

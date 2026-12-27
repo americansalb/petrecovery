@@ -13,8 +13,9 @@
  * change this with it.
  *
  * `compact` is the phone's bar: one row, 56px tall, buttons that never
- * wrap (the caller truncates their words), and out of the way while the
- * site footer is on screen, whose last links it would otherwise cover.
+ * wrap onto a second row (the caller keeps their words inside a 44px
+ * button), and out of the way while the site footer is on screen, whose
+ * last links it would otherwise cover.
  */
 
 import { useEffect, useState } from 'react';

@@ -35,6 +35,14 @@ export default function LoginPage() {
   if (searchParams.get('callbackUrl')) signUpParams.set('callbackUrl', searchParams.get('callbackUrl'));
   if (email.trim()) signUpParams.set('email', email.trim());
   const signUpHref = `/register${signUpParams.toString() ? `?${signUpParams}` : ''}`;
+  // What the sign-in is for, where the address says so. Someone who tapped "Start a Rescue Force" read
+  // "Sign in to track your alerts" here.
+  const wanted = searchParams.get('callbackUrl') || '';
+  const reason = /^\/rescue-forces\/create(?:[/?#]|$)/.test(wanted)
+    ? 'Sign in to start a Rescue Force'
+    : /^\/rescue-forces\/[^/?#]+/.test(wanted)
+      ? 'Sign in to open your Rescue Force'
+      : 'Sign in to track your alerts';
 
   useEffect(() => {
     const callback = searchParams.get('callbackUrl');
@@ -99,7 +107,7 @@ export default function LoginPage() {
               {verified ? 'Sign in' : 'Welcome Back'}
             </h1>
             <p className="text-midnight-500">
-              {verified ? 'Your email is confirmed. Sign in to continue.' : 'Sign in to track your alerts'}
+              {verified ? 'Your email is confirmed. Sign in to continue.' : reason}
             </p>
           </div>
 

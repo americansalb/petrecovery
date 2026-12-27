@@ -55,6 +55,60 @@ describe('the mission share card image', () => {
   });
 });
 
+describe('a pet that is home, or a search that has closed, is not shared as a pet to look for', () => {
+  // Until 2026-12-27 the link of a pet that had been home for weeks still read "Help Find Biscuit" in a chat,
+  // over the kit's card with LOST and the family's phone number on it.
+  const HOME = { ...MISSION, status: 'REUNITED', activation: { assets: [{ url: CARD }] } };
+
+  test('home: the words say so, and the picture is the pet, not the LOST card', () => {
+    const m = missionShareMetadata(HOME, { canonicalPath: '/cases/AUS-2026-HF27J2' });
+    expect(m.title).toBe('Max is back home in Austin, TX');
+    expect(m.openGraph.title).toBe('HOME: Max - Austin, TX');
+    expect(m.description).toBe('Max is back home. Thank you to everyone who shared.');
+    expect(m.twitter.title).toBe('HOME: Max - Austin, TX');
+    expect(m.openGraph.images[0].url).toBe(MISSION.petPhotoUrl);
+    expect(m.openGraph.images[0].alt).toBe('Max - Dog');
+    expect(JSON.stringify(m)).not.toMatch(/Help Find|Lost|LOST|Last seen|Please share/);
+  });
+
+  test('home by its reason too: a search closed because the pet came home', () => {
+    for (const resolution of ['REUNITED', 'FOUND_BY_OWNER', 'FOUND_AT_SHELTER', 'CAME_HOME']) {
+      expect(missionShareMetadata({ ...MISSION, status: 'CLOSED_OTHER', resolution }, {}).title).toBe('Max is back home in Austin, TX');
+    }
+  });
+
+  test('the link to join the search says the same once the pet is home', () => {
+    const m = missionShareMetadata(HOME, { variant: 'join' });
+    expect(m.title).toBe('Max is back home in Austin, TX');
+    expect(JSON.stringify(m)).not.toMatch(/Join the search|Volunteer/);
+  });
+
+  test('closed for any other reason: closed, with no reason given and nothing to go and do', () => {
+    const m = missionShareMetadata({ ...MISSION, status: 'CLOSED_OTHER', activation: { assets: [{ url: CARD }] } }, {});
+    expect(m.title).toBe('The search for Max in Austin, TX has closed');
+    expect(m.description).toBe('This search has closed. Thank you to everyone who shared.');
+    expect(m.openGraph.images[0].url).toBe(MISSION.petPhotoUrl);
+    expect(JSON.stringify(m)).not.toMatch(/Help Find|LOST|home|Please share/);
+  });
+
+  test('a found pet whose family came for it, and a found report that closed', () => {
+    const found = { ...MISSION, reportType: 'FOUND', petName: 'Unknown' };
+    const home = missionShareMetadata({ ...found, status: 'REUNITED' }, {});
+    expect(home.title).toBe('This dog is back home in Austin, TX');
+    expect(home.openGraph.title).toBe('HOME: Golden Retriever dog in Austin, TX');
+    expect(JSON.stringify(home)).not.toMatch(/Is This Your Pet|Is this your pet|FOUND:/);
+    expect(missionShareMetadata({ ...found, status: 'CLOSED_OTHER' }, {}).title).toBe('The report of a found dog in Austin, TX has closed');
+  });
+
+  test('a pet still being looked for reads as before, and the select asks for the reason a search closed', () => {
+    for (const status of ['ACTIVE', 'IN_PROGRESS', 'SIGHTING_REPORTED']) {
+      expect(missionShareMetadata({ ...MISSION, status }, {}).title).toBe('Help Find Max - Lost Golden Retriever dog in Austin, TX');
+    }
+    expect(missionShareSelect.resolution).toBe(true);
+    expect(missionShareSelect.status).toBe(true);
+  });
+});
+
 describe('the place and the kind of animal in the words', () => {
   // What "Use my location" stores: the geocoder's whole address, ending in the postcode and the country.
   const FROM_MY_LOCATION = 'Congress Avenue, Downtown, Austin, Travis County, Texas, 78701, United States';

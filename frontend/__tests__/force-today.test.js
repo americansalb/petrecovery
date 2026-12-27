@@ -258,6 +258,17 @@ describe('nothing the page had is gone', () => {
     expect(shell).toMatch(/Led by \$\{leader\.name\}/);
   });
 
+  test('every way in says "Join the force", so nobody takes it for the button that starts a search', () => {
+    // Founder, 2026-12-27: "Now, how do I help? Do I join that, or do I click the help button". The bar's button
+    // was renamed that day; the members' sheet and the locked Discussion still said "Join to help".
+    const strip = (rel) => read(rel).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    for (const rel of [`${TABS}/ForceShell.js`, `${TABS}/MembersSheet.js`, `${TABS}/discussion/LockedDiscussion.js`, 'app/components/help/JoinForceSheet.js', 'app/rescue-forces/[id]/JoinForcePanel.js']) {
+      expect(strip(rel)).not.toMatch(/Join to help/);
+    }
+    expect(strip(`${TABS}/MembersSheet.js`)).toMatch(/Join the force\s*<\/button>/);
+    expect(strip(`${TABS}/discussion/LockedDiscussion.js`)).toMatch(/Join the force\s*<\/button>/);
+  });
+
   test('duty is one state for the bar, the map and the phone', () => {
     expect(shell).toMatch(/fetch\(`\/api\/rescue-forces\/\$\{force\.id\}\/duty`/);
     expect(shell).toMatch(/hours: dutyUntil \? 0 : 12/);

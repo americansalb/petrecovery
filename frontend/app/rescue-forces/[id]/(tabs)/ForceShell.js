@@ -2,7 +2,7 @@
 
 /**
  * Around every tab of a Rescue Force's page: the force's name, who is in
- * it, the one action (Join to help, or Member for a member's menu), Share,
+ * it, the one action (Join the force, or Member for a member's menu), Share,
  * and the three tabs: Pets, Needs, Discussion.
  *
  * On a computer all of that is one row under the universal navbar (sticky
