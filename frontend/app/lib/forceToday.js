@@ -52,11 +52,16 @@ export function pickPet(lost = [], ground = { searches: [] }, now = Date.now()) 
   return lately[0]?.id || lost[0]?.id || null;
 }
 
-/** "Seen 12 min ago near Burnet Rd" for a search's latest sighting, or '' with none. */
+/**
+ * "Seen 12 min ago near Burnet Rd" for a search's latest sighting, or ''
+ * with none. One the search no longer follows (`fresh` false) is said as
+ * the last time the pet was seen, "Last seen 39 days ago near Pine Ln", so
+ * an old sighting does not read as news.
+ */
 export function seenWords(seen, now = Date.now()) {
   if (!seen?.at) return '';
   const near = nearText(seen.address).replace(/^Near /, ' near ');
-  return `Seen ${agoShort(seen.at, now)}${near}`;
+  return `${seen.fresh === false ? 'Last seen' : 'Seen'} ${agoShort(seen.at, now)}${near}`;
 }
 
 /** "2 areas taken. 3 of 5 searched in the last 12 hours.", from what the ground read counted. */
@@ -144,6 +149,7 @@ export async function readForceToday(forceId, data, { now = Date.now() } = {}) {
     cards[pet.id] = {
       what: row ? petLine(row) : '',
       seen: seenWords(search?.seen, now),
+      seenFresh: Boolean(search?.seen?.fresh),
       facts: groundWords(search),
       taken: search?.taken || 0,
       searched: search?.searched || 0,
