@@ -283,7 +283,7 @@ function groundFor(search, group, named = false) {
       group.addLayer(marker);
       // Kept with what places it: where the words stand depends on how large the search is on the screen.
       if (!group.rfLabels) group.rfLabels = [];
-      group.rfLabels.push({ marker, el: label, center, heart, ring: area.ring, from: area.from, to: area.to });
+      group.rfLabels.push({ marker, el: label, center, heart, ring: area.ring, from: area.from, to: area.to, span: (((area.b - area.a) % 360) + 360) % 360 || 360 });
     } else if (area.taken && !seen) {
       const heart = heartOf(area, center);
       const label = node('span', 'rf-ground-label is-taken', takenWords(area));
@@ -296,6 +296,8 @@ function groundFor(search, group, named = false) {
     wrap.appendChild(node('span', 'rf-ground-label is-seen', `Seen ${timeAgo(search.seen.at)}`));
     // Over other pets' pins, like the words on the sides: a pin across it left "Seen 1 ... ago".
     group.addLayer(L.marker([search.seen.lat, search.seen.lng], { icon: L.divIcon({ className: '', html: wrap, iconSize: [0, 0] }), interactive: false, keyboard: false, zIndexOffset: LABEL_RISE }));
+    // The words on the side it is in keep clear of it (placeLabels).
+    group.rfSeen = { at: [search.seen.lat, search.seen.lng], el: wrap };
   }
 }
 
@@ -306,8 +308,16 @@ function groundFor(search, group, named = false) {
 function placeLabels(map, group) {
   const labels = group?.rfLabels;
   if (!labels?.length) return;
+  // Where the pet was last seen has a dot and a label of its own, drawn to the right of the dot (force.css).
+  const avoid = [];
+  if (group.rfSeen) {
+    const at = map.project(group.rfSeen.at);
+    const wide = group.rfSeen.el.querySelector('.rf-ground-label')?.offsetWidth || 0;
+    avoid.push({ x1: at.x - 9, x2: at.x + (wide ? 14 + wide : 9), y1: at.y - 12, y2: at.y + 11 });
+  }
   const spots = placeGroundLabels(
-    labels.map((l) => ({ ring: l.ring, from: l.from, to: l.to, c: map.project(l.center), h: map.project(l.heart), w: l.el.offsetWidth || 84, tall: l.el.offsetHeight || 30 }))
+    labels.map((l) => ({ ring: l.ring, from: l.from, to: l.to, span: l.span, c: map.project(l.center), h: map.project(l.heart), w: l.el.offsetWidth || 84, tall: l.el.offsetHeight || 30 })),
+    { avoid }
   );
   labels.forEach((l, i) => {
     l.el.style.visibility = spots[i].show ? '' : 'hidden';
