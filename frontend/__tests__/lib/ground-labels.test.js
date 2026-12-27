@@ -19,7 +19,7 @@ function labelsOf(circle, { across, w, tall, widened = false }) {
       const span = (((a.b - a.a) % 360) + 360) % 360 || 360;
       const bearing = ((a.a + span / 2) * Math.PI) / 180;
       const d = ((a.from + a.to) / 2) * scale;
-      return { key: a.key, ring: a.ring, from: a.from, to: a.to, c: { x: 0, y: 0 }, h: { x: Math.sin(bearing) * d, y: -Math.cos(bearing) * d }, w, tall, scale };
+      return { key: a.key, ring: a.ring, from: a.from, to: a.to, span, c: { x: 0, y: 0 }, h: { x: Math.sin(bearing) * d, y: -Math.cos(bearing) * d }, w, tall, scale };
     });
 }
 
@@ -130,6 +130,49 @@ describe('the words on the sides of an open pet\'s search', () => {
           }
         }
       }
+    }
+  });
+
+  test('where the pet was last seen lies on a side, that side\'s words move along their arc, clear of it', () => {
+    // On the live page, 2026-12-27: "Seen 1 hour ago" lay across "South side, not searched yet".
+    const labels = labelsOf(CIRCLES.DOG, COMPUTER);
+    const south = labels.find((l) => l.key === 'south');
+    // The dot a little east of the south side's heart, with its label to the right of it.
+    const seen = { x1: south.h.x + 31, x2: south.h.x + 160, y1: south.h.y - 5, y2: south.h.y + 18 };
+    expect(overlap(boxOf(south, { x: south.h.x, y: south.h.y }), seen)).toBe(true);
+    const spots = placeGroundLabels(labels, { avoid: [seen] });
+    const at = Object.fromEntries(labels.map((l, i) => [l.key, spots[i]]));
+    expect(spots.map((s) => s.show)).toEqual([true, true, true, true]);
+    // The south side's words are clear of it now, as far from the middle as before, and still on the south side.
+    expect(overlap(boxOf(south, at.south), seen)).toBe(false);
+    expect(Math.hypot(at.south.x, at.south.y)).toBeCloseTo(Math.hypot(south.h.x, south.h.y), 5);
+    const bearing = (Math.atan2(at.south.x, -at.south.y) * 180) / Math.PI;
+    expect(Math.abs(Math.abs(bearing) - 180)).toBeLessThanOrEqual(35);
+    expect(Math.abs(Math.abs(bearing) - 180)).toBeGreaterThan(0);
+    // The other sides stay at their hearts, and nothing runs into anything else.
+    for (const key of ['north', 'east', 'west']) {
+      const l = labels.find((x) => x.key === key);
+      expect(at[key].x).toBeCloseTo(l.h.x, 5);
+      expect(at[key].y).toBeCloseTo(l.h.y, 5);
+    }
+    labels.forEach((a, i) => labels.slice(i + 1).forEach((b, j) => expect(overlap(boxOf(a, spots[i]), boxOf(b, spots[i + 1 + j]))).toBe(false)));
+  });
+
+  test('a side with no clear place on its arc goes without its words, that one alone', () => {
+    const labels = labelsOf(CIRCLES.DOG, COMPUTER);
+    const south = labels.find((l) => l.key === 'south');
+    // Something as wide as the whole south side, across where its words go.
+    const across = { x1: -400, x2: 400, y1: south.h.y - 60, y2: south.h.y + 60 };
+    const spots = placeGroundLabels(labels, { avoid: [across] });
+    const shown = Object.fromEntries(labels.map((l, i) => [l.key, spots[i].show]));
+    expect(shown).toEqual({ north: true, east: true, south: false, west: true });
+  });
+
+  test('with nothing in the way, giving the arc changes nothing', () => {
+    for (const size of [PHONE, SMALL_PHONE, COMPUTER]) {
+      const labels = labelsOf(CIRCLES.CAT, size);
+      const plain = placeGroundLabels(labels.map(({ span, ...l }) => l));
+      expect(placeGroundLabels(labels)).toEqual(plain);
     }
   });
 
