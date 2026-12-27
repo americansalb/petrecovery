@@ -232,6 +232,13 @@ controls and see my location etc". So:
   someone to ask to search: a visitor or a crawler must not start it.
 - The owner's desk is still the search screen (`/mission-control`). Do not
   add a new link from a helper's button to `/mission-control`.
+- On a phone the pinned bar carries both things to do, for everyone: the
+  area to search next and "I've seen". Before 2026-12-27 someone not signed
+  in was given "I've seen" alone, and on a first screen it lay across the
+  search button. The bar leaves out its own search button while the card's
+  is on the screen above it, and says a sighting's circle shortly ("Go to
+  the sighting"). Built without a drawing and shown to him as a before and
+  after picture: what he thinks of it was not known when this was written.
 
 "Join to help" is "Join the force", and quiet beside the main button: he
 could not tell the two apart ("Now, how do I help? Do I join that, or do I

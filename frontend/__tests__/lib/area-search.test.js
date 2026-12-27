@@ -13,7 +13,7 @@
 import {
   COVER_CHOICES, ME_NEAR_M, ME_VIEW_M, areaByKey, areaLine, canTake, cautionLines, fullLine, heldArea, inOrder, mineLine, minutesLine,
   nextArea, placeToSearch, searchAsked, searchLabel, takeLabel, whereLine,
-  pawsLeft, myTrailLine, teamTrailLine,
+  pawsLeft, myTrailLine, teamTrailLine, searchLabelShort,
 } from '@/app/lib/areaSearch';
 import { RING, rankAreas } from '@/app/lib/searchCircle';
 
@@ -159,6 +159,17 @@ describe('the one caution a card carries', () => {
     const said = cautionLines(area({ hazards: [{ kind: 'rail', name: '', what: 'rail' }] })).join(' ');
     expect(said).toMatch(/rail line/);
     expect(said).not.toMatch(/\bsafe\b|no hazards|nothing to worry/i);
+  });
+});
+
+describe('the button\'s words where there is room for few', () => {
+  test('a sighting\'s circle is "Go to the sighting" whatever the pet is called, and an area keeps its name', () => {
+    expect(searchLabelShort({ ring: RING.SEEN, name: 'Where Princess Peach was seen' })).toBe('Go to the sighting');
+    expect(searchLabelShort({ ring: RING.SIDE, name: 'South side' })).toBe('Search the south side');
+    expect(searchLabelShort({ ring: RING.MIDDLE, name: 'The middle' })).toBe('Search the middle');
+    expect(searchLabelShort(null)).toBe('');
+    // The full one, where there is room, still names the pet.
+    expect(searchLabel({ ring: RING.SEEN, name: 'Where Max was seen' })).toBe('Go to where Max was seen');
   });
 });
 

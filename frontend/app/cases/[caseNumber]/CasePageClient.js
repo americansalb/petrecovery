@@ -83,7 +83,7 @@ import { speciesLabel } from '@/app/lib/species';
 import { getBaseUrl } from '@/app/lib/config';
 import { RING } from '@/app/lib/searchCircle';
 import { distanceMeters } from '@/app/lib/searchGrid';
-import { myTrailLine, placeToSearch, searchAsked, searchLabel, teamTrailLine } from '@/app/lib/areaSearch';
+import { myTrailLine, placeToSearch, searchAsked, searchLabel, searchLabelShort, teamTrailLine } from '@/app/lib/areaSearch';
 import { FRESH_HOURS } from '@/app/lib/trail';
 import JoinForceSheet from '@/app/components/help/JoinForceSheet';
 import Stage from '@/app/rescue-forces/[id]/(tabs)/Stage';
@@ -126,6 +126,8 @@ const MarkReunitedModal = dynamic(() => import('@/app/mission-control/components
 const ACTIONS_ID = 'pet-actions';
 // A found pet's call button on a phone. Its pinned twin waits for this one to leave the screen.
 const FOUND_CALL_ID = 'pet-call-finder';
+// A lost pet's search button on a phone. The pinned bar leaves its own out while this one is on the screen.
+const SEARCH_ID = 'pet-search-button';
 const HOT_SIGHTING_MS = 60 * 60 * 1000;
 // A sighting this recent is still news where the search's own word on it is not to hand.
 const FRESH_SIGHTING_MS = 6 * HOT_SIGHTING_MS;
@@ -150,9 +152,13 @@ const BAR_PRIMARY =
 const BAR_DARK =
   'inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-midnight-900 px-3 text-base font-semibold text-white shadow-sm';
 // The words of the bar's search button. They name the area to search next ("Go to where Max was seen"), and
-// beside three other buttons that is longer than its room: on one line it read "Go to where Max ...". So they
+// beside the bar's other buttons that is longer than its room: on one line it read "Go to where Max ...". So they
 // take two lines inside the same 44px button, and the bar stays one row.
-const BAR_WORDS = 'line-clamp-2 min-w-0 whitespace-normal text-left text-[15px] leading-[1.15]';
+const BAR_WORDS = 'line-clamp-2 min-w-0 whitespace-normal text-left text-sm leading-[1.15] min-[390px]:text-[15px]';
+// The bar's two things to do, side by side: the search a little wider, because its words are longer.
+const BAR_SEARCH = 'inline-flex h-11 min-w-0 flex-[1.3] items-center justify-center rounded-xl bg-midnight-900 px-2.5 font-semibold text-white shadow-sm';
+const BAR_SEEN = 'inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-orange-300 bg-white px-2 font-semibold text-midnight-900 shadow-sm';
+const BAR_SMALL = 'line-clamp-2 min-w-0 whitespace-normal text-left text-sm leading-[1.15]';
 
 // The force's part of the page when there is none, or it did not load.
 const NO_ROOM = { force: null, member: false, needs: [], done: [], party: null, searchingNow: 0, others: [], search: null };
@@ -1150,7 +1156,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
             <div className="flex flex-col gap-2">
               {/* The one thing to do: the area to search next, opened here. Then the sighting, the owner's number
                   and the rest. */}
-              {!seeing.open && <AreaButton flow={flow} name={seenName} fallbackHref={missionHref} size="md" align="start" dark={false} />}
+              {!seeing.open && <AreaButton id={SEARCH_ID} flow={flow} name={seenName} fallbackHref={missionHref} size="md" align="start" dark={false} />}
               <Ghost onClick={openSeen} tint="seen" dark={false} icon={<Eye className="h-[18px] w-[18px] text-orange-600" aria-hidden="true" />}>
                 <span className="truncate">I&apos;ve seen {seenName}</span>
               </Ghost>
@@ -1185,18 +1191,56 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
       );
     }
 
-    // One row, 56px, that never wraps. A member: the map first, as on a computer.
+    // One row, 56px, that never wraps.
     let bar = null;
     // Not during a step of the search or a sighting: that card has its own controls, and the bar would lie across them.
-    if (status.key === 'lost' && !isOwner && plainPage) {
+    if (status.key === 'lost' && !isOwner && plainPage && hasGround) {
+      // The page's two things to do, both on the bar, for everyone: the area to search next, and "I've seen".
+      // Until 2026-12-27 someone not signed in was given "I've seen" alone. On a phone's first screen it lay
+      // across the search button, whose top edge showed above it, so the one way to help search was out of
+      // sight on the page whose point is to search. The number is one tap from the bar where the owner gave
+      // one; Share is on the map's corner, and takes its place where there is none.
+      const barSeen = petName.length > 10 ? `this ${species}` : name;
+      bar = (
+        <StickyActions watchId={ACTIONS_ID} partId={SEARCH_ID} compact>
+          {({ partSeen }) => (
+            <>
+              {/* The card's own search button is on the screen, just above: the bar does not say it twice. */}
+              {!partSeen && (
+                <button type="button" onClick={() => openArea()} className={BAR_SEARCH}>
+                  <span className={BAR_WORDS}>{flow.held ? 'Your area' : flow.next ? searchLabelShort(flow.next) : `Help search for ${barSeen}`}</span>
+                </button>
+              )}
+              {partSeen ? (
+                <button type="button" onClick={openSeen} className={BAR_PRIMARY}>
+                  <Eye className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">I&apos;ve seen {seenName}</span>
+                </button>
+              ) : (
+                <button type="button" onClick={openSeen} aria-label={`I've seen ${name}`} className={BAR_SEEN}>
+                  <Eye className="h-[18px] w-[18px] shrink-0 text-orange-600" aria-hidden="true" />
+                  <span className={BAR_SMALL}>I&apos;ve seen {barSeen}</span>
+                </button>
+              )}
+              {phone ? (
+                <a href={`tel:${phone.tel}`} aria-label={`Call ${callWho}, ${phone.display}`} className={ICON_BUTTON}>
+                  <Phone size={20} aria-hidden="true" />
+                </a>
+              ) : (
+                <button type="button" onClick={share} aria-label="Share" className={ICON_BUTTON}>
+                  <Share2 size={20} aria-hidden="true" />
+                </button>
+              )}
+            </>
+          )}
+        </StickyActions>
+      );
+    } else if (status.key === 'lost' && !isOwner && plainPage) {
+      // A search this page cannot give ground for: the way to the search screen for someone signed in, and
+      // "I've seen" for everyone.
       bar = (
         <StickyActions watchId={ACTIONS_ID} compact>
-          {signedIn && hasGround ? (
-            <button type="button" onClick={() => openArea()} className={BAR_DARK}>
-              <MapIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
-              <span className={BAR_WORDS}>{flow.held ? 'Your area' : flow.next ? searchLabel(flow.next) : 'Search on the map'}</span>
-            </button>
-          ) : signedIn ? (
+          {signedIn ? (
             <Link href={missionHref} className={BAR_DARK}>
               <MapIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
               <span className="truncate">Search on the map</span>

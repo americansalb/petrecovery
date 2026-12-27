@@ -44,7 +44,7 @@ const part = (source, from, to) => source.slice(source.indexOf(from), source.ind
 describe('helping search never leaves the page', () => {
   test('the main button of a lost pet opens the search here, on a computer and on a phone', () => {
     expect(page).toMatch(/<AreaButton flow=\{flow\} name=\{name\} fallbackHref=\{missionHref\} \/>\}\s*\{stepCard\(true\)\}/);
-    expect(page).toMatch(/<AreaButton flow=\{flow\} name=\{seenName\} fallbackHref=\{missionHref\} size="md" align="start" dark=\{false\} \/>/);
+    expect(page).toMatch(/<AreaButton id=\{SEARCH_ID\} flow=\{flow\} name=\{seenName\} fallbackHref=\{missionHref\} size="md" align="start" dark=\{false\} \/>/);
     // On a phone a step of the search rides first in the sheet, under the map.
     expect(page).toMatch(/\{stepCard\(false\)\}\s*\{top\}/);
     // No button that says "Help search" is a link to the search screen any more.
@@ -53,7 +53,7 @@ describe('helping search never leaves the page', () => {
 
   test('where there is ground to give it is a button, and it names the area to search next', () => {
     const button = part(steps, 'export function AreaButton(', '/** One area:');
-    expect(button).toMatch(/<Lit onClick=\{\(\) => flow\.open\(\)\} size=\{size\} align=\{align\} tone=\{tone\}>\s*<span className=\{`rf-words \$\{align === 'start' \? 'text-left' : 'text-center'\}`\}>\{next \? searchLabel\(next\) : `Help search for \$\{name\}`\}<\/span>/);
+    expect(button).toMatch(/<Lit id=\{id\} onClick=\{\(\) => flow\.open\(\)\} size=\{size\} align=\{align\} tone=\{tone\}>\s*<span className=\{`rf-words \$\{align === 'start' \? 'text-left' : 'text-center'\}`\}>\{next \? searchLabel\(next\) : `Help search for \$\{name\}`\}<\/span>/);
     // The search screen is the way only where this page has no search to run: no ground yet, or the pet's owner.
     expect(button).toMatch(/if \(!flow\.on \|\| \(flow\.ready && !flow\.has\)\) \{\s*return \(\s*<Lit href=\{fallbackHref\}/);
     expect(button.match(/href=/g)).toHaveLength(1);
@@ -250,7 +250,7 @@ describe('out on an area: two controls, and the rest under More', () => {
 
   test('the pinned bar is not laid across a step of the search', () => {
     expect(page).toMatch(/const plainPage = shownStep === 'look';/);
-    expect(page).toMatch(/if \(status\.key === 'lost' && !isOwner && plainPage\) \{\s*bar = \(/);
+    expect(page).toMatch(/if \(status\.key === 'lost' && !isOwner && plainPage && hasGround\) \{/);
   });
 });
 

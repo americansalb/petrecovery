@@ -75,7 +75,7 @@ function Fold({ label, t, children }) {
  * where a search has no ground to give it is the way to the search screen,
  * as it was.
  */
-export function AreaButton({ flow, name, fallbackHref, size = 'lg', align = 'center', dark = true }) {
+export function AreaButton({ flow, name, fallbackHref, size = 'lg', align = 'center', dark = true, id = undefined }) {
   if (flow.on && flow.step !== 'look') return null;
   const tone = dark ? 'sun' : 'ink';
   if (!flow.on || (flow.ready && !flow.has)) {
@@ -89,7 +89,7 @@ export function AreaButton({ flow, name, fallbackHref, size = 'lg', align = 'cen
   const note = next ? [areaLine(next), minutesLine(next)].filter(Boolean).join('. ') : '';
   return (
     <>
-      <Lit onClick={() => flow.open()} size={size} align={align} tone={tone}>
+      <Lit id={id} onClick={() => flow.open()} size={size} align={align} tone={tone}>
         <span className={`rf-words ${align === 'start' ? 'text-left' : 'text-center'}`}>{next ? searchLabel(next) : `Help search for ${name}`}</span>
       </Lit>
       {note && <p className={`-mt-0.5 text-[13px] font-medium leading-[19px] ${TONES[dark ? 'dark' : 'light'].soft}`}>{note}.</p>}

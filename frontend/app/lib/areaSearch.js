@@ -118,6 +118,17 @@ export function searchLabel(area) {
   return `${isSeen(area) ? 'Go to' : 'Search'} ${inWords(area.name)}`;
 }
 
+/**
+ * The same where there is room for few words (a phone's pinned bar, beside
+ * "I've seen"): the circle round a sighting is "Go to the sighting",
+ * whatever the pet is called. "Go to where Princess Peach was seen" does
+ * not fit two lines of half a phone's width.
+ */
+export function searchLabelShort(area) {
+  if (!area) return '';
+  return isSeen(area) ? 'Go to the sighting' : searchLabel(area);
+}
+
 /** The button that takes an area: "I'll search the south side", "I'll go to where Max was seen". */
 export function takeLabel(area) {
   if (!area) return '';
