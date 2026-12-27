@@ -456,6 +456,13 @@ function DebriefStep({ flow, t, dark }) {
     <section aria-label="About your search" className="flex flex-col gap-2.5">
       <h2 className={`${TITLE} ${t.head}`}>{capital(inWords(flow.just.name))} is down as searched</h2>
       <p className={`text-[15px] font-medium leading-[21px] ${t.body}`}>Thank you.</p>
+      {/* A search far shorter than the area takes counts for next to nothing on the map, by design ("Searched" is
+          a record, and nothing is paid for speed). Said here, or the area stays white and nobody knows why. */}
+      {flow.just.short && flow.just.minutes > 0 && (
+        <p className={`text-[13px] font-medium leading-[19px] ${t.soft}`}>
+          The area takes about {flow.just.minutes} minutes. A search this short barely shows on the map.
+        </p>
+      )}
       <div role="group" aria-label="How much of it did you cover?" className="flex flex-col gap-2">
         <p className={`text-[15px] font-bold leading-[21px] ${t.head}`}>How much of it did you cover?</p>
         <div className="flex gap-2">

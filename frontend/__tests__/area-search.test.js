@@ -209,6 +209,11 @@ describe('what the search asks of everyone is still asked', () => {
     expect(debrief).toMatch(/\{COVER_CHOICES\.map\(\(\[value, label\]\) => \(/);
     expect(debrief).toMatch(/Anything you could not get to\?/);
     expect(debrief).toMatch(/const result = await flow\.debrief\(value, words\);/);
+    // A search far shorter than the area takes counts for next to nothing on the map, and the card says so:
+    // someone who taps "I searched it" a moment after taking an area would otherwise see it stay white.
+    expect(hook).toMatch(/done\.short = Boolean\(now && isShortSearch\(now\.history\?\.\[0\], now\)\);/);
+    expect(debrief).toMatch(/\{flow\.just\.short && flow\.just\.minutes > 0 && \(/);
+    expect(debrief).toMatch(/The area takes about \{flow\.just\.minutes\} minutes\. A search this short barely shows on the map\./);
     // And the area is never called searched bare: the card says it is down as searched, and the map says when.
     expect(debrief).toMatch(/\{capital\(inWords\(flow\.just\.name\)\)\} is down as searched/);
   });

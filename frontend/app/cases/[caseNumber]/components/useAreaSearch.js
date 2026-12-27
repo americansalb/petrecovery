@@ -22,6 +22,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { deviceKey, readVolunteer, saveVolunteer, volunteerHeaders } from '@/app/mission-control/lib/identity';
 import { areaByKey, canTake, heldArea, nextArea } from '@/app/lib/areaSearch';
+import { isShortSearch } from '@/app/lib/searchCircle';
 
 const NO_SIGNAL = 'No connection just now. Check your signal and try again.';
 const FAILED = 'That did not go through. Try again in a moment.';
@@ -59,7 +60,7 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
   const [got, setGot] = useState({ ref: null, board: null, failed: false });
   const [stage, setStage] = useState('look'); // look | area | join | before
   const [pickedKey, setPickedKey] = useState(null);
-  const [just, setJust] = useState(null); // the area just searched, for its debrief: { id, name }
+  const [just, setJust] = useState(null); // the area just searched, for its debrief: { id, name, minutes, short }
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [waiver, setWaiver] = useState(null);
@@ -145,10 +146,10 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
       const res = await send(`${url}/board`, { method: 'PATCH', headers: headers({ 'Content-Type': 'application/json' }), body: JSON.stringify(body) });
       if (!res) return { error: NO_SIGNAL };
       const data = await readJson(res);
-      await load();
+      const board = await load();
       if (!res.ok) return { error: data.error || FAILED, code: data.code || null };
       changed.current?.();
-      return { ok: true };
+      return { ok: true, board };
     },
     [url, headers, load]
   );
@@ -296,12 +297,16 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
   /** "I searched it": the search is recorded, and the debrief is asked. */
   const searched = useCallback(async () => {
     if (busy || !held) return;
-    const done = { id: held.id, name: held.name };
+    const done = { id: held.id, name: held.name, minutes: held.minutes, short: false };
     setBusy(true);
     setProblem('');
     const result = await change({ unit: 'area', id: held.id, action: 'searched' });
     setBusy(false);
     if (result.error) return setProblem(result.error);
+    // The record of the search just made, newest first. One far shorter than the area takes counts for next to
+    // nothing on the map (searchStrength), so the card says so: the area would otherwise stay white with no word why.
+    const now = result.board?.areas?.find((a) => a.id === done.id) || null;
+    done.short = Boolean(now && isShortSearch(now.history?.[0], now));
     setStage('look');
     return setJust(done);
   }, [busy, held, change]);
