@@ -351,3 +351,20 @@ describe('where each language is used', () => {
     expect(over).toEqual([]);
   });
 });
+
+/**
+ * A country's shape comes with every rock it owns. Nobody lives on Bouvet
+ * Island, and Norwegian reached the edge of Antarctica through it: a pin
+ * in southern Africa was scored, and its line drawn, to an ice cap.
+ */
+test.each([
+  ['nob', -54.42, 3.4, 'Bouvet Island'],
+  ['nob', 71.0, -8.4, 'Jan Mayen'],
+  ['afr', -46.9, 37.75, 'Marion Island'],
+  ['mri', -50.7, 166.1, 'the Auckland Islands'],
+  ['mri', -52.55, 169.15, 'Campbell Island'],
+])('%s is not spoken where nobody lives: %d, %d (%s)', (code, lat, lng) => {
+  expect(languagesAt({ lat, lng }).map((language) => language.code)).not.toContain(code);
+  const language = LANGUAGES.find((one) => one.code === code);
+  expect(scoreScriptGuess({ guess: { lat, lng }, language }).distanceKm).toBeGreaterThan(300);
+});

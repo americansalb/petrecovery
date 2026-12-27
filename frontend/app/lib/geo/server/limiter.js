@@ -57,6 +57,15 @@ export const RateLimitPresets = {
   PUBLIC_WRITE: { windowMs: 60 * 1000, maxRequests: 10, blockDurationMs: 5 * 60 * 1000 },
   /** Public reads. */
   PUBLIC_READ: { windowMs: 60 * 1000, maxRequests: 60, blockDurationMs: 60 * 1000 },
+  /**
+   * What playing sends by itself: a profile on every page, a save after
+   * every round, joining a room, trying on a pin. The address is all
+   * these are counted by, and friends playing together share one, so
+   * this is sized for a full room on one Wi-Fi. On PUBLIC_WRITE's ten a
+   * minute one quick player used up the saves, and everybody in the
+   * house was then refused for five minutes.
+   */
+  PLAY: { windowMs: 60 * 1000, maxRequests: 120, blockDurationMs: 20 * 1000 },
 };
 
 /**

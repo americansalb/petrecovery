@@ -99,10 +99,13 @@ export const GAME_RATE_LIMITS = {
   // plus guesses and reactions; one bucket for the whole prefix.
   '/api/geo/rooms': { windowMs: 60000, maxRequests: 180 },
   '/api/geo/matchmaking': { windowMs: 60000, maxRequests: 60 },
-  '/api/geo/profile': { windowMs: 60000, maxRequests: 30 },
+  // Profile, save, config and the MapKit token carry no player token, or
+  // none yet, so the whole address shares them: sized for a room of
+  // friends on one Wi-Fi.
+  '/api/geo/profile': { windowMs: 60000, maxRequests: 120 },
   // The guest pass count: the header reads it once a page.
   '/api/geo/guest': { windowMs: 60000, maxRequests: 60 },
-  '/api/geo/save': { windowMs: 60000, maxRequests: 30 },
+  '/api/geo/save': { windowMs: 60000, maxRequests: 120 },
   '/api/geo/leaderboard': { windowMs: 60000, maxRequests: 30 },
   // Sign-in sends mail, so it gets the strictest bucket in the game:
   // five a minute per address is more than a person needs and far less
@@ -116,6 +119,12 @@ export const GAME_RATE_LIMITS = {
   '/api/geo/auth/phone/verify': { windowMs: 60000, maxRequests: 5 },
   // Deleting an account is not something a person does twice.
   '/api/geo/auth/delete': { windowMs: 60000, maxRequests: 5 },
+  // "Who am I": a cookie read and one row, which the header and a room
+  // each ask on every page and every return to the tab. It sent no mail
+  // and guessed no code, but it shared the sixty below with the whole
+  // address, and players joining one room from one Wi-Fi used them up:
+  // the next one to press Join was told "No connection".
+  '/api/geo/auth/me': { windowMs: 60000, maxRequests: 600 },
   '/api/geo/auth': { windowMs: 60000, maxRequests: 60 },
   // The backend. Every request here is refused outright unless the
   // session belongs to an admin, so the bucket is not what protects it;
@@ -143,11 +152,11 @@ export const GAME_RATE_LIMITS = {
   // must not lock them out.
   '/api/geo/round': { windowMs: 60000, maxRequests: 40 },
   '/api/geo/guess': { windowMs: 60000, maxRequests: 60 },
-  '/api/geo/config': { windowMs: 60000, maxRequests: 30 },
+  '/api/geo/config': { windowMs: 60000, maxRequests: 120 },
   // A MapKit token, minted per host and cached by the page that asked.
   // One a page, plus whatever MapKit asks for on refresh, so this is
   // sized for someone moving around the game rather than sitting still.
-  '/api/geo/mapkit-token': { windowMs: 60000, maxRequests: 30 },
+  '/api/geo/mapkit-token': { windowMs: 60000, maxRequests: 120 },
   // The share card is rendered on demand and cached by the browser.
   '/api/geo/og': { windowMs: 60000, maxRequests: 30 },
   '/api/geo/daily': { windowMs: 60000, maxRequests: 30 },

@@ -27,7 +27,8 @@ signs on sunset pictures ("the interface right now sucks").
   the wheel to zoom. The answer is orange, your pin is white, a room's pins
   are in their players' colours, and an arc goes from each guess to the
   answer. A street round guesses on Apple's map, because a street needs
-  roads, and its answer is on the globe or that map.
+  roads, and its answer is on the Earth, or on that map when the guess was
+  close enough to see streets.
 - **The three games are lettered the way they are played**
   (`components/marks`): Street on a green street sign, Script in calligraphy,
   Listen as a sound wave. They are shapes, not fonts. The street sign is also

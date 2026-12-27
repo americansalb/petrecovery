@@ -24,7 +24,7 @@ export async function GET(request) {
 export async function POST(request) {
   const denied = await requireAccount(request);
   if (denied) return denied;
-  const limit = await withRateLimitAsync(request, RateLimitPresets.PUBLIC_WRITE, 'geo-save');
+  const limit = await withRateLimitAsync(request, RateLimitPresets.PLAY, 'geo-save');
   if (!limit.success) return rateLimitResponse(limit);
   try {
     const raw = await request.text();

@@ -92,4 +92,13 @@ describe('a full room fits inside its own rate limit', () => {
     expect(middleware).toContain("return token ? token.slice(0, 32) : '';");
     expect(middleware).toContain('if (rateLimit.allowed && actor)');
   });
+
+  test('a full room on one Wi-Fi can all press Join', () => {
+    // "Who am I" is asked by the header and by the room, on every page
+    // and every return to the tab, and it is keyed by address alone. At
+    // sixty a minute the later players were told "No connection".
+    const visitsEachMinute = 20;
+    const asksEachVisit = 2;
+    expect(GAME_RATE_LIMITS['/api/geo/auth/me'].maxRequests).toBeGreaterThanOrEqual(MAX_PLAYERS * visitsEachMinute * asksEachVisit);
+  });
 });

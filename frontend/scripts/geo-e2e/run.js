@@ -9,9 +9,9 @@
  * round that runs out, the mobile map sheet, a two-browser room (lobby,
  * rounds, reveal, reactions, standings with ratings, rematch), a 2v2 on
  * four phones, the daily and the ranked boards, the profile and its
- * shop, a five-round script game where the answer is a linguistic region
- * rather than a point, and that same round with the MapKit token
- * refused, which is what a clone sees.
+ * shop, a five-round script game on the Earth where the answer is a
+ * linguistic region rather than a point, and that same round in a browser
+ * with no WebGL, on the flat map.
  *
  * The room, daily, ranked, profile and admin scenarios write to the
  * database, so they need a DATABASE_URL (see docs/GEO.md).
@@ -148,13 +148,18 @@ async function pinApple(page) {
   await waitGuessable(page);
 }
 
-/** The result map must really have a box on screen, not just exist. */
 /**
  * Sign a page in the way a person finishes it: the emailed link, then
  * one press of Sign in (api/geo/auth/verify says why a link alone does
  * not). The token is written straight to the database, so this needs
  * DATABASE_URL, like the scenarios that call it.
  */
+async function signInAt(page, link) {
+  await page.goto(link, { waitUntil: 'domcontentloaded' });
+  await page.click('button[type=submit]:has-text("Sign in")', { timeout: 30000 });
+  await page.waitForFunction(() => document.cookie.includes('geo_signed_in=1'), null, { timeout: 30000 });
+}
+
 async function signInByLink(page, email) {
   const { PrismaClient } = require('@prisma/client');
   const { createHash, randomUUID } = require('node:crypto');
@@ -168,17 +173,19 @@ async function signInByLink(page, email) {
     const playToken = await page.evaluate(() => localStorage.getItem('geo:profile:v1') || '');
     const profile = playToken ? await prisma.geoProfile.findUnique({ where: { tokenHash: createHash('sha256').update(playToken).digest('hex') } }) : null;
     await prisma.geoLoginToken.create({ data: { tokenHash, email, profileId: profile?.id || null, expiresAt: new Date(Date.now() + 600000) } });
-    await page.goto(`${BASE}/api/geo/auth/verify?token=${token}`, { waitUntil: 'domcontentloaded' });
-    await page.click('button[type=submit]:has-text("Sign in")', { timeout: 30000 });
-    await page.waitForFunction(() => document.cookie.includes('geo_signed_in=1'), null, { timeout: 30000 });
+    // Where the emailed link lands (api/geo/auth/verify). Straight there,
+    // because a production build sends that link to the live site.
+    await signInAt(page, `${BASE}/geo/signin?link=${token}`);
   } finally {
     await prisma.$disconnect();
   }
 }
 
+/** The result map must really have a box on screen, not just exist. */
 async function expectMapVisible(page, where) {
   const box = await page.evaluate(() => {
-    const host = document.querySelector('[data-fake-mapkit]')?.parentElement;
+    // The Earth when the answer is on it, Apple's map when the guess was close.
+    const host = document.querySelector('[data-script-map="earth"]') || document.querySelector('[data-fake-mapkit]')?.parentElement;
     if (!host) return null;
     const r = host.getBoundingClientRect();
     return { width: Math.round(r.width), height: Math.round(r.height), top: Math.round(r.top) };
@@ -239,22 +246,24 @@ async function pinGame(browser) {
     // count says nothing about what the player has.
     maps: document.querySelectorAll('[data-fake-mapkit]').length,
     built: window.__fakeMaps.length,
-    // Three guesses, three answers, three lines between them, drawn on
-    // the one map as annotations and overlays.
-    annotations: Number(document.querySelector('[data-fake-mapkit]')?.parentElement?.getAttribute('data-fake-annotations') || 0),
-    overlays: Number(document.querySelector('[data-fake-mapkit]')?.parentElement?.getAttribute('data-fake-overlays') || 0),
+    // Three guesses and three answers, on the Earth.
+    pins: document.querySelectorAll('[data-script-map="earth"] .pe-earth-pin').length,
     history: JSON.parse(localStorage.getItem('geo:history:v1') || '[]').length,
   }));
   log('summary:', counts);
-  if (counts.maps !== 1) throw new Error(`expected one map on screen for the whole game, saw ${counts.maps}`);
-  if (counts.annotations < 6) throw new Error(`summary map should show 3 guess/answer pairs, saw ${counts.annotations} annotations`);
+  if (counts.maps > 1) throw new Error(`expected at most one Apple map for the whole game, saw ${counts.maps}`);
+  if (counts.pins !== 6) throw new Error(`the summary should show 3 guesses and 3 answers, saw ${counts.pins} pins`);
   if (counts.history !== 1) throw new Error('the game should be in local history once');
   await page.goto(shareHref, { waitUntil: 'domcontentloaded' });
   log('share page title:', await page.title());
   await shot(page, 'share');
-  await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await waitForLookAround(page);
-  const replay = await page.getAttribute('[data-fake-pano]', 'data-fake-pano');
+  // Somebody else opening the same link: this browser would be handed
+  // its own finished game back.
+  const friend = await newPage(browser, { width: 1280, height: 800 });
+  await friend.goto(url, { waitUntil: 'domcontentloaded' });
+  await waitForLookAround(friend);
+  const replay = await friend.getAttribute('[data-fake-pano]', 'data-fake-pano');
+  await friend.close();
   if (replay !== pano1) throw new Error(`seeded replay produced ${replay}, expected ${pano1}`);
   log('seeded replay: same panorama');
   if (page.errors.length) throw new Error('page errors: ' + page.errors.join(' | '));
@@ -463,31 +472,32 @@ async function fourPhones(browser) {
     }
   };
   const tapMap = async (p, x, y) => {
-    const b = await p.locator('.leaflet-container').boundingBox();
+    // The globe is in the lower half of a phone, under the words.
+    const b = await p.locator('[data-script-map="earth"]').boundingBox();
     await p.touchscreen.tap(b.x + b.width * x, b.y + b.height * y);
     await waitGuessable(p);
   };
   for (let round = 1; round <= 3; round++) {
-    await Promise.all(pages.map((p) => p.waitForSelector('[data-room-phase="guessing"] .leaflet-container', { timeout: 60000 })));
+    await Promise.all(pages.map((p) => p.waitForSelector('[data-room-phase="guessing"] [data-script-map="earth"]', { timeout: 60000 })));
     await ada.waitForTimeout(800); // the map frames itself
     if (round === 1) {
       for (const p of pages) if ((await p.locator('[data-team-hp]').count()) !== 2) throw new Error(`${p.who} should see both teams`);
       await fits('round');
       await shot(mira, 'four-round');
     }
-    await tapMap(ada, 0.55, 0.45);
+    await tapMap(ada, 0.52, 0.7);
     await ada.click('[data-geo-guess]');
     await ada.waitForSelector('text=Guess locked in', { timeout: 20000 });
     if (round === 1) {
       await ada.reload({ waitUntil: 'domcontentloaded' });
       await ada.waitForSelector('text=Guess locked in', { timeout: 30000 });
-      await ada.waitForSelector('.wg-player-pin', { timeout: 20000 });
+      await ada.waitForSelector('.pe-earth-pin [title="Your guess"]', { timeout: 20000 });
       await mate.waitForSelector('.wg-player-pin', { timeout: 10000 });
       if (await foe.locator('.wg-player-pin').count()) throw new Error('the other team should not see a guess before the reveal');
       log('a reload keeps the pin; the teammate sees it and the other team does not');
     }
     for (const p of pages.filter((x) => x !== ada)) {
-      await tapMap(p, 0.3 + pages.indexOf(p) * 0.12, 0.4);
+      await tapMap(p, 0.4 + pages.indexOf(p) * 0.06, 0.72);
       await p.click('[data-geo-guess]');
     }
     await waitReveal(pages);
@@ -547,7 +557,7 @@ async function appleSolo(browser) {
   }
   await page.click('button:has-text("See results")');
   await page.waitForSelector('text=/of 15,000/', { timeout: 20000 });
-  await page.waitForSelector('[data-fake-mapkit]', { timeout: 10000 });
+  await expectMapVisible(page, 'summary');
   if (!(await page.getAttribute('a[href*="/geo/share?s="]', 'href'))) throw new Error('no share link on the Apple summary');
   // The account ask, at the one moment there is something worth keeping
   // (founder, 2026-10-09: saving needs an account, and it has to be
@@ -761,7 +771,7 @@ async function coldOpen(browser) {
   // Script is the game the menu opens on (founder, 2026-09-25).
   await page.click('[data-cold-open-play]');
   await page.waitForURL(/\/geo\/script\/play\?/, { timeout: 45000 });
-  await page.waitForSelector('.wg-round-track', { timeout: 45000 });
+  await page.waitForSelector('[data-script-map="earth"][data-map-mode="guess"]', { timeout: 45000 });
   log('the front door button lands in a Script round');
   if (page.errors.length) throw new Error('page errors: ' + page.errors.join(' | '));
   await page.close();
@@ -781,7 +791,7 @@ async function firstRun(browser) {
   // Case-insensitive: the card headings are uppercased in CSS, and
   // innerText returns what is rendered.
   const lower = text.toLowerCase();
-  for (const wanted of ['Put a pin where you think you are', 'Street', 'Script', 'Friends', 'Rankings']) {
+  for (const wanted of ['Where on Earth?', 'Street', 'Script', 'Friends', 'Rankings']) {
     if (!lower.includes(wanted.toLowerCase())) throw new Error(`the game menu should show ${wanted}`);
   }
 
@@ -800,22 +810,16 @@ async function firstRun(browser) {
 
   // The account ask lives here and nowhere earlier: a guest who has
   // just finished a game is the only person with something to keep.
-  await page.waitForSelector('[data-keep-this]', { timeout: 20000 });
-  const keep = (await page.textContent('[data-keep-this]')).replace(/\s+/g, ' ');
+  await page.waitForSelector('[data-save-score]', { timeout: 20000 });
+  const keep = (await page.textContent('[data-save-score]')).replace(/\s+/g, ' ');
   log('account ask:', keep.slice(0, 90));
-  if (!/Keep this game/.test(keep)) throw new Error('the summary should offer to keep the game');
+  if (!/account/i.test(keep) || !/Post your score/.test(keep)) throw new Error('the summary should offer a guest an account to post the score with');
 
   await page.goto(`${BASE}/geo`, { waitUntil: 'domcontentloaded' });
-  // The card is on the page before its status is: it renders at once
-  // and fills in when /api/geo/daily answers. Waiting on the shape of
-  // the sentence rather than on the element is what makes this about
-  // the standing and not about which of the two got there first.
-  await page.waitForSelector('[data-menu-daily]:has-text("You are")', { timeout: 20000 });
-  const played = (await page.textContent('[data-menu-daily]')).replace(/\s+/g, ' ');
-  log('daily board after a game:', played.slice(0, 120));
-  if (!/You are \d+(st|nd|rd|th) of \d+/.test(played)) {
-    throw new Error("the daily board should show where the game just played came: " + played.slice(0, 160));
-  }
+  // A guest is not on the board, and the row says what would put them there.
+  await page.waitForSelector('[data-menu-daily]', { state: 'attached', timeout: 20000 });
+  await page.waitForFunction(() => /goes on the board when you make an account/.test(document.querySelector('[data-menu-daily]')?.textContent || ''), null, { timeout: 20000 });
+  log('daily row:', (await page.textContent('[data-menu-daily]')).replace(/\s+/g, ' ').slice(0, 160));
   if (page.errors.length) throw new Error('page errors: ' + page.errors.join(' | '));
   await page.close();
 }
@@ -906,7 +910,7 @@ async function admin(browser) {
   const link = async (address) => {
     const token = randomUUID().replace(/-/g, '');
     await prisma.geoLoginToken.create({ data: { tokenHash: hash(token), email: address, expiresAt: new Date(Date.now() + 600000) } });
-    return `${BASE}/api/geo/auth/verify?token=${token}`;
+    return `${BASE}/geo/signin?link=${token}`;
   };
 
   try {
@@ -918,7 +922,7 @@ async function admin(browser) {
     // An ordinary player is refused, and the page says so rather than
     // rendering an empty dashboard.
     const theirs = await newPage(browser, { width: 1280, height: 900 });
-    await theirs.goto(await link(player), { waitUntil: 'domcontentloaded' });
+    await signInAt(theirs, await link(player));
     await theirs.goto(`${BASE}/geo/admin`, { waitUntil: 'domcontentloaded' });
     await theirs.waitForSelector('text=This account is not an admin', { timeout: 20000 });
     if (await theirs.locator('table').count()) throw new Error('a refused player should see no table');
@@ -928,7 +932,7 @@ async function admin(browser) {
     // have. There is no plan card any more: the game is free and has no
     // tiers to name (app/geo/components/AccountRole.js).
     await theirs.goto(`${BASE}/geo/me`, { waitUntil: 'domcontentloaded' });
-    await theirs.waitForSelector('[data-badges]', { timeout: 20000 });
+    await theirs.waitForSelector('[data-profile-tab="settings"]', { timeout: 20000 });
     const profileText = (await theirs.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
     if (await theirs.locator('[data-account-role]').count()) throw new Error('an ordinary player should be shown no role');
     for (const word of ['Supporter', 'Your plan', 'Street View']) {
@@ -939,7 +943,7 @@ async function admin(browser) {
 
     // The admin gets the real screen.
     const page = await newPage(browser, { width: 1280, height: 900 });
-    await page.goto(await link(email), { waitUntil: 'domcontentloaded' });
+    await signInAt(page, await link(email));
     await page.goto(`${BASE}/geo/admin`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('text=Accounts', { timeout: 20000 });
     await page.waitForSelector('table', { timeout: 20000 });
@@ -1006,7 +1010,7 @@ async function profile(browser) {
   log('record tab:', record.slice(0, 160));
   // innerText gives back what CSS painted, and the labels are
   // uppercased by a class, so this reads case-insensitively.
-  for (const ladder of ['Classic', 'Duel', 'Ranked solo']) {
+  for (const ladder of ['Street multiplayer', 'Script multiplayer', 'Ranked solo']) {
     if (!new RegExp(ladder, 'i').test(record)) throw new Error(`the record tab should name every ladder, missing ${ladder}`);
   }
   // Badge progress counts countries against countries. This browser
@@ -1045,16 +1049,22 @@ async function profile(browser) {
   await page.close();
 }
 
-// The writing systems the South Asia pool can serve. A round outside
-// this set means the chosen pool never reached the game.
-const SOUTH_ASIA_SCRIPTS = ['deva', 'beng', 'guru', 'gujr', 'orya', 'taml', 'telu', 'knda', 'mlym', 'sinh', 'arab'];
+/** How much of the answer's orange is drawn over the Earth. */
+const orangeOnEarth = (page) => page.evaluate(() => {
+  const canvas = [...document.querySelectorAll('[data-script-map="earth"] canvas')].find((c) => c.getContext('2d'));
+  if (!canvas) return 0;
+  const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+  let count = 0;
+  for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 40 && data[i] > 220 && data[i + 1] < 170 && data[i + 2] < 130) count += 1;
+  return count;
+});
 
 /**
  * The script game: read a sentence, pin where the language is spoken.
  * The point of the scenario is that the answer is an area, so it checks
  * the reveal really draws the language's heartlands, that the round is
- * played on Apple's map like the rest of the game, and that the map
- * names countries and nothing smaller. No imagery, no meter.
+ * played on the game's own Earth, and that the Earth names countries and
+ * nothing smaller. No imagery, no meter.
  */
 async function script(browser) {
   log('\n== script ==');
@@ -1066,20 +1076,18 @@ async function script(browser) {
   await page.goto(`${BASE}/geo/script`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('h1:has-text("Script")', { timeout: 30000 });
 
-  // The lobby renders on the server, so a click can land before React
-  // has hydrated and be swallowed. Press until the button says it took:
-  // without this the run silently plays the default pool and passes
-  // while testing nothing.
-  const pool = page.locator('fieldset button:has-text("South Asia")');
+  // The page renders on the server, so a click can land before React has
+  // hydrated and be swallowed. Press until the button says it took.
+  const quick = page.locator('[aria-label="Timer"] button:has-text("60s")');
   for (let attempt = 0; attempt < 20; attempt++) {
-    await pool.click();
-    if ((await pool.getAttribute('aria-pressed')) === 'true') break;
+    await quick.click();
+    if ((await quick.getAttribute('aria-pressed')) === 'true') break;
     await page.waitForTimeout(250);
   }
-  if ((await pool.getAttribute('aria-pressed')) !== 'true') throw new Error('the pool buttons never became interactive');
+  if ((await quick.getAttribute('aria-pressed')) !== 'true') throw new Error('the timer buttons never became interactive');
   await page.click('button:has-text("Play 5 rounds")');
   await page.waitForURL(/\/geo\/script\/play/, { timeout: 30000 });
-  if (!page.url().includes('ladder=india')) throw new Error('the chosen pool did not reach the game: ' + page.url());
+  if (!page.url().includes('timer=60')) throw new Error('the chosen timer did not reach the game: ' + page.url());
 
   await page.waitForSelector('p[lang]', { timeout: 60000 });
   const sentence = await page.locator('p[lang]').first();
@@ -1089,54 +1097,40 @@ async function script(browser) {
   // A sentence that rendered as nothing is a broken round, not a hard one.
   if (!drawn) throw new Error('the sample text did not render');
   if (await page.locator('text=no font for this writing system').count()) throw new Error('missing glyphs for ' + script);
-  if (!SOUTH_ASIA_SCRIPTS.includes(script)) throw new Error(`the South Asia pool served ${script}`);
 
-  // The round is played on Apple's map. The host div renders before
-  // MapKit has built anything into it; a click that lands in between is
-  // a click on an empty div, so wait for the map itself.
-  await page.waitForSelector('[data-script-map="apple"] [data-fake-mapkit]', { timeout: 30000 });
-  // The hint is copy, not a disabled button: a control that tells you
-  // what to do should not look broken while it tells you.
-  await page.waitForSelector('text=Tap the map where that language is used');
+  // The round is played on the game's own Earth, which asks nobody for
+  // anything: no MapKit, no key.
+  await page.waitForSelector('[data-script-map="earth"]', { timeout: 30000 });
+  await page.waitForSelector('[data-geo-guess][disabled]:has-text("Pin where it is spoken")');
+  if (await page.locator('[data-fake-mapkit]').count()) throw new Error('a language round built an Apple map');
 
   // A world view carries no names at all. Western Europe cannot hold
   // five of them at that zoom, and naming whichever three happened to
   // win reads as the map choosing at random.
-  const atWorldZoom = await page.locator('[data-script-map="apple"] .wg-country-label').count();
+  const atWorldZoom = await page.locator('[data-script-map="earth"] .wg-country-label').count();
   log('country names at world zoom:', atWorldZoom);
   if (atWorldZoom) throw new Error(`the world view drew ${atWorldZoom} country names, and it should draw none`);
 
   // Zoomed in, they all appear. The map names countries and nothing
-  // else: half the South Asia pool is named after the state it is
-  // spoken in, so a map that writes "Tamil Nadu" on itself has answered
-  // the round before the player has, which is why Apple's own labels
-  // are off.
-  await page.evaluate(() => window.__fakeZoom(40));
-  await page.waitForTimeout(150);
-  await page.waitForSelector('[data-script-map="apple"] .wg-country-label', { timeout: 15000 });
-  const names = await page.$$eval('[data-script-map="apple"] .wg-country-label', (els) => els.map((el) => el.textContent));
-  const appleLabels = await page.evaluate(() => window.__fakeMaps.map((m) => m.labels));
-  log('country names drawn:', names.length, '| apple labels:', JSON.stringify(appleLabels));
-  if (!names.length) throw new Error('the map wrote no country names');
-  if (appleLabels.some((value) => value !== false)) throw new Error("Apple's own place names were left on");
+  // else: many languages are named after the state they are spoken in,
+  // so a map that writes "Tamil Nadu" on itself has answered the round
+  // before the player has.
+  for (let i = 0; i < 3; i++) await page.click('button[aria-label="Zoom in"]');
+  await page.waitForSelector('[data-script-map="earth"] .wg-country-label', { timeout: 15000 });
+  const names = await page.$$eval('[data-script-map="earth"] .wg-country-label', (els) => els.map((el) => el.textContent));
+  log('country names drawn:', names.length);
   const foreign = names.filter((name) => !COUNTRY_NAMES.has(name));
   if (foreign.length) throw new Error('the map named something that is not a country: ' + foreign.join(', '));
-  // Back out to the world before pinning. The tap conversion in the
-  // fake is the plain world mapping, and the distance this click scores
-  // is what the rest of the scenario reads.
-  await page.evaluate(() => window.__fakeZoom(360));
-  // Low on the map: the panels are above it, so a click up there is a
-  // click on a panel.
-  await page.click('[data-script-map="apple"]', { position: { x: 600, y: 450 } });
+  // The globe is on the right of a wide screen, the words on the left.
+  await page.mouse.click(860, 420);
   await page.waitForSelector('[data-geo-guess]:not([disabled])', { timeout: 15000 });
   await page.click('[data-geo-guess]');
 
   await page.waitForSelector('button:has-text("Next round")', { timeout: 30000 });
   const reveal = await page.evaluate(() => document.body.innerText);
-  // Every language in the corpus is drawn as the real places it is
-  // spoken in, one polygon per piece of land, so counting the polygon
-  // overlays counts the regions the reveal drew.
-  const shapes = Number(await page.locator('[data-script-map="apple"]').getAttribute('data-fake-polygons'));
+  // The answer is an area: it is filled in over the picture, in its orange.
+  await page.waitForTimeout(3200);
+  const shapes = await orangeOnEarth(page);
   // The reveal teaches, not just scores: the features in the sentence
   // that give the language away, marked in the sentence itself.
   const tells = await page.locator('mark.wg-tell').count();
@@ -1145,8 +1139,8 @@ async function script(browser) {
   if (!notes) throw new Error('the reveal did not say what gave the language away');
   if (!tells) throw new Error('the reveal marked nothing in the sentence');
   log('reveal names a language:', /million speakers/.test(reveal));
-  log('regions drawn:', shapes);
-  if (!shapes) throw new Error('the reveal drew no regions: the answer is an area, that is the mode');
+  log('orange pixels on the Earth:', shapes);
+  if (shapes < 40) throw new Error('the reveal drew no regions: the answer is an area, that is the mode');
   if (!/points/.test(reveal)) throw new Error('the reveal showed no score');
   await shot(page, 'script-reveal');
 
@@ -1154,12 +1148,12 @@ async function script(browser) {
   await page.waitForSelector('p[lang]', { timeout: 30000 });
   const second = await page.locator('p[lang]').first().getAttribute('lang');
   log('round 2 script:', second);
-  if (!SOUTH_ASIA_SCRIPTS.includes(second)) throw new Error(`the South Asia pool served ${second}`);
 
   // Straight to the end: four more rounds, guessing wherever.
   for (let i = 2; i <= 5; i++) {
-    await page.waitForSelector('[data-script-map="apple"] [data-fake-mapkit]', { timeout: 30000 });
-    await page.click('[data-script-map="apple"]', { position: { x: 400 + i * 20, y: 430 } });
+    await page.waitForSelector('[data-script-map="earth"][data-map-mode="guess"]', { timeout: 30000 });
+    await page.waitForTimeout(1500);
+    await page.mouse.click(800 + i * 20, 430);
     await page.click('[data-geo-guess]');
     await page.waitForSelector('button:has-text("Next round"), button:has-text("See the results")', { timeout: 30000 });
     await page.click('button:has-text("Next round"), button:has-text("See the results")');
@@ -1187,23 +1181,24 @@ async function script(browser) {
 }
 
 /**
- * The same round with Apple refusing outright, which is what a clone
- * with an empty environment looks like: the origin-locked token this
- * repository ships does not authorize there, and MapKit says so with an
- * error rather than by going quiet. The round has to stay answerable on
- * the game's own keyless map, because a script round with a dead map is
- * a round nobody can finish.
+ * The same round in a browser that cannot draw the Earth: no WebGL. The
+ * round has to stay answerable on the flat map, because a script round
+ * with a dead map is a round nobody can finish.
  */
 async function scriptFallback(browser) {
   log('\n== scriptFallback ==');
-  const page = await newPage(browser, { width: 1280, height: 800 }, { mapkitAuth: 'failed' });
+  const page = await newPage(browser, { width: 1280, height: 800 });
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function getContext(kind, ...rest) { return /webgl/.test(kind) ? null : real.call(this, kind, ...rest); };
+  });
   await page.goto(`${BASE}/geo/script/play?ladder=world&rounds=3&seed=e2e-script-fallback`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('p[lang]', { timeout: 60000 });
 
   // Leaflet's own class says the map is really there, not just its div.
   await page.waitForSelector('[data-script-map="leaflet"].leaflet-container', { timeout: 30000 });
-  if (await page.locator('[data-script-map="apple"]').count()) throw new Error('a refused token still left the Apple map on screen');
-  await page.click('[data-script-map="leaflet"]', { position: { x: 600, y: 450 } });
+  if (await page.locator('[data-script-map="earth"]').count()) throw new Error('the globe is on the screen with nothing to draw it');
+  await page.click('[data-script-map="leaflet"]', { position: { x: 380, y: 300 } });
   await page.waitForSelector('[data-geo-guess]:not([disabled])', { timeout: 15000 });
   await page.click('[data-geo-guess]');
 
@@ -1358,27 +1353,18 @@ async function duel(browser) {
  * format that can leave its start, and not for the one that cannot.
  */
 /**
- * A region mode names its region.
- *
- * The pill top left is what you are playing, and its second line read
- * "City streets" for every mode including the two whose whole point is
- * a constraint - so Continent: Europe and Country: Japan were
- * indistinguishable from each other and from the world game.
+ * A link to a retired region mode still plays. Continent and Country went
+ * (app/lib/geo/modes.js, RETIRED_MODES), and links to them are still out
+ * there: they open a World round and say so.
  */
 async function regionPill(browser) {
-  for (const [url, want] of [
-    ['/geo/play?mode=continent&region=europe&seed=e2e-region-eu', 'Europe'],
-    ['/geo/play?mode=country&region=JP&seed=e2e-region-jp', 'Japan'],
-  ]) {
+  for (const url of ['/geo/play?mode=continent&region=europe&seed=e2e-region-eu', '/geo/play?mode=country&region=JP&seed=e2e-region-jp']) {
     const page = await newPage(browser, { width: 1100, height: 760 });
     await page.goto(`${BASE}${url}`, { waitUntil: 'domcontentloaded' });
     await waitPlayable(page);
-    const pill = (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
-    if (!pill.includes(want)) throw new Error(`a ${want} round should name it on screen: ${pill.slice(0, 160)}`);
-    if (/CONTINENT City streets|COUNTRY City streets/i.test(pill)) {
-      throw new Error(`a region mode should name its region, not "City streets": ${pill.slice(0, 160)}`);
-    }
-    log(`region pill: ${want} named`);
+    const words = (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
+    if (!words.includes('World')) throw new Error(`a retired region link should play the World: ${words.slice(0, 160)}`);
+    log(`${url} plays the World`);
     if (page.errors.length) throw new Error('page errors: ' + page.errors.join(' | '));
     await page.close();
   }

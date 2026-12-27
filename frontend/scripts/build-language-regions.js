@@ -79,6 +79,22 @@ const COUNTRY_TOLERANCE_DEG = 0.02;
 const MIN_RING_AREA_DEG2 = 0.0003;
 const PLACES = 3;
 
+/**
+ * Islands that belong to a country nobody speaks its language on, because
+ * nobody lives there. Natural Earth draws them, so Norwegian reached the
+ * edge of Antarctica (Bouvet Island) and Afrikaans the Southern Ocean,
+ * and a pin in southern Africa was scored, and its line drawn, to a rock
+ * with no people on it. By code, as [minLng, minLat, maxLng, maxLat].
+ */
+const EMPTY_ISLANDS = {
+  NO: [[3, -55, 4, -54], [-10, 70, -7, 72]], // Bouvet, Jan Mayen
+  'ZA-WC': [[37, -48, 39, -46]], // Marion and Prince Edward
+  NZ: [[165, -53, 180, -47.5]], // the subantarctic islands, south of Stewart Island
+};
+const isEmptyIsland = (code, ring) => (EMPTY_ISLANDS[code] || []).some(
+  ([west, south, east, north]) => ring.every(([lng, lat]) => lng >= west && lng <= east && lat >= south && lat <= north)
+);
+
 /** Ramer-Douglas-Peucker, in degrees. The ring is closed, so keep the ends. */
 function simplify(points, tolerance) {
   if (points.length < 4) return points;
@@ -171,6 +187,7 @@ async function buildCountries() {
       ]);
       if (thinned.length < 4) continue;
       thinned[thinned.length - 1] = thinned[0];
+      if (isEmptyIsland(code, thinned)) continue;
       rings.push(thinned);
     }
     if (!rings.length) continue;
@@ -296,6 +313,7 @@ async function read(source) {
       if (thinned.length < 4) continue;
       // Close it again: rounding can move the last point off the first.
       thinned[thinned.length - 1] = thinned[0];
+      if (isEmptyIsland(id, thinned)) continue;
       rings.push(thinned);
       outPoints += thinned.length;
     }

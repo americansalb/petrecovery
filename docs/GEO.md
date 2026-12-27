@@ -1506,7 +1506,8 @@ keyboard shortcuts, a country streak, a timed NMPZ round that runs out,
 the mobile map sheet, a two-browser room played to standings and a
 rematch, a 2v2 on four phones (`fourPhones`), a solo game on Look Around, a room on it, a refused token, the
 first-run screen, the daily board, the ranked board, the profile and its
-shop, and a script game with and without a map key. The ones that
+shop, and a script game on the Earth and on the flat map a browser
+without WebGL gets. They run against `npx next start` as well. The ones that
 write to the database need `DATABASE_URL`.
 
 ## Terms that shape the design

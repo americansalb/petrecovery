@@ -32,10 +32,16 @@ export default function KeyboardMap({ children, className = '', interactive, lab
     const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const direction = directions[event.key];
     const magnify = ['+', '='].includes(event.key) ? 1 : event.key === '-' ? -1 : 0;
-    const drop = interactive && ['Enter', ' '].includes(event.key);
+    // Only for somebody steering by keyboard, with the crosshair showing.
+    // After a click the pin is already where the player put it, and Enter
+    // is the game's own "Guess": taking it here moved their pin to the
+    // middle of the map instead.
+    const drop = focused && interactive && ['Enter', ' '].includes(event.key);
     if (!direction && !magnify && !drop) return;
     event.preventDefault();
     event.stopPropagation();
+    // Reaching for the arrows is steering by keyboard, however it started.
+    if (!drop) setFocused(true);
     if (direction) pan?.(...direction);
     else if (magnify) zoom?.(magnify);
     else {
@@ -47,7 +53,7 @@ export default function KeyboardMap({ children, className = '', interactive, lab
     <div
       className={`relative h-full w-full outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-pe-accent-fg ${className}`}
       tabIndex={0} role="group" aria-label={label || (interactive ? 'Guess map' : 'Answer map')}
-      aria-describedby={instructions} data-keyboard-map
+      aria-describedby={instructions} data-keyboard-map={focused ? 'steering' : ''}
       onKeyDown={onKeyDown}
       onFocus={(event) => {
         const own = event.target === event.currentTarget;

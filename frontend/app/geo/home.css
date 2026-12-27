@@ -16,7 +16,7 @@
 }
 .geo-surface .pe-world-art {
   z-index: -1;
-  --crest: 0.56;
+  --crest: 0.6;
 }
 /* The Earth goes into the dark behind the buttons and under the lists. */
 .geo-surface .pe-world::after {
@@ -43,6 +43,9 @@
 }
 .geo-surface .pe-game-choices[data-three] {
   --mark: clamp(42px, 8.4svh, 76px);
+}
+.geo-surface .pe-game-choices[data-three]:not([data-row]) > .pe-mode-choice {
+  min-height: max(44px, calc(var(--mark) * 1.02));
 }
 /* On another page: the three in a line, small. */
 .geo-surface .pe-game-choices[data-row] {
@@ -162,7 +165,7 @@
     min-height: 32px;
   }
   .geo-surface .pe-game-choices {
-    margin-top: 6px;
+    margin-top: 10px;
   }
 }
 @media (max-width: 359px) {
@@ -197,7 +200,7 @@
     --crest: 0.17;
     --swell: 0.52;
     --tall: 0.78;
-    --aside: 0.7;
+    --aside: 0.76;
   }
 }
 /* A phone on its side: the names on the left, the buttons on the right. */

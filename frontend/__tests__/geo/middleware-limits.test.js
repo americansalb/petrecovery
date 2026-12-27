@@ -55,7 +55,8 @@ describe('the game s rate limits reach middleware in one piece', () => {
     expect(bucketFor('/api/geo/auth/request')).toBe('/api/geo/auth/request');
     expect(bucketFor('/api/geo/auth/delete')).toBe('/api/geo/auth/delete');
     expect(bucketFor('/api/geo/auth/verify')).toBe('/api/geo/auth/verify');
-    expect(bucketFor('/api/geo/auth/me')).toBe('/api/geo/auth');
+    expect(bucketFor('/api/geo/auth/me')).toBe('/api/geo/auth/me');
+    expect(bucketFor('/api/geo/auth/signout')).toBe('/api/geo/auth');
     expect(GAME_RATE_LIMITS['/api/geo/auth/request'].maxRequests).toBeLessThan(GAME_RATE_LIMITS['/api/geo/auth'].maxRequests);
   });
 

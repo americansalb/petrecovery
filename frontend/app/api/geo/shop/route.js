@@ -36,7 +36,7 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const limit = await withRateLimitAsync(request, RateLimitPresets.PUBLIC_WRITE, 'geo-shop');
+  const limit = await withRateLimitAsync(request, RateLimitPresets.PLAY, 'geo-shop');
   if (!limit.success) return rateLimitResponse(limit);
   let body = {};
   try {

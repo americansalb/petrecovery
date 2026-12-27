@@ -131,4 +131,20 @@ describe('the presets', () => {
     expect(RateLimitPresets.PUBLIC_WRITE).toEqual({ windowMs: 60000, maxRequests: 10, blockDurationMs: 300000 });
     expect(RateLimitPresets.PUBLIC_READ).toEqual({ windowMs: 60000, maxRequests: 60, blockDurationMs: 60000 });
   });
+
+  test('what playing sends by itself fits a full room on one address', () => {
+    // Twelve seats, each saving a round every ten seconds.
+    expect(RateLimitPresets.PLAY.maxRequests).toBeGreaterThanOrEqual(12 * 6);
+    // And going over it costs a moment, not the evening.
+    expect(RateLimitPresets.PLAY.blockDurationMs).toBeLessThanOrEqual(30000);
+    for (const route of ['save', 'shop', 'profile', 'rooms/[code]']) {
+      const source = require('fs').readFileSync(require('path').resolve(__dirname, `../../app/api/geo/${route}/route.js`), 'utf8');
+      expect(source).toMatch(/withRateLimitAsync\(request, RateLimitPresets\.PLAY,/);
+    }
+    // The middleware in front must not be the tighter of the two.
+    const { GAME_RATE_LIMITS } = require('@/app/lib/geo/site');
+    for (const path of ['save', 'profile', 'config', 'mapkit-token']) {
+      expect(GAME_RATE_LIMITS[`/api/geo/${path}`].maxRequests).toBeGreaterThanOrEqual(RateLimitPresets.PLAY.maxRequests);
+    }
+  });
 });

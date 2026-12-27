@@ -62,7 +62,7 @@ export async function POST(request, { params }) {
     if (action === 'join') {
       const denied = await requireAccount(request);
       if (denied) return denied;
-      const limit = await withRateLimitAsync(request, RateLimitPresets.PUBLIC_WRITE, 'geo-room-join');
+      const limit = await withRateLimitAsync(request, RateLimitPresets.PLAY, 'geo-room-join');
       if (!limit.success) return rateLimitResponse(limit);
       const subjects = await playerSubjects(request, body?.name);
       const { player, token, state } = await joinRoomOnce(prismaRoomStore, { code, name: body?.name, profileId: subjects.profileId, subjects });
