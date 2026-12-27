@@ -76,8 +76,8 @@ export const MATCH_TYPES = {
 
 /** The two sides of a 2v2. Every player on a side gets a shade of it. */
 export const TEAMS = [
-  { id: 0, name: 'Blue', color: '#4da3ff', shades: ['#4da3ff', '#a3d0ff'] },
-  { id: 1, name: 'Orange', color: '#ff8a3d', shades: ['#ff8a3d', '#ffc794'] },
+  { id: 0, name: 'Blue', color: '#1d5a9e', shades: ['#1d5a9e', '#9cc4ea'] },
+  { id: 1, name: 'Orange', color: '#b84900', shades: ['#b84900', '#ffbe85'] },
 ];
 
 export const DUEL_START_HP = 6000;
@@ -92,10 +92,13 @@ export const ROOM_LISTING_WINDOW_MS = 20 * 60 * 1000;
 export const REACTION_EMOJI = ['🔥', '😂', '🎯', '😱', '👏', '🤔'];
 export const MAX_REACTIONS_KEPT = 30;
 
-/** Distinct, readable on dark and light maps. */
+/**
+ * The enamels street signs come in, each deep enough for white lettering.
+ * No green near the front: on every map the answer is green.
+ */
 export const PLAYER_COLORS = [
-  '#facc15', '#22c55e', '#38bdf8', '#f472b6', '#fb923c', '#a78bfa',
-  '#f87171', '#2dd4bf', '#e879f9', '#a3e635', '#60a5fa', '#fbbf24',
+  '#1d5a9e', '#b84900', '#8b2c74', '#35424c', '#7a5a0c', '#0b6b78',
+  '#a3243b', '#4c6a1c', '#4a449c', '#8c3b1e', '#56606b', '#6b3f87',
 ];
 
 // Control characters and the delete character, written as escapes.

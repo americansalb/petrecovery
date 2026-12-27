@@ -31,7 +31,7 @@ export default function GeoNotFound() {
         <Link href="/geo" className="ui-btn ui-btn--primary pe-button pe-button--primary">
           Play
         </Link>
-        <Link href="/geo/rooms" className="pe-button min-h-[44px] rounded-xl border-2 border-pe-fg px-5 py-3 text-sm font-semibold">
+        <Link href="/geo/rooms" className="pe-button min-h-[44px] rounded-xl border border-pe-line-strong px-5 py-3 text-sm font-semibold">
           Multiplayer
         </Link>
       </div>

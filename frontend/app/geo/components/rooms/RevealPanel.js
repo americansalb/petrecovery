@@ -14,6 +14,7 @@ import { formatDistance, formatScore } from "@/app/lib/geo/distance";
 import { REACTION_EMOJI, sidesStanding } from "@/app/lib/geo/rooms";
 import { roundOutcome, teamRound } from "../../lib/matchPresentation";
 import { useCountUp } from "../../lib/countUp";
+import { inkOn } from "../../lib/ink";
 import { PlayerBadge, HpBar } from "./PlayersPanel";
 import { ReactionsBar } from "./Reactions";
 
@@ -74,7 +75,7 @@ function PlayerRow({ player, guess, index, round, duel }) {
 
 function TeamRows({ team, round, from }) {
   return (
-    <li className="pe-round-team" style={{ "--side": team.color, "--arrival": `${120 + from * 60}ms` }} data-you={team.mine || undefined}>
+    <li className="pe-round-team" style={{ "--side": team.color, "--ink": inkOn(team.color), "--arrival": `${120 + from * 60}ms` }} data-you={team.mine || undefined}>
       <div className="pe-round-team-head">
         <strong>{team.mine ? `${team.name}, your team` : team.name}</strong>
         <span className="pe-round-damage">
@@ -107,13 +108,16 @@ export default function RevealPanel({ state, secondsLeft, onNext, onReact, busy 
   const byId = Object.fromEntries(players.map((p) => [p.id, p]));
   const answer = reveal?.answer;
   const place = [answer?.city, answer?.country?.name].filter(Boolean).join(", ");
+  // The place is the answer, so it is set small enough to be read whole.
+  const script = reveal?.scriptAnswer;
+  const heading = script ? `${script.name} ${script.endonym || ""}` : `00 ${place || "Location revealed"}`;
   const last =
     room.roundIndex + 1 >= room.roundsTotal ||
     (duel && sidesStanding(players, room.config?.teams === true) <= 1);
   const canSkip = (me?.isHost || room.hostAway) && !room.config?.matchmaking;
   return (
     <div
-      className="geo-reveal-panel pe-round-reveal absolute inset-x-0 bottom-0 z-40"
+      className="geo-reveal-panel pe-round-reveal pe-sheen absolute inset-x-0 bottom-0 z-40"
       data-outcome={outcome.tone}
     >
       <div className="pe-reveal-inner">
@@ -122,7 +126,7 @@ export default function RevealPanel({ state, secondsLeft, onNext, onReact, busy 
             {outcome.title}
             {duel && reveal?.multiplier > 1 ? <span> {reveal.multiplier}× damage.</span> : null}
           </h2>
-          <p className="pe-reveal-place">
+          <p className="pe-reveal-place" style={{ "--chars": heading.length }}>
             {reveal?.scriptAnswer ? (
               <>
                 <b>{reveal.scriptAnswer.name}</b> <i>{reveal.scriptAnswer.endonym}</i>

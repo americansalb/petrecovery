@@ -210,15 +210,14 @@ describe('things that open over the page', () => {
     // quarter of a second on every change of screen.
     expect(rule('.geo-surface .pe-room-stage > div')).toMatch(/animation: pe-card-rise [^;]*backwards/);
     expect(motion.css).not.toMatch(/\.pe-room-stage \{[^}]*animation/);
+    // The sign between rounds sits inside the arriving wrapper, never
+    // carrying the arrival itself: the arrival's `animation` would
+    // replace the one crossing the sign.
+    expect(read('components/signs/SignOnPosts.js')).toMatch(/<div className="pe-swap pe-between-sign">\s*<SignOnPosts>/);
     const panels = read('components/rooms/RoomPanels.js');
     for (const panel of ['LoadingPanel', 'LocatingPanel']) {
       const body = panels.slice(panels.indexOf(`export function ${panel}`));
-      const markup = body.slice(0, body.indexOf('\n}\n'));
-      // The car on its moving road sits inside the arriving wrapper,
-      // never carrying the arrival itself: the arrival's `animation`
-      // would replace the road's and stop it.
-      expect({ panel, wrapped: /<div className="pe-swap flex flex-col items-center">\s*<OnTheWay state=/.test(markup) })
-        .toEqual({ panel, wrapped: true });
+      expect(body.slice(0, body.indexOf('\n}\n'))).toContain('<Between state={state}');
     }
   });
 

@@ -31,7 +31,7 @@ export default function RoundResult({ result, roundNumber, roundsTotal, isLast, 
   const place = [result.answer?.city, country?.name].filter(Boolean).join(', ');
 
   return (
-    <div className="geo-reveal-panel pe-solo-reveal absolute inset-x-0 bottom-0 z-40 border-t border-pe-line bg-pe-canvas/95 p-4 text-pe-fg shadow-2xl backdrop-blur sm:p-6">
+    <div className="geo-reveal-panel pe-solo-reveal pe-sheen absolute inset-x-0 bottom-0 z-40 border-t border-pe-line bg-pe-canvas/95 p-4 text-pe-fg shadow-2xl backdrop-blur sm:p-6">
       <div className="mx-auto flex max-w-3xl flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           {isStreak ? (

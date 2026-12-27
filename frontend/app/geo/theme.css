@@ -1,56 +1,55 @@
 /**
- * Probably Earth, v3: road signs.
+ * Probably Earth, v4: enamel street signs.
  *
- * Founder, 2026-12-26: "the design sucks". It had been a near-black page
- * with outlined boxes on it through three rounds of tidying, and each
- * round changed the shade and kept the idea.
+ * Founder, 2026-12-26 and 27: keep the street signs, lose the cars and
+ * anything else that looks like a cartoon, and make it "more beautiful
+ * and elegant and engaging". So a sign here is a made thing: deep enamel,
+ * white lettering, one thin white line inside the edge, a soft shadow.
+ * What is behind it is real (the Earth, a street, an atlas) or plain. No
+ * drawn scenery, no black outlines, no bright toy colours.
  *
- * The idea now comes from the game. It is about working out where you
- * are, and the founder's palette (ocean, forest, clay:
- * docs/PROBABLY_EARTH_UI.md) is the one the world's roads already use for
- * telling you: green for the way, blue for services, brown for places
- * worth the detour. So a heading is a board, the clock is a speed limit,
- * a room's code is a number plate, and the players are cars. In daylight.
+ * The colours are the founder's (ocean, forest, clay:
+ * docs/PROBABLY_EARTH_UI.md) and each has one job.
  *
- *   canvas   #F3F0E7   the page
+ *   canvas   #F5F4EF   the page
  *   surface  #FFFFFF   a card on the page
- *   raised   #E9E4D6   a hover, a track, a quiet control
- *   line     #D9D2C0   every border
- *   fg       #16201B   text, and the ink on an orange sign
- *   muted    #4A554F   secondary text (7.0:1 on canvas)
- *   subtle   #606A64   hints and placeholders (4.9:1 on canvas)
- *   action   #FF8A3D   the orange temporary sign, lettered in ink: the one
- *                      thing to press on a screen (7.4:1)
- *   accent   #0B5CA3   blue: selections, with white text (6.6:1), and links
- *   good     #006A4E   green: gained, correct, and the board itself
- *   warm     #9A4500   points and scores as text
- *   bad      #C0261F   errors, and the ring round the clock
+ *   raised   #E9E8E1   a hover, a track, a quiet control
+ *   line     #DEDCD3   every border
+ *   fg       #14211C   text
+ *   muted    #4B5751   secondary text (7.0:1 on canvas)
+ *   subtle   #5E6863   hints and placeholders (5.3:1 on canvas)
+ *   action   #BF4617   clay: the one thing to press on a screen, lettered
+ *                      in white (5.1:1)
+ *   accent   #1D5A9E   ocean: Street, selections and links
+ *   good     #0A5B45   forest: the answer, gained, and the game's own sign
+ *   brown    #6B4226   Script
+ *   warm     #8F4310   points and scores as text
+ *   bad      #B3261E   errors, and the ring round the clock
  *
- * The boards are .pe-board, further down. Values are space-separated RGB
+ * The signs are .pe-board, further down. Values are space-separated RGB
  * so Tailwind's `pe-*` colours can take an alpha (tailwind.config.js).
  */
 
 .geo-surface {
-  --pe-canvas: 243 240 231;
+  --pe-canvas: 245 244 239;
   --pe-surface: 255 255 255;
-  --pe-raised: 233 228 214;
-  --pe-line: 217 210 192;
-  --pe-line-strong: 168 160 140;
-  --pe-fg: 22 32 27;
-  --pe-muted: 74 85 79;
-  --pe-subtle: 96 106 100;
-  --pe-action: 255 138 61;
-  --pe-action-hover: 255 157 92;
-  --pe-on-action: 22 32 27;
-  --pe-accent: 11 92 163;
-  --pe-accent-hover: 8 74 132;
-  --pe-accent-fg: 11 92 163;
-  --pe-good: 0 106 78;
-  --pe-warm: 154 69 0;
-  --pe-bad: 192 38 31;
-  /* Asphalt, and the brown of a sign for somewhere worth seeing. */
-  --pe-road: 58 66 69;
-  --pe-brown: 107 62 30;
+  --pe-raised: 233 232 225;
+  --pe-line: 222 220 211;
+  --pe-line-strong: 166 164 153;
+  --pe-fg: 20 33 28;
+  --pe-muted: 75 87 81;
+  --pe-subtle: 94 104 99;
+  --pe-action: 191 70 23;
+  --pe-action-hover: 168 59 17;
+  --pe-on-action: 255 255 255;
+  --pe-accent: 29 90 158;
+  --pe-accent-hover: 22 72 128;
+  --pe-accent-fg: 29 90 158;
+  --pe-good: 10 91 69;
+  --pe-warm: 143 67 16;
+  --pe-bad: 179 38 30;
+  --pe-lift: 0 1px 2px rgb(20 33 28 / 0.08), 0 10px 28px -10px rgb(20 33 28 / 0.28);
+  --pe-brown: 107 66 38;
   color-scheme: light;
   background: rgb(var(--pe-canvas));
   color: rgb(var(--pe-fg));
@@ -83,13 +82,13 @@
 .geo-surface .ui-h1 {
   font-size: 34px;
   line-height: 1.08;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.015em;
 }
 .geo-surface .ui-h2 {
   font-size: 21px;
   line-height: 1.2;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.01em;
 }
 .geo-surface .ui-lead {
@@ -125,8 +124,8 @@
   gap: 8px;
   min-height: 44px;
   padding: 0 18px;
-  border: 2px solid transparent;
-  border-radius: 10px;
+  border: 1px solid transparent;
+  border-radius: 12px;
   font-family: var(--pe-font-display, inherit), var(--pe-font-body, ui-sans-serif), sans-serif;
   font-size: 16px;
   font-weight: 700;
@@ -141,7 +140,7 @@
 .geo-surface .ui-btn--lg {
   min-height: 56px;
   padding: 0 24px;
-  border-radius: 12px;
+  border-radius: 14px;
   font-size: 19px;
 }
 .geo-surface .ui-btn--sm {
@@ -156,25 +155,17 @@
 .geo-surface .ui-btn--primary {
   background: rgb(var(--pe-action));
   color: rgb(var(--pe-on-action));
-  font-weight: 800;
+  font-weight: 700;
 }
-/* The big one is a whole sign, with its line just inside the edge. */
-.geo-surface .ui-btn--primary.ui-btn--lg {
-  box-shadow:
-    inset 0 0 0 3px rgb(var(--pe-action)),
-    inset 0 0 0 5px rgb(var(--pe-on-action));
-}
-.geo-surface .ui-btn--primary.ui-btn--lg:hover:not(:disabled):not([aria-disabled='true']) {
-  box-shadow:
-    inset 0 0 0 3px rgb(var(--pe-action-hover)),
-    inset 0 0 0 5px rgb(var(--pe-on-action));
+.geo-surface .ui-btn--primary.ui-btn--lg:not(:disabled) {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 8px 20px -8px rgb(var(--pe-action) / 0.7);
 }
 .geo-surface .ui-btn--primary:hover:not(:disabled):not([aria-disabled='true']) {
   background: rgb(var(--pe-action-hover));
 }
 .geo-surface .ui-btn--secondary {
   background: rgb(var(--pe-surface));
-  border-color: rgb(var(--pe-fg));
+  border-color: rgb(var(--pe-fg) / 0.18);
   color: rgb(var(--pe-fg));
 }
 .geo-surface .ui-btn--secondary:hover:not(:disabled):not([aria-disabled='true']) {
@@ -239,8 +230,8 @@
   width: 100%;
   min-height: 48px;
   padding: 0 14px;
-  border: 2px solid rgb(var(--pe-line-strong));
-  border-radius: 10px;
+  border: 1px solid rgb(var(--pe-line-strong));
+  border-radius: 12px;
   background: rgb(var(--pe-surface));
   color: rgb(var(--pe-fg));
   /* 16px or iOS zooms the page when the field is tapped. */
@@ -321,8 +312,9 @@
   color: rgb(var(--pe-fg));
 }
 .geo-surface .ui-seg > button[aria-pressed='true'] {
-  background: rgb(var(--pe-accent));
-  color: #fff;
+  background: rgb(var(--pe-surface));
+  box-shadow: 0 1px 3px rgb(20 33 28 / 0.16), 0 0 0 0.5px rgb(20 33 28 / 0.08);
+  color: rgb(var(--pe-fg));
 }
 .geo-surface .ui-seg > button:disabled {
   opacity: 0.5;
@@ -339,22 +331,31 @@
 
 .geo-surface .ui-card {
   border: 1px solid rgb(var(--pe-line));
-  border-radius: 16px;
+  border-radius: 20px;
   background: rgb(var(--pe-surface));
 }
 
 /* ---- Signs ------------------------------------------------------------
 
-   A board: one flat colour, white lettering, and the white line every
-   country runs just inside the edge. */
+   Enamel on steel: one deep colour that catches a little light along the
+   top, white lettering, and a thin white line just inside the edge. */
 .geo-surface .pe-board {
   --board: var(--pe-good);
-  border-radius: 16px;
-  background: rgb(var(--board));
-  box-shadow:
-    inset 0 0 0 4px rgb(var(--board)),
-    inset 0 0 0 6px #fff;
+  position: relative;
+  border-radius: 18px;
+  background:
+    linear-gradient(rgb(255 255 255 / 0.1), rgb(255 255 255 / 0) 42%, rgb(0 0 0 / 0.1)),
+    rgb(var(--board));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 1px 2px rgb(20 33 28 / 0.3), 0 18px 36px -14px rgb(20 33 28 / 0.5);
   color: #fff;
+}
+.geo-surface .pe-board::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1.5px solid rgb(255 255 255 / 0.92);
+  border-radius: 13px;
+  pointer-events: none;
 }
 .geo-surface .pe-board[data-board='blue'] {
   --board: var(--pe-accent);
@@ -362,41 +363,63 @@
 .geo-surface .pe-board[data-board='brown'] {
   --board: var(--pe-brown);
 }
-/* A number plate, which is what a room's code looks like already. */
+/* Headlights going past: a road sign is made to throw light back, so one
+   band of it crosses a sign as it arrives. */
+.geo-surface .pe-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 0.34) 50%, transparent 62%) 130% 0 / 260% 100% no-repeat;
+  pointer-events: none;
+  animation: pe-sheen 1.5s 0.45s cubic-bezier(0.4, 0, 0.2, 1) backwards;
+}
+@keyframes pe-sheen {
+  from {
+    background-position: 130% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
+/* A sign on two posts. The posts are as long as --posts says. */
+.geo-surface .pe-standing {
+  position: relative;
+}
+.geo-surface .pe-standing > .pe-board {
+  z-index: 1;
+}
+.geo-surface .pe-posts {
+  display: block;
+  width: min(44%, 260px);
+  /* Off centre on a ball, the ground is a little lower. */
+  height: calc(var(--posts, 44px) + 22px);
+  margin: -8px auto -14px;
+  background:
+    linear-gradient(90deg, #7d878b, #dfe4e5 38%, #8b969a 72%, #5d676b) 0 0 / 7px 100% no-repeat,
+    linear-gradient(90deg, #7d878b, #dfe4e5 38%, #8b969a 72%, #5d676b) 100% 0 / 7px 100% no-repeat;
+}
+/* A room's code, on the white plate a street sign is. */
 .geo-surface .pe-plate {
   display: inline-flex;
-  align-items: stretch;
-  overflow: hidden;
-  border: 3px solid rgb(var(--pe-fg));
-  border-radius: 10px;
-  background: #fff;
-  color: rgb(var(--pe-fg));
-}
-.geo-surface .pe-plate > span {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  background: rgb(var(--pe-accent));
-  color: #fff;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 18px;
+  border: 1px solid rgb(var(--pe-fg) / 0.14);
+  border-radius: 14px;
+  background: rgb(var(--pe-surface));
+  box-shadow: var(--pe-lift);
 }
 .geo-surface .pe-plate > strong {
-  padding: 6px 14px 5px;
   font-family: var(--pe-font-display, inherit), var(--pe-font-body, ui-sans-serif), sans-serif;
-  font-size: 34px;
-  font-weight: 800;
+  font-size: 27px;
+  font-weight: 700;
   line-height: 1.1;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.12em;
+  margin-right: -0.12em;
   /* The one thing in a room worth copying by hand. */
   user-select: all;
   -webkit-user-select: all;
-}
-.geo-surface .pe-car {
-  display: block;
-  overflow: visible;
-}
-.geo-surface .pe-car text {
-  font-family: var(--pe-font-display, inherit), var(--pe-font-body, ui-sans-serif), sans-serif;
-  font-weight: 800;
 }
 
 .geo-surface .ui-divider {
@@ -447,26 +470,27 @@
 }
 .geo-surface .ui-brand {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
-  gap: 10px;
   margin-right: auto;
-  white-space: nowrap;
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: rgb(var(--pe-fg));
-}
-.geo-surface .ui-brand {
+  padding: 8px 14px 7px;
+  border-radius: 10px;
+  background: linear-gradient(rgb(255 255 255 / 0.1), rgb(0 0 0 / 0.06)), rgb(var(--pe-good));
+  box-shadow:
+    inset 0 0 0 2.5px rgb(var(--pe-good)),
+    inset 0 0 0 3.5px rgb(255 255 255 / 0.9);
   font-family: var(--pe-font-display, inherit), var(--pe-font-body, ui-sans-serif), sans-serif;
   font-size: 17px;
-  font-weight: 800;
-  padding: 7px 13px 6px;
-  border-radius: 9px;
-  background: rgb(var(--pe-good));
-  box-shadow:
-    inset 0 0 0 2px rgb(var(--pe-good)),
-    inset 0 0 0 3.5px #fff;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
   color: #fff;
+}
+@media (max-width: 359px) {
+  .geo-surface .ui-brand {
+    padding-inline: 10px;
+    font-size: 14px;
+  }
 }
 .geo-surface .ui-nav {
   display: none;
@@ -491,8 +515,9 @@
   color: rgb(var(--pe-fg));
 }
 .geo-surface .ui-nav a[aria-current='page'] {
-  background: rgb(var(--pe-accent));
-  color: #fff;
+  background: rgb(var(--pe-raised));
+  color: rgb(var(--pe-fg));
+  font-weight: 600;
 }
 /* One width whatever it holds (GeoHeader): empty while the session is
    read and on the sign-in page, a Sign in button, or a name. */
@@ -596,5 +621,11 @@
   .geo-surface .ui-nav a,
   .geo-surface .ui-account {
     min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .geo-surface .pe-sheen::after {
+    animation: none;
   }
 }

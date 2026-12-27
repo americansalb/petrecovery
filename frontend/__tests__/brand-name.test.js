@@ -147,6 +147,8 @@ describe("the game's old name does not reach people either", () => {
           const trimmed = line.trim();
           if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) return;
           if (!line.includes(OLD)) return;
+          // The front page asks it as a question, under the real name.
+          if (/<h1[^>]*>Where on Earth\?<\/h1>/.test(line)) return;
           hits.push(`${i + 1}: ${trimmed.slice(0, 100)}`);
         });
       if (hits.length) offenders.push(`${path.relative(path.join(__dirname, '..'), file)}\n  ${hits.join('\n  ')}`);

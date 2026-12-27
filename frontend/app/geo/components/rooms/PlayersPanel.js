@@ -4,12 +4,12 @@
  * The two marks a player carries through a match: a coloured badge with
  * their initials, and their health.
  *
- * The badge is dark ink on a bright colour. It was white, which on the
- * yellow and the pale blue could not be read at badge size.
+ * The badge is lettered in white or ink, whichever reads on the colour.
  */
 
 import { Check } from "lucide-react";
 import { DUEL_START_HP, initials } from "@/app/lib/geo/rooms";
+import { inkOn } from "../../lib/ink";
 
 const SIZES = {
   xs: "h-6 w-6 text-[11px]",
@@ -21,9 +21,10 @@ const SIZES = {
 export function PlayerBadge({ player, size = "md", locked = false }) {
   return (
     <span
-      className={`relative inline-flex ${SIZES[size] || SIZES.md} shrink-0 items-center justify-center rounded-full font-bold leading-none text-pe-on-action ring-2 ring-white`}
+      className={`relative inline-flex ${SIZES[size] || SIZES.md} shrink-0 items-center justify-center rounded-full font-bold leading-none ring-2 ring-white`}
       style={{
         backgroundColor: player.color,
+        color: inkOn(player.color),
         filter: player.eliminated ? "grayscale(0.8)" : undefined,
         // A frame from the shop sits outside the ring.
         boxShadow: player.cosmetics?.frame
@@ -60,7 +61,7 @@ export function HpBar({ hp, max = DUEL_START_HP, color, damage = 0, label = "Hea
     >
       <span
         className="pe-hp-fill"
-        style={{ width: `${pct}%`, backgroundColor: color || "rgb(var(--pe-good))" }}
+        style={{ width: `${pct}%`, "--fill": color || undefined }}
       />
       {loss > 0 ? (
         <span

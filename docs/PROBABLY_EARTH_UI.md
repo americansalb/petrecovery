@@ -6,27 +6,41 @@ decisions already made, and the order.
 
 `docs/GEO.md` is what the game does. This is only what the player sees.
 
-## The look now: road signs, in daylight (2026-12-26)
+## The look now: enamel street signs on a real Earth (2026-12-27)
 
-The founder on the rooms-of-four build: "the design sucks". Every version
-until then was the same dark navy page with thin outlined cards, tidied.
-This one starts from what the game is about, which is reading a place
-from its roads, and it replaces the look described further down. The
-order of work, the decisions and the rules about accounts still stand.
+The founder on the dark navy version: "the design sucks". On the version
+after it, road signs with drawn hills, a gantry and a car for every
+player: "Racecar design is terrible now it looks like a bad cartoon but I
+like the street sign theme", and then "make it look more beautiful and
+elegant and engaging". So the signs stayed and everything drawn went.
 
-- **Signs carry the headings.** Green, blue and brown boards with a white
-  keyline (`.pe-board` in `theme.css`), which are also the founder's
-  three colours. Brown is always Script, blue is always Street or the
-  thing that is selected, green is always the answer.
-- **One orange button.** Orange is the temporary sign, and there is one
-  main action on a screen.
-- **The clock is a speed limit** whose red ring runs down; a **room code
-  is a number plate** (`signs/Plate.js`); **players are cars**
-  (`signs/Car.js`), parked in the lobby and lined up at the finish.
+- **What is behind a sign is real or plain.** The Earth is satellite
+  imagery (`public/geo/earth`), live on the front page
+  (`signs/Earth.js`) and a still of the same planet everywhere else
+  (`signs/SignOnPosts.js`). No drawn scenery, no cars, no mascots, no
+  confetti.
+- **Street is midday and Script is evening**, with the lights of cities
+  on the dark side. Choosing a game changes the time of day.
+- **A sign is enamel**: one deep colour, white lettering, one thin white
+  line inside the edge, a soft shadow, and one band of light across it as
+  it arrives (`.pe-board`, `.pe-sheen` in `theme.css`). No black
+  outlines anywhere.
+- **Green** is the game's own sign and the answer, **blue** is Street,
+  **brown** is Script, and **clay** is the one button to press.
+- **Players are street names.** The lobby is a signpost with a name plate
+  for everybody who has come; in a round yours is the plate in your
+  colour and the others are white. The colours are in
+  `lib/geo/rooms.js`, deep enough for white lettering, and
+  `lib/ink.js` picks the lettering for any other.
+- **The result is one sign**, read like the distances on the way out of a
+  town.
+- **The clock is a speed limit** whose red ring runs down, and a **room
+  code is a white street plate** (`signs/Plate.js`).
 - **Everything over a photograph is a solid plate.** No glass, no
   see-through panels: `hud-over-imagery.test.js` checks it.
-- **Type** is Overpass for signs and buttons, Instrument Sans for
-  reading. Overpass is drawn from highway lettering and self-hosted.
+- **Type** is Overpass for signs and buttons, at 700 rather than 800, and
+  Instrument Sans for reading. Overpass is drawn from highway lettering
+  and self-hosted.
 - **Colours** are the `--pe-*` tokens in `theme.css` and nowhere else.
 
 ## Why it is being thrown out rather than fixed

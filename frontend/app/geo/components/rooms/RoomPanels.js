@@ -14,14 +14,13 @@ import {
   DEFAULT_PLAYER_NAME,
   MATCH_TYPES,
   VARIANTS,
-  initials,
   matchTypeOf,
 } from "@/app/lib/geo/rooms";
 import Card from "../ui/Card";
 import { nameList } from "../../lib/matchPresentation";
 import { PlayerBadge } from "./PlayersPanel";
 import Plate from "../signs/Plate";
-import Car from "../signs/Car";
+import { SignPage } from "../signs/SignOnPosts";
 import LobbyPanel, { roomRules } from "./LobbyPanel";
 import RevealPanel from "./RevealPanel";
 import StandingsPanel from "./StandingsPanel";
@@ -127,58 +126,30 @@ export function JoinPanel({ state, defaultName, onJoin, busy, error }) {
   );
 }
 
-/** Between rounds: your own car, on the way to the next place. */
-function OnTheWay({ state }) {
-  const me = state.players?.find((p) => p.you);
+/** Between rounds: the next one, on a sign on the horizon. */
+function Between({ state, round, note }) {
   return (
-    <span className="pe-on-the-way" aria-hidden="true">
-      <Car color={me?.color || "#4da3ff"} label={me ? initials(me.name) : ""} width={62} />
-    </span>
+    <SignPage
+      dusk={state.room.config?.game === "script"}
+      title={`Round ${round} of ${state.room.roundsTotal}`}
+      note={note}
+      className="z-40"
+      role="status"
+      aria-live="polite"
+    />
   );
 }
 
 export function LoadingPanel({ state }) {
   const next = Math.min(state.room.roundsTotal, state.room.roundIndex + 2);
-  return (
-    <div
-      className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-pe-canvas text-center text-pe-fg"
-      role="status"
-      aria-live="polite"
-    >
-      {/* The page is there at once, so the last round does not show
-          through it; what it says rises in. */}
-      <div className="pe-swap flex flex-col items-center">
-        <OnTheWay state={state} />
-        <p className="ui-h2 mt-5">
-          Round {next} of {state.room.roundsTotal}
-        </p>
-        <p className="mt-1 text-sm text-pe-muted">
-          {state.room.config?.game === "script" ? "Choosing a language" : "Finding a place with imagery"}
-        </p>
-      </div>
-    </div>
-  );
+  const note = state.room.config?.game === "script" ? "Choosing a language" : "Finding a place with imagery";
+  return <Between state={state} round={next} note={note} />;
 }
 
 /** Street: a browser is trying the places offered; the screen waits with it. */
 export function LocatingPanel({ state, attempt = 0 }) {
-  return (
-    <div
-      className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-pe-canvas text-center text-pe-fg"
-      role="status"
-      aria-live="polite"
-    >
-      <div className="pe-swap flex flex-col items-center">
-        <OnTheWay state={state} />
-        <p className="ui-h2 mt-5">
-          Round {state.room.roundIndex + 1} of {state.room.roundsTotal}
-        </p>
-        <p className="mt-1 text-sm text-pe-muted">
-          {attempt > 1 ? "Still looking for a place with imagery" : "Finding a place with imagery"}
-        </p>
-      </div>
-    </div>
-  );
+  const note = attempt > 1 ? "Still looking for a place with imagery" : "Finding a place with imagery";
+  return <Between state={state} round={state.room.roundIndex + 1} note={note} />;
 }
 
 export function ReactionToasts({ reactions, players }) {
@@ -219,7 +190,7 @@ export function ReactionToasts({ reactions, players }) {
         return (
           <div
             key={r.key}
-            className="pe-reaction flex items-center gap-1.5 rounded-full border-2 border-pe-fg bg-pe-surface px-3 py-1 text-sm shadow-lg"
+            className="pe-reaction flex items-center gap-1.5 rounded-full bg-pe-surface px-3 py-1 text-sm shadow-lg"
           >
             <span className="text-lg">{r.e}</span>
             {p?.color ? <i className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: p.color }} aria-hidden="true" /> : null}

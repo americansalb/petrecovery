@@ -40,13 +40,14 @@
 
 import 'leaflet/dist/leaflet.css';
 import './script-round.css';
+import { inkOn } from '../../lib/ink';
 import { useEffect, useRef, useState } from 'react';
 import { chooseLabels } from '../../lib/countryLabels';
 import { revealMapPadding } from '../../lib/mapFit';
 import KeyboardMap from '../KeyboardMap';
 
-const ANSWER = '#006a4e';
-const GUESS = '#ff8a3d';
+const ANSWER = '#0a5b45';
+const GUESS = '#b84900';
 // A road atlas: cream land on a blue sea, matching script-round.css.
 const LAND = { fillColor: '#fbf5e1', fillOpacity: 1, color: '#b8a987', weight: 0.8, opacity: 1 };
 const MIN_ZOOM = 0;
@@ -187,6 +188,7 @@ function playerDot(L, { color, label, title }) {
   const node = document.createElement('div');
   node.className = 'wg-player-pin';
   node.style.backgroundColor = color;
+  node.style.color = inkOn(color);
   node.textContent = label || '';
   node.title = title || '';
   return L.divIcon({ className: '', html: node, iconSize: [26, 26], iconAnchor: [13, 13] });

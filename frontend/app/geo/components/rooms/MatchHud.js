@@ -17,6 +17,7 @@ import { formatScore } from "@/app/lib/geo/distance";
 import { TEAMS } from "@/app/lib/geo/rooms";
 import { TimerRing } from "../GameHud";
 import { nameList, teamMembers } from "../../lib/matchPresentation";
+import { inkOn } from "../../lib/ink";
 import { PlayerBadge, HpBar } from "./PlayersPanel";
 
 const stateOf = (player) =>
@@ -34,7 +35,7 @@ function PlayerColumn({ player, duel }) {
       className="pe-side"
       data-you={player.you || undefined}
       data-out={player.eliminated || undefined}
-      style={{ "--side": player.color }}
+      style={{ "--side": player.color, "--ink": inkOn(player.color) }}
     >
       <span className="pe-side-top">
         <PlayerBadge player={player} size="sm" locked={player.guessed} />
@@ -61,7 +62,7 @@ function TeamColumn({ team, members }) {
       className="pe-side pe-side--team"
       data-you={members.some((p) => p.you) || undefined}
       data-out={out || undefined}
-      style={{ "--side": team.color }}
+      style={{ "--side": team.color, "--ink": inkOn(team.color) }}
     >
       <span className="pe-side-top">
         <span className="pe-side-badges">

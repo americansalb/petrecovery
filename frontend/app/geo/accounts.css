@@ -10,7 +10,7 @@
   color: rgb(var(--pe-fg));
 }
 .pe-account-dialog::backdrop {
-  background: rgb(var(--pe-fg, 22 32 27) / 0.6);
+  background: rgb(var(--pe-fg, 20 33 28) / 0.6);
 }
 .geo-surface .pe-account-sheet {
   position: relative;

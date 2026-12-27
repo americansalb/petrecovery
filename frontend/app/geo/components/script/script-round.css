@@ -14,10 +14,10 @@
   --wg-land: #fbf5e1;
   --wg-border: #b8a987;
   --wg-label: #5d5340;
-  --wg-ink: #16201b;
+  --wg-ink: #14211c;
   --wg-paper: #ffffff;
-  --wg-answer: #16a34a;
-  --wg-guess: #ea9a12;
+  --wg-answer: #0a5b45;
+  --wg-guess: #b84900;
 }
 
 /* The map ------------------------------------------------------------ */
@@ -118,7 +118,7 @@
   height: 26px;
   border: 2px solid #fffdf8;
   border-radius: 50%;
-  color: #16201b;
+  color: #14211c;
   font: 700 10px/1 var(--pe-font-body, ui-sans-serif), system-ui, sans-serif;
   box-shadow: 0 2px 8px rgba(43, 38, 32, 0.4);
   animation: wg-pin-drop 340ms cubic-bezier(0.2, 1.4, 0.4, 1) both;

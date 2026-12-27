@@ -13,13 +13,13 @@
 import { GAME_NAME } from '../meta';
 
 // The --pe-* colours from app/geo/theme.css, which satori cannot read.
-const CANVAS = '#f3f0e7';
-const INK = '#16201b';
-const MUTED = '#4a554f';
-const SIGN = '#006a4e';
-const BLUE = '#0b5ca3';
-const ORANGE = '#ff8a3d';
-const RED = '#c0261f';
+const CANVAS = '#f5f4ef';
+const INK = '#14211c';
+const MUTED = '#4b5751';
+const SIGN = '#0a5b45';
+const BLUE = '#1d5a9e';
+const ORANGE = '#b84900';
+const RED = '#a3243b';
 
 function barColor(score) {
   if (score >= 4500) return SIGN;
@@ -53,7 +53,7 @@ export function ShareCard({ headline, subline, rounds, footer, mode, wordmark = 
             flexDirection: 'column',
             flexGrow: 1,
             padding: '30px 40px 34px',
-            border: '6px solid #fff',
+            border: '3px solid #fff',
             borderRadius: 21,
             color: '#fff',
           }}

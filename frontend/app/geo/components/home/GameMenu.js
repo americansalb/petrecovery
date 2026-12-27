@@ -18,11 +18,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
-  ArrowUp,
-  Camera,
   Check,
   Lock,
-  Play,
   Users,
 } from "lucide-react";
 import {
@@ -36,8 +33,8 @@ import { untilText } from "@/app/lib/geo/meter";
 import { profileHeaders } from "../../lib/profile";
 import { loadGeoConfig } from "../../lib/serverConfig";
 import { initializeMapKit } from "../../lib/appleMapKit";
-import RoadScene from "../signs/RoadScene";
-import ScriptArtwork from "./ScriptArtwork";
+import Earth from "../signs/Earth";
+import SignOnPosts from "../signs/SignOnPosts";
 import Button from "../ui/Button";
 import { latestSavedGame } from '../../lib/savedGame';
 import { safeReturnTo } from '@/app/lib/geo/authReturn';
@@ -156,123 +153,61 @@ export default function GameMenu() {
         className={`pe-world pe-enter ${script ? "pe-world--script" : ""}`}
         aria-labelledby="world-title"
       >
-        <RoadScene className="pe-world-art" />
         <div className="pe-world-shade" aria-hidden="true" />
-        <div className="pe-stage-content">
-          {/* The sign over the road: the question, and what this game
-              gives you to answer it with. */}
-          <div className="pe-gantry">
-            <div className="pe-hero-copy pe-board">
-              <h1 id="world-title">
-                Where on<br />Earth?
-              </h1>
-              {/* Keyed on the game, so choosing Script fades the new line in
-                  rather than swapping the words under the reader. */}
-              <p key={script ? "script" : "street"} className="pe-hero-description pe-swap">
-                {script
-                  ? "Find the place from its language."
-                  : "Look around. Guess where you are."}
-              </p>
-              <ArrowUp className="pe-gantry-arrow" size={92} strokeWidth={3.6} strokeLinecap="butt" strokeLinejoin="miter" aria-hidden="true" />
-            </div>
+        <Earth dusk={script} className="pe-world-art" />
+        {/* The sign on the horizon: the question, and what this game
+            gives you to answer it with. */}
+        <SignOnPosts className="pe-hero-sign">
+          <h1 id="world-title">Where on Earth?</h1>
+          {/* Keyed on the game, so choosing Script fades the new line in
+              rather than swapping the words under the reader. */}
+          <p key={game} className="pe-hero-description pe-swap">
+            {script ? "Find the place from its language." : "Look around. Guess where you are."}
+          </p>
+        </SignOnPosts>
+        <section className="pe-dock" aria-label="Choose how to play">
+          <div className="pe-game-choices" role="group" aria-label="Game">
+            <button type="button" className="pe-mode-choice" data-board="brown" aria-pressed={script} onClick={() => setGame("script")}>
+              <strong>Script</strong>
+              <small>Written languages</small>
+            </button>
+            <button type="button" className="pe-mode-choice" data-board="blue" aria-pressed={!script} onClick={() => setGame("street")}>
+              <strong>Street</strong>
+              <small>Street views</small>
+            </button>
           </div>
-          <section className="pe-play-dock pe-enter" aria-label="Choose how to play">
-            <div className="pe-game-choices" role="group" aria-label="Game">
-              <button
-                type="button"
-                className="pe-mode-choice"
-                data-board="brown"
-                aria-pressed={script}
-                onClick={() => setGame("script")}
-              >
-                <span className="pe-mode-glyph" lang="ja" aria-hidden="true">あ</span>
-                <span>
-                  <strong>Script</strong>
-                  <small>Written languages</small>
-                </span>
-              </button>
-              <button
-                type="button"
-                className="pe-mode-choice"
-                data-board="blue"
-                aria-pressed={!script}
-                onClick={() => setGame("street")}
-              >
-                <span className="pe-mode-glyph" aria-hidden="true"><Camera size={24} strokeWidth={2.2} /></span>
-                <span>
-                  <strong>Street</strong>
-                  <small>Street views</small>
-                </span>
-              </button>
-            </div>
-            <Button
-              onClick={start}
-              disabled={starting || (!script && imagery === false)}
-              size="lg"
-              block
-              data-cold-open-play
-              className="pe-play-button"
-            >
-              <Play size={20} fill="currentColor" aria-hidden="true" />
-              {starting
-                ? "Starting…"
-                : `Play ${script ? "Script" : "Street"}`}
-            </Button>
-            <p className="pe-subplate">
-              {imagery === false && !script
-                ? "Street is unavailable here. Try Script."
-                : `${DEFAULT_CONFIG.rounds} rounds · No timer · ${guest || !pass ? "No sign-up to play" : "Free"}`}
-            </p>
-            <div className="pe-dock-foot">
-              {savedGame?.url ? <Link className="ui-btn ui-btn--secondary" href={safeReturnTo(savedGame.url, '/geo')}>Continue {savedGame.kind === 'script' ? 'Script' : 'Street'}</Link> : null}
-              <Link className="ui-btn ui-btn--secondary" href={`/geo/rooms?game=${game}`} data-menu-friends>
-                <Users size={18} aria-hidden="true" /> Play with friends
-              </Link>
-              {/* Only beside Script. It said "All Script languages" and
-                  led to a list of them; there is no list to show now
-                  (app/lib/geo/script.js), and the page it leads to sets
-                  the rounds and the timer. */}
-              {script ? (
-                <Link className="ui-btn ui-btn--secondary" href="/geo/script" data-menu-script>
-                  Rounds and timer
-                </Link>
-              ) : null}
-            </div>
-            {/* The guest pass, said up front: how many games are left
-                and what an account adds, so the end of the third game
-                is never the first a guest hears of it. */}
-            {guest ? (
-              <div className="pe-guest-note pe-fade-in" data-guest-note>
-                <GuestDots left={pass.left} limit={pass.limit} size={10} />
-                {pass.left > 0 ? (
-                  <p>
-                    <strong>
-                      {pass.left === pass.limit
-                        ? `You have ${pass.limit} guest games today.`
-                        : `${pass.left} of ${pass.limit} guest games left today.`}
-                    </strong>{" "}
-                    To save your scores, go on the boards and play more,{" "}
-                    <button type="button" onClick={() => setAsking(true)}>make an account</button>. It takes your email
-                    and nothing else.
-                  </p>
-                ) : (
-                  <p>
-                    <strong>
-                      {pass.network
-                        ? "Guest games on this network are used up for today."
-                        : `You've played your ${pass.limit} guest games today.`}
-                    </strong>{" "}
-                    <button type="button" onClick={() => setAsking(true)}>Make an account</button> to keep playing now, or
-                    come back in <span className="pe-num">{untilReset(pass.resetAt)}</span>.
-                  </p>
-                )}
-              </div>
+          <Button
+            onClick={start}
+            disabled={starting || (!script && imagery === false)}
+            size="lg"
+            block
+            data-cold-open-play
+            className="pe-play-button"
+          >
+            {starting ? "Starting…" : `Play ${script ? "Script" : "Street"}`}
+          </Button>
+          <div className="pe-dock-foot">
+            {savedGame?.url ? <Link className="ui-btn ui-btn--secondary" href={safeReturnTo(savedGame.url, '/geo')}>Continue {savedGame.kind === 'script' ? 'Script' : 'Street'}</Link> : null}
+            <Link className="ui-btn ui-btn--secondary" href={`/geo/rooms?game=${game}`} data-menu-friends>
+              <Users size={18} aria-hidden="true" /> Play with friends
+            </Link>
+          </div>
+          <p className="pe-dock-note">
+            {imagery === false && !script
+              ? "Street is unavailable here. Try Script."
+              : `${DEFAULT_CONFIG.rounds} rounds · No timer · ${guest || !pass ? "No sign-up to play" : "Free"}`}
+            {/* Only beside Script. It said "All Script languages" and
+                led to a list of them; there is no list to show now
+                (app/lib/geo/script.js), and the page it leads to sets
+                the rounds and the timer. */}
+            {script ? (
+              <>
+                {" "}
+                <Link className="ui-link" href="/geo/script" data-menu-script aria-label="Change the rounds and timer">Change</Link>
+              </>
             ) : null}
-          </section>
-        </div>
-        {/* A fresh element when the game changes, so it arrives (pe-swap)
-            instead of being there. */}
-        <ScriptArtwork key={game} game={game} className="pe-swap" />
+          </p>
+        </section>
       </section>
 
       {/* What else there is, as two short lists: one line per thing,
@@ -280,6 +215,36 @@ export default function GameMenu() {
           They were three icon tiles in 10px type and a collapsed
           "More ways to play" that most people never opened. */}
       <div className="pe-home-more mx-auto max-w-[1200px] px-4 sm:px-6">
+        {/* The guest pass, said up front: how many games are left
+            and what an account adds, so the end of the third game
+            is never the first a guest hears of it. */}
+        {guest ? (
+          <div className="pe-guest-note pe-fade-in" data-guest-note>
+            <GuestDots left={pass.left} limit={pass.limit} size={10} />
+            {pass.left > 0 ? (
+              <p>
+                <strong>
+                  {pass.left === pass.limit
+                    ? `You have ${pass.limit} guest games today.`
+                    : `${pass.left} of ${pass.limit} guest games left today.`}
+                </strong>{" "}
+                To save your scores, go on the boards and play more,{" "}
+                <button type="button" onClick={() => setAsking(true)}>make an account</button>. It takes your email
+                and nothing else.
+              </p>
+            ) : (
+              <p>
+                <strong>
+                  {pass.network
+                    ? "Guest games on this network are used up for today."
+                    : `You've played your ${pass.limit} guest games today.`}
+                </strong>{" "}
+                <button type="button" onClick={() => setAsking(true)}>Make an account</button> to keep playing now, or
+                come back in <span className="pe-num">{untilReset(pass.resetAt)}</span>.
+              </p>
+            )}
+          </div>
+        ) : null}
         <section className="pe-home-challenges scroll-mt-20 pt-12 sm:pt-16" aria-labelledby="compete-title">
           <div className="flex items-center justify-between gap-4">
             <h2 id="compete-title" className="ui-h2">Challenges</h2>

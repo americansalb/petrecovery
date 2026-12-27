@@ -55,6 +55,7 @@ import Card from '../ui/Card';
 // and the animations. Imported here rather than by the map, which is
 // loaded late, so the sentence and the panels animate before the map's
 // chunk has landed.
+import { SignPage } from '../signs/SignOnPosts';
 import './script-round.css';
 
 // Leaflet touches window on import, so it cannot render on the server.
@@ -121,7 +122,7 @@ export default function ScriptPlayClient() {
     // link sat on "Opening game" for good. Next copies its state across.
     window.history.replaceState(null, '', `${window.location.pathname}?${canonical}${window.location.hash}`);
   }, [params, seed]);
-  if (!seed) return <div role="status" className="fixed inset-0 z-[60] flex items-center justify-center bg-pe-canvas text-pe-fg">Opening game…</div>;
+  if (!seed) return <SignPage dusk title="Script" note="Opening game" className="pe-between--page" role="status" />;
   return <ScriptPlayGame key={params.toString()} params={params} />;
 }
 
@@ -810,7 +811,7 @@ function Summary({ config, history, total, resumeUrl, saveError }) {
         {/* The way on, before the recap rather than under it. Five
             sentences used to sit between the score and these, which put
             the next game off the bottom of a desktop viewport. */}
-        <div className="mt-5 flex flex-wrap gap-3">
+        <div className="mt-5 grid gap-3 sm:flex sm:flex-wrap">
           <Link
             href={replay}
             className="ui-btn ui-btn--primary ui-btn--lg pe-button pe-button--primary"

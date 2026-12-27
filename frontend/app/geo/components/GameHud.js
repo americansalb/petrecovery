@@ -46,7 +46,7 @@ export function TimerRing({ secondsLeft, total }) {
           cy="20"
           r={radius}
           stroke="rgb(var(--pe-line))"
-          strokeWidth="4.6"
+          strokeWidth="3.6"
           fill="none"
         />
         <circle
@@ -54,7 +54,7 @@ export function TimerRing({ secondsLeft, total }) {
           cy="20"
           r={radius}
           stroke="rgb(var(--pe-bad))"
-          strokeWidth="4.6"
+          strokeWidth="3.6"
           fill="none"
           strokeDasharray={circumference}
           strokeDashoffset={circumference * (1 - fraction)}
@@ -209,7 +209,7 @@ export default function GameHud({
 
       {/* A round with something to say about how it was found */}
       {notice ? (
-        <div className="pointer-events-none absolute left-1/2 top-20 z-30 max-w-[90vw] -translate-x-1/2 rounded-lg border-2 border-pe-fg bg-pe-surface px-4 py-1.5 text-center text-xs text-pe-fg sm:top-24 sm:text-sm">
+        <div className="pointer-events-none absolute left-1/2 top-20 z-30 max-w-[90vw] -translate-x-1/2 rounded-xl shadow-lg bg-pe-surface px-4 py-1.5 text-center text-xs text-pe-fg sm:top-24 sm:text-sm">
           {notice}
         </div>
       ) : null}

@@ -30,6 +30,7 @@ import AppleGuessMap from './AppleGuessMap';
 import GameHud from './GameHud';
 import CountryPicker from './CountryPicker';
 import LoadingSpot from './LoadingSpot';
+import { SignPage } from './signs/SignOnPosts';
 import RoundResult from './RoundResult';
 import GameSummary from './GameSummary';
 import SetupNotice from './SetupNotice';
@@ -108,11 +109,7 @@ export default function PlayClient() {
     window.history.replaceState(null, '', `${window.location.pathname}?${canonical}${window.location.hash}`);
   }, [params, seeded]);
   if (!seeded) {
-    return (
-      <div role="status" className="fixed inset-0 z-[60] flex items-center justify-center bg-pe-canvas text-pe-muted">
-        Opening game
-      </div>
-    );
+    return <SignPage title="Street" note="Opening game" className="pe-between--page" role="status" />;
   }
   return <StreetPlayGame key={params.toString()} params={params} />;
 }
@@ -457,13 +454,13 @@ function StreetPlayGame({ params }) {
     // will not zoom out past the width of the world, and at that zoom
     // a strip that shape covers about thirty degrees of latitude, so
     // Denmark and Australia were both off it.
-    mapClass = `geo-map-frame absolute inset-x-2 top-[84px] z-30 flex flex-col overflow-hidden rounded-2xl border-2 border-pe-fg bg-pe-surface shadow-lg sm:top-24 ${state.status === 'summary' ? 'geo-map-frame--summary bottom-[63%] sm:bottom-[59%] lg:bottom-6 lg:left-6 lg:right-[calc(50%+12px)]' : 'bottom-[40%] sm:bottom-[30%]'}`;
+    mapClass = `geo-map-frame absolute inset-x-2 top-[84px] z-30 flex flex-col overflow-hidden rounded-2xl border-[3px] border-white bg-pe-surface shadow-lg sm:top-24 ${state.status === 'summary' ? 'geo-map-frame--summary bottom-[63%] sm:bottom-[59%] lg:bottom-6 lg:left-6 lg:right-[calc(50%+12px)]' : 'bottom-[40%] sm:bottom-[30%]'}`;
   } else if (inRound && !isStreak) {
     mapClass = mobileMapOpen
       ? 'fixed inset-x-0 bottom-0 top-[26%] z-40 flex flex-col overflow-hidden rounded-t-2xl border-t border-pe-line bg-pe-surface'
       // Keep a real size while the mobile drawer is closed. display:none
       // makes MapKit's renderer resize to zero and can leave its tiles blank.
-      : `invisible pointer-events-none absolute -left-[9999px] top-0 z-30 flex h-56 w-72 flex-col overflow-hidden rounded-2xl border-2 border-pe-fg bg-pe-surface shadow-lg transition-all duration-200 sm:visible sm:pointer-events-auto sm:left-auto sm:top-auto sm:bottom-14 sm:right-4 ${DESKTOP_SIZE[effectiveSize]}`;
+      : `invisible pointer-events-none absolute -left-[9999px] top-0 z-30 flex h-56 w-72 flex-col overflow-hidden rounded-2xl border-[3px] border-white bg-pe-surface shadow-lg transition-all duration-200 sm:visible sm:pointer-events-auto sm:left-auto sm:top-auto sm:bottom-14 sm:right-4 ${DESKTOP_SIZE[effectiveSize]}`;
   } else {
     mapClass = 'invisible pointer-events-none absolute -left-[9999px] top-0 flex h-64 w-64 flex-col';
   }
@@ -604,7 +601,7 @@ function StreetPlayGame({ params }) {
 
       {/* Streak: the country picker instead of a map */}
       {inRound && isStreak ? (
-        <div className={mobileMapOpen ? 'fixed inset-x-0 bottom-0 top-[26%] z-40 flex flex-col rounded-t-2xl border-t border-pe-line bg-pe-surface/95 p-3 backdrop-blur' : 'absolute bottom-14 right-4 z-30 hidden h-[26rem] w-80 rounded-2xl border-2 border-pe-fg bg-pe-surface/95 p-3 shadow-2xl backdrop-blur sm:block'}>
+        <div className={mobileMapOpen ? 'fixed inset-x-0 bottom-0 top-[26%] z-40 flex flex-col rounded-t-2xl border-t border-pe-line bg-pe-surface/95 p-3 backdrop-blur' : 'absolute bottom-14 right-4 z-30 hidden h-[26rem] w-80 rounded-2xl border-[3px] border-white bg-pe-surface/95 p-3 shadow-2xl backdrop-blur sm:block'}>
           {mobileMapOpen ? (
             <button
               type="button"
@@ -653,7 +650,7 @@ function StreetPlayGame({ params }) {
         />
       ) : null}
       {state.status === 'summary' ? (
-        <Link href="/geo" className="absolute right-3 top-3 z-50 inline-flex min-h-[44px] items-center rounded-xl border-2 border-pe-fg bg-pe-surface px-4 text-sm font-semibold backdrop-blur hover:bg-pe-raised sm:right-4 sm:top-4">
+        <Link href="/geo" className="absolute right-3 top-3 z-50 inline-flex min-h-[44px] items-center rounded-xl border border-pe-line-strong bg-pe-surface px-4 text-sm font-semibold backdrop-blur hover:bg-pe-raised sm:right-4 sm:top-4">
           Leave
         </Link>
       ) : null}

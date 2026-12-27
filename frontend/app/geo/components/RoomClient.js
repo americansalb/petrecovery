@@ -34,6 +34,7 @@ import './round.css';
 import SetupNotice from './SetupNotice';
 import AccountDialog from './AccountDialog';
 import { ignoreGameShortcut } from '../lib/mapKeyboard';
+import { SignPage } from './signs/SignOnPosts';
 import { JoinPanel, LobbyPanel, LoadingPanel, Panel, ReactionToasts, ReactionsBar, RevealPanel, StandingsPanel, LocatingPanel } from './rooms/RoomPanels';
 
 const MAP_SIZES = ['small', 'medium', 'large'];
@@ -392,7 +393,7 @@ export default function RoomClient({ code }) {
       .filter((g) => Number.isFinite(g.lat) && Number.isFinite(g.lng))
       .map((g, i) => {
         const p = byId[g.playerId];
-        return { guess: { lat: g.lat, lng: g.lng }, answer, label: initials(p?.name || '?'), color: p?.color || '#facc15', pin: p?.cosmetics?.pin || null, title: p?.name || 'Guess', answerMarker: i === 0, answerLabel: '★', answerTitle: 'The place' };
+        return { guess: { lat: g.lat, lng: g.lng }, answer, label: initials(p?.name || '?'), color: p?.color || '#1d5a9e', pin: p?.cosmetics?.pin || null, title: p?.name || 'Guess', answerMarker: i === 0, answerLabel: '★', answerTitle: 'The place' };
       });
     if (!items.length) items.push({ answer, answerMarker: true, answerLabel: '★', answerTitle: 'The place' });
     return items;
@@ -416,7 +417,7 @@ export default function RoomClient({ code }) {
     if (!rawMates.length) return NO_RESULTS;
     return rawMates.map((mate) => {
       const p = state.players.find((q) => q.id === mate.playerId);
-      return { lat: mate.lat, lng: mate.lng, color: p?.color || '#facc15', label: initials(p?.name || '?'), title: p?.name || 'Teammate' };
+      return { lat: mate.lat, lng: mate.lng, color: p?.color || '#1d5a9e', label: initials(p?.name || '?'), title: p?.name || 'Teammate' };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matesKey]);
@@ -458,7 +459,7 @@ export default function RoomClient({ code }) {
   } else if (inRound && !iGuessed) {
     mapClass = mobileMapOpen
       ? 'pe-room-map-sheet fixed inset-x-0 bottom-0 z-40 flex flex-col overflow-hidden rounded-t-2xl border-t border-pe-line bg-pe-surface'
-      : `pe-room-map-dock invisible pointer-events-none absolute -left-[9999px] top-0 z-30 flex h-72 w-80 flex-col overflow-hidden rounded-2xl border-2 border-pe-fg bg-pe-surface shadow-lg transition-all duration-200 sm:visible sm:pointer-events-auto sm:left-auto sm:top-auto sm:bottom-14 sm:right-4 ${DESKTOP_SIZE[mapSize]}`;
+      : `pe-room-map-dock invisible pointer-events-none absolute -left-[9999px] top-0 z-30 flex h-72 w-80 flex-col overflow-hidden rounded-2xl border-[3px] border-white bg-pe-surface shadow-lg transition-all duration-200 sm:visible sm:pointer-events-auto sm:left-auto sm:top-auto sm:bottom-14 sm:right-4 ${DESKTOP_SIZE[mapSize]}`;
   } else {
     mapClass = 'invisible pointer-events-none absolute -left-[9999px] top-0 flex h-64 w-64 flex-col';
   }
@@ -602,7 +603,7 @@ export default function RoomClient({ code }) {
 
       {/* Screens */}
       {accountGate ? <AccountDialog name={defaultName} onNameChange={setDefaultName} returnTo={`/geo/room/${code}?name=${encodeURIComponent(defaultName)}`} onClose={() => { pendingJoinRef.current = ''; setAccountGate(false); }} onAuthenticated={() => { setSignedIn(true); setAccountGate(false); }} /> : null}
-      {!ready || (!state && !error) ? <Curtain>Opening the room</Curtain> : null}
+      {!ready || (!state && !error) ? <SignPage dusk title="Multiplayer" note="Opening the room" className="pe-between--page" role="status" /> : null}
       {notFound ? <MessagePanel title="No room with that code" message="Codes are six letters and numbers. Check it with whoever sent it, or open a new room." /> : null}
       {/* With a game on the screen, a poll that failed is a line over it.
           It was a whole panel for anything but a dropped connection, so

@@ -1,71 +1,38 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-label="Probably Earth">
   <!-- The card a Probably Earth page falls back to when it has none of
-       its own: the front page's sign over the front page's road. Run
-       scripts/build-geo-card.js after changing it. -->
+       its own: a sign with the game's name, standing on the front page's Earth.
+       Run scripts/build-geo-card.js after changing it. -->
   <defs>
-        <linearGradient id="pe-sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#3fa7e0"/>
-          <stop offset="0.75" stop-color="#c4e8f7"/>
-        </linearGradient>
-        <linearGradient id="pe-tarmac" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#6a7678"/>
-          <stop offset="0.5" stop-color="#3a4245"/>
-        </linearGradient>
-      </defs>
-  <g transform="translate(-120 -378)"><rect width="1440" height="900" fill="url(#pe-sky)"/>
-      <g fill="#fff">
-        <path opacity="0.95" d="M480 118c4-22 34-30 50-14 10-22 48-22 56 4 24-6 40 8 38 24H466c-6-8 2-15 14-14z"/>
-        <path opacity="0.8" d="M868 74c3-15 24-20 35-9 7-15 33-15 39 3 17-4 28 5 27 16H858c-4-6 1-10 10-10z"/>
-        <path opacity="0.8" d="M150 210c5-24 38-32 56-15 11-24 52-24 62 5 26-7 44 8 42 26H135c-6-9 2-17 15-16z"/>
-        <path opacity="0.9" d="M1170 170c5-24 38-32 56-15 11-24 52-24 62 5 26-7 44 8 42 26h-175c-6-9 2-17 15-16z"/>
-      </g>
-      <path fill="#a9d3d8" d="M0 560c120-70 210-90 330-30 90-90 190-120 300-20 70-60 140-60 210 10 110-100 220-90 320 0 90-50 190-40 280 20v360H0z"/>
-      <path fill="#7dbb9f" d="M0 610c150-60 300-70 440-20 110 40 190 30 280 14 130-60 260-60 380-10 120-40 230-30 340 10v296H0z"/>
-      <path fill="#4f9d6f" d="M0 664c200-50 420-56 640-26l80 2 70-4c210-34 440-24 650 24v240H0z"/>
-      <path fill="#2f7f55" d="M0 740c190-60 400-86 640-96l-150 256H0zM1440 736c-190-56-400-80-640-92l150 256h490z"/>
-      <path fill="url(#pe-tarmac)" d="M706 640h28l330 260H376z"/>
-      <path fill="#fff" d="M704 640h3L402 900h-22zM733 640h3l324 260h-22z"/>
-      <path fill="#fff" d="M719 650h2l.4 8h-2.8zM718.5 668h3l1 14h-5zM717 696h6l1.5 20h-9zM715 734h10l2.5 30h-15zM711.5 786h17l4 42h-25zM706 854h28l5 46h-38z"/>
-      <g transform="translate(470 640) scale(1)"><ellipse cx="14" cy="3" rx="30" ry="5" fill="#123f2a" opacity="0.35"/>
-          <path fill="#5b4028" d="M-3-20h6V3h-6z"/>
-          <path fill="#1f6b46" d="M0-96c17 26 24 50 20 74-7 7-33 7-40 0-4-24 3-48 20-74z"/>
-          <path fill="#134b31" d="M0-96c17 26 24 50 20 74-3 3-9 5-16 5 8-26 6-54-4-79z"/>
-        </g><g transform="translate(505 655) scale(0.8)"><ellipse cx="14" cy="3" rx="30" ry="5" fill="#123f2a" opacity="0.35"/>
-          <path fill="#5b4028" d="M-3-20h6V3h-6z"/>
-          <path fill="#1f6b46" d="M0-96c17 26 24 50 20 74-7 7-33 7-40 0-4-24 3-48 20-74z"/>
-          <path fill="#134b31" d="M0-96c17 26 24 50 20 74-3 3-9 5-16 5 8-26 6-54-4-79z"/>
-        </g><g transform="translate(956 636) scale(0.95)"><ellipse cx="14" cy="3" rx="30" ry="5" fill="#123f2a" opacity="0.35"/>
-          <path fill="#5b4028" d="M-3-20h6V3h-6z"/>
-          <path fill="#1f6b46" d="M0-96c17 26 24 50 20 74-7 7-33 7-40 0-4-24 3-48 20-74z"/>
-          <path fill="#134b31" d="M0-96c17 26 24 50 20 74-3 3-9 5-16 5 8-26 6-54-4-79z"/>
-        </g><g transform="translate(990 652) scale(1.2)"><ellipse cx="14" cy="3" rx="30" ry="5" fill="#123f2a" opacity="0.35"/>
-          <path fill="#5b4028" d="M-3-20h6V3h-6z"/>
-          <path fill="#1f6b46" d="M0-96c17 26 24 50 20 74-7 7-33 7-40 0-4-24 3-48 20-74z"/>
-          <path fill="#134b31" d="M0-96c17 26 24 50 20 74-3 3-9 5-16 5 8-26 6-54-4-79z"/>
-        </g><g transform="translate(300 660) scale(1.4)"><ellipse cx="14" cy="3" rx="30" ry="5" fill="#123f2a" opacity="0.35"/>
-          <path fill="#5b4028" d="M-3-20h6V3h-6z"/>
-          <path fill="#1f6b46" d="M0-96c17 26 24 50 20 74-7 7-33 7-40 0-4-24 3-48 20-74z"/>
-          <path fill="#134b31" d="M0-96c17 26 24 50 20 74-3 3-9 5-16 5 8-26 6-54-4-79z"/>
-        </g><g transform="translate(1130 655) scale(1.5)"><ellipse cx="14" cy="3" rx="30" ry="5" fill="#123f2a" opacity="0.35"/>
-          <path fill="#5b4028" d="M-3-20h6V3h-6z"/>
-          <path fill="#1f6b46" d="M0-96c17 26 24 50 20 74-7 7-33 7-40 0-4-24 3-48 20-74z"/>
-          <path fill="#134b31" d="M0-96c17 26 24 50 20 74-3 3-9 5-16 5 8-26 6-54-4-79z"/>
-        </g><g transform="translate(1230 640) scale(1.1)"><ellipse cx="14" cy="3" rx="30" ry="5" fill="#123f2a" opacity="0.35"/>
-          <path fill="#5b4028" d="M-3-20h6V3h-6z"/>
-          <path fill="#1f6b46" d="M0-96c17 26 24 50 20 74-7 7-33 7-40 0-4-24 3-48 20-74z"/>
-          <path fill="#134b31" d="M0-96c17 26 24 50 20 74-3 3-9 5-16 5 8-26 6-54-4-79z"/>
-        </g><g transform="translate(180 645) scale(1.2)"><ellipse cx="14" cy="3" rx="30" ry="5" fill="#123f2a" opacity="0.35"/>
-          <path fill="#5b4028" d="M-3-20h6V3h-6z"/>
-          <path fill="#1f6b46" d="M0-96c17 26 24 50 20 74-7 7-33 7-40 0-4-24 3-48 20-74z"/>
-          <path fill="#134b31" d="M0-96c17 26 24 50 20 74-3 3-9 5-16 5 8-26 6-54-4-79z"/>
-        </g></g>
-  <path fill="#3a4245" d="M0 436h1200v194H0z"/>
-  <path fill="#fff" d="M0 436h1200v7H0zM350 456h6v174h-6zM474 456h6v174h-6zM598 456h6v174h-6zM722 456h6v174h-6zM846 456h6v174h-6z"/>
-  <g fill="#7f8a8f"><rect y="92" width="1200" height="8"/><rect y="142" width="1200" height="8"/></g>
-  <g stroke="#97a2a7" stroke-width="6"><path d="M-20 100l32 42M44 100l-32 42"/><path d="M44 100l32 42M108 100l-32 42"/><path d="M108 100l32 42M172 100l-32 42"/><path d="M172 100l32 42M236 100l-32 42"/><path d="M236 100l32 42M300 100l-32 42"/><path d="M300 100l32 42M364 100l-32 42"/><path d="M364 100l32 42M428 100l-32 42"/><path d="M428 100l32 42M492 100l-32 42"/><path d="M492 100l32 42M556 100l-32 42"/><path d="M556 100l32 42M620 100l-32 42"/><path d="M620 100l32 42M684 100l-32 42"/><path d="M684 100l32 42M748 100l-32 42"/><path d="M748 100l32 42M812 100l-32 42"/><path d="M812 100l32 42M876 100l-32 42"/><path d="M876 100l32 42M940 100l-32 42"/><path d="M940 100l32 42M1004 100l-32 42"/><path d="M1004 100l32 42M1068 100l-32 42"/><path d="M1068 100l32 42M1132 100l-32 42"/><path d="M1132 100l32 42M1196 100l-32 42"/><path d="M1196 100l32 42M1260 100l-32 42"/></g>
-  <rect x="150" y="44" width="900" height="330" rx="26" fill="#006a4e"/>
-  <rect x="159" y="53" width="882" height="312" rx="19" fill="none" stroke="#fff" stroke-width="6"/>
-  <text x="600" y="206" fill="#fff" font-family="Overpass" font-size="118" font-weight="800" text-anchor="middle">Probably Earth</text>
-  <text x="600" y="300" fill="#fff" font-family="Overpass" font-size="46" font-weight="800" text-anchor="middle">Guess where on Earth you are</text>
-  <g transform="translate(372 460) scale(1.4)"><rect x="9" y="7" width="50" height="104" rx="17" fill="#000" opacity="0.28"/><path d="M3 37h5v9H5a2 2 0 0 1-2-2zM57 37h-5v9h3a2 2 0 0 0 2-2z" fill="#ffcf1a"/><path d="M30 2c13 0 20 5 21 15l2 34v38c0 13-6 20-23 20S7 102 7 89V51l2-34C10 7 17 2 30 2z" fill="#ffcf1a"/><path d="M30 2c13 0 20 5 21 15l2 34v38c0 13-6 20-23 20 8-14 11-32 11-54S38 14 30 2z" fill="#000" opacity="0.13"/><path d="M13 11c3-4 7-5 9-5l-2 7-8 6zM47 11c-3-4-7-5-9-5l2 7 8 6z" fill="#fffbe6"/><path d="M12 41c4-9 9-11 18-11s14 2 18 11l-4 9c-9-3-19-3-28 0z" fill="#1c2b33"/><path d="M12 41c4-9 9-11 18-11l-7 18.5c-3 .3-5 .8-7 1.5z" fill="#fff" opacity="0.16"/><path d="M16 90c9 3 19 3 28 0l3 6c-5 5-10 6-17 6s-12-1-17-6z" fill="#1c2b33"/><path d="M11 47l3.5 7v31L11 91zM49 47l-3.5 7v31l3.5 6z" fill="#1c2b33"/><path d="M11 104c2 2 5 3.5 9 4l-1-4-7-3zM49 104c-2 2-5 3.5-9 4l1-4 7-3z" fill="#d5342b"/></g><g transform="translate(496 460) scale(1.4)"><rect x="9" y="7" width="50" height="104" rx="17" fill="#000" opacity="0.28"/><path d="M3 37h5v9H5a2 2 0 0 1-2-2zM57 37h-5v9h3a2 2 0 0 0 2-2z" fill="#22c55e"/><path d="M30 2c13 0 20 5 21 15l2 34v38c0 13-6 20-23 20S7 102 7 89V51l2-34C10 7 17 2 30 2z" fill="#22c55e"/><path d="M30 2c13 0 20 5 21 15l2 34v38c0 13-6 20-23 20 8-14 11-32 11-54S38 14 30 2z" fill="#000" opacity="0.13"/><path d="M13 11c3-4 7-5 9-5l-2 7-8 6zM47 11c-3-4-7-5-9-5l2 7 8 6z" fill="#fffbe6"/><path d="M12 41c4-9 9-11 18-11s14 2 18 11l-4 9c-9-3-19-3-28 0z" fill="#1c2b33"/><path d="M12 41c4-9 9-11 18-11l-7 18.5c-3 .3-5 .8-7 1.5z" fill="#fff" opacity="0.16"/><path d="M16 90c9 3 19 3 28 0l3 6c-5 5-10 6-17 6s-12-1-17-6z" fill="#1c2b33"/><path d="M11 47l3.5 7v31L11 91zM49 47l-3.5 7v31l3.5 6z" fill="#1c2b33"/><path d="M11 104c2 2 5 3.5 9 4l-1-4-7-3zM49 104c-2 2-5 3.5-9 4l1-4 7-3z" fill="#d5342b"/></g><g transform="translate(620 460) scale(1.4)"><rect x="9" y="7" width="50" height="104" rx="17" fill="#000" opacity="0.28"/><path d="M3 37h5v9H5a2 2 0 0 1-2-2zM57 37h-5v9h3a2 2 0 0 0 2-2z" fill="#38bdf8"/><path d="M30 2c13 0 20 5 21 15l2 34v38c0 13-6 20-23 20S7 102 7 89V51l2-34C10 7 17 2 30 2z" fill="#38bdf8"/><path d="M30 2c13 0 20 5 21 15l2 34v38c0 13-6 20-23 20 8-14 11-32 11-54S38 14 30 2z" fill="#000" opacity="0.13"/><path d="M13 11c3-4 7-5 9-5l-2 7-8 6zM47 11c-3-4-7-5-9-5l2 7 8 6z" fill="#fffbe6"/><path d="M12 41c4-9 9-11 18-11s14 2 18 11l-4 9c-9-3-19-3-28 0z" fill="#1c2b33"/><path d="M12 41c4-9 9-11 18-11l-7 18.5c-3 .3-5 .8-7 1.5z" fill="#fff" opacity="0.16"/><path d="M16 90c9 3 19 3 28 0l3 6c-5 5-10 6-17 6s-12-1-17-6z" fill="#1c2b33"/><path d="M11 47l3.5 7v31L11 91zM49 47l-3.5 7v31l3.5 6z" fill="#1c2b33"/><path d="M11 104c2 2 5 3.5 9 4l-1-4-7-3zM49 104c-2 2-5 3.5-9 4l1-4 7-3z" fill="#d5342b"/></g><g transform="translate(744 460) scale(1.4)"><rect x="9" y="7" width="50" height="104" rx="17" fill="#000" opacity="0.28"/><path d="M3 37h5v9H5a2 2 0 0 1-2-2zM57 37h-5v9h3a2 2 0 0 0 2-2z" fill="#f472b6"/><path d="M30 2c13 0 20 5 21 15l2 34v38c0 13-6 20-23 20S7 102 7 89V51l2-34C10 7 17 2 30 2z" fill="#f472b6"/><path d="M30 2c13 0 20 5 21 15l2 34v38c0 13-6 20-23 20 8-14 11-32 11-54S38 14 30 2z" fill="#000" opacity="0.13"/><path d="M13 11c3-4 7-5 9-5l-2 7-8 6zM47 11c-3-4-7-5-9-5l2 7 8 6z" fill="#fffbe6"/><path d="M12 41c4-9 9-11 18-11s14 2 18 11l-4 9c-9-3-19-3-28 0z" fill="#1c2b33"/><path d="M12 41c4-9 9-11 18-11l-7 18.5c-3 .3-5 .8-7 1.5z" fill="#fff" opacity="0.16"/><path d="M16 90c9 3 19 3 28 0l3 6c-5 5-10 6-17 6s-12-1-17-6z" fill="#1c2b33"/><path d="M11 47l3.5 7v31L11 91zM49 47l-3.5 7v31l3.5 6z" fill="#1c2b33"/><path d="M11 104c2 2 5 3.5 9 4l-1-4-7-3zM49 104c-2 2-5 3.5-9 4l1-4 7-3z" fill="#d5342b"/></g>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3c5578"/>
+      <stop offset="0.27" stop-color="#7d83a0"/>
+      <stop offset="0.48" stop-color="#e3a78c"/>
+      <stop offset="0.635" stop-color="#fbd9b0"/>
+    </linearGradient>
+    <linearGradient id="enamel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#226b58"/>
+      <stop offset="0.42" stop-color="#0a5b45"/>
+      <stop offset="1" stop-color="#09523e"/>
+    </linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7d878b"/>
+      <stop offset="0.38" stop-color="#dfe4e5"/>
+      <stop offset="0.72" stop-color="#8b969a"/>
+      <stop offset="1" stop-color="#5d676b"/>
+    </linearGradient>
+    <filter id="soft" x="-10%" y="-10%" width="120%" height="150%">
+      <feGaussianBlur stdDeviation="16"/>
+    </filter>
+  </defs>
+  <rect width="1200" height="630" fill="url(#sky)"/>
+  <image href="geo/earth/still-dusk.webp" x="0" y="328" width="1200" height="1264"/>
+  <rect x="428" y="290" width="14" height="138" fill="url(#steel)"/>
+  <rect x="758" y="290" width="14" height="138" fill="url(#steel)"/>
+  <rect x="176" y="86" width="848" height="236" rx="34" fill="#14211c" opacity="0.4" filter="url(#soft)"/>
+  <rect x="160" y="56" width="880" height="248" rx="34" fill="url(#enamel)"/>
+  <rect x="170" y="66" width="860" height="228" rx="25" fill="none" stroke="#fff" stroke-width="3"/>
+  <g fill="#fff" font-family="Overpass" font-weight="800" text-anchor="middle">
+    <text x="600" y="194" font-size="108" letter-spacing="-2">Probably Earth</text>
+    <text x="600" y="254" font-size="38">Guess where you are.</text>
+  </g>
 </svg>

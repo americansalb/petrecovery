@@ -3,10 +3,10 @@
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import MatchHud from "../../components/rooms/MatchHud";
-import { RevealPanel, StandingsPanel } from "../../components/rooms/RoomPanels";
+import { LoadingPanel, RevealPanel, StandingsPanel } from "../../components/rooms/RoomPanels";
 import { revealHeight } from "../../components/rooms/RevealPanel";
 import RankPath from "../../components/RankPath";
-import { TEAMS, describeMatchType } from "@/app/lib/geo/rooms";
+import { PLAYER_COLORS, TEAMS, describeMatchType } from "@/app/lib/geo/rooms";
 import "../../components/round.css";
 import "./preview.css";
 
@@ -35,7 +35,6 @@ const NAMES = [
   "Ash",
   "Remy",
 ];
-const COLORS = ["#facc15", "#22c55e", "#38bdf8", "#f472b6"];
 // Two on each team: you and the third player against the other two.
 const SEATS = [0, 1, 0, 1];
 
@@ -56,7 +55,7 @@ export default function MatchPreview() {
     id: `p${i}`,
     name: NAMES[i],
     team: teams ? SEATS[i] : null,
-    color: teams ? TEAMS[SEATS[i]].shades[i < 2 ? 0 : 1] : COLORS[i % 4],
+    color: teams ? TEAMS[SEATS[i]].shades[i < 2 ? 0 : 1] : PLAYER_COLORS[i % 4],
     you: i === 0,
     isHost: guest ? i === 1 : i === 0,
     online: true,
@@ -147,7 +146,7 @@ export default function MatchPreview() {
       <header className="pe-preview-controls">
         <strong>DESIGN PREVIEW · SAMPLE PLAYERS</strong>
         <nav aria-label="Preview screen">
-          {["round", "reveal", "results", "leagues"].map((v) => (
+          {["round", "reveal", "between", "results", "leagues"].map((v) => (
             <button
               key={v}
               type="button"
@@ -251,6 +250,7 @@ export default function MatchPreview() {
             />
           </>
         ) : null}
+        {view === "between" ? <LoadingPanel state={state} /> : null}
         {view === "results" ? (
           <StandingsPanel
             state={state}

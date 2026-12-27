@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * The lobby: four bays filling up with cars on everybody's phone.
+ * The lobby: a signpost on the horizon, and a name plate on it for
+ * everybody who has come.
  *
  * Built for one thumb. The one thing to do next is always the button at
  * the bottom of the screen: invite friends while seats are empty, start
@@ -32,14 +33,14 @@ import {
   TEAM_SIZE,
   VARIANTS,
   describeRoomMode,
-  initials,
   matchTypeOf,
   startBlocker,
 } from "@/app/lib/geo/rooms";
 import PlayerName from "../PlayerName";
 import { nameList, teamMembers } from "../../lib/matchPresentation";
 import { canShare, copyText, shareOrCopy } from "../../lib/share";
-import Car from "../signs/Car";
+import { inkOn } from "../../lib/ink";
+import { Horizon } from "../signs/SignOnPosts";
 import Plate from "../signs/Plate";
 import RoomDialog from "./RoomDialog";
 
@@ -51,49 +52,42 @@ export function roomRules(room) {
   return parts.join(" · ");
 }
 
-/** One seat: whoever is in it, or room for somebody. */
-function Seat({ player, onPick, note }) {
+/** One seat: whoever is in it, on a plate in their colour, or room for somebody. */
+function Seat({ player, onPick }) {
   const away = player.online === false;
   const status = [player.you ? "You" : "", player.isHost ? "host" : "", away ? "away" : ""].filter(Boolean).join(", ");
+  const plate = {
+    className: "pe-seat",
+    "data-away": away || undefined,
+    style: { "--seat": player.color, "--ink": inkOn(player.color) },
+  };
   const inside = (
     <>
-      <Car color={player.color} label={initials(player.name)} />
-      <span className="w-full min-w-0">
-        <PlayerName name={player.name} cosmetics={{ color: "" }} className="pe-seat-name" />
-        <span className="pe-seat-note">{note || (status ? status[0].toUpperCase() + status.slice(1) : "Ready")}</span>
-      </span>
+      <PlayerName name={player.name} cosmetics={{ color: "" }} className="pe-seat-name" />
+      <span className="pe-seat-note">{status ? status[0].toUpperCase() + status.slice(1) : "Ready"}</span>
     </>
   );
   return onPick ? (
-    <button type="button" className="pe-seat" onClick={() => onPick(player)} data-away={away || undefined}>
-      {inside}
-    </button>
+    <button type="button" {...plate} onClick={() => onPick(player)}>{inside}</button>
   ) : (
-    <div className="pe-seat" data-away={away || undefined}>
-      {inside}
-    </div>
+    <div {...plate}>{inside}</div>
   );
 }
 
 function OpenSeat({ onTake, busy }) {
   return onTake ? (
-    <button type="button" className="pe-seat pe-seat--open" onClick={onTake} disabled={busy}>
-      <b aria-hidden="true">P</b>
-      <span className="pe-seat-label">Move here</span>
-    </button>
+    <button type="button" className="pe-seat pe-seat--open" onClick={onTake} disabled={busy}>Move here</button>
   ) : (
-    <div className="pe-seat pe-seat--open">
-      <b aria-hidden="true">P</b>
-      <span className="pe-seat-label">Open seat</span>
-    </div>
+    <div className="pe-seat pe-seat--open">Open seat</div>
   );
 }
 
 function Seats({ state, busy, onTeam, onPick, canHost }) {
   const { room, players, me } = state;
+  const script = room.config?.game === "script";
   if (room.config?.teams) {
     return (
-      <div className="pe-lot pe-lobby-teams">
+      <Horizon dusk={script} className="pe-lobby-teams">
         {TEAMS.map((team) => {
           const members = teamMembers(players, team.id);
           return (
@@ -108,7 +102,7 @@ function Seats({ state, busy, onTeam, onPick, canHost }) {
             </section>
           );
         })}
-      </div>
+      </Horizon>
     );
   }
   const ordered = [...players].sort((a, b) => String(a.id).localeCompare(String(b.id)));
@@ -116,14 +110,14 @@ function Seats({ state, busy, onTeam, onPick, canHost }) {
   // empty chairs for those.
   const open = Math.max(0, Math.min(4, room.size || 4) - players.length);
   return (
-    <div className="pe-lot pe-lobby-seats">
+    <Horizon dusk={script} className="pe-lobby-seats">
       {ordered.map((p) => (
         <Seat key={p.id} player={p} onPick={!p.you && canHost ? onPick : undefined} />
       ))}
       {Array.from({ length: open }, (_, i) => (
         <OpenSeat key={i} />
       ))}
-    </div>
+    </Horizon>
   );
 }
 
