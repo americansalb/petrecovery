@@ -112,6 +112,14 @@ describe('one screen for the force and the pet', () => {
     expect(map).toMatch(/if \(close\) placeLabels\(map, layer\);/);
     expect(map).toMatch(/map\.on\('zoomend resize', near\);/);
     expect(map).toMatch(/toBounds\(reach \* \(stage && !wide \? PHONE_FIT : 2\.3\)\)/);
+    // The open pet's pin keeps its ring: the pins are made again when a pet opens, so the ring is put back
+    // then too (on the live page, 2026-12-27, a pet opened from the row the pointer was on had none). And no
+    // pan follows the card while a pet is open, which would stop the flight to it.
+    expect(map).toMatch(/\}, \[selected, pets, shown, ground, pet\?\.id, pet\?\.near\]\);/);
+    expect(map).toMatch(/if \(!map \|\| !follow \|\| !selected \|\| petRef\.current\) return;/);
+    // The words stand over a neighbour's pin, never under it.
+    expect(map).toMatch(/interactive: false, keyboard: false, zIndexOffset: LABEL_RISE \}\);/);
+    expect(map).toMatch(/const LABEL_RISE = 800;/);
     // Leaflet keeps its own classes on the map's node: the pet's class is set by hand.
     expect(map).toMatch(/classList\.toggle\('is-pet', Boolean\(pet\)\)/);
     expect(map).not.toMatch(/className=\{`force-map[^`]*\$\{pet/);
