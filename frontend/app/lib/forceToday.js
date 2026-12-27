@@ -83,7 +83,7 @@ export function seenWords(seen, now = Date.now()) {
  * next (`next` on app/lib/forceGround.js), so the row opens the card it
  * names. A pet with no place on the map has no ground to search and no row.
  */
-export function whereNext(lost = [], ground = { searches: [] }, { max = NEXT_SHOWN } = {}) {
+export function whereNext(lost = [], ground = { searches: [] }, { max = NEXT_SHOWN, now = Date.now() } = {}) {
   const searchOf = new Map((ground.searches || []).map((s) => [s.caseId, s]));
   const at = (d) => (d ? new Date(d).getTime() : 0);
   const rows = [];
@@ -99,7 +99,11 @@ export function whereNext(lost = [], ground = { searches: [] }, { max = NEXT_SHO
     // Every area of the search is someone's, or the search has none to give.
     if (!next) return;
     if (next.seen) {
-      rows.push({ ...base, title: `${pet.name}: the sighting`, note: `${next.line}.`, key: next.key, go: true, group: 0, order: -at(next.seenAt || search.seen?.at) });
+      // When it was seen, in the words the pet's card on this page uses ("Seen 6 h ago"): the area's own line
+      // counts whole hours ("Seen 5 hours ago"), and the two stood side by side saying different things.
+      const how = String(next.line || '').replace(/^Seen [^.]*\.\s*/, '');
+      const when = next.seenAt ? `Seen ${agoShort(next.seenAt, now)}. ` : '';
+      rows.push({ ...base, title: `${pet.name}: the sighting`, note: `${when}${how}.`, key: next.key, go: true, group: 0, order: -at(next.seenAt || search.seen?.at) });
       return;
     }
     rows.push({
@@ -222,7 +226,7 @@ export async function readForceToday(forceId, data, { now = Date.now() } = {}) {
     ground,
     cards,
     pick: pickPet(lost, ground, now),
-    next: whereNext(lost, ground),
+    next: whereNext(lost, ground, { now }),
     around,
     needs: needs.slice(0, NEEDS_SHOWN).map((n) => ({
       id: n.id,

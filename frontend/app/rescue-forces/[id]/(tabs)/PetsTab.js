@@ -317,7 +317,8 @@ function NextCard({ rows, onOpen }) {
           <div key={row.id} className="flex items-center gap-2.5">
             <PetPhoto pet={row} className="h-10 w-10 rounded-[10px]" icon={20} />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[15px] font-bold leading-[21px] text-midnight-900">{row.title}</p>
+              {/* The area is what the row is for: its name takes a second line before it is cut. */}
+              <p className="line-clamp-2 break-words text-[15px] font-bold leading-5 text-midnight-900">{row.title}</p>
               <p className="line-clamp-2 text-[13px] font-medium leading-[18px] text-midnight-600">{row.note}</p>
             </div>
             <Line
