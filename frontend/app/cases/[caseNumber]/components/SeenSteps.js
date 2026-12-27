@@ -135,7 +135,7 @@ function SeenStep({ seeing, t, dark, name, ownerName, signedIn, phone, callWho, 
 }
 
 /** It is sent: what the owner has done about it, and the two things left to do. */
-function SentStep({ seeing, t, dark, name, seenName, ownerName, signedIn, phone, callWho, timeZone }) {
+function SentStep({ seeing, t, dark, seenName, ownerName, signedIn, phone, callWho, timeZone }) {
   const words = sentWords({ ownerName: seeing.sent.ownerName || ownerName, sent: seeing.sent, report: seeing.report, timeZone });
   return (
     <section aria-label="Your sighting" className="flex flex-col gap-2.5">
@@ -183,7 +183,7 @@ export function SeenCard({ seeing, name, seenName = name, dark = false, narrow =
   return (
     <div id="rf-seen-card" className={className}>
       {seeing.sent ? (
-        <SentStep seeing={seeing} t={t} dark={dark} name={name} seenName={seenName} ownerName={ownerName} signedIn={signedIn} phone={phone} callWho={callWho} timeZone={timeZone} />
+        <SentStep seeing={seeing} t={t} dark={dark} seenName={seenName} ownerName={ownerName} signedIn={signedIn} phone={phone} callWho={callWho} timeZone={timeZone} />
       ) : (
         <SeenStep seeing={seeing} t={t} dark={dark} name={name} ownerName={ownerName} signedIn={signedIn} phone={phone} callWho={callWho} near={near} narrow={narrow} />
       )}

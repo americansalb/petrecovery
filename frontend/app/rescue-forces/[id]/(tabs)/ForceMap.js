@@ -392,7 +392,8 @@ const PHONE_FIT = 2.08;
  * `pet`: the pet whose page is open, or null:
  * { id, lat, lng, near (fly in close: a search still open), sightings: [{ id, at, lat, lng, address }],
  *   mark ({ next, picked, mine }: areas' keys), me ({ lat, lng, accuracy }: the reader's own place),
- *   placing (a sighting's place is being put on the map), pin ({ lat, lng }: where it is so far) }.
+ *   placing (a sighting's place is being put on the map), pin ({ lat, lng, by }: where it is so far, and
+ *   whether it was put by hand on the map, 'map', or came from a typed street or the phone's own reading) }.
  * `onArea(key, caseId)`: an area of the search that is drawn was tapped.
  * `onPlace({ lat, lng })`: while `pet.placing`, the map was tapped or the pin dragged there.
  */
@@ -741,10 +742,11 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
       marker.addTo(map);
       pinRef.current = marker;
     }
-    // A street that was typed, or the phone's own reading, can be off the screen: the map takes it in with the search.
-    if (!clearView().contains(at)) map.flyToBounds(petBounds(pet).extend(at), { ...padding(), maxZoom: 17, duration: 0.6 });
+    // A street that was typed, or the phone's own reading, can be off the screen: the map takes it in with the
+    // search. A pin put by hand is where the person is looking, and the map never moves under their finger.
+    if (pet.pin.by !== 'map' && !clearView().contains(at)) map.flyToBounds(petBounds(pet).extend(at), { ...padding(), maxZoom: 17, duration: 0.6 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [placing, pet?.pin?.lat, pet?.pin?.lng]);
+  }, [placing, pet?.pin?.lat, pet?.pin?.lng, pet?.pin?.by]);
 
   // The reader's own place, while they are out on an area they took: one blue dot, for them. The page hands it
   // in from their own browser (useMyPlace.js); nobody else's place is known to the site or drawn here.

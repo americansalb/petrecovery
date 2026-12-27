@@ -1071,7 +1071,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
         // Their own place, read by their own browser and drawn for them (useMyPlace.js). It goes to the map and nowhere else.
         me: flow.step === 'taken' ? myPlace.place : null,
         placing,
-        pin: placing && seeing.where ? { lat: seeing.where.lat, lng: seeing.where.lng } : null,
+        pin: placing && seeing.where ? { lat: seeing.where.lat, lng: seeing.where.lng, by: seeing.where.from } : null,
       }
     : null;
   // The pet as a pin, for a stage with no force's pets to draw.

@@ -128,7 +128,10 @@ describe('the map above the card is where the place is put', () => {
   test('a tap on the map is the place, and its pin can be dragged', () => {
     expect(page).toMatch(/const placing = seeing\.open && !seeing\.sent;/);
     expect(page).toMatch(/onPlace: placing \? seeing\.place : null/);
-    expect(page).toMatch(/pin: placing && seeing\.where \? \{ lat: seeing\.where\.lat, lng: seeing\.where\.lng \} : null,/);
+    expect(page).toMatch(/pin: placing && seeing\.where \? \{ lat: seeing\.where\.lat, lng: seeing\.where\.lng, by: seeing\.where\.from \} : null,/);
+    // A pin put by hand never moves the map under the finger. A typed street or the phone's own reading, which
+    // can be off the screen, is taken in with the search.
+    expect(map).toMatch(/if \(pet\.pin\.by !== 'map' && !clearView\(\)\.contains\(at\)\) map\.flyToBounds\(petBounds\(pet\)\.extend\(at\)/);
     expect(map).toMatch(/const placing = Boolean\(pet\?\.placing && onPlace\);/);
     expect(map).toMatch(/const tapped = \(e\) => placeRef\.current\?\.\(\{ lat: e\.latlng\.lat, lng: e\.latlng\.lng \}\);\s*map\.on\('click', tapped\);/);
     expect(map).toMatch(/draggable: true, keyboard: false, zIndexOffset: 1500 \}\);\s*marker\.on\('dragend', \(\) => \{/);
