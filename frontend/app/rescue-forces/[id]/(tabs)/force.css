@@ -297,8 +297,11 @@
 .leaflet-container path.rf-taken {
   animation: rf-walk 1.6s linear infinite;
 }
-/* The force's yellow line draws itself in when the page opens. */
-.leaflet-container path.rf-outline {
+/* The force's yellow line draws itself in when the page opens: one dash as long as the whole line, whose length
+   ForceMap.js calls 100. Only a line that has been given that length is dashed. Without it the dash is 100 px
+   and the line runs yellow and black by turns round the town, which is how the live page drew it until
+   2026-12-27. A line with no length given is simply solid. */
+.leaflet-container path.rf-outline[pathLength] {
   stroke-dasharray: 100;
   animation: rf-draw 1.1s ease-out backwards;
 }
@@ -602,7 +605,7 @@
 @media (prefers-reduced-motion: reduce) {
   .rf-beam::before,
   .leaflet-container path.rf-taken,
-  .leaflet-container path.rf-outline,
+  .leaflet-container path.rf-outline[pathLength],
   .leaflet-container path.rf-lit,
   .force-pet-wrap.is-selected::before,
   .rf-from-left,

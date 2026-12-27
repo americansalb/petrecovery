@@ -175,6 +175,17 @@ describe('the lit buttons', () => {
     expect(reduced).toMatch(/animation: none/);
   });
 
+  test('the line round the force\'s area is one solid yellow line, never yellow and black by turns', () => {
+    // Founder, 2026-12-27: "Why are the boundaries of the rescue forces alternating in color between black and
+    // yellow? What does that mean?" It meant nothing. The dash that draws the line in was 100 px long, because
+    // the line's length was given before Leaflet had made its path, so the dark edge showed in every gap.
+    const map = read(`${TABS}/ForceMap.js`);
+    expect(map).toMatch(/const measure = \(\) => top\.getElement\(\)\?\.setAttribute\('pathLength', '100'\);\s*top\.on\('add', measure\);\s*measure\(\);/);
+    // And the styles dash only a line that has been given its length: without one the line is plain.
+    expect(css).toMatch(/\.leaflet-container path\.rf-outline\[pathLength\]\s*\{\s*stroke-dasharray: 100;/);
+    expect(css.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/path\.rf-outline\s*\{[^}]*stroke-dasharray/);
+  });
+
   test('every rule is the page\'s own: no other page is restyled', () => {
     const selectors = css.replace(/\/\*[\s\S]*?\*\//g, '').match(/^[^@{}\n][^{}]*(?=\{)/gm) || [];
     const foreign = selectors
