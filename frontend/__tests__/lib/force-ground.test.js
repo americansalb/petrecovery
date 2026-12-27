@@ -35,7 +35,7 @@ import fs from 'fs';
 import path from 'path';
 import prisma from '@/app/lib/prisma';
 import { readForceGround, stillHeld, GROUND_SEARCHES_MAX } from '@/app/lib/forceGround';
-import { CIRCLES, RING, areasOf, heartOf, heldFor } from '@/app/lib/searchCircle';
+import { CIRCLES, RING, areasOf, heartOf, heldFor, rankAreas } from '@/app/lib/searchCircle';
 
 const NOW = new Date('2026-12-26T18:00:00Z').getTime();
 const min = (n) => new Date(NOW - n * 60000);
@@ -201,6 +201,64 @@ describe('which ground is part of a search', () => {
     expect(searches).toHaveLength(GROUND_SEARCHES_MAX);
     expect(searches.map((s) => s.caseId)).not.toContain('nowhere');
     expect(await readForceGround([], { now: NOW })).toEqual({ searches: [], goal: { fresh: 0, total: 0 } });
+  });
+});
+
+describe('the area a search would give the next person', () => {
+  // Founder, 2026-12-27: "where recommended searches are". The force's page names this area on its main button
+  // and in "Where to search next", so it has to be the one the pet's own page then opens.
+  const all = Object.fromEntries(areasOf(CIRCLES.DOG, { widened: false }).map((a) => [a.key, min(30)]));
+
+  test('an area nobody has searched, by the search\'s own order', async () => {
+    given({ zones: rows(MAX.id) });
+    const { searches } = await readForceGround([MAX], { now: NOW });
+    const { next } = searches[0];
+    const board = rankAreas(rows(MAX.id).filter((r) => r.ring !== RING.OUTER).map((r) => ({ ...r, status: 'UNSEARCHED', on: 0, coming: 0, mine: false, full: false, priority: 0 })));
+    expect(searches[0].areas.map((a) => a.key)).toContain(next.key);
+    expect(next).toMatchObject({ seen: false, line: 'Not searched yet', needs: true });
+    expect(next.ring).not.toBe(RING.OUTER);
+    expect(board.length).toBeGreaterThan(0);
+  });
+
+  test('the one side left when the rest were searched, and never one someone has taken while another is free', async () => {
+    const { south, ...others } = all;
+    given({ zones: rows(MAX.id, { searchedAt: others, visits: { west: [open('Dana', 12)] } }) });
+    const { searches } = await readForceGround([MAX], { withNames: true, now: NOW });
+    expect(south).toBeTruthy();
+    expect(searches[0].next).toMatchObject({ key: 'south', name: 'South side', line: 'Not searched yet', needs: true });
+    // Who took an area is never in what names the next one.
+    expect(JSON.stringify(searches[0].next)).not.toContain('Dana');
+  });
+
+  test('once every area has been searched, the one searched longest ago, said with when', async () => {
+    const when = { ...all, east: min(600) };
+    given({ zones: rows(MAX.id, { searchedAt: when }) });
+    const { searches } = await readForceGround([MAX], { now: NOW });
+    expect(searches[0].next).toMatchObject({ key: 'east', needs: false });
+    expect(searches[0].next.line).toMatch(/^(Last searched|Searched) 10 hours ago$/);
+    expect(searches[0].next.searchedAt).toBe(min(600).toISOString());
+  });
+
+  test('a place the pet was seen lately that nobody has gone to comes first, and one the owner set off for does not', async () => {
+    const seenRow = (id) => ({ ...rows(MAX.id)[0], id: `${MAX.id}-seen-${id}`, key: `seen-${id}`, name: 'Where Max was seen', ring: RING.SEEN, sightingId: id, fromMeters: 0, toMeters: 150, centerLatitude: 30.272, centerLongitude: -97.738, heartLatitude: 30.272, heartLongitude: -97.738 });
+    const sighting = (more = {}) => ({ id: 's2', missionId: MAX.id, latitude: 30.272, longitude: -97.738, sightedAt: min(40), address: '4100 Burnet Rd, Austin, TX', ownerGoingAt: null, ...more });
+    given({ zones: [...rows(MAX.id), seenRow('s2')], sightings: [sighting()] });
+    let { searches } = await readForceGround([MAX], { now: NOW });
+    expect(searches[0].next).toMatchObject({ key: 'seen-s2', seen: true, needs: true, seenAt: min(40).toISOString() });
+    expect(searches[0].next.line).toBe('Seen 40 minutes ago. Nobody has gone there yet');
+    // The read asks when the owner said they were going, which is what gives the circle its one person.
+    expect(prisma.caseSighting.findMany.mock.calls[0][0].select.ownerGoingAt).toBe(true);
+
+    given({ zones: [...rows(MAX.id), seenRow('s2')], sightings: [sighting({ ownerGoingAt: min(5) })] });
+    ({ searches } = await readForceGround([MAX], { now: NOW }));
+    expect(searches[0].next.seen).toBe(false);
+  });
+
+  test('a search nobody has opened has no area to name', async () => {
+    given({ zones: [] });
+    const { searches } = await readForceGround([MAX], { now: NOW });
+    expect(searches[0].started).toBe(false);
+    expect(searches[0].next).toBeNull();
   });
 });
 

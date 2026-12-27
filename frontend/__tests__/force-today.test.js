@@ -27,7 +27,7 @@ jest.mock('@/app/lib/push', () => ({ __esModule: true, isPushConfigured: jest.fn
 import fs from 'fs';
 import path from 'path';
 import { forceGuide } from '@/app/lib/forceGuide';
-import { groundWords, pickPet, seenWords } from '@/app/lib/forceToday';
+import { groundWords, pickPet, seenWords, whereNext, NEXT_SHOWN } from '@/app/lib/forceToday';
 
 const root = path.join(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
@@ -41,6 +41,8 @@ const PAGE = [
   // The search on the pet's page (2026-12-27): its words, its steps and its card. And a sighting's.
   'app/lib/areaSearch.js', `${PET}/components/useAreaSearch.js`, `${PET}/components/AreaSteps.js`, `${PET}/components/stepKit.js`,
   'app/lib/sightingWords.js', `${PET}/components/useSighting.js`, `${PET}/components/SeenSteps.js`,
+  // The forces around a force, on its map (2026-12-27).
+  'app/lib/forceAround.js', 'app/lib/nearNames.js',
 ];
 /** A file's code and the words it shows, without its comments (which quote the founder). */
 const shown = (rel) => read(rel).replace(/\/\*[\s\S]*?\*\/|\{\/\*[\s\S]*?\*\/\}|^\s*\/\/.*$/gm, '');
@@ -84,6 +86,133 @@ describe('nobody is said to be anywhere', () => {
     expect(seenWords({ at: min(39 * 24 * 60), address: 'Pine Ln and Pine Hollow Rd, Carpentersville, IL', fresh: false }, NOW)).toBe('Last seen 39 days ago near Pine Ln and Pine Hollow Rd');
     expect(seenWords({ at: min(40), address: null, fresh: true }, NOW)).toBe('Seen 40 min ago');
     expect(seenWords(null, NOW)).toBe('');
+  });
+});
+
+describe('where to search next, across every lost pet of the force', () => {
+  // Founder, 2026-12-27: "where recommended searches are"; picked on the canvas as "Where to search next".
+  const pet = (id, name) => ({ id, caseNumber: `N-${id}`, name, photo: `/p/${id}.jpg`, species: 'DOG' });
+  const lost = [pet('a', 'Ash'), pet('b', 'Bo'), pet('c', 'Cleo'), pet('d', 'Dot'), pet('e', 'Eve')];
+  const side = (key, name, more = {}) => ({ key, name, ring: 1, seen: false, line: 'Not searched yet', needs: true, ...more });
+
+  test('a fresh sighting nobody went to, then a pet nobody has searched for, then an unsearched area, then the oldest search', () => {
+    const ground = {
+      searches: [
+        { caseId: 'a', started: true, seen: null, next: side('east', 'East side', { needs: false, line: 'Last searched 8 hours ago', searchedAt: min(480) }) },
+        { caseId: 'b', started: true, seen: null, next: side('south', 'South side') },
+        { caseId: 'c', started: false, seen: null, next: null },
+        { caseId: 'd', started: true, seen: { at: min(5) }, next: { key: 'seen-s9', name: 'Where Dot was seen', ring: 3, seen: true, needs: true, line: 'Seen 40 minutes ago. Nobody has gone there yet', seenAt: min(40) } },
+      ],
+    };
+    const rows = whereNext(lost, ground, { max: 9 });
+    expect(rows.map((r) => r.id)).toEqual(['d', 'c', 'b', 'a']);
+    expect(rows[0]).toEqual({ id: 'd', caseNumber: 'N-d', name: 'Dot', photo: '/p/d.jpg', species: 'DOG', title: 'Dot: the sighting', note: 'Seen 40 minutes ago. Nobody has gone there yet.', key: 'seen-s9', go: true });
+    // A search nobody has opened has no area yet: it is set out when someone asks to search, so the row asks for the search.
+    expect(rows[1]).toMatchObject({ title: 'Cleo', note: 'Nobody has searched yet.', key: '', go: false });
+    expect(rows[2]).toMatchObject({ title: 'Bo: the south side', note: 'Not searched yet.', key: 'south', go: false });
+    expect(rows[3]).toMatchObject({ title: 'Ash: the east side', note: 'Last searched 8 hours ago.', key: 'east' });
+  });
+
+  test('two sightings: the later one first, by the circle\'s own sighting and not the pet\'s latest', () => {
+    const seen = (key, at) => ({ key, name: 'Where it was seen', ring: 3, seen: true, needs: true, line: 'Nobody has gone there yet', seenAt: at });
+    const ground = { searches: [{ caseId: 'a', started: true, seen: { at: min(5) }, next: seen('seen-1', min(900)) }, { caseId: 'b', started: true, seen: { at: min(60) }, next: seen('seen-2', min(60)) }] };
+    expect(whereNext(lost, ground).map((r) => r.id)).toEqual(['b', 'a']);
+  });
+
+  test('among areas all searched, the one searched longest ago first; among unsearched, the pet lost most lately', () => {
+    const old = (key, at) => side(key, 'North side', { needs: false, line: 'Last searched a while ago', searchedAt: at });
+    const ground = { searches: [{ caseId: 'a', started: true, next: old('north', min(60)) }, { caseId: 'b', started: true, next: old('north', min(600)) }, { caseId: 'd', started: true, next: side('west', 'West side') }, { caseId: 'c', started: true, next: side('east', 'East side') }] };
+    expect(whereNext(lost, ground, { max: 9 }).map((r) => r.id)).toEqual(['c', 'd', 'b', 'a']);
+  });
+
+  test('a few rows at most, none for a pet with no place on the map or a search with no area to give', () => {
+    const ground = { searches: lost.slice(0, 4).map((p) => ({ caseId: p.id, started: true, next: side('south', 'South side') })) };
+    expect(whereNext(lost, ground)).toHaveLength(NEXT_SHOWN);
+    // Eve is not among the searches (no place on the map), and Ash's search has every area taken.
+    const some = { searches: [{ caseId: 'a', started: true, next: null }, { caseId: 'b', started: true, next: side('south', 'South side') }] };
+    expect(whereNext(lost, some).map((r) => r.id)).toEqual(['b']);
+    expect(whereNext([], some)).toEqual([]);
+    expect(whereNext(lost, { searches: [] })).toEqual([]);
+  });
+
+  test('a row never says where a person is, or who', () => {
+    const ground = { searches: [{ caseId: 'a', started: true, next: side('west', 'West side', { line: 'Taken 12 minutes ago' }) }] };
+    const [row] = whereNext(lost, ground);
+    expect(row.note).toBe('Taken 12 minutes ago.');
+    expect(Object.keys(row).sort()).toEqual(['caseNumber', 'go', 'id', 'key', 'name', 'note', 'photo', 'species', 'title']);
+  });
+});
+
+describe('where to search next and the forces around, on the page', () => {
+  const tab = read(`${TABS}/PetsTab.js`);
+  const map = read(`${TABS}/ForceMap.js`);
+  const css = read(`${TABS}/force.css`);
+  const today = read('app/lib/forceToday.js');
+
+  test('the page reads both with the day, and hands them to the card and the map', () => {
+    expect(today).toMatch(/readForcesAround\(data\.force\),/);
+    expect(today).toMatch(/next: whereNext\(lost, ground\),\s*around,/);
+    expect(tab).toMatch(/<GoalCard goal=\{today\.ground\.goal\} hours=\{today\.freshHours\} \/>\s*<NextCard rows=\{today\.next\} onOpen=\{openPet\} \/>\s*<NeedsCard/);
+    expect(tab).toMatch(/around=\{today\.around\}\s*onForce=\{toForce\}/);
+  });
+
+  test('a row opens the area it names on the pet\'s page, in place, and is the pet\'s own address for a new tab', () => {
+    const card = tab.slice(tab.indexOf('function NextCard'), tab.indexOf('function AroundRow'));
+    expect(card).toMatch(/const how = row\.key \|\| '1';/);
+    expect(card).toMatch(/href=\{`\$\{petPath\(row\.caseNumber\)\}\?search=\$\{encodeURIComponent\(how\)\}`\}/);
+    expect(card).toMatch(/if \(plainClick\(e\)\) \{\s*e\.preventDefault\(\);\s*onOpen\(row\.caseNumber, \{ search: how \}\);/);
+    expect(card).toMatch(/\{row\.go \? 'Go' : 'Search'\}/);
+    expect(card).toMatch(/if \(!rows\?\.length\) return null;/);
+    // The search is on the pet's page: no row leads to the search screen.
+    expect(card).not.toMatch(/mission-control/);
+  });
+
+  test('the card\'s main button names the area the search would give next, and "Help search" where it has none yet', () => {
+    expect(tab).toMatch(/<span className="truncate">\{next \? searchLabel\(next\) : `Help search for \$\{pet\.name\}`\}<\/span>/);
+    expect(tab.match(/next=\{searchOf\((pet|picked)\)\?\.next \|\| null\}/g)).toHaveLength(2);
+  });
+
+  test('the forces around are drawn under our own line, and their ground is not something to tap', () => {
+    const theirs = map.indexOf('for (const n of aroundRef.current || [])');
+    const ours = map.indexOf("{ color: '#facc15', opacity: 0.35, weight: 12 }");
+    const dim = map.indexOf("fillColor: '#0f172a',");
+    expect(theirs).toBeGreaterThan(dim);
+    expect(ours).toBeGreaterThan(theirs);
+    const drawn = map.slice(theirs, ours);
+    expect(drawn.match(/L\.polygon\(theirs, \{[^}]*interactive: false \}\)/g)).toHaveLength(3);
+    // A force with no outline yet is its circle, as ours is.
+    expect(drawn).toMatch(/\[circleRing\(n\.lat, n\.lng, n\.radiusMiles \|\| 5\)\]/);
+  });
+
+  test('a name is a link made of nodes, opened by the marker\'s click so a drag that ends on it opens nothing', () => {
+    const chip = map.slice(map.indexOf('function nearChip'), map.indexOf('\n}\n', map.indexOf('function nearChip')));
+    expect(chip).toMatch(/const link = node\('a', 'rf-near'\);\s*link\.href = `\/rescue-forces\/\$\{encodeURIComponent\(n\.id\)\}`;\s*link\.setAttribute\('aria-label', `\$\{n\.name\}, \$\{lostWords\(n\.lost\)\}`\);/);
+    expect(chip).toMatch(/node\('span', 'rf-near-name', n\.name\)/);
+    expect(chip).not.toMatch(/innerHTML|insertAdjacentHTML|outerHTML/);
+    expect(chip).toMatch(/if \(!e\.metaKey && !e\.ctrlKey && !e\.shiftKey && !e\.altKey\) e\.preventDefault\(\);/);
+    expect(map).toMatch(/marker\.on\('click', \(\) => toForceRef\.current\?\.\(n\.id\)\);/);
+    expect(tab).toMatch(/const toForce = \(id\) => router\.push\(`\/rescue-forces\/\$\{encodeURIComponent\(id\)\}`\);/);
+    // A pet still opens in place: the only address the page pushes to is another force's.
+    expect(tab.match(/router\.push\(/g)).toHaveLength(1);
+  });
+
+  test('the names keep to the room the panels leave, and go while a pet is open or the map is in close', () => {
+    expect(map).toMatch(/map\.on\('move zoomend resize', place\);/);
+    expect(map).toMatch(/map\.off\('move zoomend resize', place\);\s*group\.remove\(\);/);
+    expect(map).toMatch(/document\.querySelector\('\[data-rf-over="top"\]'\)/);
+    expect(tab).toMatch(/<div data-rf-over="top" className="pointer-events-none absolute/);
+    expect(css).toMatch(/\.force-map\.is-pet \.rf-near,\s*\.force-map\.is-close \.rf-near \{\s*display: none;/);
+    expect(map).toMatch(/map\.createPane\('rfNear'\)\.style\.zIndex = 550;/);
+  });
+
+  test('a phone lists the forces around under the map: its map is too small to hold their names', () => {
+    expect(map).toMatch(/if \(!map \|\| !stage \|\| !wide \|\| !force \|\| list\.length === 0\) return undefined;/);
+    expect(tab).toMatch(/<AroundRow around=\{today\.around\} className="lg:hidden" \/>/);
+    const row = tab.slice(tab.indexOf('function AroundRow'), tab.indexOf('function NeedsCard'));
+    expect(row).toMatch(/href=\{`\/rescue-forces\/\$\{encodeURIComponent\(n\.id\)\}`\}/);
+    expect(row).toMatch(/min-h-\[44px\]/);
+    expect(row).toMatch(/\{n\.lost > 0 \? `\$\{n\.lost\} lost` : 'No pets lost'\}/);
+    expect(row).toMatch(/if \(!around\?\.length\) return null;/);
   });
 });
 
@@ -214,8 +343,11 @@ describe('the page\'s buttons', () => {
     const tab = read(`${TABS}/PetsTab.js`);
     // "Help search" opens the pet here with its search started. It left for another screen until 2026-12-27
     // (founder: "it still seems to take us to a different page when I try to help for a dog").
-    expect(tab).toMatch(/<Lit href=\{`\$\{petPath\(pet\.caseNumber\)\}\?search=1`\} onClick=\{search\}/);
-    expect(tab).toMatch(/const search = \(e\) => \{\s*if \(plainClick\(e\)\) \{\s*e\.preventDefault\(\);\s*onOpen\(pet\.caseNumber, \{ search: '1' \}\);/);
+    // The search it starts is the area the search would give next, where it has areas already, and else the
+    // search itself ('1'), which the pet's page sets out when it is asked.
+    expect(tab).toMatch(/const toSearch = next\?\.key \|\| '1';/);
+    expect(tab).toMatch(/<Lit href=\{`\$\{petPath\(pet\.caseNumber\)\}\?search=\$\{encodeURIComponent\(toSearch\)\}`\} onClick=\{search\}/);
+    expect(tab).toMatch(/const search = \(e\) => \{\s*if \(plainClick\(e\)\) \{\s*e\.preventDefault\(\);\s*onOpen\(pet\.caseNumber, \{ search: toSearch \}\);/);
     // And "I've seen" opens the pet here with the sighting's card (founder, 2026-12-27: "Sighting in page").
     expect(tab).toMatch(/<Ghost href=\{`\$\{petPath\(pet\.caseNumber\)\}\?seen=1`\} onClick=\{seen\} tint="seen"/);
     expect(tab).toMatch(/const seen = \(e\) => \{\s*if \(plainClick\(e\)\) \{\s*e\.preventDefault\(\);\s*onOpen\(pet\.caseNumber, \{ seen: true \}\);/);
@@ -242,7 +374,7 @@ describe('nothing the page had is gone', () => {
     expect(row).toMatch(/aria-label=\{`Help search for \$\{pet\.name\}`\}/);
     expect(tab).toMatch(/toMap=\{Boolean\(viewer\.isMember\) && pet\.status === 'lost'\}/);
     // The main button on the card is the other one-tap way in, for everyone.
-    expect(tab).toMatch(/<Lit href=\{`\$\{petPath\(pet\.caseNumber\)\}\?search=1`\} onClick=\{search\} size=\{compact \? 'md' : 'lg'\}/);
+    expect(tab).toMatch(/<Lit href=\{`\$\{petPath\(pet\.caseNumber\)\}\?search=\$\{encodeURIComponent\(toSearch\)\}`\} onClick=\{search\} size=\{compact \? 'md' : 'lg'\}/);
     expect(tab).toMatch(/onOpen=\{openPet\}/);
     // A pin opens its pet; a pin that holds several pets lists them, and a row opens the pet (pin-stacks.test.js).
     expect(read(`${TABS}/ForceMap.js`)).toMatch(/marker\.on\('click', \(\) => openRef\.current\(head\.caseNumber\)\)/);

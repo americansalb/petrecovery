@@ -54,10 +54,21 @@
  * the whole area. A pet no force has yet is drawn the same way, with no
  * area round it (`force` null).
  *
- * Pet names come from reports, so pins, labels and the words shown on
- * hover are DOM nodes with text and attributes set one by one, never HTML
- * strings (Leaflet sets a string it is given as HTML). The dial is numbers
- * only.
+ * The forces around this one are on the map too (`around`), each one's
+ * ground in a quiet line of its own with its name and how many pets it is
+ * looking for, and ours in the yellow line (founder, 2026-12-27: "we
+ * should be showing adjacent rescue forces as well ... but highlighting
+ * ours ... since pets don't respect boundaries"). A name keeps to the part
+ * of the map no panel covers, at the edge towards the force it names, so
+ * a neighbour whose ground is off the screen is still one tap away
+ * (`onForce`). The names go while a pet is open or the map is in close,
+ * and a phone, whose map has no room for them, lists the forces under the
+ * map instead.
+ *
+ * Pet names come from reports, and a force's name from whoever started
+ * it, so pins, labels and the words shown on hover are DOM nodes with
+ * text and attributes set one by one, never HTML strings (Leaflet sets a
+ * string it is given as HTML). The dial is numbers only.
  */
 
 import { TILE_URL, tileLayerOptions } from '@/app/lib/maps/tiles';
@@ -66,6 +77,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { PET_COLOR } from '@/app/lib/petColors';
 import { RING, heartOf, outlineOf } from '@/app/lib/searchCircle';
+import { lostWords, placeNames } from '@/app/lib/nearNames';
 import { placeGroundLabels } from '@/app/lib/groundLabels';
 import { stackPins, stackKey } from '@/app/lib/pinStacks';
 import { ME_NEAR_M, ME_VIEW_M } from '@/app/lib/areaSearch';
@@ -104,6 +116,50 @@ function node(tag, className, text) {
   if (text != null) el.textContent = text;
   return el;
 }
+
+/** A small line icon of one path, made as nodes. */
+function lineIcon(d, size, width, className) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const set = { viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: className };
+  Object.entries(set).forEach(([name, value]) => svg.setAttribute(name, String(value)));
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', d);
+  svg.appendChild(path);
+  return svg;
+}
+const SHIELD = 'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z';
+const CHEVRON = 'm9 18 6-6-6-6';
+
+/**
+ * How many neighbouring forces the map names. On a phone it names none: the map there is a few fingers tall and
+ * our own area fills the room its buttons leave, so a name lay on our own ground and on the pets' pins. A phone
+ * lists the forces around under the map instead (PetsTab.js); their ground is drawn on both.
+ */
+const NEAR_SHOWN = 6;
+
+/**
+ * A neighbouring force's name on the map, a link to its page: its name
+ * and how many pets it is looking for, beside a shield.
+ */
+function nearChip(n) {
+  const link = node('a', 'rf-near');
+  link.href = `/rescue-forces/${encodeURIComponent(n.id)}`;
+  link.setAttribute('aria-label', `${n.name}, ${lostWords(n.lost)}`);
+  const badge = node('span', 'rf-near-badge');
+  badge.appendChild(lineIcon(SHIELD, 15, 2, 'rf-near-shield'));
+  link.appendChild(badge);
+  const words = node('span', 'rf-near-words');
+  words.appendChild(node('span', 'rf-near-name', n.name));
+  words.appendChild(node('span', `rf-near-lost ${n.lost > 0 ? 'is-some' : 'is-none'}`, lostWords(n.lost)));
+  link.appendChild(words);
+  link.appendChild(lineIcon(CHEVRON, 15, 2.4, 'rf-near-go'));
+  // A plain click is the marker's (which ignores the click ending a drag).
+  link.addEventListener('click', (e) => {
+    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) e.preventDefault();
+  });
+  return link;
+}
+
 
 /** The way from one point to another, in degrees clockwise from north. */
 function bearing(from, to) {
@@ -397,7 +453,7 @@ const PHONE_FIT = 2.08;
  * `onArea(key, caseId)`: an area of the search that is drawn was tapped.
  * `onPlace({ lat, lng })`: while `pet.placing`, the map was tapped or the pin dragged there.
  */
-export default function ForceMap({ force = null, pets, shown, onOpen, wide = false, stage = false, ground = null, selected = null, onSelect = null, lit = false, focus = null, home = 0, follow = false, onClose = null, pet = null, onArea = null, onPlace = null }) {
+export default function ForceMap({ force = null, pets, shown, onOpen, wide = false, stage = false, ground = null, selected = null, onSelect = null, lit = false, focus = null, home = 0, follow = false, onClose = null, pet = null, onArea = null, onPlace = null, around = null, onForce = null }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const pinsRef = useRef(null);
@@ -416,6 +472,8 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
   const pinRef = useRef(null);
   const seenRef = useRef(null);
   const meRef = useRef(null);
+  const aroundRef = useRef(around);
+  const toForceRef = useRef(onForce);
   // The marked area the map last moved for, and whether it went out past the pet's search to show it.
   const markedRef = useRef({ key: null, out: false });
   const wasPet = useRef(null);
@@ -429,6 +487,7 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
   petRef.current = pet;
   areaRef.current = onArea;
   placeRef.current = onPlace;
+  toForceRef.current = onForce;
 
   const padding = () =>
     stage && wide
@@ -497,6 +556,8 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
     // steps through the pets, on a computer for the panels.
     L.control.attribution({ position: stage && !wide ? 'bottomleft' : 'bottomright', prefix: false }).addTo(map);
     L.control.zoom({ position: stage ? 'bottomleft' : wide ? 'topright' : 'bottomright' }).addTo(map);
+    // The neighbours' names sit over the ground and under the pets' pins.
+    map.createPane('rfNear').style.zIndex = 550;
     const rings = !force
       ? []
       : Array.isArray(force.area) && force.area.length > 0
@@ -512,6 +573,15 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
         fillOpacity: 0.3,
         interactive: false,
       }).addTo(map);
+      // The forces around, under our own line: each one's ground a shade lighter than ground no force covers,
+      // in a quiet line of its own. Drawn once with the area: neighbours do not change while the page is open.
+      for (const n of aroundRef.current || []) {
+        const theirs = Array.isArray(n.area) && n.area.length > 0 ? n.area : n.lat != null && n.lng != null ? [circleRing(n.lat, n.lng, n.radiusMiles || 5)] : [];
+        if (!theirs.length) continue;
+        L.polygon(theirs, { stroke: false, fillColor: '#f8fafc', fillOpacity: 0.3, interactive: false }).addTo(map);
+        L.polygon(theirs, { color: '#ffffff', opacity: 0.85, weight: 5, fill: false, lineJoin: 'round', interactive: false }).addTo(map);
+        L.polygon(theirs, { color: '#64748b', opacity: 1, weight: 2, fill: false, lineJoin: 'round', interactive: false }).addTo(map);
+      }
       // The yellow line: a soft glow, a dark edge, then the line itself.
       const layers = [
         { color: '#facc15', opacity: 0.35, weight: 12 },
@@ -625,6 +695,62 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
     markersRef.current = markers;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pets, shown, ground, pet?.id, pet?.near, restack]);
+
+  // The names of the forces around. They are placed again whenever the map moves, so they keep to the room
+  // the panels leave, on the side their force is on.
+  useEffect(() => {
+    const map = mapRef.current;
+    const list = (around || []).filter((n) => n && n.id && n.lat != null && n.lng != null).slice(0, NEAR_SHOWN);
+    if (!map || !stage || !wide || !force || list.length === 0) return undefined;
+    const group = L.layerGroup();
+    const items = list.map((n) => {
+      const el = nearChip(n);
+      const marker = L.marker([n.lat, n.lng], {
+        icon: L.divIcon({ className: 'rf-near-wrap', html: el, iconSize: [0, 0], iconAnchor: [0, 0] }),
+        pane: 'rfNear',
+        keyboard: false, // the link inside takes focus
+      });
+      marker.on('click', () => toForceRef.current?.(n.id));
+      group.addLayer(marker);
+      return { n, el, marker };
+    });
+    group.addTo(map);
+    const place = () => {
+      const size = map.getSize();
+      const pad = padding();
+      const from = pad.paddingTopLeft || pad.padding || [0, 0];
+      const to = pad.paddingBottomRight || pad.padding || [0, 0];
+      const box = { l: from[0] + 8, t: from[1] + 2, r: size.x - to[0] - 8, b: size.y - to[1] - 2 };
+      // What floats over the top of the map can be taller than the room kept for it: a pet's homecoming is
+      // told there for two days (PetsTab.js marks it). The names start under it.
+      const over = document.querySelector('[data-rf-over="top"]');
+      if (over && containerRef.current) {
+        const foot = over.getBoundingClientRect().bottom - containerRef.current.getBoundingClientRect().top;
+        if (foot > 0) box.t = Math.max(box.t, foot + 8);
+      }
+      const mid = boundsRef.current ? map.latLngToContainerPoint(boundsRef.current.getCenter()) : L.point(size.x / 2, size.y / 2);
+      const spots = placeNames(
+        items.map(({ n, el }) => {
+          const at = map.latLngToContainerPoint([n.lat, n.lng]);
+          return { w: el.offsetWidth || 200, h: el.offsetHeight || 40, x: at.x, y: at.y };
+        }),
+        box,
+        mid
+      );
+      items.forEach(({ el, marker }, i) => {
+        const spot = spots[i];
+        el.classList.toggle('is-out', !spot);
+        if (spot) marker.setLatLng(map.containerPointToLatLng(L.point(spot.x, spot.y)));
+      });
+    };
+    place();
+    map.on('move zoomend resize', place);
+    return () => {
+      map.off('move zoomend resize', place);
+      group.remove();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [around, wide, stage]);
 
   // The ground to scale: kept ready, and on the map only from close in.
   useEffect(() => {

@@ -20,7 +20,8 @@
  */
 
 import prisma from '@/app/lib/prisma';
-import { RING, heldFor } from '@/app/lib/searchCircle';
+import { RING, heldFor, rankAreas, needsSearch } from '@/app/lib/searchCircle';
+import { areaLine } from '@/app/lib/areaSearch';
 import { SIGHTING_PRIORITY_WINDOW_MS } from '@/app/lib/searchGrid';
 import { zoneForBoard } from '@/app/lib/searchZones';
 import { searchStrength, FADE_HOURS } from '@/app/mission-control/lib/ground';
@@ -54,6 +55,8 @@ const ZONE_FIELDS = {
 };
 
 const iso = (at) => (at ? new Date(at).toISOString() : null);
+// Stands for the owner where the board asks who the owner is. Never an account's id, and never sent anywhere.
+const THE_OWNER = 'the-owner';
 const round = (n) => Math.round(n * 100) / 100;
 
 /** A visit that still counts as someone having the area: started, not ended, and inside the time the site holds it. */
@@ -92,11 +95,16 @@ function areaForMap(board, row, { withNames, now }) {
  * The ground of these lost pets' searches, in the order given.
  * `pets`: [{ id, caseNumber, name, lat, lng }] (a case's id is its pet's).
  *
- * { searches: [{ caseId, caseNumber, center, started, areas, seen, taken, searched, fresh, total, quiet }],
+ * { searches: [{ caseId, caseNumber, center, started, areas, seen, taken, searched, fresh, total, quiet, next }],
  *   goal: { fresh, total } }
  *
  * `quiet` is the names of the search's own areas that nobody has searched
  * in the last twelve hours and nobody has taken, as a sentence takes them.
+ * `next` is the area the search would give the next person, by the search's
+ * own order (app/lib/searchCircle.js, rankAreas): { key, name, ring, seen,
+ * line, needs, urgent }, or null for a search with no area to give. The
+ * force's page names it on its main button and in "Where to search next",
+ * so it says the area the pet's page then opens.
  */
 export async function readForceGround(pets = [], { withNames = false, now = Date.now() } = {}) {
   const drawn = pets.filter((p) => p && p.lat != null && p.lng != null).slice(0, GROUND_SEARCHES_MAX);
@@ -127,7 +135,7 @@ export async function readForceGround(pets = [], { withNames = false, now = Date
       where: { missionId: { in: ids }, OR: [{ witnessState: null }, { witnessState: { not: 'NOT_THE_PET' } }] },
       orderBy: { sightedAt: 'desc' },
       take: 120,
-      select: { id: true, missionId: true, latitude: true, longitude: true, sightedAt: true, address: true },
+      select: { id: true, missionId: true, latitude: true, longitude: true, sightedAt: true, address: true, ownerGoingAt: true },
     }),
   ]);
 
@@ -165,8 +173,15 @@ export async function readForceGround(pets = [], { withNames = false, now = Date
       .filter((row) => row.ring !== RING.SEEN || freshSeen.has(row.sightingId) || row.visits.length > 0);
     const first = own.find((row) => row.ring !== RING.SEEN);
     const center = first ? { lat: first.centerLatitude, lng: first.centerLongitude } : { lat: pet.lat, lng: pet.lng };
-    const ctx = { withNames, caseId: pet.id, name: pet.name, sightings: [], origin: center, now, history };
+    // The fresh sightings as the board takes them, so each area is as urgent here as on the search's own board.
+    // The reader is nobody in particular: a circle the owner has set off for has its one person (`ownerId` is
+    // only ever compared with the reader, who is null here).
+    const freshForBoard = seenAll
+      .filter((s) => freshSeen.has(s.id))
+      .map((s) => ({ id: s.id, lat: s.latitude, lng: s.longitude, at: s.sightedAt, ownerGoingAt: s.ownerGoingAt || null }));
+    const ctx = { withNames, ownerId: THE_OWNER, caseId: pet.id, name: pet.name, sightings: freshForBoard, origin: center, now, history };
     const boards = shown.map((row) => [zoneForBoard(row, ctx), row]);
+    const up = rankAreas(boards.map(([board]) => board))[0] || null;
     const areas = boards.map(([board, row]) => areaForMap(board, row, { withNames, now }));
     const counted = freshAreas(boards.map(([board]) => board), now);
     goalFresh += counted.fresh;
@@ -185,6 +200,21 @@ export async function readForceGround(pets = [], { withNames = false, now = Date
       fresh: counted.fresh,
       total: counted.total,
       quiet: areas.filter((a) => a.ring !== RING.SEEN && !a.taken && !a.fresh).map((a) => a.name),
+      next: up
+        ? {
+            key: up.key,
+            name: up.name,
+            ring: up.ring,
+            seen: up.ring === RING.SEEN,
+            // How it stands, as the area's own card says it: "Not searched yet", "Last searched 8 hours ago".
+            line: areaLine(up, now),
+            needs: needsSearch(up) && !(up.on > 0),
+            urgent: up.priority || 0,
+            searchedAt: iso(up.searchedAt),
+            // For the circle round a sighting: when that sighting was, which is not always the pet's latest.
+            seenAt: iso(up.sightingAt),
+          }
+        : null,
     };
   });
 

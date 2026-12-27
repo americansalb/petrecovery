@@ -155,6 +155,39 @@ and a row opens one in place, on a phone a tap opens the pet that leads
 the stack. Those six are test pets, but two pets lost from one home share
 a spot for real. Enforced by `frontend/__tests__/lib/pin-stacks.test.js`.
 
+The forces around a force are on its map, and the page says where to
+search next. Founder, 2026-12-27: "we should be showing adjacent rescue
+forces as well when people are looking at this, but highlighting ours ...
+since pets don't respect boundaries, of course, and some boundaries are
+quite bordering, we should show all of them", and of the page as a whole,
+"where recommended searches are". He picked both on the canvas ("Build as
+drawn").
+
+- A neighbour is an active force whose area comes within a few miles of
+  ours (`frontend/app/lib/forceAround.js`). Its ground is drawn in a quiet
+  line under our yellow one, and its name, with how many lost pets it is
+  looking for, is a link to its page. What is read of a neighbour is what
+  the directory shows anyone: never its members or its searches.
+- On a computer the name is on the map, kept to the room the panels
+  leave, on the side its force is on (`frontend/app/lib/nearNames.js`). A
+  phone's map is too small to hold names clear of our own area and the
+  pets' pins, so a phone lists the forces under the map and draws only
+  their ground. That is the one place the build leaves the drawing.
+- "Where to search next" is one row a lost pet, the area that most needs
+  someone first (`whereNext` in `frontend/app/lib/forceToday.js`): a place
+  the pet was seen lately that nobody has gone to, then a pet nobody has
+  searched for, then ground nobody has searched, then the ground searched
+  longest ago. The area is the one the search's own order gives next
+  (`next` in `frontend/app/lib/forceGround.js`), so a row opens the card
+  it names, on the pet's page.
+- The card's main button names that area too ("Search the south side"),
+  and says "Help search for Max" only where the search has no areas yet.
+
+Enforced by `frontend/__tests__/lib/force-around.test.js`,
+`frontend/__tests__/lib/near-names.test.js`,
+`frontend/__tests__/lib/force-ground.test.js` and
+`frontend/__tests__/force-today.test.js`.
+
 Searching happens on the pet's page, never on another screen. Founder,
 2026-12-27, having tapped "Help search" on the live site: "It feels too
 much like I'm going onto a different platform when I begin searching for a
@@ -171,7 +204,7 @@ controls and see my location etc". So:
 
 - The main button of a lost pet names the area to search next ("Search the
   south side") and opens its card in place; an area tapped on the map, or
-  its row in "The search for Max", does the same. "Help search" on the
+  its row in "The search for Max", does the same. The main button on the
   force's page opens the pet in place with that card (`?search=1` in the
   address, which a link someone was sent carries too).
 - An area's card is its name, how it stands, what the map shows in it,

@@ -21,10 +21,12 @@ import prisma from '@/app/lib/prisma';
 import { temperamentOf } from '@/app/lib/brief';
 import { timeAgo } from '@/app/lib/caseLabels';
 import { kindOf, petLine } from '@/app/lib/forceFeed';
+import { readForcesAround } from '@/app/lib/forceAround';
 import { readForceGround, FRESH_HOURS } from '@/app/lib/forceGround';
 import { forceGuide } from '@/app/lib/forceGuide';
 import { listNeeds } from '@/app/lib/forceNeeds';
 import { nearText } from '@/app/lib/forcePage';
+import { inWords } from '@/app/lib/searchCircle';
 import { agoShort } from '@/app/mission-control/lib/ground';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -33,6 +35,8 @@ export const HOME_NEWS_MS = 2 * DAY_MS;
 const NEEDS_SHOWN = 2;
 const POSTS_SHOWN = 3;
 const POST_WORDS = 110;
+/** How many rows "Where to search next" holds. */
+export const NEXT_SHOWN = 3;
 
 const clip = (text, max) => {
   const flat = String(text || '').replace(/\s+/g, ' ').trim();
@@ -64,6 +68,56 @@ export function seenWords(seen, now = Date.now()) {
   return `${seen.fresh === false ? 'Last seen' : 'Seen'} ${agoShort(seen.at, now)}${near}`;
 }
 
+/**
+ * Where one more person helps most, across every lost pet of the force
+ * (founder, 2026-12-27: "where recommended searches are"; picked on the
+ * canvas as "Where to search next"). One row a pet, at most `max`:
+ * `{ id, caseNumber, name, photo, species, title, note, key, go }`.
+ *
+ * First a place a pet was seen lately that nobody has gone to, the latest
+ * sighting first. Then a pet nobody has searched for at all: its search is
+ * set out when someone asks to search, so its row has no area yet (`key`
+ * is ''). Then an area nobody has searched, then the area searched longest
+ * ago. Within each, the pet lost most lately comes first, which is the
+ * order `lost` is in. The area is the one the search's own order gives
+ * next (`next` on app/lib/forceGround.js), so the row opens the card it
+ * names. A pet with no place on the map has no ground to search and no row.
+ */
+export function whereNext(lost = [], ground = { searches: [] }, { max = NEXT_SHOWN } = {}) {
+  const searchOf = new Map((ground.searches || []).map((s) => [s.caseId, s]));
+  const at = (d) => (d ? new Date(d).getTime() : 0);
+  const rows = [];
+  lost.forEach((pet, i) => {
+    const search = searchOf.get(pet.id);
+    if (!search) return;
+    const next = search.next || null;
+    const base = { id: pet.id, caseNumber: pet.caseNumber, name: pet.name, photo: pet.photo || null, species: pet.species || null };
+    if (!search.started) {
+      rows.push({ ...base, title: pet.name, note: 'Nobody has searched yet.', key: '', go: false, group: 1, order: i });
+      return;
+    }
+    // Every area of the search is someone's, or the search has none to give.
+    if (!next) return;
+    if (next.seen) {
+      rows.push({ ...base, title: `${pet.name}: the sighting`, note: `${next.line}.`, key: next.key, go: true, group: 0, order: -at(next.seenAt || search.seen?.at) });
+      return;
+    }
+    rows.push({
+      ...base,
+      title: `${pet.name}: ${inWords(next.name)}`,
+      note: `${next.line}.`,
+      key: next.key,
+      go: false,
+      group: next.needs ? 2 : 3,
+      order: next.needs ? i : at(next.searchedAt),
+    });
+  });
+  return rows
+    .sort((a, b) => a.group - b.group || a.order - b.order)
+    .slice(0, max)
+    .map(({ group, order, ...row }) => row);
+}
+
 /** "2 areas taken. 3 of 5 searched in the last 12 hours.", from what the ground read counted. */
 export function groundWords(search, hours = FRESH_HOURS) {
   if (!search?.started || !search.total) return 'No area has been searched yet.';
@@ -78,7 +132,7 @@ export async function readForceToday(forceId, data, { now = Date.now() } = {}) {
   const lost = data.pets.filter((p) => p.status === 'lost');
   const home = data.pets.filter((p) => p.status === 'home');
 
-  const [ground, needs, partyRow, postRows, caseRows, homeRow, dutyRows] = await Promise.all([
+  const [ground, needs, partyRow, postRows, caseRows, homeRow, dutyRows, around] = await Promise.all([
     readForceGround(lost, { withNames: member, now }),
     listNeeds(forceId, { userId: data.viewer.isMember ? userId : null, member }),
     prisma.squadPost.findFirst({
@@ -114,6 +168,8 @@ export async function readForceToday(forceId, data, { now = Date.now() } = {}) {
       take: 12,
       select: { id: true },
     }),
+    // The forces whose areas border this one, for the map (app/lib/forceAround.js). Never throws.
+    readForcesAround(data.force),
   ]);
 
   const iAmGoing =
@@ -166,6 +222,8 @@ export async function readForceToday(forceId, data, { now = Date.now() } = {}) {
     ground,
     cards,
     pick: pickPet(lost, ground, now),
+    next: whereNext(lost, ground),
+    around,
     needs: needs.slice(0, NEEDS_SHOWN).map((n) => ({
       id: n.id,
       title: n.title,

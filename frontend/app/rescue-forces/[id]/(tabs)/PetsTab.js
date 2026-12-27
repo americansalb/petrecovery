@@ -35,17 +35,27 @@
  * Nothing here says where a person is. The site knows who took an area
  * and when, and says that (founder, 2026-12-26: "Don't say they are there
  * now FYI unless we are literally tracking its gps").
+ *
+ * Two things he asked for on 2026-12-27 and picked on the canvas ("Build
+ * as drawn"). "Where to search next": across every lost pet of the force,
+ * the area that most needs someone, with one button that opens it on the
+ * pet's page ("where recommended searches are"). And the forces around
+ * this one, on the map, with ours in the yellow line ("since pets don't
+ * respect boundaries ... we should show all of them"). The card's main
+ * button names the area too, where the search has one to give: "Search
+ * the south side", not "Help search".
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import nextDynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Check, ChevronLeft, ChevronRight, Eye, Loader2, Lock, Map as MapIcon, MapPin, Maximize2, PawPrint, Plus, Send, Share2 } from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Eye, Loader2, Lock, Map as MapIcon, MapPin, Maximize2, PawPrint, Plus, Send, Share2, Shield } from 'lucide-react';
 import { SpeciesIcon } from '@/app/components/icons/SpeciesIcons';
 import { SaramaPose } from '@/app/mission-control/components/Sarama';
 import { PET_COLOR, PET_TEXT } from '@/app/lib/petColors';
 import { speciesLabel } from '@/app/lib/species';
+import { searchLabel } from '@/app/lib/areaSearch';
 import { usePetView } from '@/app/cases/[caseNumber]/CasePageClient';
 import { useForce, petPath, plainClick } from './forceContext';
 import { ForceIdentity, ForceTabs, JoinButton } from './ForceShell';
@@ -112,7 +122,7 @@ const animal = (pet) => (speciesLabel(pet.species) || 'pet').toLowerCase();
  * height changed with the pet, the list under it moved and the click
  * landed on another pet, or on none (seen on the live page, 2026-12-27).
  */
-function PetCard({ pet, card, lead, count = '', compact = false, steady = false, onShow = null, onOpen, className = '' }) {
+function PetCard({ pet, card, lead, next = null, count = '', compact = false, steady = false, onShow = null, onOpen, className = '' }) {
   const lost = pet.status === 'lost';
   const found = pet.status === 'found';
   const photo = compact ? 'h-[72px] w-[72px]' : 'h-24 w-24';
@@ -123,11 +133,13 @@ function PetCard({ pet, card, lead, count = '', compact = false, steady = false,
       onOpen(pet.caseNumber);
     }
   };
-  // The same, with its search started: the area to search next.
+  // The same, with its search started: the area to search next. `next` is that area where the search already
+  // has its areas (app/lib/forceGround.js); a search nobody has opened is set out when the pet's page is asked.
+  const toSearch = next?.key || '1';
   const search = (e) => {
     if (plainClick(e)) {
       e.preventDefault();
-      onOpen(pet.caseNumber, { search: '1' });
+      onOpen(pet.caseNumber, { search: toSearch });
     }
   };
   // And with a sighting started: where and when, on the pet's own page.
@@ -190,8 +202,8 @@ function PetCard({ pet, card, lead, count = '', compact = false, steady = false,
         {lost ? (
           <>
             {/* The search is on the pet's own page, here: the pet opens in place with the area to search next. */}
-            <Lit href={`${petPath(pet.caseNumber)}?search=1`} onClick={search} size={compact ? 'md' : 'lg'} align={compact ? 'start' : 'center'}>
-              <span className="truncate">Help search for {pet.name}</span>
+            <Lit href={`${petPath(pet.caseNumber)}?search=${encodeURIComponent(toSearch)}`} onClick={search} size={compact ? 'md' : 'lg'} align={compact ? 'start' : 'center'}>
+              <span className="truncate">{next ? searchLabel(next) : `Help search for ${pet.name}`}</span>
             </Lit>
             <Ghost href={`${petPath(pet.caseNumber)}?seen=1`} onClick={seen} tint="seen" icon={<Eye className="h-[18px] w-[18px] text-orange-400" aria-hidden="true" />}>
               <span className="truncate">I&apos;ve seen {pet.name}</span>
@@ -283,6 +295,81 @@ function GoalCard({ goal, hours }) {
           {goal.fresh} of {goal.total} areas searched in the last {hours} hours or taken by someone.
         </p>
       </div>
+    </section>
+  );
+}
+
+/**
+ * Where one more person helps most, across every lost pet of the force: a
+ * row a pet, each with the area its search would give next and how that
+ * area stands, and one button that opens it on the pet's page
+ * (app/lib/forceToday.js, whereNext). The row is the pet's own address
+ * with the area in it, so it opens in a new tab too.
+ */
+function NextCard({ rows, onOpen }) {
+  if (!rows?.length) return null;
+  return (
+    <section className={`${CARD} flex flex-col gap-2.5 p-4`} aria-label="Where to search next">
+      <h2 className={`${EYEBROW} text-midnight-600`}>Where to search next</h2>
+      {rows.map((row) => {
+        const how = row.key || '1';
+        return (
+          <div key={row.id} className="flex items-center gap-2.5">
+            <PetPhoto pet={row} className="h-10 w-10 rounded-[10px]" icon={20} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[15px] font-bold leading-[21px] text-midnight-900">{row.title}</p>
+              <p className="line-clamp-2 text-[13px] font-medium leading-[18px] text-midnight-600">{row.note}</p>
+            </div>
+            <Line
+              href={`${petPath(row.caseNumber)}?search=${encodeURIComponent(how)}`}
+              onClick={(e) => {
+                if (plainClick(e)) {
+                  e.preventDefault();
+                  onOpen(row.caseNumber, { search: how });
+                }
+              }}
+              aria-label={`${row.go ? 'Go to' : 'Search'}: ${row.title}`}
+              className="!h-[34px] min-h-0 shrink-0 !px-3 !text-[13px]"
+            >
+              {row.go ? 'Go' : 'Search'}
+            </Line>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+/**
+ * The forces around this one, on a phone: each a link to its page with how
+ * many pets it is looking for. A computer names them on the map itself; a
+ * phone's map is too small to hold the names clear of our own area and the
+ * pets' pins, so they are here and only their ground is on the map.
+ */
+function AroundRow({ around, className = '' }) {
+  if (!around?.length) return null;
+  return (
+    <section aria-label="Rescue Forces nearby" className={`flex flex-col gap-2 ${className}`}>
+      <h2 className={`${EYEBROW} text-midnight-600`}>Rescue Forces nearby</h2>
+      <ul className="flex flex-wrap gap-2">
+        {around.map((n) => (
+          <li key={n.id}>
+            <Link
+              href={`/rescue-forces/${encodeURIComponent(n.id)}`}
+              prefetch={false}
+              className="flex min-h-[44px] items-center gap-2 rounded-xl border border-midnight-200 bg-white py-1.5 pl-2 pr-3"
+            >
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-midnight-100 text-midnight-600" aria-hidden="true">
+                <Shield className="h-4 w-4" />
+              </span>
+              <span className="flex flex-col">
+                <span className="text-[13px] font-bold leading-[17px] text-midnight-900">{n.short || n.name}</span>
+                <span className={`text-xs font-semibold leading-4 ${n.lost > 0 ? 'text-red-700' : 'text-midnight-500'}`}>{n.lost > 0 ? `${n.lost} lost` : 'No pets lost'}</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -558,6 +645,7 @@ function HomeNews({ pet, small = false, className = '', onOpen }) {
 
 export default function PetsTab({ justCreated = false, today }) {
   const { force, pets, shown, toggle, viewer, wide, duty, share, pet: opened } = useForce();
+  const router = useRouter();
   const live = pets.filter((p) => p.status !== 'home');
   const homes = pets.filter((p) => p.status === 'home');
   const lead = live.find((p) => p.id === today.pick) || live[0] || null;
@@ -616,6 +704,9 @@ export default function PetsTab({ justCreated = false, today }) {
     if (pet) openPet(pet.caseNumber, { search: key });
   };
 
+  // A neighbouring force's label on the map opens that force's page.
+  const toForce = (id) => router.push(`/rescue-forces/${encodeURIComponent(id)}`);
+
   const counts = { lost: 0, found: 0, home: 0 };
   pets.forEach((p) => {
     if (counts[p.status] != null) counts[p.status] += 1;
@@ -666,7 +757,8 @@ export default function PetsTab({ justCreated = false, today }) {
       <button type="button" onClick={share} aria-label={`Share ${force.name}`} className="absolute right-2.5 top-2.5 z-[1000] flex h-10 w-10 items-center justify-center rounded-full bg-white text-midnight-900 shadow-[0_2px_8px_rgba(15,23,42,0.25)] lg:hidden">
         <Share2 className="h-[18px] w-[18px]" aria-hidden="true" />
       </button>
-      <div className="pointer-events-none absolute inset-x-3 bottom-7 z-[1000] flex flex-col items-center gap-2 lg:inset-x-auto lg:bottom-auto lg:left-[416px] lg:right-4 lg:top-4 xl:right-[372px]">
+      {/* The map's names of the forces around start under this on a computer (ForceMap.js reads the mark). */}
+      <div data-rf-over="top" className="pointer-events-none absolute inset-x-3 bottom-7 z-[1000] flex flex-col items-center gap-2 lg:inset-x-auto lg:bottom-auto lg:left-[416px] lg:right-4 lg:top-4 xl:right-[372px]">
         <DutyPill onDutyIds={today.onDuty} className="flex w-full flex-col items-stretch lg:w-auto lg:items-center" />
         {today.home && <HomeNews pet={today.home} onOpen={openPet} className="hidden w-full max-w-[452px] lg:flex" />}
       </div>
@@ -714,6 +806,7 @@ export default function PetsTab({ justCreated = false, today }) {
               card={today.cards[pet.id]}
               lead={pet.id === lead.id && pet.status === 'lost'}
               count={deck.length > 1 ? `${i + 1} of ${deck.length}` : ''}
+              next={searchOf(pet)?.next || null}
               compact
               onShow={searchOf(pet)?.started ? show(pet) : null}
               onOpen={openPet}
@@ -725,7 +818,7 @@ export default function PetsTab({ justCreated = false, today }) {
         picked && (
           // Room for the tallest card, whichever pet it shows (force.css): the list under it never moves.
           <div className="rf-hero-slot shrink-0">
-            <PetCard pet={picked} card={today.cards[picked.id]} lead={picked.id === lead.id && picked.status === 'lost'} steady onShow={searchOf(picked)?.started ? show(picked) : null} onOpen={openPet} className="lg:h-full" />
+            <PetCard pet={picked} card={today.cards[picked.id]} lead={picked.id === lead.id && picked.status === 'lost'} next={searchOf(picked)?.next || null} steady onShow={searchOf(picked)?.started ? show(picked) : null} onOpen={openPet} className="lg:h-full" />
           </div>
         )
       )}
@@ -776,9 +869,11 @@ export default function PetsTab({ justCreated = false, today }) {
   const forceRight = (
     <>
       <GoalCard goal={today.ground.goal} hours={today.freshHours} />
+      <NextCard rows={today.next} onOpen={openPet} />
       <NeedsCard needs={today.needs} more={today.needsMore} />
       {today.party && <PartyCard party={today.party} />}
       <TalkCard posts={today.posts} />
+      <AroundRow around={today.around} className="lg:hidden" />
       <p className="px-1 text-center text-[13px] leading-[19px] text-midnight-600 lg:rounded-xl lg:bg-white/90 lg:px-3 lg:py-2">Inside the yellow line: {force.name}&apos;s area.</p>
     </>
   );
@@ -810,6 +905,8 @@ export default function PetsTab({ justCreated = false, today }) {
               onArea={inPet ? view.onArea || null : tapArea}
               onPlace={inPet ? view.onPlace || null : null}
               onOpen={openPet}
+              around={today.around}
+              onForce={toForce}
             />
           )
         }
