@@ -20,9 +20,9 @@
 import Link from 'next/link';
 
 const TONES = {
-  panel: 'border-pe-line bg-pe-surface',
-  sunken: 'border-pe-line bg-pe-canvas',
-  marked: 'border-pe-line-strong bg-pe-raised',
+  panel: 'border-white/10 bg-pe-surface/80',
+  sunken: 'border-white/10 bg-pe-canvas/60',
+  marked: 'border-pe-line-strong bg-pe-raised/90',
 };
 
 const PADS = { md: 'p-5 sm:p-6', sm: 'p-4', none: '' };

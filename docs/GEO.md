@@ -82,7 +82,7 @@ What that buys and what it costs, plainly:
 
 | Route | What | Chrome |
 |---|---|---|
-| `/geo` | The front door: the Earth, the names of the games in their own lettering, and one white button. Choosing a name turns the globe. Below the fold, Daily and what an account is for | universal bar + game subtabs |
+| `/geo` | The front door: the Earth in the real sky, and every game as a button that says Play, its name in its own lettering. Pointing at one turns the globe, pressing it starts it. Below the fold, Daily and what an account is for | universal bar + game subtabs |
 | `/geo/play?...` | The game. Every setting is in the query string, so a link is a whole game | full screen; the X in the HUD returns to `/geo` |
 | `/geo/script` | The script game's lobby: read a sentence, pin where the language is spoken ("Script" below) | universal bar + game subtabs |
 | `/geo/script/play?...` | A script game. Settings are in the query string, so a link is a whole game | full screen; the X returns to `/geo/script` |
@@ -418,7 +418,9 @@ over it: borders, names, pins, arcs, taps, dragging and the keyboard.
 `lib/globe.js` is the arithmetic both use. The pictures are files in
 `public/geo/earth` (NASA and Natural Earth, public domain), loaded in three
 sizes as you zoom, so a round costs nothing and nothing is asked of anybody
-while it is played.
+while it is played. Behind it `heavens.js` draws the real sky, from
+`public/geo/sky` (ESO's Milky Way, CC BY 4.0, and the Hipparcos catalogue's
+stars; its README says how they were made).
 
 **It names countries and nothing smaller.** This is not a preference: half
 the South Asian languages are named after the state they are spoken in, so a

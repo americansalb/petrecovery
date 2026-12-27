@@ -3,7 +3,7 @@
        its own: the name over the game's own Earth, and the games in their
        lettering (app/geo/components/marks/lettering.js).
        Run scripts/build-geo-card.js after changing it. -->
-  <rect width="1200" height="630" fill="#040509"/>
+  <rect width="1200" height="630" fill="#060811"/>
   <image href="geo/earth/still.jpg" width="1200" height="630"/>
   <g fill="#fff" font-family="Hanken Grotesk" font-weight="600">
     <text x="56" y="172" font-size="112" letter-spacing="-5">Probably</text>

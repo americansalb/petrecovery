@@ -742,17 +742,14 @@ async function coldOpen(browser) {
   await page.goto(`${BASE}/geo`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('[data-cold-open-play]', { timeout: 30000 });
 
-  // One button that starts the default game, not eight. The menu has
-  // links to the rest of the product and two region pickers under "More
-  // ways to play", which is the catalogue that used to be buried in the
-  // standings page; what it must not have is a second thing competing
-  // to be the game.
-  // Not counted: the Script/Street choice (it chooses, it does not
-  // start), and the account asks a guest sees (the Guest chip, the note
-  // under Play and the sign-up form), none of which starts a game.
-  const starts = await page.locator('main button:visible:not([aria-pressed]):not([data-guest-chip])').filter({ hasNotText: /account/i }).count();
-  log('buttons on the menu that start a game:', starts);
-  if (starts !== 1) throw new Error(`the menu should have one button, found ${starts}`);
+  // Every button on the menu is a game, and says Play. The rest of the
+  // product is links under them; what it must not have is a button that
+  // is something else competing to be the game.
+  // Not counted: the account asks a guest sees (the Guest chip, the note
+  // under the games and the sign-up form), none of which starts a game.
+  const buttons = await page.locator('main button:visible:not([data-guest-chip])').filter({ hasNotText: /account/i }).evaluateAll((all) => all.map((b) => [b.dataset.playGame, b.getAttribute('aria-label')]));
+  log('buttons on the menu:', JSON.stringify(buttons));
+  if (buttons.length < 2 || buttons.some(([game, label]) => !game || !/^Play /.test(label || ''))) throw new Error('every button on the menu should be a game that says Play');
 
   // The quick start asks for nothing: no field sits above it, so a
   // stranger presses Play without having decided anything first.
@@ -768,8 +765,8 @@ async function coldOpen(browser) {
   if (asksFirst !== 0) throw new Error(`the quick start should ask for nothing first, found ${asksFirst} fields above Play`);
 
   await shot(page, 'cold-open');
-  // Script is the game the menu opens on (founder, 2026-09-25).
-  await page.click('[data-cold-open-play]');
+  // Script comes first (founder, 2026-09-25).
+  await page.click('[data-cold-open-play] button >> nth=0');
   await page.waitForURL(/\/geo\/script\/play\?/, { timeout: 45000 });
   await page.waitForSelector('[data-script-map="earth"][data-map-mode="guess"]', { timeout: 45000 });
   log('the front door button lands in a Script round');

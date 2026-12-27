@@ -934,6 +934,9 @@
   min-height: min(680px, 88svh);
 }
 @media (min-width: 640px) {
+  .geo-surface .pe-pagehead > .pe-earth {
+    --sky: 285;
+  }
   .geo-surface .pe-pagehead-words {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: end;

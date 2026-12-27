@@ -6,14 +6,16 @@
   inset: 0;
   overflow: hidden;
   isolation: isolate;
-  background: #030407;
+  background: #060811;
   pointer-events: none;
   /* The horizon: where its top edge is (a share of the height), its radius
-     (a share of the width, and of the height at most), and its middle. */
+     (a share of the width, and of the height at most), and its middle. The
+     sky is the right ascension behind it, in degrees: which stars. */
   --crest: 0.5;
   --swell: 1.08;
   --tall: 1.35;
   --aside: 0.5;
+  --sky: 15;
   container-type: size;
 }
 /* The planet's lit edge, there from the first paint and in a browser with
@@ -35,6 +37,8 @@
   transition: opacity 0.4s 0.7s;
 }
 .pe-earth[data-pose="map"] {
+  /* The middle of the Milky Way. */
+  --sky: 266;
   pointer-events: auto;
   cursor: grab;
   /* Every finger here is on the globe, not on the page. */

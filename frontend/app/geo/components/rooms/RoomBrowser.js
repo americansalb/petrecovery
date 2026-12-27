@@ -325,7 +325,6 @@ export default function RoomBrowser({ initialGame, resumeRequest }) {
           each had their own Street/Script switch, side by side. */}
       <PageHead title="Multiplayer" lead="Play live with your friends, up to four at a time." game={game}>
         <GameChoice
-          row
           games={['script', 'street', ...(listenOpen ? ['listen'] : [])]}
           value={game}
           disabled={searching}

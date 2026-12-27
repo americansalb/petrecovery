@@ -20,7 +20,7 @@ import { Minus, Plus } from 'lucide-react';
 import KeyboardMap from '../KeyboardMap';
 import { inkOn } from '../../lib/ink';
 import { chooseLabels } from '../../lib/countryLabels';
-import { RAD, arc, boundingCap, disc, project, unit, unproject, viewFor, wrapLng, zoomOf } from '../../lib/globe';
+import { RAD, arc, boundingCap, disc, project, skyFor, unit, unproject, viewFor, wrapLng, zoomOf } from '../../lib/globe';
 import { REVEAL } from '../../lib/motion';
 import { reducedMotion, sharedEarth, strokeLines, traceArc, traceArea } from './engine';
 import { loadBorders, loadNames } from './borders';
@@ -126,29 +126,33 @@ function Globe({
   const map = pose === 'map';
   const guessing = map && mode === 'guess' && Boolean(onPin);
 
+  const share = (name) => parseFloat(getComputedStyle(hostRef.current).getPropertyValue(name)) || 0;
+  // The stars this screen has behind the Earth (earth.css, --sky), whichever
+  // side of it is facing you. Dragging goes round the Earth instead, so there
+  // they slide past.
+  const starry = (view) => ({ ...view, sky: skyFor(share('--sky'), view.lng) });
+
   /** Where this pose wants the globe. */
   const rest = () => {
     const { box } = earth;
     const now = live.current;
     if (now.pose === 'map') {
       const area = free(box, now.inset);
-      return { ...HOME, r: homeRadius(area), cx: area.cx, cy: area.cy };
+      return starry({ ...HOME, r: homeRadius(area), cx: area.cx, cy: area.cy });
     }
-    const style = getComputedStyle(hostRef.current);
-    const share = (name) => parseFloat(style.getPropertyValue(name)) || 0;
     const r = Math.max(160, Math.min(box.width * share('--swell'), box.height * share('--tall')));
     const crest = box.height * share('--crest');
     // How far round from the middle of the disc the middle of the visible
     // part is, so the place asked for is the place that is seen.
     const seen = Math.min(r, (box.height - crest) * 0.42);
     const tilt = Math.asin(Math.max(0, Math.min(1, (r - seen) / r))) / RAD;
-    return {
+    return starry({
       lng: now.face ? now.face[0] : earth.view.lng,
       lat: Math.max(-80, (now.face ? now.face[1] : 30) - tilt),
       r,
       cx: box.width * share('--aside'),
       cy: crest + r,
-    };
+    });
   };
 
   // Move in, for as long as this screen is up.
@@ -276,7 +280,7 @@ function Globe({
       if (!earth.box.width || !seen) return;
       const area = free(earth.box, live.current.inset);
       const least = homeRadius(area);
-      earth.fly(viewFor(seen, area, { least, most: CLOSEST, fill: 0.74 }), { ms, lift: ms ? 0.18 : 0 });
+      earth.fly(starry(viewFor(seen, area, { least, most: CLOSEST, fill: 0.74 })), { ms, lift: ms ? 0.18 : 0 });
     };
     revealRef.current = { ...shown, frame, at: revealRef.current?.key === shown ? revealRef.current.at : performance.now(), key: shown };
     frame();

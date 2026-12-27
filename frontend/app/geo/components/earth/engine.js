@@ -10,12 +10,14 @@
  * It is a triangle and one small shader, not a 3D library: the satellite
  * picture (public/geo/earth) on a ball, lit by a sun on the front page and
  * evenly while you are placing a pin, with clouds that part on the way down.
+ * Behind it is the real sky (heavens.js), drawn first.
  * The picture comes in four sizes and only the pieces in view are fetched.
  * Borders, answers and lines are drawn on a second, flat canvas on top with
  * the same arithmetic (lib/globe.js).
  */
 
 import { RAD, arc, between, facing, turn, unproject } from '../../lib/globe';
+import { createHeavens, reachOf } from './heavens';
 
 const TILES = 5; // with the three whole pictures, the eight every browser allows
 const KEEP = 7;
@@ -30,10 +32,9 @@ const float PI=3.14159265;
 float dust(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 void main(){
   vec2 p=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y),u=vec2(p.x-middle.x,middle.y-p.y)/R;
-  float r=length(u),edge=1.1/R;vec3 L=normalize(sun);
-  vec3 c=vec3(.010,.012,.018);
-  vec2 g=floor(p/3.);float s=dust(g);
-  if(s>.9988)c+=vec3(.8,.88,1.)*fract(s*7919.)*.62;
+  float r=length(u),edge=1.1/R,here=1.-smoothstep(1.-edge,1.+edge,r);vec3 L=normalize(sun);
+  // Off the Earth this is only light, laid over the stars.
+  vec3 c=vec3(0.);
   float out_=max(0.,r-1.);
   float side=mix(.75,smoothstep(-.45,.8,dot(vec3(u/max(r,.001),0.),L)),sunlit);
   c+=vec3(.24,.50,1.)*exp(-out_*20.)*.60*side+vec3(.66,.84,1.)*exp(-out_*105.)*.55*side;
@@ -57,14 +58,14 @@ void main(){
     a+=vec3(1.,.72,.38)*smoothstep(.06,.5,texture2D(night,t).r)*1.7*(1.-smoothstep(-.10,.18,d))*(1.-veil*.6);
     a+=vec3(1.,.95,.86)*pow(max(0.,dot(n,normalize(L+vec3(0.,0.,1.)))),70.)*.42*wet*lit*(1.-veil);
     vec3 b=day*(.80+.28*z);
-    c=mix(mix(b,a,sunlit)+vec3(.42,.68,1.)*pow(1.-z,2.7)*mix(.5,smoothstep(-.3,.45,d)*.85,sunlit),c,smoothstep(1.-edge,1.+edge,r));
+    c=mix(mix(b,a,sunlit)+vec3(.42,.68,1.)*pow(1.-z,2.7)*mix(.5,smoothstep(-.3,.45,d)*.85,sunlit),c,1.-here);
   }
-  gl_FragColor=vec4(c+(dust(p)-.5)/170.,1.);
+  gl_FragColor=vec4(c+(dust(p)-.5)/170.*here,here);
 }`;
 
-const picture = async (name) => {
-  const response = await fetch(`/geo/earth/${name}.webp`);
-  if (!response.ok) throw new Error(`${name}: ${response.status}`);
+const picture = async (url) => {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
   const blob = await response.blob();
   // Decoded off the main thread where it can be, so a piece arriving does
   // not stop a finger that is dragging the globe.
@@ -97,13 +98,16 @@ function createEarth() {
   let flight = null;
   let grounded = false;
   let failed = false;
+  let program = null;
+  let triangle = null;
+  let heavens = null;
   const still = new Map(); // tile key -> { texture, at, loading }
   const whole = {};
 
   const earth = {
     canvas,
     ink,
-    view: { lng: 12, lat: 18, r: 0, cx: 0, cy: 0 },
+    view: { lng: 12, lat: 18, r: 0, cx: 0, cy: 0, sky: 0 },
     light: { cloudy: 1, sunlit: 1, rings: 0 },
     wanted: { cloudy: 1, sunlit: 1, rings: 0 },
     sun: [-0.42, 0.66, 0.5],
@@ -147,7 +151,7 @@ function createEarth() {
   function start() {
     gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'low-power' });
     if (!gl) return false;
-    const program = gl.createProgram();
+    program = gl.createProgram();
     for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
       const shader = gl.createShader(type);
       gl.shaderSource(shader, source);
@@ -160,11 +164,9 @@ function createEarth() {
       return false;
     }
     gl.useProgram(program);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    triangle = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, triangle);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const corner = gl.getAttribLocation(program, 'p');
-    gl.enableVertexAttribArray(corner);
-    gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
     at = {};
     for (const name of ['size', 'middle', 'R', 'cloudy', 'sunlit', 'drift', 'rings', 'beat', 'turned', 'sun', 'fresh', 'rect', 'ground', 'clouds', 'night']) {
       at[name] = gl.getUniformLocation(program, name);
@@ -174,7 +176,7 @@ function createEarth() {
     still.clear();
     grounded = false;
     const lay = (name, file, index, mono) =>
-      picture(file).then((image) => {
+      picture(`/geo/earth/${file}.webp`).then((image) => {
         if (!gl) return;
         whole[name] = piece(index, image, mono);
         if (name === 'ground') {
@@ -184,7 +186,11 @@ function createEarth() {
         earth.wake();
       });
     lay('ground', 'ground-0', 0)
-      .then(() => Promise.all([lay('night', 'night-2048', 2, true), lay('clouds', 'clouds', 1, true)]))
+      // The stars after the ground, which is what the page is waiting for.
+      .then(() => {
+        heavens = createHeavens(gl, { picture, wake: () => earth.wake() });
+        return Promise.all([lay('night', 'night-2048', 2, true), lay('clouds', 'clouds', 1, true)]);
+      })
       .catch(() => {
         if (grounded) return;
         failed = true;
@@ -229,7 +235,7 @@ function createEarth() {
       if (moving) continue;
       const tile = { used: now, texture: null, since: 0 };
       still.set(key, tile);
-      picture(`ground-${key}`)
+      picture(`/geo/earth/ground-${key}.webp`)
         .then((image) => {
           if (!gl || still.get(key) !== tile) return;
           tile.texture = piece(3, image);
@@ -252,6 +258,14 @@ function createEarth() {
     const { view, light } = earth;
     let settling = false;
     if (gl) {
+      gl.disable(gl.BLEND);
+      gl.clearColor(0.016, 0.021, 0.044, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      // Nothing of it shows once the Earth fills the screen.
+      const far = Math.hypot(Math.max(view.cx, box.width - view.cx), Math.max(view.cy, box.height - view.cy));
+      if (heavens && far > view.r * 0.99) {
+        settling = heavens.draw(now, { view, ratio, width: canvas.width, height: canvas.height, reach: reachOf(box) });
+      }
       const shown = pieces(now);
       const rects = new Float32Array(TILES * 4);
       const fresh = new Float32Array(TILES);
@@ -270,6 +284,13 @@ function createEarth() {
         gl.bindTexture(gl.TEXTURE_2D, tile.texture);
       });
       const t = turn(view);
+      gl.useProgram(program);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.bindBuffer(gl.ARRAY_BUFFER, triangle);
+      const corner = gl.getAttribLocation(program, 'p');
+      gl.enableVertexAttribArray(corner);
+      gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
       gl.uniform2f(at.size, canvas.width, canvas.height);
       gl.uniform2f(at.middle, view.cx * ratio, view.cy * ratio);
       gl.uniform1f(at.R, Math.max(1, view.r * ratio));
@@ -318,7 +339,9 @@ function createEarth() {
         busy = true;
       }
     } else if (earth.spinning && !reducedMotion()) {
+      // The Earth turning, under stars that stay where they are.
       earth.view.lng -= SPIN * dt;
+      earth.view.sky += SPIN * dt;
       busy = true;
     }
     for (const key of Object.keys(earth.light)) {
@@ -411,6 +434,7 @@ function createEarth() {
   canvas.addEventListener('webglcontextlost', (event) => {
     event.preventDefault();
     gl = null;
+    heavens = null;
     delete canvas.dataset.ready;
   });
   canvas.addEventListener('webglcontextrestored', () => {

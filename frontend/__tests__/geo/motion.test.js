@@ -172,10 +172,11 @@ describe('the front door', () => {
     expect(menu).not.toMatch(/<Earth key=/);
   });
 
-  test('the names grow and dim over time, and hold still for somebody who asked', () => {
-    expect(home.css).toMatch(/\.pe-mode-choice \{[^}]*transition: opacity [^;]*transform/);
+  test('a game gives under a finger, and holds still for somebody who asked', () => {
+    expect(home.css).toMatch(/\.pe-game-card \{[^}]*transition: [^;]*transform/);
+    expect(home.css).toMatch(/\.pe-game-card:active[^{]*\{[^}]*transform: scale/);
     const reduced = home.css.slice(home.css.indexOf('@media (prefers-reduced-motion: reduce)'));
-    expect(reduced).toMatch(/\.pe-mode-choice \{\s*transition: none;/);
+    expect(reduced).toMatch(/\.pe-game-card\b[^}]*\{\s*transition: none;/);
   });
 });
 

@@ -3,7 +3,9 @@
  * finger was, the answer goes where the place is, and the two are drawn by
  * the same projection: if it is off, every score on the screen is a lie.
  */
-import { arc, between, boundingCap, disc, project, toLngLat, unit, unproject, viewFor, wrapLng } from '@/app/geo/lib/globe';
+import fs from 'fs';
+import path from 'path';
+import { arc, between, boundingCap, disc, project, skyFor, skyward, toLngLat, unit, unproject, viewFor, wrapLng } from '@/app/geo/lib/globe';
 
 const view = { lng: 32, lat: 16, r: 180, cx: 195, cy: 300 };
 const near = (a, b, digits = 6) => {
@@ -108,4 +110,54 @@ test('a circle on the ground is as wide as it says', () => {
 test('a flight over the date line goes the short way', () => {
   const half = between({ ...view, lng: 170 }, { ...view, lng: -170 }, 0.5);
   expect(Math.abs(wrapLng(half.lng - 180))).toBeLessThan(1e-9);
+});
+
+describe('the sky behind it', () => {
+  const file = fs.readFileSync(path.join(process.cwd(), 'public/geo/sky/stars.bin'));
+  const stars = Array.from({ length: file.length / 8 }, (_, i) => ({
+    at: [0, 2, 4].map((k) => file.readInt16LE(i * 8 + k) / 32767),
+    magnitude: file.readUInt8(i * 8 + 7) / 10 - 2,
+  }));
+  // Where a star is on the screen, for a view of the Earth, from its middle.
+  const seen = (star, v) => {
+    const { right, up, back } = skyward(v);
+    const by = (axis) => star.at[0] * axis[0] + star.at[1] * axis[1] + star.at[2] * axis[2];
+    return { x: by(right), y: by(up), z: by(back) };
+  };
+  // Right ascension and declination in degrees (J2000), as any atlas has them.
+  const ATLAS = {
+    Sirius: [101.287, -16.716, -1.44],
+    Canopus: [95.988, -52.696, -0.62],
+    Vega: [279.235, 38.784, 0.03],
+    Betelgeuse: [88.793, 7.407, 0.45],
+    Polaris: [37.955, 89.264, 1.97],
+  };
+
+  test.each(Object.entries(ATLAS))('%s is where it is, and as bright as it is', (name, [ra, dec, magnitude]) => {
+    // Looking at the Earth from opposite the star puts it dead behind.
+    const v = { lng: 77, lat: -dec, sky: skyFor(ra, 77) };
+    const behind = stars.filter((s) => seen(s, v).z < -0.99998);
+    expect(behind.map((s) => s.magnitude).sort((a, b) => a - b)[0]).toBeCloseTo(magnitude, 0);
+  });
+
+  test('north is up in the sky and it is not mirrored: Betelgeuse is up and to the left of Rigel', () => {
+    const v = { lng: 0, lat: 0, sky: skyFor(83.6, 0) };
+    const star = (ra, dec) => {
+      const straight = { lng: 0, lat: -dec, sky: skyFor(ra, 0) };
+      return stars.filter((s) => seen(s, straight).z < -0.99998).sort((a, b) => a.magnitude - b.magnitude)[0];
+    };
+    const betelgeuse = seen(star(88.793, 7.407), v);
+    const rigel = seen(star(78.634, -8.202), v);
+    expect(betelgeuse.y).toBeGreaterThan(rigel.y);
+    expect(betelgeuse.x).toBeLessThan(rigel.x);
+  });
+
+  test('the Earth can be sent round without the stars going the long way', () => {
+    const from = { lng: 170, lat: 0, r: 100, cx: 0, cy: 0, sky: 10 };
+    const to = { lng: -170, lat: 0, r: 100, cx: 0, cy: 0, sky: 40 };
+    const half = between(from, to, 0.5);
+    expect(wrapLng(half.lng)).toBeCloseTo(-180, 6);
+    // Ground and sky together: 180 at the start, -130 at the end, -155 between.
+    expect(wrapLng(half.lng + half.sky)).toBeCloseTo(-155, 6);
+  });
 });

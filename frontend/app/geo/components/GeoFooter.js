@@ -27,7 +27,11 @@ export default function GeoFooter() {
         <p className="max-w-2xl leading-relaxed">
           Street views from Apple Look Around, shown under Apple&apos;s terms.
           The Earth is made from NASA pictures and Natural Earth relief, and
-          country outlines are from Natural Earth. Script sentences from{' '}
+          country outlines are from Natural Earth. The night sky is a{' '}
+          <a href="https://www.eso.org/public/images/eso0932a/" className="underline decoration-pe-line-strong underline-offset-2 hover:text-pe-fg" rel="noreferrer noopener" target="_blank">
+            photograph by ESO/S. Brunier
+          </a>
+          , CC BY 4.0, with its stars redrawn from the Hipparcos catalogue. Script sentences from{' '}
           <a href="https://tatoeba.org" className="underline decoration-pe-line-strong underline-offset-2 hover:text-pe-fg" rel="noreferrer noopener" target="_blank">
             Tatoeba
           </a>

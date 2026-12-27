@@ -1,19 +1,24 @@
 /**
- * Probably Earth, v5: the real Earth, in the dark.
+ * Probably Earth, v5: the real Earth, in the real sky.
  *
  * Founder, 2026-12-27, choosing between three looks: "the number 3 is
  * definitely the best look", the satellite Earth in black space with large
  * white type, and in it Street on a street sign, Script in calligraphy and
  * Listen as a sound wave (components/marks).
  *
- * So the Earth is the only picture and the only decoration
- * (components/earth). Everything else is white on black, set in one
- * typeface, and the one thing to press is a white pill.
+ * The same day, on seeing it live: "I'm not a big fan of the black theme. I
+ * understand why the background is black, but it should be beautiful [...]
+ * subtle galaxies [...] still accurate."
  *
- *   canvas   #040509   space: the page
- *   surface  #111319   a card, and any plate over a street or a map
- *   raised   #1E212A   a hover, a track, a quiet control
- *   line     #282B34   every hairline
+ * So the Earth and the stars behind it are the only pictures and the only
+ * decoration (components/earth), and there is no flat black: the darkest
+ * colour is the night sky's own blue. Everything else is white on that, set
+ * in one typeface, and the one thing to press is a white pill.
+ *
+ *   canvas   #060811   the night sky: the page
+ *   surface  #121521   a card, and any plate over a street or a map
+ *   raised   #202434   a hover, a track, a quiet control
+ *   line     #2B2F3F   every hairline
  *   fg       #F6F7FA   text
  *   muted    #B0B5C2   secondary text (9.9:1 on canvas)
  *   subtle   #8B91A0   hints and placeholders (5.9:1 on surface)
@@ -31,10 +36,10 @@
  */
 
 .geo-surface {
-  --pe-canvas: 4 5 9;
-  --pe-surface: 17 19 25;
-  --pe-raised: 30 33 42;
-  --pe-line: 40 43 52;
+  --pe-canvas: 6 8 17;
+  --pe-surface: 18 21 33;
+  --pe-raised: 32 36 52;
+  --pe-line: 43 47 63;
   --pe-line-strong: 104 109 124;
   --pe-fg: 246 247 250;
   --pe-muted: 176 181 194;
@@ -52,9 +57,25 @@
   --pe-sign: 0 105 72;
   --pe-lift: 0 1px 2px rgb(0 0 0 / 0.5), 0 12px 32px -10px rgb(0 0 0 / 0.8);
   color-scheme: dark;
-  background: rgb(var(--pe-canvas));
   color: rgb(var(--pe-fg));
   font-family: var(--pe-font-body, ui-sans-serif), system-ui, sans-serif;
+}
+/* The page itself, past the ends of the sheet below: a pull past the top on
+   an iPhone, and anything that prints or photographs the whole page. */
+body:has(.geo-surface) {
+  background: rgb(6 8 17);
+}
+/* Behind every page: the Milky Way in Cygnus, taken from the sky the Earth
+   is in (public/geo/sky). It is turned down to be read over. */
+.geo-surface .pe-space {
+  background:
+    linear-gradient(rgb(var(--pe-canvas) / 0.42), rgb(var(--pe-canvas) / 0.42)),
+    url("/geo/sky/page-tall.webp") 50% 50% / cover rgb(var(--pe-canvas));
+}
+@media (min-aspect-ratio: 1 / 1) {
+  .geo-surface .pe-space {
+    background-image: linear-gradient(rgb(var(--pe-canvas) / 0.34), rgb(var(--pe-canvas) / 0.34)), url("/geo/sky/page-wide.webp");
+  }
 }
 
 /* Scores, clocks and coordinates: one figure width, so a count that
@@ -158,13 +179,16 @@
 .geo-surface .ui-btn--secondary:hover:not(:disabled):not([aria-disabled='true']) {
   background: rgb(var(--pe-line));
 }
-/* Over a picture: a dark pill that lets a little of it through. */
+/* Over a picture: a dark pill that lets a little of it through, with an edge
+   so it is a button and not a shadow. */
 .geo-surface .ui-btn--glass {
-  background: rgb(var(--pe-canvas) / 0.62);
+  border-color: rgb(255 255 255 / 0.34);
+  background: rgb(var(--pe-surface) / 0.74);
   color: rgb(var(--pe-fg));
 }
 .geo-surface .ui-btn--glass:hover:not(:disabled):not([aria-disabled='true']) {
-  background: rgb(var(--pe-canvas) / 0.85);
+  border-color: rgb(255 255 255 / 0.8);
+  background: rgb(var(--pe-raised) / 0.86);
 }
 .geo-surface .ui-btn--ghost {
   background: transparent;
@@ -323,9 +347,9 @@
 /* ---- Surfaces ------------------------------------------------------- */
 
 .geo-surface .ui-card {
-  border: 1px solid rgb(var(--pe-line));
+  border: 1px solid rgb(255 255 255 / 0.13);
   border-radius: 28px;
-  background: rgb(var(--pe-surface));
+  background: rgb(var(--pe-surface) / 0.8);
 }
 
 /* ---- Street's sign -------------------------------------------------- */

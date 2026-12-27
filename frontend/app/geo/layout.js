@@ -41,13 +41,13 @@ export const metadata = { ...buildShareMetadata({
  *
  * Rooms, Rankings and Profile were once a different colour from the front
  * door and the round, and going from one to the other looked like leaving
- * the game for its admin panel. The colour is `--pe-canvas` in theme.css:
- * change it there, never on a page.
+ * the game for its admin panel. The colour is `--pe-canvas` in theme.css,
+ * and the sky over it is `.pe-space`: change them there, never on a page.
  */
 export default function GeoLayout({ children }) {
   return (
     <div
-      className={`geo-surface min-h-[100dvh] bg-pe-canvas text-pe-fg ${uiFonts} ${scriptShowcaseFonts}`}
+      className={`geo-surface min-h-[100dvh] text-pe-fg ${uiFonts} ${scriptShowcaseFonts}`}
     >
       {/* The pet site's <main> carries `pb-16` for its mobile tab bar,
           which the game does not render. That padding is outside this
@@ -56,9 +56,9 @@ export default function GeoLayout({ children }) {
           layout's class is unconditional and belongs to the pet site,
           so the game paints behind it instead: one fixed sheet under
           everything, which also covers a short page and the overscroll
-          at either end. */}
+          at either end. It is the night sky, and pages scroll over it. */}
       <div
-        className="pointer-events-none fixed inset-0 -z-10 bg-pe-canvas"
+        className="pe-space pointer-events-none fixed inset-0 -z-10"
         aria-hidden="true"
       />
       {/* Before anything is painted: does this browser have a player?

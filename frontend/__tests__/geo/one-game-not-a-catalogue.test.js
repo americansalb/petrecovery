@@ -30,12 +30,13 @@
  * listing what exists instead of doing what it is for.
  */
 import '@testing-library/jest-dom';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import GameMenu from '@/app/geo/components/home/GameMenu';
 import ProfileClient from '@/app/geo/components/ProfileClient';
 
+const mockPush = jest.fn();
 jest.mock('next/navigation', () => ({
-  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
+  useRouter: () => ({ push: mockPush, replace: jest.fn() }),
   usePathname: () => '/geo',
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -67,37 +68,51 @@ describe('the front door', () => {
     expect(screen.queryByRole('button', { name: /Multiplayer/ })).toBeNull();
   });
 
+  const games = () => screen.getAllByRole('button', { name: /^Play (Script|Street|Listen)\./ });
+
+  test('every game is a button that says Play, with one line on what you do in it', async () => {
+    // Founder, 2026-12-27, of the names alone with one Play button under
+    // them: "I didn't realize that they were buttons to play... I didn't
+    // understand that they were games."
+    await act(async () => { render(<GameMenu />); });
+    expect(games().map((b) => b.dataset.playGame)).toEqual(['script', 'street']);
+    for (const button of games()) {
+      expect(button).toHaveTextContent(/Play$/);
+      expect(button.querySelector('.pe-game-card-line').textContent.length).toBeGreaterThan(10);
+      expect(button).not.toHaveAttribute('aria-pressed');
+    }
+  });
+
+  test('pressing a game starts that game, with nothing to choose first', async () => {
+    for (const [name, url] of [[/^Play Script\./, /^\/geo\/script\/play\?/], [/^Play Street\./, /^\/geo\/play\?/]]) {
+      mockPush.mockClear();
+      const view = render(<GameMenu />);
+      await act(async () => {});
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect(mockPush).toHaveBeenCalledTimes(1);
+      expect(mockPush.mock.calls[0][0]).toMatch(url);
+      // One press is one game, however many times it is tapped.
+      for (const button of games()) expect(button).toBeDisabled();
+      view.unmount();
+    }
+  });
+
   test('Listen is a third game once it can be played, and is not mentioned before', async () => {
     const before = render(<GameMenu />);
     await act(async () => {});
     expect(before.container).not.toHaveTextContent(/Listen/);
     before.unmount();
     mockConfig.games = { listen: true };
+    mockPush.mockClear();
     await act(async () => { render(<GameMenu />); });
-    fireEvent.click(screen.getByRole('button', { name: /Listen/ }));
-    expect(screen.getByRole('button', { name: 'Play Listen' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Play with friends/ })).toHaveAttribute('href', '/geo/rooms?game=listen');
+    fireEvent.click(screen.getByRole('button', { name: /^Play Listen\./ }));
+    expect(mockPush.mock.calls[0][0]).toMatch(/^\/geo\/listen\/play\?/);
     delete mockConfig.games;
   });
 
-  test('the one decision on it is which game, and Play starts it', async () => {
+  test('the way to play with somebody is named for what it does', async () => {
     await act(async () => { render(<GameMenu />); });
-    const choices = within(screen.getByRole('group', { name: 'Game' })).getAllByRole('button');
-    // Script first and chosen when the page opens (founder, 2026-09-25),
-    // and Play names the one that is chosen.
-    expect(choices.map((b) => b.textContent)).toEqual([expect.stringMatching(/Script/), expect.stringMatching(/Street/)]);
-    expect(choices[0]).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: /Play Script/ })).toBeInTheDocument();
-    fireEvent.click(choices[1]);
-    expect(screen.getByRole('button', { name: /Play Street/ })).toBeInTheDocument();
-  });
-
-  test('the way to play with somebody is named for what it does, and keeps the game', async () => {
-    await act(async () => { render(<GameMenu />); });
-    const link = screen.getByRole('link', { name: /Play with friends/ });
-    expect(link).toHaveAttribute('href', '/geo/rooms?game=script');
-    fireEvent.click(screen.getByRole('button', { name: /Street Street views/ }));
-    expect(link).toHaveAttribute('href', '/geo/rooms?game=street');
+    expect(screen.getByRole('link', { name: /Play with friends/ })).toHaveAttribute('href', '/geo/rooms');
   });
 });
 

@@ -88,6 +88,14 @@
   height: calc(var(--clue-top, 66px) + 118px);
   background: linear-gradient(rgb(var(--pe-canvas) / 0.88) 55%, transparent);
 }
+/* Over the words it goes on into the dark they are on, with no line between
+   the two. */
+@media (max-width: 1100px) and (orientation: portrait) {
+  .geo-surface :has(> .pe-clue) > .pe-scrim {
+    height: var(--clue-top, 66px);
+    background: linear-gradient(rgb(var(--pe-canvas) / 0.62), rgb(var(--pe-canvas) / 0.82));
+  }
+}
 
 /* The bar over a solo round: the way out, the round, the score, the time. */
 .geo-surface .pe-roundbar {
@@ -257,7 +265,7 @@
     padding: 40px 8px 24px 0;
   }
   .geo-surface [data-summary] > .pe-scrim {
-    background: linear-gradient(90deg, rgb(var(--pe-canvas)) 70%, transparent);
+    background: linear-gradient(90deg, rgb(var(--pe-canvas) / 0.8) 70%, transparent);
   }
   .geo-surface .pe-match-result-map {
     top: 84px;
@@ -270,6 +278,10 @@
     inset: 0 auto 0 0;
     width: calc(max(28px, 50vw - 640px) + min(38vw, 500px) + 110px);
     height: auto;
+    background: linear-gradient(90deg, rgb(var(--pe-canvas) / 0.66) 62%, transparent);
+  }
+  /* The answer brings the ground close, and there is more to read on it. */
+  .geo-surface [data-revealed] > .pe-scrim {
     background: linear-gradient(90deg, rgb(var(--pe-canvas) / 0.9) 62%, transparent);
   }
 }

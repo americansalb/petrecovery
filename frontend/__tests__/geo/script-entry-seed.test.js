@@ -33,8 +33,7 @@ beforeEach(() => {
 
 test('homepage Script play starts with a stable seed in the URL', async () => {
   await act(async () => render(<GameMenu />));
-  fireEvent.click(screen.getByRole('button', { name: /Script Written languages/ }));
-  fireEvent.click(screen.getByRole('button', { name: 'Play Script', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: /^Play Script\./ }));
   const url = new URL(push.mock.calls[0][0], 'http://localhost');
   expect(url.pathname).toBe('/geo/script/play');
   expect(url.searchParams.get('seed')).toBeTruthy();

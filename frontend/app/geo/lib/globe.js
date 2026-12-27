@@ -1,10 +1,10 @@
 /**
  * The arithmetic of a globe on a flat screen (components/earth).
  *
- * A view is `{ lng, lat, r, cx, cy }`: the point facing you in degrees, the
- * globe's radius and its middle in CSS pixels. The picture (engine.js) and
- * everything drawn over it use this one projection, so a pin sits on the
- * place it was put.
+ * A view is `{ lng, lat, r, cx, cy, sky }`: the point facing you in degrees,
+ * the globe's radius and its middle in CSS pixels, and how far the Earth has
+ * turned under the stars. The picture (engine.js) and everything drawn over
+ * it use this one projection, so a pin sits on the place it was put.
  */
 
 export const RAD = Math.PI / 180;
@@ -121,11 +121,37 @@ export function disc({ lng, lat, radiusKm }, steps = 72) {
   return ring;
 }
 
+/** The sky's own north and its own zero, the middle of the Milky Way, from the Earth's (J2000). */
+const GALAXY = [
+  [-0.0548755604, -0.8734370902, -0.4838350155],
+  [0.4941094279, -0.44482963, 0.7469822445],
+  [-0.867666149, -0.1980763734, 0.4559837762],
+];
+/**
+ * Which way a view looks at the sky: right, up, and back toward you, as
+ * directions in the Milky Way's own coordinates (`sky` pictures are laid out
+ * in them). Whoever is over a place looks past the Earth at the stars over
+ * the far side of it, so the latitude settles how far north the sky is, and
+ * `sky` (the time of day, in degrees) settles which way round.
+ */
+export function skyward({ lng, lat, sky = 0 }) {
+  const { sl, cl, sp, cp } = turn({ lng: lng + sky, lat });
+  const own = (v) => GALAXY.map((row) => row[0] * v[0] + row[1] * v[1] + row[2] * v[2]);
+  return { right: own([-sl, cl, 0]), up: own([-sp * cl, -sp * sl, cp]), back: own([cp * cl, cp * sl, sp]) };
+}
+/** The `sky` that puts this right ascension behind the Earth when `lng` faces you. */
+export const skyFor = (ra, lng) => ra + 180 - lng;
+
 /** Part of the way from one view to another, the short way round. */
 export function between(a, b, t) {
   const mix = (p, q) => p + (q - p) * t;
+  const round = wrapLng(b.lng - a.lng);
+  const from = a.sky || 0;
+  // The stars go the short way round too, whatever the ground does.
+  const stars = wrapLng(b.lng + (b.sky ?? from) - a.lng - from);
   return {
-    lng: a.lng + wrapLng(b.lng - a.lng) * t,
+    sky: from + (stars - round) * t,
+    lng: a.lng + round * t,
     lat: mix(a.lat, b.lat),
     r: Math.exp(mix(Math.log(a.r), Math.log(b.r))),
     cx: mix(a.cx, b.cx),

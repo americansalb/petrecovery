@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * The front door: choose Street or Script, play. Live status is never
- * invented.
+ * The front door: every game, each one a button that starts it. Live status
+ * is never invented.
  *
  * It used to carry a Solo/Multiplayer toggle beside that choice, which
  * put the word Multiplayer on the screen twice - once in the
@@ -11,7 +11,9 @@
  * product described rather than played (founder, 2026-09-22: "like the
  * person that made it does not know the purpose of the app but only
  * each individual feature"). The navigation keeps multiplayer, on every
- * screen; this page asks the one question a game needs.
+ * screen; this page asks the one question a game needs, and the answer
+ * starts it: there is no choosing first and pressing Play after
+ * (marks/GameCard.js says why).
  */
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -35,9 +37,7 @@ import { loadGeoConfig } from "../../lib/serverConfig";
 import { initializeMapKit } from "../../lib/appleMapKit";
 import Earth from "../earth/Earth";
 import { FACES } from "../earth/Sky";
-import GameChoice from "../marks/GameChoice";
-import { GAME_WORDS } from "../../lib/gameWords";
-import Button from "../ui/Button";
+import GameCard from "../marks/GameCard";
 import { latestSavedGame } from '../../lib/savedGame';
 import { safeReturnTo } from '@/app/lib/geo/authReturn';
 import { randomSeedString } from '@/app/lib/geo/random';
@@ -88,9 +88,10 @@ function MenuRow({ href, marker, title, detail, status = "", access = null }) {
 
 export default function GameMenu() {
   const router = useRouter();
-  // Script is the game the page opens on (founder, 2026-09-25).
+  // The game the Earth is turned to: Script first (founder, 2026-09-25),
+  // then whichever one is under the pointer.
   const [game, setGame] = useState("script");
-  const [starting, setStarting] = useState(false);
+  const [starting, setStarting] = useState("");
   const [savedGame, setSavedGame] = useState(null);
   const [imagery, setImagery] = useState(null);
   const [daily, setDaily] = useState(null);
@@ -100,10 +101,8 @@ export default function GameMenu() {
   const [asking, setAsking] = useState(false);
   const pass = useGuestPass();
   const guest = Boolean(pass?.guest);
-  const script = game === "script";
   // Listen is on the menu once it can be played (server/listen.js).
   const [listenOpen, setListenOpen] = useState(false);
-  const language = game !== "street";
 
   useEffect(() => {
     let live = true;
@@ -148,10 +147,11 @@ export default function GameMenu() {
     };
   }, []);
 
-  const start = () => {
-    setStarting(true);
-    if (language) router.push(`/geo/${game}/play?${scriptConfigToQuery({ rounds: 5, seed: randomSeedString(), voice: game === "listen" })}`);
-    else router.push(`/geo/play?${configToParams(DEFAULT_CONFIG).toString()}`);
+  const start = (name) => {
+    setGame(name);
+    setStarting(name);
+    if (name === "street") router.push(`/geo/play?${configToParams(DEFAULT_CONFIG).toString()}`);
+    else router.push(`/geo/${name}/play?${scriptConfigToQuery({ rounds: 5, seed: randomSeedString(), voice: name === "listen" })}`);
   };
 
   return (
@@ -162,42 +162,28 @@ export default function GameMenu() {
         <Earth face={FACES[game]} rings={game === "listen"} className="pe-world-art" />
         <div className="pe-world-top">
           <h1 id="world-title">Where on Earth?</h1>
-          {/* Keyed on the game, so choosing another fades its line in
-              rather than swapping the words under the reader. */}
-          <p key={game} className="pe-hero-description pe-swap">{GAME_WORDS[game].line}</p>
-          <GameChoice
-            games={["script", "street", ...(listenOpen ? ["listen"] : [])]}
-            value={game}
-            onChange={setGame}
-            notes={Object.fromEntries(Object.entries(GAME_WORDS).map(([name, { what }]) => [name, what]))}
-          />
+          <p className="pe-hero-description">
+            Pick a game.<span className="pe-dock-more">{` ${DEFAULT_CONFIG.rounds} rounds, no timer${guest || !pass ? ", no sign-up" : ""}.`}</span>
+          </p>
         </div>
-        <section className="pe-dock" aria-label="Choose how to play">
-          <Button
-            onClick={start}
-            disabled={starting || (!language && imagery === false)}
-            size="lg"
-            block
-            data-cold-open-play
-          >
-            {starting ? "Starting…" : `Play ${GAME_LABELS[game]}`}
-          </Button>
+        <section className="pe-dock" aria-label="Choose how to play" data-cold-open-play>
+          <div className="pe-game-cards">
+            {["script", "street", ...(listenOpen ? ["listen"] : [])].map((name) => (
+              <GameCard
+                key={name}
+                game={name}
+                onPlay={() => start(name)}
+                onNear={() => setGame(name)}
+                starting={starting === name}
+                disabled={Boolean(starting)}
+                unavailable={name === "street" && imagery === false ? "Street is unavailable here. Try Script." : ""}
+              />
+            ))}
+          </div>
           {savedGame?.url ? <Link className="ui-btn ui-btn--glass ui-btn--block" href={safeReturnTo(savedGame.url, '/geo')}>Continue {GAME_LABELS[savedGame.kind] || 'your game'}</Link> : null}
-          <Link className="ui-btn ui-btn--glass ui-btn--block" href={`/geo/rooms?game=${game}`} data-menu-friends>
+          <Link className="ui-btn ui-btn--glass ui-btn--block" href="/geo/rooms" data-menu-friends>
             <Users size={18} aria-hidden="true" /> Play with friends
           </Link>
-          <p className="pe-dock-note">
-            {imagery === false && !language
-              ? "Street is unavailable here. Try Script."
-              : <span>{`${DEFAULT_CONFIG.rounds} rounds · No timer`}<span className="pe-dock-more">{guest || !pass ? " · No sign-up to play" : " · Free"}</span></span>}
-            {/* Beside the language games only. It said "All Script languages" and
-                led to a list of them; there is no list to show now
-                (app/lib/geo/script.js), and the page it leads to sets
-                the rounds and the timer. */}
-            {language ? (
-              <Link className="ui-link pe-dock-change" href={`/geo/${game}`} data-menu-script aria-label="Change the rounds and timer">Change</Link>
-            ) : null}
-          </p>
         </section>
       </section>
 
@@ -327,6 +313,12 @@ export default function GameMenu() {
         <section className="pe-home-practice pt-10" aria-labelledby="more-title">
           <h2 id="more-title" className="ui-h2">More ways to play</h2>
           <div className="mt-4 divide-y divide-pe-line border-y border-pe-line">
+            <MenuRow
+              href="/geo/script"
+              marker="data-menu-script"
+              title="Script, set up"
+              detail="Choose how many rounds, and a timer."
+            />
             <MenuRow
               href="/geo/play?mode=streak"
               marker="data-menu-streak"

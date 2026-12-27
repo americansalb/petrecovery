@@ -19,10 +19,23 @@ design sucks"), then road signs with drawn hills and a car for every player
 ("looks like a bad cartoon but I like the street sign theme"), then enamel
 signs on sunset pictures ("the interface right now sucks").
 
-- **Black space and one satellite Earth.** It is the same globe on every
+- **One satellite Earth, in the real sky.** It is the same globe on every
   screen (`components/earth`), and it never cuts: it turns when a game is
-  chosen, comes up close for a language round, flies to the answer, and goes
-  back. Nothing is drawn behind the game that is not the Earth.
+  pointed at, comes up close for a language round, flies to the answer, and goes
+  back. Nothing is drawn behind the game that is not the Earth or the stars.
+- **No flat black, and nothing made up in its place** (founder, 2026-12-27,
+  on seeing it live: "I'm not a big fan of the black theme... it should be
+  beautiful... subtle galaxies... still accurate"). The Milky Way is ESO's
+  photograph and the stars are the Hipparcos catalogue's, each where it is and
+  as bright as it is (`public/geo/sky/README.md`). It is the part of the sky
+  that is behind the Earth from there; a screen only picks the time of day
+  (`--sky` in the CSS, a right ascension). Pages scroll over a still of it, and
+  cards let it through.
+- **A game is a button that says Play** (`marks/GameCard.js`). The names
+  alone, lit one at a time over one Play button, were not read as games or as
+  buttons ("I had to click on them... it wasn't clear to me how to continue
+  here"). One press anywhere on the card plays it. Where a game is chosen and
+  not started, in Multiplayer, the chosen one has a tick (`GameChoice.js`).
 - **A language round is played on it.** Tap to pin, drag to turn, pinch or
   the wheel to zoom. The answer is orange, your pin is white, a room's pins
   are in their players' colours, and an arc goes from each guess to the
@@ -34,12 +47,13 @@ signs on sunset pictures ("the interface right now sucks").
   Listen as a sound wave. They are shapes, not fonts. The street sign is also
   the name of the place at a Street reveal and a room's code, and nothing
   else is a sign.
-- **One white button.** Everything else to press is dark grey. Blue is only
+- **White is what to press.** Play on each game, and one white button on every
+  other screen. Anything else to press is dark, with an edge. Blue is only
   for links in a sentence.
 - **Large type, few words, no boxes round words.** Hanken Grotesk for
   everything, 600 for what matters. Overpass is only for the words on a sign.
 - **Words over the Earth sit where it is dark**: at the top over space, or at
-  the foot where it fades to black. `lib/useInset.js` measures the panels
+  the foot where it fades to the dark. `lib/useInset.js` measures the panels
   (`data-covers`) and puts the globe in what is left, so an answer is never
   under a list.
 - **Colours** are the `--pe-*` tokens in `theme.css` and nowhere else.
