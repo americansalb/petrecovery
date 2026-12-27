@@ -184,7 +184,7 @@ function PetCard({ pet, card, lead, next = null, count = '', compact = false, st
           {lost && card?.facts && <p className={`text-[13px] font-medium leading-[19px] text-midnight-200 ${steady ? 'line-clamp-2' : ''}`}>{compact ? shortFacts(card) : card.facts}</p>}
           {found && <p className="text-[13px] font-medium leading-[19px] text-midnight-200">Is it one of the pets this force is looking for?</p>}
           {onShow && (
-            <button type="button" onClick={onShow} className="flex min-h-0 min-w-0 items-center gap-1 self-start text-[13px] font-bold leading-[19px] text-midnight-100 underline underline-offset-2 hover:text-white">
+            <button type="button" onClick={onShow} className="flex min-h-0 min-w-0 items-center gap-1 self-start text-left text-[13px] font-bold leading-[19px] text-midnight-100 underline underline-offset-2 hover:text-white">
               <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
               Show the search on the map
             </button>
@@ -203,7 +203,8 @@ function PetCard({ pet, card, lead, next = null, count = '', compact = false, st
           <>
             {/* The search is on the pet's own page, here: the pet opens in place with the area to search next. */}
             <Lit href={`${petPath(pet.caseNumber)}?search=${encodeURIComponent(toSearch)}`} onClick={search} size={compact ? 'md' : 'lg'} align={compact ? 'start' : 'center'}>
-              <span className="truncate">{next ? searchLabel(next) : `Help search for ${pet.name}`}</span>
+              {/* Never cut: on a narrow phone "Go to where Whiskers was seen" takes a second line (force.css, .rf-words). */}
+              <span className={`rf-words ${compact ? 'text-left' : 'text-center'}`}>{next ? searchLabel(next) : `Help search for ${pet.name}`}</span>
             </Lit>
             <Ghost href={`${petPath(pet.caseNumber)}?seen=1`} onClick={seen} tint="seen" icon={<Eye className="h-[18px] w-[18px] text-orange-400" aria-hidden="true" />}>
               <span className="truncate">I&apos;ve seen {pet.name}</span>

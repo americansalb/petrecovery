@@ -53,7 +53,7 @@ describe('helping search never leaves the page', () => {
 
   test('where there is ground to give it is a button, and it names the area to search next', () => {
     const button = part(steps, 'export function AreaButton(', '/** One area:');
-    expect(button).toMatch(/<Lit onClick=\{\(\) => flow\.open\(\)\} size=\{size\} align=\{align\} tone=\{tone\}>\s*<span className="truncate">\{next \? searchLabel\(next\) : `Help search for \$\{name\}`\}<\/span>/);
+    expect(button).toMatch(/<Lit onClick=\{\(\) => flow\.open\(\)\} size=\{size\} align=\{align\} tone=\{tone\}>\s*<span className=\{`rf-words \$\{align === 'start' \? 'text-left' : 'text-center'\}`\}>\{next \? searchLabel\(next\) : `Help search for \$\{name\}`\}<\/span>/);
     // The search screen is the way only where this page has no search to run: no ground yet, or the pet's owner.
     expect(button).toMatch(/if \(!flow\.on \|\| \(flow\.ready && !flow\.has\)\) \{\s*return \(\s*<Lit href=\{fallbackHref\}/);
     expect(button.match(/href=/g)).toHaveLength(1);
@@ -251,6 +251,22 @@ describe('out on an area: two controls, and the rest under More', () => {
   test('the pinned bar is not laid across a step of the search', () => {
     expect(page).toMatch(/const plainPage = shownStep === 'look';/);
     expect(page).toMatch(/if \(status\.key === 'lost' && !isOwner && plainPage\) \{\s*bar = \(/);
+  });
+});
+
+describe('the main button\'s words are never cut', () => {
+  // Seen at 375px on 2026-12-27: the force's card read "Go to where Whiskers was s...". The button names the area
+  // to search, so its words take a second line inside the same button before they are cut.
+  test('on the pet\'s page and on the force\'s card the words can wrap, and the button keeps its height', () => {
+    const css = read(`${TABS}/force.css`);
+    const rule = css.slice(css.indexOf('.rf-beam .rf-words {'), css.indexOf('}', css.indexOf('.rf-beam .rf-words {')));
+    for (const line of ['white-space: normal;', '-webkit-line-clamp: 2;', 'display: -webkit-box;', 'overflow: hidden;', 'line-height: 1.15;']) expect(rule).toContain(line);
+    const tab = read(`${TABS}/PetsTab.js`);
+    expect(tab).toMatch(/<span className=\{`rf-words \$\{compact \? 'text-left' : 'text-center'\}`\}>\{next \? searchLabel\(next\) : `Help search for \$\{pet\.name\}`\}<\/span>/);
+    expect(code(tab)).not.toMatch(/<span className="truncate">\{next \? searchLabel/);
+    expect(code(steps)).not.toMatch(/<span className="truncate">\{next \? searchLabel/);
+    // Two lines of the button's type fit its height: 2 x 17px x 1.15 is under 54px, 2 x 16px x 1.15 under 52px.
+    expect(read(`${TABS}/kit.js`)).toMatch(/lg: 'h-\[54px\] rounded-\[14px\] px-\[18px\] text-\[17px\]',\s*md: 'h-\[52px\] rounded-\[14px\] px-\[18px\] text-base',/);
   });
 });
 

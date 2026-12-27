@@ -90,7 +90,7 @@ export function AreaButton({ flow, name, fallbackHref, size = 'lg', align = 'cen
   return (
     <>
       <Lit onClick={() => flow.open()} size={size} align={align} tone={tone}>
-        <span className="truncate">{next ? searchLabel(next) : `Help search for ${name}`}</span>
+        <span className={`rf-words ${align === 'start' ? 'text-left' : 'text-center'}`}>{next ? searchLabel(next) : `Help search for ${name}`}</span>
       </Lit>
       {note && <p className={`-mt-0.5 text-[13px] font-medium leading-[19px] ${TONES[dark ? 'dark' : 'light'].soft}`}>{note}.</p>}
     </>

@@ -174,7 +174,7 @@ describe('where to search next and the forces around, on the page', () => {
   });
 
   test('the card\'s main button names the area the search would give next, and "Help search" where it has none yet', () => {
-    expect(tab).toMatch(/<span className="truncate">\{next \? searchLabel\(next\) : `Help search for \$\{pet\.name\}`\}<\/span>/);
+    expect(tab).toMatch(/<span className=\{`rf-words \$\{compact \? 'text-left' : 'text-center'\}`\}>\{next \? searchLabel\(next\) : `Help search for \$\{pet\.name\}`\}<\/span>/);
     expect(tab.match(/next=\{searchOf\((pet|picked)\)\?\.next \|\| null\}/g)).toHaveLength(2);
   });
 

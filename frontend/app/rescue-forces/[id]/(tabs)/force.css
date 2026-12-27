@@ -84,6 +84,19 @@
     transform 0.15s,
     box-shadow 0.2s;
 }
+/* The words of a main button that names an area ("Go to where Whiskers was seen"). On a narrow phone they take
+   a second line inside the button before they are cut: on a 375px phone the button read "Go to where Whiskers
+   was s...". */
+.rf-beam .rf-words {
+  display: -webkit-box;
+  overflow: hidden;
+  min-width: 0;
+  white-space: normal;
+  line-height: 1.15;
+  text-wrap: balance;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .rf-beam.is-ink {
   --shine: rgba(148, 163, 184, 0.4);
   color: #ffffff;
