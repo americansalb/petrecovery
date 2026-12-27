@@ -22,13 +22,16 @@ jest.mock('@/app/lib/prisma', () => ({
     searchZoneVisit: { findMany: jest.fn(async () => []) },
   },
 }));
+// The ground of a search has its own tests (__tests__/lib/force-ground.test.js). Here: when it is asked for, and for whom.
+jest.mock('@/app/lib/forceGround', () => ({ __esModule: true, readForceGround: jest.fn(async () => ({ searches: [], goal: { fresh: 0, total: 0 } })) }));
 jest.mock('next-auth', () => ({ __esModule: true, getServerSession: jest.fn() }));
 jest.mock('@/app/lib/auth', () => ({ __esModule: true, authOptions: {} }));
 jest.mock('@/app/lib/authz', () => ({ __esModule: true, getUserRole: jest.fn() }));
 
 import prisma from '@/app/lib/prisma';
 import { getServerSession } from 'next-auth';
-import { getPetRoom, searchingNow } from '@/app/lib/petRoom';
+import { getPetRoom, searchingNow, findPetForce } from '@/app/lib/petRoom';
+import { readForceGround } from '@/app/lib/forceGround';
 import { GET as getHelp } from '@/app/api/public/missions/[caseNumber]/help/route';
 
 const NOW = new Date('2026-09-27T12:00:00Z');
@@ -92,6 +95,8 @@ test('no force looking for the pet: only who is searching', async () => {
     searchingNow: 1,
     others: [],
     owner: null,
+    // MAX here has no place on the map, so no search is read for it.
+    search: null,
   });
   // A force that withdrew is not looking any more; a deleted one is gone.
   expect(prisma.caseAssignment.findMany.mock.calls[0][0].where).toMatchObject({
@@ -273,3 +278,89 @@ test('searching now counts everyone on an area of the search\'s ground: a helper
   // On it now: started in the last two hours, and not ended. An ask nobody started is not someone out searching.
   expect(prisma.searchZoneVisit.findMany.mock.calls[0][0]).toEqual({ where: { caseId: 'case-max', endedAt: null, startedAt: { gte: new Date(NOW.getTime() - 2 * HOUR) } }, select: { searcherId: true } });
 });
+
+describe("the ground of the pet's search, for the page that is its force's page flown in", () => {
+  const LOST = { id: 'case-max', caseNumber: 'AUS-2026-0001', status: 'ACTIVE', reportType: 'LOST', petName: 'Max', petSpecies: 'DOG', lastSeenLatitude: 30.27, lastSeenLongitude: -97.74 };
+  const SEARCH = { caseId: 'case-max', caseNumber: 'AUS-2026-0001', started: true, areas: [], searched: 3, taken: 1, total: 5 };
+
+  beforeEach(() => {
+    prisma.case.findUnique.mockResolvedValue(LOST);
+    readForceGround.mockResolvedValue({ searches: [SEARCH], goal: { fresh: 4, total: 5 } });
+  });
+
+  test('a pet still lost with a place on the map carries its search, read for that one pet', async () => {
+    const room = await getPetRoom('AUS-2026-0001', { now: NOW });
+    expect(room.search).toEqual(SEARCH);
+    expect(readForceGround).toHaveBeenCalledTimes(1);
+    const [pets, opts] = readForceGround.mock.calls[0];
+    expect(pets).toEqual([{ id: 'case-max', caseNumber: 'AUS-2026-0001', name: 'Max', lat: 30.27, lng: -97.74 }]);
+    expect(opts.now).toBe(NOW.getTime());
+  });
+
+  test('who took an area goes to a member of the force, and to nobody else (SEC-12)', async () => {
+    await getPetRoom('AUS-2026-0001', { now: NOW });
+    expect(readForceGround.mock.calls[0][1].withNames).toBe(false);
+    readForceGround.mockClear();
+    await getPetRoom('AUS-2026-0001', { userId: 'someone-else', now: NOW });
+    expect(readForceGround.mock.calls[0][1].withNames).toBe(false);
+    readForceGround.mockClear();
+    prisma.rescueForceMember.findMany.mockResolvedValue([{ rescueSquadId: 'force-austin' }]);
+    await getPetRoom('AUS-2026-0001', { userId: 'sarah', now: NOW });
+    expect(readForceGround.mock.calls[0][1].withNames).toBe(true);
+  });
+
+  test('a pet no force has yet still carries its search, without names', async () => {
+    prisma.caseAssignment.findMany.mockResolvedValue([]);
+    const room = await getPetRoom('AUS-2026-0001', { userId: 'sarah', now: NOW });
+    expect(room.force).toBeNull();
+    expect(room.search).toEqual(SEARCH);
+    expect(readForceGround.mock.calls[0][1].withNames).toBe(false);
+  });
+
+  test('no search is read for a found pet, a pet home, or a pet with no place on the map', async () => {
+    for (const pet of [{ ...LOST, reportType: 'FOUND' }, { ...LOST, status: 'REUNITED' }, { ...LOST, lastSeenLatitude: null, lastSeenLongitude: null }]) {
+      prisma.case.findUnique.mockResolvedValue(pet);
+      const room = await getPetRoom('AUS-2026-0001', { now: NOW });
+      expect(room.search).toBeNull();
+    }
+    expect(readForceGround).not.toHaveBeenCalled();
+  });
+
+  test('a search that cannot be read does not take the page down', async () => {
+    readForceGround.mockRejectedValue(new Error('database is away'));
+    const room = await getPetRoom('AUS-2026-0001', { now: NOW });
+    expect(room.search).toBeNull();
+    expect(room.force).toEqual(AUSTIN);
+  });
+});
+
+describe("which force's page a pet's page is drawn inside (findPetForce)", () => {
+  beforeEach(() => {
+    prisma.case.findUnique.mockResolvedValue({ id: 'case-max', caseNumber: 'AUS-2026-0001' });
+  });
+
+  test('the first force to take the pet on, by case number or by case id', async () => {
+    expect(await findPetForce('AUS-2026-0001')).toEqual({ caseNumber: 'AUS-2026-0001', forceId: 'force-austin' });
+    expect(prisma.case.findUnique.mock.calls[0][0].where).toEqual({ caseNumber: 'AUS-2026-0001' });
+    await findPetForce('c' + 'a'.repeat(24));
+    expect(prisma.case.findUnique.mock.calls[1][0].where).toEqual({ id: 'c' + 'a'.repeat(24) });
+  });
+
+  test("the viewer's own force when two forces have the pet", async () => {
+    prisma.caseAssignment.findMany.mockResolvedValue([{ rescueSquad: AUSTIN }, { rescueSquad: ROUND_ROCK }]);
+    prisma.rescueForceMember.findMany.mockResolvedValue([{ rescueSquadId: 'force-rr' }]);
+    expect(await findPetForce('AUS-2026-0001', { userId: 'sarah' })).toEqual({ caseNumber: 'AUS-2026-0001', forceId: 'force-rr' });
+    // Signed out, nothing is asked about memberships.
+    prisma.rescueForceMember.findMany.mockClear();
+    expect(await findPetForce('AUS-2026-0001')).toEqual({ caseNumber: 'AUS-2026-0001', forceId: 'force-austin' });
+    expect(prisma.rescueForceMember.findMany).not.toHaveBeenCalled();
+  });
+
+  test('a pet no force has: the page stands on its own; no such pet: null', async () => {
+    prisma.caseAssignment.findMany.mockResolvedValue([]);
+    expect(await findPetForce('AUS-2026-0001')).toEqual({ caseNumber: 'AUS-2026-0001', forceId: null });
+    prisma.case.findUnique.mockResolvedValue(null);
+    expect(await findPetForce('NOPE')).toBeNull();
+  });
+});
+

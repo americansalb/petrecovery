@@ -50,8 +50,9 @@ export function Lit({ href, onClick, children, size = 'lg', arrow = true, icon =
   );
   const shared = { className: `rf-beam ${s.box} ${className}`, onMouseMove: track, onMouseLeave: untrack, ...rest };
   if (href) {
+    // `onClick` with `href`: a link that a plain click may handle in place (a pet opening inside the force's page).
     return (
-      <Link href={href} prefetch={false} {...shared}>
+      <Link href={href} prefetch={false} onClick={onClick} {...shared}>
         {inner}
       </Link>
     );

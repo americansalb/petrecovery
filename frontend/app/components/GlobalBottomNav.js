@@ -29,11 +29,14 @@ const LEFT_TABS = [
   // /home sends a signed-in person to their dashboard, as this tab always did, and a signed-out
   // person to the homepage. It pointed straight at /dashboard, which sent them to the sign-in page.
   { href: '/home', icon: Home, label: 'Home', match: ['/', '/dashboard'] },
-  { href: '/lost-and-found', icon: Search, label: 'Lost & Found', alsoActive: ['/cases'] },
+  { href: '/lost-and-found', icon: Search, label: 'Lost & Found' },
 ];
 
 const RIGHT_TABS = [
-  { href: '/rescue-forces/mine', icon: Shield, label: 'Rescue Forces', alsoActive: ['/rescue-forces', '/divisions'] },
+  // A pet's page (/cases/...) is its Rescue Force's page flown in to the pet, so this tab stays lit through both
+  // (founder, 2026-12-27: "the rescue forces page and the individual pet page have to be integrated into a
+  // single thing").
+  { href: '/rescue-forces/mine', icon: Shield, label: 'Rescue Forces', alsoActive: ['/rescue-forces', '/divisions', '/cases'] },
   { href: '/care', icon: PawPrint, label: 'Pet Care', alsoActive: ['/pets'] },
 ];
 

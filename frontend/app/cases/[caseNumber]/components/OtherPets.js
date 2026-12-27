@@ -36,7 +36,10 @@ function Face({ pet }) {
   );
 }
 
-export default function OtherPets({ force, pets }) {
+export default function OtherPets({ force, pets, onOpen = null, onAll = null }) {
+  // Inside the force's page a pet opens in place and "See all" flies back out (`onOpen`, `onAll`); a modifier
+  // key still opens the link in a new tab.
+  const plain = (e) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
   if (!force || !pets?.length) return null;
   return (
     <section aria-labelledby="others-heading">
@@ -46,6 +49,13 @@ export default function OtherPets({ force, pets }) {
         </h2>
         <Link
           href={`/rescue-forces/${force.id}`}
+          prefetch={false}
+          onClick={(e) => {
+            if (onAll && plain(e)) {
+              e.preventDefault();
+              onAll();
+            }
+          }}
           className="inline min-h-0 min-w-0 shrink-0 text-sm font-semibold text-midnight-600 underline-offset-4 hover:text-midnight-900 hover:underline max-md:inline-flex max-md:min-h-[44px] max-md:items-center"
         >
           See all
@@ -54,7 +64,17 @@ export default function OtherPets({ force, pets }) {
       <ul className="-mx-4 mt-3 flex gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
         {pets.map((p) => (
           <li key={p.caseNumber} className="w-24 shrink-0">
-            <Link href={`/cases/${encodeURIComponent(p.caseNumber)}`} className="block rounded-2xl text-center">
+            <Link
+              href={`/cases/${encodeURIComponent(p.caseNumber)}`}
+              prefetch={false}
+              onClick={(e) => {
+                if (onOpen && plain(e)) {
+                  e.preventDefault();
+                  onOpen(p.caseNumber);
+                }
+              }}
+              className="block rounded-2xl text-center"
+            >
               <Face pet={p} />
               <span className="mt-1.5 block truncate text-sm font-bold text-midnight-900">{p.name}</span>
               <span className={`block truncate text-xs font-semibold max-md:text-sm ${PET_TEXT[p.status] || PET_TEXT.closed}`}>

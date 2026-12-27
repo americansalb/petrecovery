@@ -405,6 +405,67 @@
   border: 1px solid #cbd5e1;
   color: #115e59;
 }
+/* A side of the open pet's search, on the ground itself: its name, then when it was searched or taken. */
+.rf-ground-label.is-area {
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  color: #475569;
+  font-size: 13px;
+  line-height: 16px;
+  text-align: center;
+  text-shadow:
+    0 0 3px #ffffff,
+    0 0 3px #ffffff,
+    0 0 6px #ffffff;
+  pointer-events: none;
+}
+.rf-ground-label.is-area b {
+  font-weight: 800;
+}
+.rf-ground-label.is-area span {
+  font-weight: 700;
+}
+.rf-ground-label.is-area.is-green {
+  color: #065f46;
+}
+.rf-ground-label.is-area.is-held {
+  color: #115e59;
+}
+/* On a phone a side has room for when it was searched and no more: the sheet under the map names each side. */
+@media (max-width: 1023px) {
+  .rf-ground-label.is-area {
+    width: 84px;
+    white-space: normal;
+    font-size: 12px;
+    line-height: 15px;
+  }
+  .rf-ground-label.is-area b {
+    display: none;
+  }
+  .rf-ground-label.is-area span {
+    display: block;
+  }
+  .rf-ground-label.is-area span::first-letter {
+    text-transform: uppercase;
+  }
+  /* The newest sighting is a line of the sheet there; on the map it is the dot. */
+  .force-map.is-pet .rf-ground-seen .rf-ground-label {
+    display: none;
+  }
+}
+/* A place the pet was seen before the newest sighting: smaller, and it says when on a tap. */
+.rf-seen-dot.is-past {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-width: 2.5px;
+  opacity: 0.85;
+}
 .rf-ground-seen {
   position: relative;
 }
@@ -439,6 +500,12 @@
 .force-map.is-stage .leaflet-bottom {
   bottom: 104px;
 }
+/* A pet's page on a phone has no duty switch on the map: the buttons sit just above the sheet. */
+@media (max-width: 1023px) {
+  .force-map.is-stage.is-pet .leaflet-bottom {
+    bottom: 22px;
+  }
+}
 @media (min-width: 1024px) {
   .force-map.is-stage .leaflet-bottom {
     bottom: 8px;
@@ -451,6 +518,29 @@
   .force-map.is-stage .leaflet-bottom.leaflet-right {
     right: 364px;
   }
+}
+
+/* The pet's own cards, which a phone's sheet draws with a hairline, stand on the map with the panels' shadow. */
+@media (min-width: 1024px) {
+  .rf-over-map > section,
+  .rf-over-map > [role='status'] {
+    box-shadow:
+      0 10px 15px -3px rgba(15, 23, 42, 0.16),
+      0 4px 6px -4px rgba(15, 23, 42, 0.1) !important;
+  }
+}
+
+/* A column of panels that scrolls over the map: the bar is thin and out of the way. */
+.rf-quiet-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(15, 23, 42, 0.28) transparent;
+}
+.rf-quiet-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.rf-quiet-scroll::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: rgba(15, 23, 42, 0.28);
 }
 
 /* ---- The panels arrive ---- */

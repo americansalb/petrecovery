@@ -24,6 +24,14 @@
  * not where anyone is (founder, 2026-12-26). A taken area says "taken"
  * and how long ago.
  *
+ * A pet's page is this same map flown in to the pet (founder, 2026-12-27:
+ * "They have to be like a part of one"). `pet` names the open pet: the map
+ * flies to its search, draws its ground whatever the zoom, writes each
+ * side's name and when it was searched on the ground itself, and marks
+ * every place the pet was seen. When `pet` goes, the map flies back out to
+ * the whole area. A pet no force has yet is drawn the same way, with no
+ * area round it (`force` null).
+ *
  * Pet names come from reports, so pins and labels are DOM nodes with text
  * and attributes set one by one, never HTML strings. The dial is numbers
  * only.
@@ -139,6 +147,13 @@ function areaWords(area) {
   return `${area.name}: not searched yet`;
 }
 
+/** When an area was searched or taken, in a few words, to write on the ground under its name. */
+function areaState(area) {
+  if (area.taken) return takenWords(area).replace(/^Taken/, 'taken');
+  if (area.searchedAt) return `${area.strength > 0 ? 'searched' : 'last searched'} ${timeAgo(area.searchedAt)}`;
+  return 'not searched yet';
+}
+
 function pinFor(pet, search) {
   const link = node('a', `force-pet-pin is-${pet.status}`);
   link.href = `/cases/${encodeURIComponent(pet.caseNumber)}`;
@@ -173,8 +188,12 @@ function pinFor(pet, search) {
   return wrap;
 }
 
-/** The ground of one search, to scale: each area an outline filled by how lately it was searched. */
-function groundFor(search, group) {
+/**
+ * The ground of one search, to scale: each area an outline filled by how
+ * lately it was searched. `named`: the search of the pet that is open, whose
+ * sides say their name and when they were searched on the ground itself.
+ */
+function groundFor(search, group, named = false) {
   for (const area of search.areas) {
     const center = area.center || search.center;
     const seen = area.ring === RING.SEEN;
@@ -186,7 +205,14 @@ function groundFor(search, group) {
     const shape = L.polygon(outlineOf(area, center), { ...style, lineJoin: 'round' });
     shape.bindTooltip(areaWords(area), { sticky: true, className: 'rf-tip', direction: 'top' });
     group.addLayer(shape);
-    if (area.taken && !seen) {
+    if (named && !seen && area.ring !== RING.MIDDLE) {
+      // The middle is under the pet's own pin; the panel beside the map says when it was searched.
+      const heart = heartOf(area, center);
+      const label = node('span', `rf-ground-label is-area ${area.taken ? 'is-held' : area.strength > 0 ? 'is-green' : ''}`);
+      label.appendChild(node('b', '', area.name));
+      label.appendChild(node('span', '', areaState(area)));
+      group.addLayer(L.marker([heart.lat, heart.lng], { icon: L.divIcon({ className: '', html: label, iconSize: [0, 0] }), interactive: false, keyboard: false }));
+    } else if (area.taken && !seen) {
       const heart = heartOf(area, center);
       const label = node('span', 'rf-ground-label is-taken', takenWords(area));
       group.addLayer(L.marker([heart.lat, heart.lng], { icon: L.divIcon({ className: '', html: label, iconSize: [0, 0] }), interactive: false, keyboard: false }));
@@ -200,13 +226,21 @@ function groundFor(search, group) {
   }
 }
 
+/** From this zoom in, the ground of the pet that is open is drawn: its search can be wider than a phone at CLOSE_ZOOM. */
+const PET_ZOOM = 13;
+/** How far round a pet with no search yet the map shows, in metres. */
+const PET_REACH = 400;
+
 /**
  * `stage`: the map is the page (the Pets tab), with panels over it, so it
  * leaves room for them when it fits the area. `focus` ({ id, n }) flies to
  * that pet's search; `home` (a number that goes up) back to the whole
  * area. `onClose(bool)` says when the map has gone in close or come back.
+ *
+ * `pet`: the pet whose page is open, or null:
+ * { id, lat, lng, near (fly in close: a search still open), sightings: [{ id, at, lat, lng, address }] }.
  */
-export default function ForceMap({ force, pets, shown, onOpen, wide = false, stage = false, ground = null, selected = null, onSelect = null, lit = false, focus = null, home = 0, follow = false, onClose = null }) {
+export default function ForceMap({ force = null, pets, shown, onOpen, wide = false, stage = false, ground = null, selected = null, onSelect = null, lit = false, focus = null, home = 0, follow = false, onClose = null, pet = null }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const pinsRef = useRef(null);
@@ -219,17 +253,31 @@ export default function ForceMap({ force, pets, shown, onOpen, wide = false, sta
   const openRef = useRef(onOpen);
   const selectRef = useRef(onSelect);
   const closeRef = useRef(onClose);
+  const petRef = useRef(pet);
+  const seenRef = useRef(null);
+  const wasPet = useRef(null);
   openRef.current = onOpen;
   selectRef.current = onSelect;
   closeRef.current = onClose;
+  petRef.current = pet;
 
   const padding = () =>
     stage && wide
       ? // Room for the panels: one column on the left, and a second on the right when the window is wide enough for it.
         { paddingTopLeft: [424, 84], paddingBottomRight: [typeof window !== 'undefined' && window.innerWidth >= 1280 ? 380 : 24, 84] }
       : stage
-        ? { paddingTopLeft: [16, 60], paddingBottomRight: [16, 116] }
+        ? // On a phone: the pills at the top, and at the foot the duty switch (the force) or the pet's own pill.
+          { paddingTopLeft: [16, 60], paddingBottomRight: [16, petRef.current ? 64 : 116] }
         : { padding: wide ? [24, 24] : [10, 10] };
+
+  /** Where the map goes for a pet: round its search, or round the pet when nobody has searched yet. */
+  const petBounds = (p) => {
+    const search = (ground?.searches || []).find((s) => s.caseId === p.id);
+    const own = search ? search.areas.filter((a) => a.ring !== RING.SEEN) : [];
+    const center = own.length ? search.center : { lat: p.lat, lng: p.lng };
+    const reach = own.length ? Math.max(150, ...own.map((a) => a.to)) : PET_REACH;
+    return L.latLng(center.lat, center.lng).toBounds(reach * 2.3);
+  };
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return undefined;
@@ -244,10 +292,13 @@ export default function ForceMap({ force, pets, shown, onOpen, wide = false, sta
       ...(stage ? { zoomSnap: 0.25, zoomDelta: 0.5 } : {}),
     });
     L.tileLayer(TILE_URL, tileLayerOptions({ calm: true })).addTo(map);
-    L.control.attribution({ position: 'bottomright', prefix: false }).addTo(map);
-    L.control.zoom({ position: stage && wide ? 'bottomleft' : wide ? 'topright' : 'bottomright' }).addTo(map);
-    const rings =
-      Array.isArray(force.area) && force.area.length > 0
+    // Where the map is the page, its own buttons keep to the left: on a phone the right is for the pill that
+    // steps through the pets, on a computer for the panels.
+    L.control.attribution({ position: stage && !wide ? 'bottomleft' : 'bottomright', prefix: false }).addTo(map);
+    L.control.zoom({ position: stage ? 'bottomleft' : wide ? 'topright' : 'bottomright' }).addTo(map);
+    const rings = !force
+      ? []
+      : Array.isArray(force.area) && force.area.length > 0
         ? force.area
         : force.lat != null
           ? [circleRing(force.lat, force.lng, force.radiusMiles || 5)]
@@ -270,12 +321,22 @@ export default function ForceMap({ force, pets, shown, onOpen, wide = false, sta
       // The line draws itself in: its length is called 100, whatever it is on screen.
       if (stage) layers[2].getElement()?.setAttribute('pathLength', '100');
       boundsRef.current = L.latLngBounds(rings.flat());
+    }
+    // A page opened on a pet starts there, with no flight: the flight is for going from the force to a pet.
+    const first = petRef.current;
+    if (first?.near && first.lat != null && first.lng != null) {
+      map.fitBounds(petBounds(first), { ...padding(), maxZoom: 17 });
+      wasPet.current = first.id;
+      containerRef.current.classList.add('is-pet');
+    } else if (boundsRef.current) {
       map.fitBounds(boundsRef.current, padding());
+    } else if (first?.lat != null && first.lng != null) {
+      map.setView([first.lat, first.lng], 12);
     } else {
       map.setView([39.5, -98.35], 4);
     }
     const near = () => {
-      const close = map.getZoom() >= CLOSE_ZOOM;
+      const close = map.getZoom() >= (petRef.current?.near ? PET_ZOOM : CLOSE_ZOOM);
       containerRef.current?.classList.toggle('is-close', close);
       const layer = groundRef.current;
       if (layer) {
@@ -293,6 +354,7 @@ export default function ForceMap({ force, pets, shown, onOpen, wide = false, sta
       pinsRef.current = null;
       groundRef.current = null;
       litRef.current = null;
+      seenRef.current = null;
       wrapsRef.current = new Map();
     };
     // Built once; pins, ground and light follow below.
@@ -308,26 +370,29 @@ export default function ForceMap({ force, pets, shown, onOpen, wide = false, sta
     const wraps = new Map();
     const markers = new Map();
     const group = L.layerGroup();
-    pets.forEach((pet) => {
-      if (pet.lat == null || pet.lng == null || !shown.has(pet.status)) return;
-      const wrap = pinFor(pet, pet.status === 'lost' ? searchOf.get(pet.id) : null);
-      wraps.set(pet.id, wrap);
-      const marker = L.marker([pet.lat, pet.lng], {
+    pets.forEach((p) => {
+      // The pet whose page is open is on the map whatever the filters say, while its search is open.
+      const open = pet?.near && p.id === pet.id;
+      if (p.lat == null || p.lng == null || (!shown.has(p.status) && !open)) return;
+      const wrap = pinFor(p, p.status === 'lost' ? searchOf.get(p.id) : null);
+      wraps.set(p.id, wrap);
+      const marker = L.marker([p.lat, p.lng], {
         icon: L.divIcon({ className: '', html: wrap, iconSize: [42, 42], iconAnchor: [21, 21] }),
         keyboard: false, // the link inside takes focus
         riseOnHover: true,
-        zIndexOffset: pet.status === 'lost' ? 200 : 0,
+        zIndexOffset: p.status === 'lost' ? 200 : 0,
       });
-      marker.on('click', () => openRef.current(pet.caseNumber));
-      marker.on('mouseover', () => selectRef.current?.(pet.id));
-      markers.set(pet.id, marker);
+      marker.on('click', () => openRef.current(p.caseNumber));
+      marker.on('mouseover', () => selectRef.current?.(p.id));
+      markers.set(p.id, marker);
       group.addLayer(marker);
     });
     group.addTo(map);
     pinsRef.current = group;
     wrapsRef.current = wraps;
     markersRef.current = markers;
-  }, [pets, shown, ground]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pets, shown, ground, pet?.id, pet?.near]);
 
   // The ground to scale: kept ready, and on the map only from close in.
   useEffect(() => {
@@ -337,10 +402,53 @@ export default function ForceMap({ force, pets, shown, onOpen, wide = false, sta
     groundRef.current = null;
     if (!ground?.searches?.length || !shown.has('lost')) return;
     const group = L.layerGroup();
-    ground.searches.forEach((search) => groundFor(search, group));
+    ground.searches.forEach((search) => groundFor(search, group, search.caseId === pet?.id));
     groundRef.current = group;
     map.rfNear?.();
-  }, [ground, shown]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ground, shown, pet?.id]);
+
+  // The pet that is open: the map flies to it, and back out to the whole area when it closes.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const id = pet?.id || null;
+    // Leaflet keeps its own classes on this node, so this one is set by hand and never through React's className.
+    containerRef.current?.classList.toggle('is-pet', Boolean(pet));
+    if (id === wasPet.current) return;
+    const had = wasPet.current;
+    wasPet.current = id;
+    if (pet?.near && pet.lat != null && pet.lng != null) {
+      map.flyToBounds(petBounds(pet), { ...padding(), maxZoom: 17, duration: 0.9 });
+    } else if (had && boundsRef.current) {
+      map.flyToBounds(boundsRef.current, { ...padding(), duration: 0.9 });
+    }
+    map.rfNear?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pet?.id, pet?.near]);
+
+  // Every place the open pet was seen. The newest, while the search still follows it, is drawn with the ground.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (seenRef.current) seenRef.current.remove();
+    seenRef.current = null;
+    const seen = pet?.sightings || [];
+    if (!seen.length) return;
+    const search = (ground?.searches || []).find((s) => s.caseId === pet.id);
+    const drawn = search?.seen?.fresh ? search.seen.at : null;
+    const group = L.layerGroup();
+    seen.forEach((s) => {
+      if (s.lat == null || s.lng == null || (drawn && s.at === drawn)) return;
+      const dot = node('span', 'rf-seen-dot is-past');
+      const marker = L.marker([s.lat, s.lng], { icon: L.divIcon({ className: '', html: dot, iconSize: [14, 14], iconAnchor: [7, 7] }), keyboard: false });
+      marker.bindTooltip(`Seen ${timeAgo(s.at)}${s.address ? ` near ${s.address}` : ''}`, { className: 'rf-tip', direction: 'top', offset: [0, -6] });
+      group.addLayer(marker);
+    });
+    group.addTo(map);
+    seenRef.current = group;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pet?.id, pet?.sightings, ground]);
 
   // Which pet the card is about.
   useEffect(() => {
@@ -389,7 +497,7 @@ export default function ForceMap({ force, pets, shown, onOpen, wide = false, sta
     <div
       ref={containerRef}
       className={`force-map h-full w-full ${stage ? 'is-stage' : ''}`}
-      aria-label={`Map of ${force.name}'s area and its pets`}
+      aria-label={force ? `Map of ${force.name}'s area and its pets` : 'Map of where this pet was last seen'}
     />
   );
 }

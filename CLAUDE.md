@@ -102,18 +102,34 @@ highlighted"). That is this page's; Report Pet in the top bar and the phone's
 Report button are the design system's and were not changed. Enforced by
 `frontend/__tests__/force-today.test.js`.
 
-What comes next for that page (founder, 2026-12-27): "the rescue forces page
-and the individual pet page have to be integrated into a single thing. It
-has to be a seamless experience. They have to be like a part of one." Today
-a pet still opens a page of its own (`/cases/[caseNumber]`) that looks
-nothing like the force's. The design that joins them is on the same canvas,
-under "New: the force and the pet are one page" (drawn 2026-12-27, shown to
-him, not yet picked): a pet opens inside the force's page, the same map
-flown in to its search and the same panels holding what the pet's page
-holds today, and the way back flies out; a pet's own link opens on the pet
-with its force as the way out, and on a phone the Rescue Forces tab stays
-lit through both. It is built once he has picked it; anything done to
-either page in the meantime should bring them closer, not further apart.
+A pet's page is that same page flown in to the pet. Founder, 2026-12-27:
+"the rescue forces page and the individual pet page have to be integrated
+into a single thing. It has to be a seamless experience. They have to be
+like a part of one." He picked the design on the same canvas ("New: the
+force and the pet are one page") with "Build as drawn". So there is one
+screen, and which pet is open is the address:
+
+- `/cases/[caseNumber]` renders the pet's force's page around the pet
+  (`frontend/app/cases/[caseNumber]/page.js` asks `findPetForce` in
+  `frontend/app/lib/petRoom.js`, then renders the same `ForceShell` and
+  `PetsTab`). The link preview stays the pet's own.
+- From the force's page a pet opens in place: the address changes with
+  `history.pushState` (`pet.open` in `ForceShell.js`), nothing is loaded,
+  the same map flies in and the panels become the pet's (`usePetView` in
+  `CasePageClient.js`, on the shared `Stage.js`). "The whole area", the
+  force's name and the browser's Back fly out. Never send the browser to a
+  pet's page from the force's page with `router.push` or a plain link.
+- The Pets tab, the top bar's Rescue Forces link and the phone's Rescue
+  Forces tab stay lit through both.
+- A pet no force has yet is the same screen on its own, with the way back
+  to Lost & Found.
+- Everything the pet's page had is in it, and the owner's number is always
+  digits (eight of ten people in the 2026-11-09 walks looked for the digits
+  and found an icon). A member's way to a lost pet's search is still one
+  tap: the lit button on its card and the search button on its row.
+
+Enforced by `frontend/__tests__/pet-in-force.test.js` and
+`frontend/__tests__/pet-page-phone.test.js`.
 
 ### Nobody is said to be somewhere unless the site is tracking them
 
@@ -131,7 +147,12 @@ place on a map: a map marks pets, sightings and areas. The force's page
 reads its ground from `frontend/app/lib/forceGround.js`, which has no place
 for a person in it. Mission Control's own words from before this rule
 ("is searching it", "is there", "out looking") are that screen's to change.
-Enforced on the force's page by `frontend/__tests__/force-today.test.js` and
+A pet's page follows the rule too: an area was searched or taken so long
+ago, people are counted by the areas they took, and what the owner last
+said they were doing is given as what they said and when ("Avery, 2 hours
+ago: going out to search").
+Enforced on the force's page and the pet's by
+`frontend/__tests__/force-today.test.js` and
 `frontend/__tests__/lib/force-ground.test.js`.
 
 ### Site copy is written plain, never "AI slop"

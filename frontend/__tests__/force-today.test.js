@@ -11,7 +11,9 @@
  *    tracks nobody, so the page says who took an area and how long ago.
  *  - The buttons are the lit ones he picked over the flat yellow ("clip-art
  *    looking", then "I like the button but make it more highlighted").
- *  - Nothing the old page had is gone, and a pet still opens in one tap.
+ *  - Nothing the old page had is gone, and a pet still opens in one tap:
+ *    in place since 2026-12-27, when the founder asked for the force's
+ *    page and the pet's page to be one (__tests__/pet-in-force.test.js).
  *  - What Sarama says here keeps her rules, and the words about calling a
  *    pet are the brief's own.
  */
@@ -30,7 +32,13 @@ import { groundWords, pickPet, seenWords } from '@/app/lib/forceToday';
 const root = path.join(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 const TABS = 'app/rescue-forces/[id]/(tabs)';
-const PAGE = [`${TABS}/PetsTab.js`, `${TABS}/ForceMap.js`, `${TABS}/ForceShell.js`, `${TABS}/Duty.js`, `${TABS}/kit.js`, 'app/lib/forceGround.js', 'app/lib/forceGuide.js', 'app/lib/forceToday.js'];
+const PET = 'app/cases/[caseNumber]';
+// The force's page, and the pet's page that is drawn inside it since 2026-12-27.
+const PAGE = [
+  `${TABS}/PetsTab.js`, `${TABS}/ForceMap.js`, `${TABS}/ForceShell.js`, `${TABS}/Stage.js`, `${TABS}/Duty.js`, `${TABS}/kit.js`,
+  'app/lib/forceGround.js', 'app/lib/forceGuide.js', 'app/lib/forceToday.js',
+  `${PET}/CasePageClient.js`, `${PET}/components/HowToHelp.js`, `${PET}/components/PhoneTop.js`, `${PET}/components/OtherPets.js`, 'app/lib/petRoom.js',
+];
 /** A file's code and the words it shows, without its comments (which quote the founder). */
 const shown = (rel) => read(rel).replace(/\/\*[\s\S]*?\*\/|\{\/\*[\s\S]*?\*\/\}|^\s*\/\/.*$/gm, '');
 
@@ -188,11 +196,20 @@ describe('nothing the page had is gone', () => {
   const tab = read(`${TABS}/PetsTab.js`);
   const shell = read(`${TABS}/ForceShell.js`);
 
-  test('a pet opens in one tap: a row to its page, a member\'s lost pet to its search, a pin to its page', () => {
-    expect(tab).toMatch(/href=\{toMap \? `\/mission-control\?mission=\$\{ref\(pet\)\}` : `\/cases\/\$\{ref\(pet\)\}`\}/);
+  test('a pet opens in one tap, in place: a row, a pin and the card, and a member\'s lost pet is still one tap from its search', () => {
+    // A row is a link to the pet's own address (a new tab still works), and a plain tap opens the pet here.
+    const row = tab.slice(tab.indexOf('function PetRow('), tab.indexOf('/** The shared goal'));
+    expect(row).toMatch(/href=\{petPath\(pet\.caseNumber\)\}/);
+    expect(row).toMatch(/if \(plainClick\(e\)\) \{\s*e\.preventDefault\(\);\s*onOpen\(pet\.caseNumber\);/);
+    // Before 2026-12-27 a member's row went straight to the search. The row opens the pet now, so the way to
+    // the search rides on the row: founder, 2026-12-26, "You're trying to add friction?".
+    expect(row).toMatch(/\{toMap && \(\s*<Link\s+href=\{`\/mission-control\?mission=\$\{ref\(pet\)\}`\}/);
+    expect(row).toMatch(/aria-label=\{`Help search for \$\{pet\.name\}`\}/);
     expect(tab).toMatch(/toMap=\{Boolean\(viewer\.isMember\) && pet\.status === 'lost'\}/);
-    expect(tab).toMatch(/onOpen=\{\(caseNumber\) => router\.push\(`\/cases\/\$\{encodeURIComponent\(caseNumber\)\}`\)\}/);
-    expect(read(`${TABS}/ForceMap.js`)).toMatch(/marker\.on\('click', \(\) => openRef\.current\(pet\.caseNumber\)\)/);
+    // The lit button on the card is the other one-tap way in, for everyone.
+    expect(tab).toMatch(/<Lit href=\{map\} size=\{compact \? 'md' : 'lg'\}/);
+    expect(tab).toMatch(/onOpen=\{openPet\}/);
+    expect(read(`${TABS}/ForceMap.js`)).toMatch(/marker\.on\('click', \(\) => openRef\.current\(p\.caseNumber\)\)/);
   });
 
   test('the filters, the report link, the new force\'s welcome and the things needed are all still here', () => {
@@ -237,7 +254,8 @@ describe('house rules', () => {
   });
 
   test('the map is the page under the navbar, never a bar of its own', () => {
-    for (const rel of [`${TABS}/PetsTab.js`, `${TABS}/ForceShell.js`]) {
+    // The stage (the map under the navbar, the panels over it) is one file for the force's page and a pet's.
+    for (const rel of [`${TABS}/Stage.js`, `${TABS}/PetsTab.js`, `${TABS}/ForceShell.js`]) {
       expect(read(rel)).toMatch(/sticky top-16/);
       expect(read(rel)).not.toMatch(/sticky top-0|fixed top-0/);
     }
