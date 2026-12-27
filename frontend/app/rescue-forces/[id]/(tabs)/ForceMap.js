@@ -350,8 +350,17 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
         { color: '#facc15', opacity: 1, weight: 2.5, className: stage ? 'rf-outline' : undefined },
       ].map((style) => L.polygon(rings, { ...style, fill: false, lineJoin: 'round', interactive: false }).addTo(map));
       outlineRef.current = { rings, top: layers[2] };
-      // The line draws itself in: its length is called 100, whatever it is on screen.
-      if (stage) layers[2].getElement()?.setAttribute('pathLength', '100');
+      // The line draws itself in: its length is called 100, whatever it is on screen (force.css draws it as
+      // one dash of 100). Leaflet makes the line's path only once the map has a view, which is after this, so
+      // the length is given when the path is made. Given too early it was never set, the dash was 100 px, and
+      // the line ran yellow and black by turns round the whole town (founder, 2026-12-27: "Why are the
+      // boundaries ... alternating in color between black and yellow? What does that mean?"). It means nothing.
+      if (stage) {
+        const top = layers[2];
+        const measure = () => top.getElement()?.setAttribute('pathLength', '100');
+        top.on('add', measure);
+        measure();
+      }
       boundsRef.current = L.latLngBounds(rings.flat());
     }
     // A page opened on a pet starts there, with no flight: the flight is for going from the force to a pet.
