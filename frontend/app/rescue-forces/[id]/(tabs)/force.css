@@ -309,6 +309,121 @@
   filter: drop-shadow(0 0 12px rgba(250, 204, 21, 0.9));
   animation: rf-glow 1.8s ease-in-out infinite alternate;
 }
+/* Pets on one spot: one pin, up to two more showing behind it, and how many there are. A tap lists them
+   (ForceMap.js, app/lib/pinStacks.js). */
+.force-pet-wrap.is-stack a.force-pet-pin {
+  position: relative;
+}
+.force-pet-wrap.is-stack .force-pet-behind {
+  position: absolute;
+  top: 0;
+  left: calc(var(--i) * 9px);
+  width: 42px;
+  height: 42px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 9999px;
+  border: 3px solid #dc2626;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
+}
+.force-pet-wrap.is-stack .force-pet-behind img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.force-pet-wrap .force-pet-count {
+  position: absolute;
+  top: -8px;
+  left: calc(28px + var(--behind, 1) * 9px);
+  min-width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  border-radius: 9999px;
+  border: 2px solid #ffffff;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+  pointer-events: none;
+}
+.leaflet-popup.rf-stack-pop .leaflet-popup-content-wrapper {
+  padding: 0;
+  border-radius: 14px;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.28);
+}
+.leaflet-popup.rf-stack-pop .leaflet-popup-content {
+  margin: 8px;
+}
+.rf-stack-title {
+  padding: 2px 6px 6px;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 15px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.leaflet-container a.rf-stack-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  color: #0f172a;
+  text-decoration: none;
+}
+.leaflet-container a.rf-stack-row:hover,
+.leaflet-container a.rf-stack-row:focus-visible {
+  background: #f1f5f9;
+}
+.rf-stack-row img,
+.rf-stack-row .rf-stack-letter {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.rf-stack-row .rf-stack-letter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f1f5f9;
+  font-size: 15px;
+  font-weight: 800;
+}
+.rf-stack-words {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+.rf-stack-words b {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 19px;
+}
+.rf-stack-words span {
+  color: #475569;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 17px;
+}
+.rf-stack-words span.is-lost {
+  color: #b91c1c;
+}
+.rf-stack-words span.is-found {
+  color: #0369a1;
+}
+.rf-stack-words span.is-home {
+  color: #047857;
+}
 /* A pet's pin when it is the one the card is about: a wider ring and a pulse in its color. */
 .force-pet-wrap.is-selected a.force-pet-pin {
   box-shadow:

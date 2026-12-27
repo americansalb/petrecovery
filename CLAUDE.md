@@ -131,6 +131,19 @@ screen, and which pet is open is the address:
 Enforced by `frontend/__tests__/pet-in-force.test.js` and
 `frontend/__tests__/pet-page-phone.test.js`.
 
+The map draws one search at a time, and pets on one spot are one pin.
+Founder, 2026-12-27, of six pets lost on one street: "the circles, when we
+have pets overlapping, the circles are extremely confusing. I don't know
+what's going on there. You have to have a more elegant way to display it",
+and of the live map with four searches drawn across each other, "thsi is
+unnaceptable". So the ground drawn is the open pet's, or else the pet the
+card is about, never every search at once. And pins that would cover each
+other at the zoom the map is at are one pin with a count
+(`frontend/app/lib/pinStacks.js`): on a computer a click lists the pets
+and a row opens one in place, on a phone a tap opens the pet that leads
+the stack. Those six are test pets, but two pets lost from one home share
+a spot for real. Enforced by `frontend/__tests__/lib/pin-stacks.test.js`.
+
 ### Nobody is said to be somewhere unless the site is tracking them
 
 Founder, 2026-12-26, on a Rescue Force page drawn with "Dana is here now"
