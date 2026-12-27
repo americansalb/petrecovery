@@ -190,6 +190,11 @@ controls and see my location etc". So:
   that gives an area, and the debrief after "I searched it". The rules
   below on the waiver, on danger and on "searched" hold on this card as
   they do on the search screen.
+- Looking at a pet's page starts nothing. A search that has its areas is
+  read when the page opens, to name the area to search next. A search
+  nobody has opened is set out by its first read (its areas are made, and
+  the map server is asked once for its streets), so that read waits for
+  someone to ask to search: a visitor or a crawler must not start it.
 - The owner's desk is still the search screen (`/mission-control`), and so
   is the form that reports a sighting. Do not add a new link from a
   helper's button to `/mission-control`.

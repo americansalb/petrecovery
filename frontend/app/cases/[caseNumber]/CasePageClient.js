@@ -462,6 +462,9 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
     caseId: canSearch ? c.id : null,
     caseNumber: canSearch ? c.missionNumber || caseNumber : '',
     on: canSearch,
+    // A search that has its areas is read at once, to name the one to search next. One nobody has opened is
+    // set out only when someone asks to search it.
+    started: canSearch && Boolean((room?.search || ground?.searches?.find((s) => s.caseId === c.id))?.started),
     signedIn: authStatus === 'authenticated',
     onChanged: loadRoom,
   });

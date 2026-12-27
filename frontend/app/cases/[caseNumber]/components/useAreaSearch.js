@@ -47,8 +47,15 @@ async function readJson(res) {
  * `on`: the pet is lost, has a place, and the person looking is not its
  * owner (the owner runs the search from its own screen). `onChanged`: the
  * page reads its ground again, so the map shows what was just done.
+ *
+ * `started`: the search already has its areas. The board is then read when
+ * the page opens, so the main button can name the area to search next. A
+ * search nobody has opened yet is set out by its first read (the areas are
+ * made, and the map server is asked once for its streets and what stands in
+ * them), so that read waits until someone asks to search: looking at a
+ * pet's page, as a visitor or a crawler does, starts nothing.
  */
-export default function useAreaSearch({ caseId = null, caseNumber = '', on = false, signedIn = false, onChanged = null }) {
+export default function useAreaSearch({ caseId = null, caseNumber = '', on = false, started = false, signedIn = false, onChanged = null }) {
   const [got, setGot] = useState({ ref: null, board: null, failed: false });
   const [stage, setStage] = useState('look'); // look | area | join | before
   const [pickedKey, setPickedKey] = useState(null);
@@ -82,17 +89,21 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
     return data;
   }, [caseId, caseNumber, headers]);
 
-  // A pet's search is read when its page opens, and starts clean from the pet before it.
+  // A pet's search starts clean from the pet before it.
   useEffect(() => {
     setStage('look');
     setPickedKey(null);
     setJust(null);
     setProblem('');
     setBusy(false);
+    readAt.current = 0;
     if (!on || !caseId) return;
     volunteer.current = readVolunteer({ caseId, caseNumber });
-    load();
-  }, [on, caseId, caseNumber, load]);
+  }, [on, caseId, caseNumber]);
+  // And is read once it is known to have its areas (the page's ground says so, a moment after the pet).
+  useEffect(() => {
+    if (on && caseId && started && !readAt.current) load();
+  }, [on, caseId, started, load]);
 
   // Signing in changes who is asking.
   useEffect(() => {
@@ -103,7 +114,7 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
   useEffect(() => {
     if (!on || !caseId) return undefined;
     const again = () => {
-      if (document.visibilityState === 'visible' && Date.now() - readAt.current > AGAIN_MS) load();
+      if (document.visibilityState === 'visible' && readAt.current && Date.now() - readAt.current > AGAIN_MS) load();
     };
     document.addEventListener('visibilitychange', again);
     return () => document.removeEventListener('visibilitychange', again);
@@ -133,11 +144,20 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
   );
 
   /** Open an area's card: the one the map or the list named, or the one to search next. */
-  const open = useCallback((key = null) => {
-    setProblem('');
-    setPickedKey(typeof key === 'string' ? key : null);
-    setStage('area');
-  }, []);
+  const open = useCallback(
+    (key = null) => {
+      setProblem('');
+      setPickedKey(typeof key === 'string' ? key : null);
+      setStage('area');
+      // A search nobody had opened: this read sets out its areas, and the page reads its ground again to draw them.
+      if (!readAt.current) {
+        load().then((data) => {
+          if (data) changed.current?.();
+        });
+      }
+    },
+    [load]
+  );
   const close = useCallback(() => {
     setProblem('');
     setStage('look');

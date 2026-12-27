@@ -104,6 +104,20 @@ describe('helping search never leaves the page', () => {
     expect(tab).toMatch(/searches: at >= 0 \? today\.ground\.searches\.map\(\(s, i\) => \(i === at \? own : s\)\) : \[\.\.\.today\.ground\.searches, own\]/);
   });
 
+  test('a search nobody has opened is not set out by someone looking at its page', () => {
+    // The first read of a board makes the search's areas and asks the map server, once, for its streets and what
+    // stands in them. A visitor or a crawler reading a pet's page must not start that: it waits for someone to ask.
+    expect(page).toMatch(/started: canSearch && Boolean\(\(room\?\.search \|\| ground\?\.searches\?\.find\(\(s\) => s\.caseId === c\.id\)\)\?\.started\),/);
+    expect(hook).toMatch(/if \(on && caseId && started && !readAt\.current\) load\(\);/);
+    // Asking to search reads it, and the page then reads its ground again to draw the areas.
+    expect(hook).toMatch(/if \(!readAt\.current\) \{\s*load\(\)\.then\(\(data\) => \{\s*if \(data\) changed\.current\?\.\(\);/);
+    // Nothing else reads a board that has not been read: not the page coming back to the front, not signing in.
+    expect(hook).toMatch(/document\.visibilityState === 'visible' && readAt\.current && Date\.now\(\) - readAt\.current > AGAIN_MS/);
+    expect(hook).toMatch(/if \(on && caseId && readAt\.current\) load\(\);/);
+    // Until then the button asks for help by the pet's name, and still opens the search here.
+    expect(steps).toMatch(/\{next \? searchLabel\(next\) : `Help search for \$\{name\}`\}/);
+  });
+
   test('the owner\'s desk is still the search screen: this page runs no search for the pet\'s owner', () => {
     expect(page).toMatch(/const canSearch = ready && caseStatus\(c\)\.key === 'lost' && c\.lastSeenLatitude != null && c\.lastSeenLongitude != null && c\.viewerIsOwner !== true;/);
     expect(page).toMatch(/<Lit href=\{missionHref\}>\s*<span className="truncate">\{shortName \? `Open \$\{shortName\}'s search` : 'Open the search'\}<\/span>/);
