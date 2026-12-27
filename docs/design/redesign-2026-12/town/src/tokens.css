@@ -1,0 +1,99 @@
+/* ReunitePets, direction "Live town": tokens.
+   One set of values for the light public pages, the light phone search
+   screen and the dark control-room desk. A surface picks its ground by
+   class: nothing (day paper) or .night (the desk). */
+
+@font-face{font-family:"Instrument Sans";src:url("/tmp/claude-0/s/133163079455/scratchpad/mock-assets/fonts/instrument-all-400.ttf") format("truetype");font-weight:400;font-display:block}
+@font-face{font-family:"Instrument Sans";src:url("/tmp/claude-0/s/133163079455/scratchpad/mock-assets/fonts/instrument-all-500.ttf") format("truetype");font-weight:500;font-display:block}
+@font-face{font-family:"Instrument Sans";src:url("/tmp/claude-0/s/133163079455/scratchpad/mock-assets/fonts/instrument-all-600.ttf") format("truetype");font-weight:600;font-display:block}
+@font-face{font-family:"Instrument Sans";src:url("/tmp/claude-0/s/133163079455/scratchpad/mock-assets/fonts/instrument-all-700.ttf") format("truetype");font-weight:700;font-display:block}
+@font-face{font-family:"Inter";src:url("/tmp/claude-0/s/133163079455/scratchpad/mock-assets/fonts/inter-latin-var.woff2") format("woff2");font-weight:100 900;font-display:block}
+@font-face{font-family:"JetBrains Mono";src:url("/tmp/claude-0/s/133163079455/scratchpad/mock-assets/fonts/jetbrains-latin-500.woff2") format("woff2");font-weight:500;font-display:block}
+@font-face{font-family:"JetBrains Mono";src:url("/tmp/claude-0/s/133163079455/scratchpad/mock-assets/fonts/jetbrains-latin-700.woff2") format("woff2");font-weight:700;font-display:block}
+
+:root{
+  /* type: three faces, one job each */
+  --f-head:"Instrument Sans","Inter",system-ui,sans-serif; /* headings, buttons, navigation */
+  --f-text:"Inter",system-ui,sans-serif;                   /* sentences */
+  --f-data:"JetBrains Mono",ui-monospace,monospace;        /* times, distances, case numbers */
+
+  /* day ground: map paper */
+  --paper:#F4F2EC;        /* the page */
+  --surface:#FFFFFF;      /* a card or a sheet on it */
+  --sunk:#EAE7DE;         /* wells, the land on a map */
+  --line:#DCD8CC;         /* every hairline */
+  --line-2:#BDB8A9;       /* input edges */
+
+  /* ink: midnight navy */
+  --ink:#0B1730;          /* text, the top bar, solid buttons */
+  --ink-2:#3A4762;        /* secondary text */
+  --ink-3:#5C6880;        /* labels and hints, never under 13px */
+  --midnight:#0B1730;
+  --midnight-2:#152447;   /* hover on the bar */
+  --midnight-line:#2A3A60;
+  --on-midnight:#FFFFFF;
+  --on-midnight-2:#B4BED3;
+
+  /* flashlight yellow: the next step, once per screen */
+  --flash:#FFD028;
+  --flash-deep:#E7B500;
+  --flash-wash:#FFF6CC;
+
+  /* status: one meaning each */
+  --lost:#D12B1F;   --lost-ink:#B02318;  --lost-wash:#FCEAE7;   /* a pet is missing */
+  --found:#0A6BC4;  --found-ink:#0A589F; --found-wash:#E3EFFA;  /* a pet was found */
+  --home:#0F7A4B;   --home-ink:#0B6940;  --home-wash:#E1F1E7;   /* home, always with a check; and ground searched, which fades */
+  --seen:#E0560A;   --seen-ink:#A63F06;  --seen-wash:#FCECDD;   /* a sighting */
+
+  /* shape */
+  --r-chip:3px;     /* chips and tags */
+  --r:6px;          /* buttons, inputs, cards, photos */
+  --r-sheet:12px;   /* the top corners of a sheet over a map */
+  --hair:1px solid var(--line);
+  --float:0 1px 2px rgba(11,23,48,.10),0 10px 28px -8px rgba(11,23,48,.22); /* only for what floats over a map */
+
+  /* space: steps of 4 */
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:20px;--s6:24px;--s8:32px;--s10:40px;--s14:56px;--s18:72px;
+
+  /* the map: a quiet street plan in paper tones. No yellow on it, ever. */
+  --map-land:#EAE7DE; --map-street:#FFFFFF; --map-hwy:#FFFFFF; --map-casing:#D7D2C4; --map-casing-2:#C3BDAC;
+  --map-water:#C2D7E5; --map-park:#D5E1C7; --map-inst:#E2DED3; --map-mil:#DADFCD;
+  --map-label:#77725F; --map-hood:#9A9584; --map-park-label:#64805A; --map-halo:#EAE7DE;
+  /* the dial: the search circle, on a map or as a glyph */
+  --dial-ground:#FFFFFF; --dial-line:rgba(11,23,48,.34); --dial-edge:rgba(11,23,48,.78); --dial-next:#0B1730;
+
+  /* motion */
+  --t-press:120ms;--t-move:200ms;--t-fill:600ms;
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+
+/* midnight: the same roles on the brand's navy, for a band on a public page */
+.navy{
+  --paper:#0B1730; --surface:#13224A; --sunk:#0F1D3D; --line:#2A3A60; --line-2:#44567F;
+  --ink:#FFFFFF; --ink-2:#C1CADD; --ink-3:#93A0BC;
+  --lost:#F0584C; --lost-ink:#FF8177; --lost-wash:#3A1C24;
+  --found:#4AA2F2; --found-ink:#7DBDF8; --found-wash:#12305A;
+  --home:#35C48A; --home-ink:#5AD7A3; --home-wash:#103A3A;
+  --seen:#FF8A3D; --seen-ink:#FFA76B; --seen-wash:#3A2620;
+  --map-land:#0F1D3D; --map-street:#1B2B52; --map-hwy:#253763; --map-casing:#0F1D3D; --map-casing-2:#0F1D3D;
+  --map-water:#081228; --map-park:#10283A; --map-inst:#132348; --map-mil:#11253C;
+  --map-label:#7E8CAD; --map-hood:#5A698F; --map-park-label:#4C8A78; --map-halo:#0F1D3D;
+  --dial-ground:#0F1D3D; --dial-line:rgba(255,255,255,.32); --dial-edge:rgba(255,255,255,.85); --dial-next:#FFFFFF;
+  --float:0 0 0 1px #2A3A60,0 12px 32px -8px rgba(0,0,0,.5);
+}
+
+/* the desk: the same roles on a neutral near-black */
+.night{
+  --paper:#0B0D11; --surface:#12151B; --sunk:#171B22; --line:#252B36; --line-2:#394252;
+  --ink:#E7EAF0; --ink-2:#A6AFBF; --ink-3:#7F8A9D;
+  --lost:#F0584C; --lost-ink:#FF8177; --lost-wash:#2A1513;
+  --found:#4AA2F2; --found-ink:#7DBDF8; --found-wash:#0F2033;
+  --home:#2FBF85; --home-ink:#5AD7A3; --home-wash:#0E241B;
+  --seen:#FF8A3D; --seen-ink:#FFA76B; --seen-wash:#2B1A0E;
+  --map-land:#0F1217; --map-street:#1D232D; --map-hwy:#293040; --map-casing:#0F1217; --map-casing-2:#0F1217;
+  --map-water:#0A1924; --map-park:#111C16; --map-inst:#141922; --map-mil:#121A17;
+  --map-label:#6C7789; --map-hood:#4F596B; --map-park-label:#3F6A52; --map-halo:#0F1217;
+  --dial-ground:#0F1217; --dial-line:rgba(231,234,240,.32); --dial-edge:rgba(231,234,240,.85); --dial-next:#FFFFFF;
+  --r:3px; --r-chip:2px; --r-sheet:4px;
+  --float:0 0 0 1px #252B36,0 12px 32px -8px rgba(0,0,0,.6);
+}

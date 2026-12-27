@@ -13,7 +13,7 @@
 import crypto from 'crypto';
 
 const TTL_MS = 24 * 60 * 60 * 1000;
-export const DETAILS_TOKEN_HEADER = 'x-details-token';
+export { DETAILS_TOKEN_HEADER } from './detailsTokenHeader';
 
 function secret() {
   return process.env.NEXTAUTH_SECRET || '';

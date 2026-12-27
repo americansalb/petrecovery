@@ -1,7 +1,8 @@
 'use client';
 
 /**
- * A Rescue Force's map (client-only Leaflet): its area and its pets.
+ * A Rescue Force's map (client-only Leaflet): its area, its pets, and the
+ * ground of each open search.
  *
  * The area is outlined in yellow over a dark edge, and everything outside
  * it is dimmed, so "inside the yellow line" is the force's area at a
@@ -9,8 +10,23 @@
  * circle. Each pet is its photo in a ring of its color (app/lib/petColors.js),
  * with a check mark when it is home. A pin opens the pet's page.
  *
- * Pet names come from reports, so pins are DOM nodes with text and
- * attributes set one by one, never HTML strings.
+ * A search's circle is a few hundred metres across, which at the size of a
+ * town is smaller than the pet's own pin. So from far out a lost pet's pin
+ * wears a dial: the middle and the sides of its search, each green by how
+ * lately it was searched (the search screen's own `searchStrength`, which
+ * fades over a day) and dashed where someone has taken it. A dot on the
+ * rim is the way the latest sighting lies. The dial is a picture of the
+ * search, not a map of it. Zoomed in (`CLOSE_ZOOM` and past it) the dial
+ * goes and the ground itself is drawn to scale, each area saying on hover
+ * when it was last searched.
+ *
+ * Nothing here places a person: the site knows who took an area and when,
+ * not where anyone is (founder, 2026-12-26). A taken area says "taken"
+ * and how long ago.
+ *
+ * Pet names come from reports, so pins and labels are DOM nodes with text
+ * and attributes set one by one, never HTML strings. The dial is numbers
+ * only.
  */
 
 import { TILE_URL, tileLayerOptions } from '@/app/lib/maps/tiles';
@@ -18,6 +34,8 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { PET_COLOR } from '@/app/lib/petColors';
+import { RING, heartOf, outlineOf } from '@/app/lib/searchCircle';
+import { timeAgo } from '@/app/lib/caseLabels';
 
 const WORLD = [
   [89, -179.99],
@@ -25,6 +43,11 @@ const WORLD = [
   [-89, 179.99],
   [-89, -179.99],
 ];
+
+/** From this zoom in, a search's ground is drawn to scale and the dial is put away. */
+export const CLOSE_ZOOM = 15;
+const GREEN = '#059669';
+const TAKEN = '#0f766e';
 
 /** A circle as a ring of [lat, lng], for a force with no town outline. */
 function circleRing(lat, lng, miles, steps = 72) {
@@ -45,7 +68,78 @@ function node(tag, className, text) {
   return el;
 }
 
-function pinFor(pet) {
+/** The way from one point to another, in degrees clockwise from north. */
+function bearing(from, to) {
+  const dLat = to.lat - from.lat;
+  const dLng = (to.lng - from.lng) * Math.cos((from.lat * Math.PI) / 180);
+  return ((Math.atan2(dLng, dLat) * 180) / Math.PI + 360) % 360;
+}
+
+const at = (cx, cy, r, deg) => {
+  const t = (deg * Math.PI) / 180;
+  return `${(cx + r * Math.sin(t)).toFixed(1)} ${(cy - r * Math.cos(t)).toFixed(1)}`;
+};
+
+/** An arc of the dial, from bearing `a` clockwise to `b`, a degree and a half shy at each end so neighbours do not touch. */
+function arc(r, a, b) {
+  const span = (((b - a) % 360) + 360) % 360 || 360;
+  if (span >= 360) return `M${at(50, 50, r, 0)} A${r} ${r} 0 1 1 ${at(50, 50, r, 180)} A${r} ${r} 0 1 1 ${at(50, 50, r, 360)}`;
+  const from = a + 1.5;
+  const to = a + span - 1.5;
+  return `M${at(50, 50, r, from)} A${r} ${r} 0 ${span > 180 ? 1 : 0} 1 ${at(50, 50, r, to)}`;
+}
+
+/**
+ * The dial round a lost pet's pin: one arc to an area. The middle is the
+ * ring next to the photo, the sides the wide ring, the outer areas (once a
+ * search is widened) the thin one outside. Numbers only: nothing a person
+ * typed goes into this markup.
+ */
+function dialFor(search) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.setAttribute('class', 'rf-dial');
+  svg.setAttribute('aria-hidden', 'true');
+  const RINGS = { [RING.MIDDLE]: [26.5, 5], [RING.SIDE]: [36, 10], [RING.OUTER]: [45, 5] };
+  let html = '';
+  for (const area of search.areas) {
+    const spec = RINGS[area.ring];
+    if (!spec) continue;
+    const [r, w] = spec;
+    const d = arc(r, area.a, area.b);
+    html += `<path d="${d}" fill="none" stroke="#0f172a" stroke-opacity="0.32" stroke-width="${w + 1.5}"/>`;
+    if (area.taken) {
+      html += `<path d="${d}" fill="none" stroke="#ffffff" stroke-width="${w}"/><path class="rf-taken" d="${d}" fill="none" stroke="${TAKEN}" stroke-width="${w}" stroke-dasharray="5 3"/>`;
+    } else if (area.strength > 0) {
+      html += `<path d="${d}" fill="none" stroke="#ffffff" stroke-width="${w}"/><path d="${d}" fill="none" stroke="${GREEN}" stroke-opacity="${(0.25 + 0.7 * area.strength).toFixed(2)}" stroke-width="${w}"/>`;
+    } else {
+      html += `<path d="${d}" fill="none" stroke="#ffffff" stroke-opacity="0.92" stroke-width="${w}"/>`;
+    }
+  }
+  if (search.seen?.fresh) {
+    const way = bearing(search.center, search.seen);
+    const [x, y] = at(50, 50, 44, way).split(' ');
+    html += `<circle cx="${x}" cy="${y}" r="4.5" fill="${PET_COLOR.seen}" stroke="#ffffff" stroke-width="2"/>`;
+  }
+  svg.innerHTML = html;
+  return svg;
+}
+
+/** "Taken 12 minutes ago", with who where names go: what the site knows about a taken area. */
+function takenWords(area) {
+  const ago = timeAgo(area.since);
+  const who = Array.isArray(area.who) && area.who.length ? area.who.slice(0, 2).join(' and ') : '';
+  return who ? `${who} took it ${ago}` : `Taken ${ago}`;
+}
+
+/** What an area says on hover: its name, and when it was last searched or taken. */
+function areaWords(area) {
+  if (area.taken) return `${area.name}: ${takenWords(area).replace(/^Taken/, 'taken')}`;
+  if (area.searchedAt) return `${area.name}: ${area.strength > 0 ? 'searched' : 'last searched'} ${timeAgo(area.searchedAt)}`;
+  return `${area.name}: not searched yet`;
+}
+
+function pinFor(pet, search) {
   const link = node('a', `force-pet-pin is-${pet.status}`);
   link.href = `/cases/${encodeURIComponent(pet.caseNumber)}`;
   link.setAttribute('aria-label', `${pet.name}, ${pet.when}`);
@@ -68,21 +162,77 @@ function pinFor(pet) {
     if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) e.preventDefault();
   });
   const wrap = node('div', 'force-pet-wrap');
+  wrap.style.setProperty('--rf-pin', PET_COLOR[pet.status] || PET_COLOR.closed);
+  if (search?.areas?.length) wrap.appendChild(dialFor(search));
   wrap.appendChild(link);
   if (pet.status === 'home') wrap.appendChild(node('span', 'force-pet-check'));
+  // Shown beside the pin while this pet is the one the card is about.
+  if (search?.seen?.fresh) wrap.appendChild(node('span', 'rf-map-label is-seen', `Seen ${timeAgo(search.seen.at)}`));
+  const taken = search?.areas?.find((a) => a.taken && a.ring !== RING.SEEN);
+  if (taken) wrap.appendChild(node('span', 'rf-map-label is-taken', `${taken.name}: ${takenWords(taken).replace(/^Taken/, 'taken')}`));
   return wrap;
 }
 
-export default function ForceMap({ force, pets, shown, onOpen, wide = false }) {
+/** The ground of one search, to scale: each area an outline filled by how lately it was searched. */
+function groundFor(search, group) {
+  for (const area of search.areas) {
+    const center = area.center || search.center;
+    const seen = area.ring === RING.SEEN;
+    const style = area.taken
+      ? { color: TAKEN, opacity: 1, weight: 3, dashArray: '8 5', fillColor: TAKEN, fillOpacity: 0.18, className: 'rf-taken' }
+      : seen
+        ? { color: PET_COLOR.seen, opacity: 0.9, weight: 1.5, fillColor: PET_COLOR.seen, fillOpacity: 0.14 }
+        : { color: '#0f172a', opacity: 0.4, weight: 1, fillColor: area.strength > 0 ? GREEN : '#ffffff', fillOpacity: area.strength > 0 ? 0.16 + 0.5 * area.strength : 0.5 };
+    const shape = L.polygon(outlineOf(area, center), { ...style, lineJoin: 'round' });
+    shape.bindTooltip(areaWords(area), { sticky: true, className: 'rf-tip', direction: 'top' });
+    group.addLayer(shape);
+    if (area.taken && !seen) {
+      const heart = heartOf(area, center);
+      const label = node('span', 'rf-ground-label is-taken', takenWords(area));
+      group.addLayer(L.marker([heart.lat, heart.lng], { icon: L.divIcon({ className: '', html: label, iconSize: [0, 0] }), interactive: false, keyboard: false }));
+    }
+  }
+  if (search.seen?.fresh) {
+    const wrap = node('div', 'rf-ground-seen');
+    wrap.appendChild(node('span', 'rf-seen-dot'));
+    wrap.appendChild(node('span', 'rf-ground-label is-seen', `Seen ${timeAgo(search.seen.at)}`));
+    group.addLayer(L.marker([search.seen.lat, search.seen.lng], { icon: L.divIcon({ className: '', html: wrap, iconSize: [0, 0] }), interactive: false, keyboard: false }));
+  }
+}
+
+/**
+ * `stage`: the map is the page (the Pets tab), with panels over it, so it
+ * leaves room for them when it fits the area. `focus` ({ id, n }) flies to
+ * that pet's search; `home` (a number that goes up) back to the whole
+ * area. `onClose(bool)` says when the map has gone in close or come back.
+ */
+export default function ForceMap({ force, pets, shown, onOpen, wide = false, stage = false, ground = null, selected = null, onSelect = null, lit = false, focus = null, home = 0, follow = false, onClose = null }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const pinsRef = useRef(null);
+  const wrapsRef = useRef(new Map());
+  const markersRef = useRef(new Map());
+  const groundRef = useRef(null);
+  const litRef = useRef(null);
+  const outlineRef = useRef(null);
+  const boundsRef = useRef(null);
   const openRef = useRef(onOpen);
+  const selectRef = useRef(onSelect);
+  const closeRef = useRef(onClose);
   openRef.current = onOpen;
+  selectRef.current = onSelect;
+  closeRef.current = onClose;
+
+  const padding = () =>
+    stage && wide
+      ? // Room for the panels: one column on the left, and a second on the right when the window is wide enough for it.
+        { paddingTopLeft: [424, 84], paddingBottomRight: [typeof window !== 'undefined' && window.innerWidth >= 1280 ? 380 : 24, 84] }
+      : stage
+        ? { paddingTopLeft: [16, 60], paddingBottomRight: [16, 116] }
+        : { padding: wide ? [24, 24] : [10, 10] };
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return undefined;
-
     const map = L.map(containerRef.current, {
       zoomControl: false,
       attributionControl: false,
@@ -90,18 +240,18 @@ export default function ForceMap({ force, pets, shown, onOpen, wide = false }) {
       // page, two fingers zoom the map.
       dragging: wide || !L.Browser.mobile,
       scrollWheelZoom: wide,
+      // Where the map is the page, the area fills the room it has instead of stopping at a whole zoom level.
+      ...(stage ? { zoomSnap: 0.25, zoomDelta: 0.5 } : {}),
     });
     L.tileLayer(TILE_URL, tileLayerOptions({ calm: true })).addTo(map);
     L.control.attribution({ position: 'bottomright', prefix: false }).addTo(map);
-    L.control.zoom({ position: wide ? 'topright' : 'bottomright' }).addTo(map);
-
+    L.control.zoom({ position: stage && wide ? 'bottomleft' : wide ? 'topright' : 'bottomright' }).addTo(map);
     const rings =
       Array.isArray(force.area) && force.area.length > 0
         ? force.area
         : force.lat != null
           ? [circleRing(force.lat, force.lng, force.radiusMiles || 5)]
           : [];
-
     if (rings.length > 0) {
       // Everything outside the area, dimmed: the world with the area cut out.
       L.polygon([WORLD, ...rings], {
@@ -111,51 +261,134 @@ export default function ForceMap({ force, pets, shown, onOpen, wide = false }) {
         interactive: false,
       }).addTo(map);
       // The yellow line: a soft glow, a dark edge, then the line itself.
-      [
+      const layers = [
         { color: '#facc15', opacity: 0.35, weight: 12 },
         { color: '#0f172a', opacity: 1, weight: 5 },
-        { color: '#facc15', opacity: 1, weight: 2.5 },
-      ].forEach((style) => {
-        L.polygon(rings, { ...style, fill: false, lineJoin: 'round', interactive: false }).addTo(map);
-      });
-      map.fitBounds(L.latLngBounds(rings.flat()), { padding: wide ? [24, 24] : [10, 10] });
+        { color: '#facc15', opacity: 1, weight: 2.5, className: stage ? 'rf-outline' : undefined },
+      ].map((style) => L.polygon(rings, { ...style, fill: false, lineJoin: 'round', interactive: false }).addTo(map));
+      outlineRef.current = { rings, top: layers[2] };
+      // The line draws itself in: its length is called 100, whatever it is on screen.
+      if (stage) layers[2].getElement()?.setAttribute('pathLength', '100');
+      boundsRef.current = L.latLngBounds(rings.flat());
+      map.fitBounds(boundsRef.current, padding());
     } else {
       map.setView([39.5, -98.35], 4);
     }
-
+    const near = () => {
+      const close = map.getZoom() >= CLOSE_ZOOM;
+      containerRef.current?.classList.toggle('is-close', close);
+      const layer = groundRef.current;
+      if (layer) {
+        if (close && !map.hasLayer(layer)) layer.addTo(map);
+        if (!close && map.hasLayer(layer)) layer.remove();
+      }
+      closeRef.current?.(close);
+    };
+    map.on('zoomend', near);
     mapRef.current = map;
+    mapRef.current.rfNear = near;
     return () => {
       map.remove();
       mapRef.current = null;
       pinsRef.current = null;
+      groundRef.current = null;
+      litRef.current = null;
+      wrapsRef.current = new Map();
     };
-    // Built once; pins follow the filters below.
+    // Built once; pins, ground and light follow below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The pins, each lost pet's with the dial of its search.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     if (pinsRef.current) pinsRef.current.remove();
+    const searchOf = new Map((ground?.searches || []).map((s) => [s.caseId, s]));
+    const wraps = new Map();
+    const markers = new Map();
     const group = L.layerGroup();
     pets.forEach((pet) => {
       if (pet.lat == null || pet.lng == null || !shown.has(pet.status)) return;
+      const wrap = pinFor(pet, pet.status === 'lost' ? searchOf.get(pet.id) : null);
+      wraps.set(pet.id, wrap);
       const marker = L.marker([pet.lat, pet.lng], {
-        icon: L.divIcon({ className: '', html: pinFor(pet), iconSize: [42, 42], iconAnchor: [21, 21] }),
+        icon: L.divIcon({ className: '', html: wrap, iconSize: [42, 42], iconAnchor: [21, 21] }),
         keyboard: false, // the link inside takes focus
         riseOnHover: true,
+        zIndexOffset: pet.status === 'lost' ? 200 : 0,
       });
       marker.on('click', () => openRef.current(pet.caseNumber));
+      marker.on('mouseover', () => selectRef.current?.(pet.id));
+      markers.set(pet.id, marker);
       group.addLayer(marker);
     });
     group.addTo(map);
     pinsRef.current = group;
-  }, [pets, shown]);
+    wrapsRef.current = wraps;
+    markersRef.current = markers;
+  }, [pets, shown, ground]);
+
+  // The ground to scale: kept ready, and on the map only from close in.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (groundRef.current) groundRef.current.remove();
+    groundRef.current = null;
+    if (!ground?.searches?.length || !shown.has('lost')) return;
+    const group = L.layerGroup();
+    ground.searches.forEach((search) => groundFor(search, group));
+    groundRef.current = group;
+    map.rfNear?.();
+  }, [ground, shown]);
+
+  // Which pet the card is about.
+  useEffect(() => {
+    wrapsRef.current.forEach((wrap, id) => wrap.classList.toggle('is-selected', id === selected));
+    // The pet the card is about stands over its neighbours, with its dial at full size.
+    markersRef.current.forEach((marker, id) => marker.setZIndexOffset(id === selected ? 1000 : pets.find((p) => p.id === id)?.status === 'lost' ? 200 : 0));
+    const map = mapRef.current;
+    if (!map || !follow || !selected) return;
+    const pet = pets.find((p) => p.id === selected);
+    if (pet?.lat != null && map.getZoom() < CLOSE_ZOOM) map.panTo([pet.lat, pet.lng], { animate: true, duration: 0.5 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected, pets, shown, ground]);
+
+  // On duty: the area is lit.
+  useEffect(() => {
+    const map = mapRef.current;
+    const outline = outlineRef.current;
+    if (!map || !outline) return;
+    outline.top.getElement()?.classList.toggle('rf-lit', lit);
+    if (lit && !litRef.current) {
+      litRef.current = L.polygon(outline.rings, { stroke: false, fillColor: '#fde047', fillOpacity: 0.14, interactive: false }).addTo(map);
+      litRef.current.bringToBack();
+    } else if (!lit && litRef.current) {
+      litRef.current.remove();
+      litRef.current = null;
+    }
+  }, [lit]);
+
+  // Fly to one search, or back to the whole area.
+  useEffect(() => {
+    const map = mapRef.current;
+    const search = focus ? (ground?.searches || []).find((s) => s.caseId === focus.id) : null;
+    if (!map || !search) return;
+    const reach = Math.max(150, ...search.areas.filter((a) => a.ring !== RING.SEEN).map((a) => a.to));
+    map.flyToBounds(L.latLng(search.center.lat, search.center.lng).toBounds(reach * 2.3), { ...padding(), maxZoom: 17, duration: 0.9 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !home || !boundsRef.current) return;
+    map.flyToBounds(boundsRef.current, { ...padding(), duration: 0.9 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [home]);
 
   return (
     <div
       ref={containerRef}
-      className="force-map h-full w-full"
+      className={`force-map h-full w-full ${stage ? 'is-stage' : ''}`}
       aria-label={`Map of ${force.name}'s area and its pets`}
     />
   );

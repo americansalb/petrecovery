@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Biscuit, lost in Rosedale, Austin</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<style>
+
+.only-desk{display:none}
+.pp-photo{position:relative;height:240px;background:var(--sunk)}
+.pp-photo img{width:100%;height:100%;object-fit:cover;object-position:58% 30%}
+.pp-photo .chip{position:absolute;left:16px;bottom:12px;height:28px;padding:0 10px;font-size:14px}
+.pp-id{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start;padding:14px 16px 0}
+.pp-id h1{font-size:30px;line-height:34px}
+.pp-id p{margin-top:2px;font:400 15px/21px var(--f-text);color:var(--ink-2)}
+.pp-id p.when{color:var(--ink);font-weight:500}
+.pp-id .dialbox{text-decoration:none;margin-top:2px}
+.pp-acts{display:grid;gap:8px;padding:12px 16px 0}
+.pp-acts .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.call{justify-content:flex-start;gap:10px}
+.call span{margin-left:auto;font:600 16px/1 var(--f-head);font-variant-numeric:tabular-nums}
+.pp-acts .note{margin-top:6px}
+
+.panel{overflow:hidden}
+.panel-map{height:300px;border:0;border-bottom:var(--hair)}
+.areas{display:grid}
+.areas li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:48px;padding:6px 14px}
+.areas li+li{border-top:var(--hair)}
+.areas b{font:600 15px/20px var(--f-head)}
+.areas span{font:400 14px/20px var(--f-text);color:var(--ink-2)}
+.areas em{font:400 14px/20px var(--f-text);font-style:normal;color:var(--ink-2);text-align:right;font-variant-numeric:tabular-nums}
+.areas em.is-seen{color:var(--seen-ink);font-weight:600}
+.sq{display:block;width:18px;height:18px;border-radius:3px;box-shadow:inset 0 0 0 1px var(--dial-line)}
+.sq-2{background:rgba(15,122,75,.6)}.sq-1{background:rgba(15,122,75,.46)}
+.sq-now{box-shadow:none;background:rgba(15,122,75,.1);outline:2px dashed var(--home);outline-offset:-2px}
+.sq-next{box-shadow:inset 0 0 0 2.5px var(--ink)}
+.panel-foot{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;border-top:var(--hair)}
+.panel-foot p{font:400 14px/20px var(--f-text);color:var(--ink-2)}
+.panel-foot p b{display:block;font:600 15px/20px var(--f-head);color:var(--ink)}
+
+.log .dot-lost,.log .dot-seen,.log .dot-home{box-shadow:0 0 0 3px var(--surface)}
+.logcard{padding:4px 14px}
+.kit{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:12px;align-items:end;padding:14px}
+.kit figure{display:grid;gap:6px}
+.kit figcaption{font:400 13px/18px var(--f-text);color:var(--ink-2)}
+.kit-btns{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.flyer{width:124px;height:160px;display:grid;grid-template-rows:auto 1fr auto;background:#fff;box-shadow:0 0 0 1px var(--line-2);overflow:hidden}
+.flyer b{display:block;padding:3px 0;background:var(--lost);color:#fff;font:700 15px/18px var(--f-head);letter-spacing:.06em;text-align:center}
+.flyer img{width:100%;height:100%;object-fit:cover;object-position:58% 25%;min-height:0}
+.flyer div{display:grid;grid-template-columns:minmax(0,1fr) 30px;gap:2px 4px;align-items:center;padding:4px 6px 5px}
+.flyer strong{font:700 15px/18px var(--f-head)}
+.flyer span{grid-column:1/-1;font:700 14px/16px var(--f-head);white-space:nowrap;font-variant-numeric:tabular-nums}
+.sharepic{position:relative;width:124px;height:124px;overflow:hidden;box-shadow:0 0 0 1px var(--line-2)}
+.sharepic img{width:100%;height:100%;object-fit:cover;object-position:58% 20%}
+.sharepic div{position:absolute;left:0;right:0;bottom:0;padding:4px 6px 5px;background:var(--lost);color:#fff}
+.sharepic strong{display:block;font:700 14px/16px var(--f-head)}
+.sharepic span{display:block;font:500 13px/15px var(--f-head)}
+.about{padding:2px 14px}
+.caseline{margin:20px 16px 0;font:500 13px/18px var(--f-data);color:var(--ink-3)}
+
+@media(min-width:1024px){
+  .only-phone{display:none!important}
+  .only-desk{display:block}
+  .pp{max-width:1240px;margin:0 auto;padding:28px 32px 0;display:grid;grid-template-columns:520px minmax(0,1fr);gap:0 40px;align-items:start}
+  .pp>*{grid-column:1}
+  .pp-photo{height:372px;border-radius:var(--r);overflow:hidden}
+  .pp-photo .chip{left:14px;bottom:14px}
+  .pp-id{padding:18px 0 0}
+  .pp-id h1{font-size:40px;line-height:44px}
+  .pp-acts{padding:14px 0 0}
+  .pp-search{grid-column:2;grid-row:1/span 3;padding:0!important}
+  .pp-search .sect-head{display:none}
+  .panel-map{height:440px}
+  .pp .sect{padding:40px 0 0}
+  .pp-kit,.pp-near{grid-column:2}
+  .pp-log{grid-row:4}.pp-kit{grid-row:4}
+  .pp-about{grid-row:5}.pp-near{grid-row:5}
+  .kit{grid-template-columns:auto auto minmax(0,1fr);gap:20px;padding:20px}
+  .flyer{width:150px;height:194px}.sharepic{width:150px;height:150px}
+  .kit-btns{grid-column:3;grid-template-columns:1fr;align-self:end}
+  .caseline{grid-column:1/-1;margin:28px 0 0}
+}
+
+</style>
+</head>
+<body id="full" class="has-tabs ">
+<header class="bar">
+  <a class="bar-brand" href="#"><img src="/tmp/claude-0/s/133163079455/scratchpad/mock-assets/logo-192.png" alt=""><span>ReunitePets</span></a>
+  <nav class="bar-links" aria-label="Main"><a class="bar-link" href="#" aria-current="page">Near me</a><a class="bar-link" href="#">Help</a><a class="bar-link" href="#">Lost &amp; found</a><span class="bar-sep"></span><a class="bar-link" href="#">Shelters</a><a class="bar-link" href="#">Pet care</a></nav>
+  <div class="bar-right"><a class="bar-report" href="#"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="2.25"><path d="M12 5v14M5 12h14"/></svg>Report a pet</a><a class="bar-signin" href="#">Sign in</a></div>
+</header>
+
+<main class="pp">
+  <div class="pp-photo"><img src="/tmp/claude-0/s/133163079455/scratchpad/mock-assets/dog-retriever-golden.jpg" alt="Biscuit, a golden retriever, lying on a bed"><span class="chip chip-solid"><i></i>Lost 3 hours ago</span></div>
+
+  <header class="pp-id">
+    <div>
+      <h1 class="t-h1">Biscuit</h1>
+      <p>Golden retriever · male · 3 years</p>
+      <p>Wearing a purple harness</p>
+      <p class="when">Lost 2:40 pm today on W 43rd St</p>
+    </div>
+    <a class="dialbox" href="#search"><svg class="dial" width="72" height="72" viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="33.5" fill="var(--dial-ground)" fill-opacity="1"/><path d="M59.7 12.3A33.5 33.5 0 0 1 59.7 59.7L44.9 44.9A12.6 12.6 0 0 0 44.9 27.1Z" fill="var(--home)" fill-opacity="0.5"/><circle cx="36" cy="36" r="12.6" fill="var(--home)" fill-opacity="0.6"/><path d="M44.9 27.1L59.7 12.3M44.9 44.9L59.7 59.7M27.1 44.9L12.3 59.7M27.1 27.1L12.3 12.3" fill="none" stroke="var(--dial-line)" stroke-width="1.25"/><circle cx="36" cy="36" r="12.6" fill="none" stroke="var(--dial-line)" stroke-width="1.25"/><circle cx="36" cy="36" r="33.5" fill="none" stroke="var(--dial-edge)" stroke-width="1.6"/><path d="M16.1 11.9A31.3 31.3 0 0 1 55.9 11.9L45.4 24.6A14.8 14.8 0 0 0 26.6 24.6Z" fill="var(--home)" fill-opacity=".1" stroke="var(--home)" stroke-width="2" stroke-dasharray="4 3" stroke-linejoin="round" class="dial-now"/><path d="M59.7 59.7A33.5 33.5 0 0 1 12.3 59.7L27.1 44.9A12.6 12.6 0 0 0 44.9 44.9Z" fill="none" stroke="var(--dial-next)" stroke-width="2.4" stroke-linejoin="round"/><circle cx="42.5" cy="64.1" r="4.5" fill="var(--seen)" stroke="var(--dial-ground)" stroke-width="1.5"/><circle cx="36" cy="36" r="4" fill="var(--lost)" stroke="var(--dial-ground)" stroke-width="1.5"/><path d="M36 0v3.4" stroke="var(--dial-edge)" stroke-width="1.5" stroke-linecap="round"/></svg><b>2 of 5</b><span>areas today</span></a>
+  </header>
+
+  <div class="pp-acts">
+    <a class="strip strip-seen" href="#search"><i class="dot dot-seen"></i>Seen 5:12 pm on Ramsey Ave<svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M9 5l7 7-7 7"/></svg></a>
+    <a class="btn btn-next btn-lg btn-block" href="#"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>I've seen Biscuit</a>
+    <div class="pair"><a class="btn btn-solid" href="help-active.html">Help search</a><a class="btn btn-line" href="#"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M12 15V3.5M7.5 7.5L12 3l4.5 4.5"/><path d="M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5"/></svg>Share</a></div>
+    <a class="btn btn-line btn-block call" href="#"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M6.6 3.5h2.6l1.5 4-2 1.5a12 12 0 0 0 6.3 6.3l1.5-2 4 1.5v2.6A2.1 2.1 0 0 1 18.4 19.5 15 15 0 0 1 4.5 5.6 2.1 2.1 0 0 1 6.6 3.5z"/></svg>Call Avery<span>(512) 555-0142</span></a>
+    <div class="note"><h3>If you see Biscuit</h3><p>Do not call him, walk toward him or stare. He runs from strangers. Sit down, look away, and phone Avery with where you are.</p></div>
+  </div>
+
+  <section class="sect pp-search" id="search">
+    <div class="sect-head"><h2 class="t-h2">The search</h2></div>
+    <div class="card panel">
+      <div class="map panel-map only-phone"><img class="map-base" src="maps/pet-phone.svg" alt="" style="object-position:50% 50%"><div class="map-canvas" style="width:356px;height:300px;left:calc(50% - 178px);top:calc(50% - 150px)"><svg class="map-over" width="356" height="300" viewBox="0 0 356 300" aria-hidden="true"><circle cx="178" cy="145.6" r="109.3" fill="var(--dial-ground)" fill-opacity="0.45"/><path d="M255.3 68.3A109.3 109.3 0 0 1 255.3 222.9L207 174.6A41 41 0 0 0 207 116.6Z" fill="var(--home)" fill-opacity="0.5"/><circle cx="178" cy="145.6" r="41" fill="var(--home)" fill-opacity="0.6"/><path d="M207 116.6L255.3 68.3M207 174.6L255.3 222.9M149 174.6L100.7 222.9M149 116.6L100.7 68.3" fill="none" stroke="var(--dial-line)" stroke-width="1.25"/><circle cx="178" cy="145.6" r="41" fill="none" stroke="var(--dial-line)" stroke-width="1.25"/><circle cx="178" cy="145.6" r="109.3" fill="none" stroke="var(--dial-edge)" stroke-width="1.6"/><path d="M104.9 67.6A106.9 106.9 0 0 1 251.1 67.6L207.7 113.9A43.5 43.5 0 0 0 148.3 113.9Z" fill="var(--home)" fill-opacity=".1" stroke="var(--home)" stroke-width="2.5" stroke-dasharray="7 5" stroke-linejoin="round" class="dial-now"/><path d="M255.3 222.9A109.3 109.3 0 0 1 100.7 222.9L149 174.6A41 41 0 0 0 207 174.6Z" fill="none" stroke="var(--dial-next)" stroke-width="3" stroke-linejoin="round"/><text class="map-road" transform="translate(161.4 30.3) rotate(11)" text-anchor="middle" dy="4.5">W 45th St</text><text class="map-road" transform="translate(283.4 87.6) rotate(-79)" text-anchor="middle" dy="4.5">Rosedale Ave</text><text class="map-road" transform="translate(321.5 145.5) rotate(-79)" text-anchor="middle" dy="4.5">Bellvue Ave</text><text class="map-road" transform="translate(138.1 272.3) rotate(11)" text-anchor="middle" dy="4.5">W 40th St</text><text class="map-area" x="178" y="70.4" text-anchor="middle" dy="4.5">North</text><text class="map-area" x="253.2" y="145.6" text-anchor="middle" dy="4.5">East</text><text class="map-area" x="178" y="220.8" text-anchor="middle" dy="4.5">South</text><text class="map-area" x="102.8" y="145.6" text-anchor="middle" dy="4.5">West</text><text class="map-area" x="178" y="168.6" text-anchor="middle" dy="4.5">Middle</text><circle cx="200.1" cy="239.5" r="41" fill="var(--seen)" fill-opacity=".1" stroke="var(--seen)" stroke-width="1.5" stroke-dasharray="3 3"/><circle cx="200.1" cy="239.5" r="7" fill="var(--seen)" stroke="var(--dial-ground)" stroke-width="2.5"/><circle cx="178" cy="145.6" r="7" fill="var(--lost)" stroke="var(--dial-ground)" stroke-width="2.5"/></svg><span class="mchip" style="left:178px;top:145.6px;--dx:-50%;--dy:calc(-100% - 12px)">Lost here 2:40 pm</span><a class="mchip" href="#" style="left:200.1px;top:239.5px;--dx:14px;--dy:-50%"><i class="dot dot-seen"></i>Seen 5:12 pm</a></div></div><div class="map panel-map only-desk"><img class="map-base" src="maps/pet-desk.svg" alt="" style="object-position:50% 50%"><div class="map-canvas" style="width:614px;height:440px;left:calc(50% - 307px);top:calc(50% - 220px)"><svg class="map-over" width="614" height="440" viewBox="0 0 614 440" aria-hidden="true"><circle cx="294.2" cy="213.6" r="159" fill="var(--dial-ground)" fill-opacity="0.45"/><path d="M406.7 101.1A159 159 0 0 1 406.7 326.1L336.4 255.8A59.6 59.6 0 0 0 336.4 171.4Z" fill="var(--home)" fill-opacity="0.5"/><circle cx="294.2" cy="213.6" r="59.6" fill="var(--home)" fill-opacity="0.6"/><path d="M336.4 171.4L406.7 101.1M336.4 255.8L406.7 326.1M252 255.8L181.7 326.1M252 171.4L181.7 101.1" fill="none" stroke="var(--dial-line)" stroke-width="1.25"/><circle cx="294.2" cy="213.6" r="59.6" fill="none" stroke="var(--dial-line)" stroke-width="1.25"/><circle cx="294.2" cy="213.6" r="159" fill="none" stroke="var(--dial-edge)" stroke-width="1.6"/><path d="M186 100.5A156.6 156.6 0 0 1 402.4 100.5L337.1 168.7A62.1 62.1 0 0 0 251.3 168.7Z" fill="var(--home)" fill-opacity=".1" stroke="var(--home)" stroke-width="2.5" stroke-dasharray="7 5" stroke-linejoin="round" class="dial-now"/><path d="M406.7 326.1A159 159 0 0 1 181.7 326.1L252 255.8A59.6 59.6 0 0 0 336.4 255.8Z" fill="none" stroke="var(--dial-next)" stroke-width="3" stroke-linejoin="round"/><text class="map-road" transform="translate(270 45.9) rotate(11)" text-anchor="middle" dy="4.5">W 45th St</text><text class="map-road" transform="translate(550.8 344.5) rotate(-75.6)" text-anchor="middle" dy="4.5">Medical Pkwy</text><text class="map-road" transform="translate(442.9 152.9) rotate(-79)" text-anchor="middle" dy="4.5">Rosedale Ave</text><text class="map-road" transform="translate(498.3 237) rotate(-79)" text-anchor="middle" dy="4.5">Bellvue Ave</text><text class="map-road" transform="translate(254.4 401.5) rotate(11)" text-anchor="middle" dy="4.5">W 40th St</text><text class="map-road" transform="translate(212 328) rotate(11)" text-anchor="middle" dy="4.5">W 41st St</text><text class="map-road" transform="translate(461 311.2) rotate(11)" text-anchor="middle" dy="4.5">W 42nd St</text><text class="map-road" transform="translate(548.1 47.8) rotate(-79)" text-anchor="middle" dy="4.5">Woodview Ave</text><text class="map-road" transform="translate(52.2 117) rotate(-79)" text-anchor="middle" dy="4.5">Jefferson St</text><text class="map-road" transform="translate(69.9 228.7) rotate(11)" text-anchor="middle" dy="4.5">W 42nd St</text><text class="map-road" transform="translate(115.3 94.1) rotate(11)" text-anchor="middle" dy="4.5">W 44th St</text><text class="map-area" x="294.2" y="104.3" text-anchor="middle" dy="4.5">North</text><text class="map-area" x="403.5" y="213.6" text-anchor="middle" dy="4.5">East</text><text class="map-area" x="294.2" y="322.9" text-anchor="middle" dy="4.5">South</text><text class="map-area" x="184.9" y="213.6" text-anchor="middle" dy="4.5">West</text><text class="map-area" x="294.2" y="247" text-anchor="middle" dy="4.5">Middle</text><circle cx="326.3" cy="350.2" r="59.6" fill="var(--seen)" fill-opacity=".1" stroke="var(--seen)" stroke-width="1.5" stroke-dasharray="3 3"/><circle cx="326.3" cy="350.2" r="7" fill="var(--seen)" stroke="var(--dial-ground)" stroke-width="2.5"/><circle cx="294.2" cy="213.6" r="7" fill="var(--lost)" stroke="var(--dial-ground)" stroke-width="2.5"/></svg><span class="mchip" style="left:294.2px;top:213.6px;--dx:-50%;--dy:calc(-100% - 12px)">Lost here 2:40 pm</span><a class="mchip" href="#" style="left:326.3px;top:350.2px;--dx:14px;--dy:-50%"><i class="dot dot-seen"></i>Seen 5:12 pm</a></div></div>
+      <ul class="areas">
+        <li><i class="sq sq-2"></i><div><b>Middle</b> <span>searched, all of it</span></div><em>2 h 32 min ago</em></li>
+        <li><i class="sq sq-1"></i><div><b>East side</b> <span>searched, most of it</span></div><em>54 min ago</em></li>
+        <li><i class="sq sq-now"></i><div><b>North side</b> <span>being searched</span></div><em>since 5:31 pm</em></li>
+        <li><i class="sq sq-next"></i><div><b>South side</b> <span>not searched</span></div><em class="is-seen">seen 5:12 pm</em></li>
+        <li><i class="sq"></i><div><b>West side</b> <span>not searched</span></div><em>today</em></li>
+      </ul>
+      <div class="panel-foot"><p><b>The south side needs someone</b>About 40 minutes on foot.</p><a class="btn btn-solid btn-sm" href="help-active.html">Take it</a></div>
+    </div>
+  </section>
+
+  <section class="sect pp-log">
+    <div class="sect-head"><h2 class="t-h2">What happened</h2></div>
+    <div class="card logcard"><ol class="log">
+      <li><time>5:31 pm</time><i class="dot"></i><p>Someone started searching the north side.</p></li>
+      <li><time>5:12 pm</time><i class="dot dot-seen"></i><p><b>Seen on Ramsey Ave</b> near W 41st St.<q>Trotting south with the harness on. Did not stop.</q></p></li>
+      <li><time>4:58 pm</time><i class="dot dot-home"></i><p>East side searched, most of it.<q>Two back yards could not be reached.</q></p></li>
+      <li><time>3:20 pm</time><i class="dot dot-home"></i><p>Middle searched, all of it.</p></li>
+      <li><time>2:52 pm</time><i class="dot"></i><p>Reported lost. 6 people within a mile were told.</p></li>
+      <li><time>2:40 pm</time><i class="dot dot-lost"></i><p><b>Got out</b> through a side gate on W 43rd St.</p></li>
+    </ol></div>
+  </section>
+
+  <section class="sect pp-kit">
+    <div class="sect-head"><h2 class="t-h2">Flyer and share pictures</h2></div>
+    <div class="card kit">
+      <figure><div class="flyer"><b>LOST DOG</b><img src="/tmp/claude-0/s/133163079455/scratchpad/mock-assets/dog-retriever-golden.jpg" alt=""><div><strong>Biscuit</strong><svg width="30" height="30" viewBox="0 0 17 17" fill="#0B1730" shape-rendering="crispEdges" aria-hidden="true"><rect x="7" y="0" width="1" height="1"/><rect x="10" y="0" width="1" height="1"/><rect x="6" y="1" width="1" height="1"/><rect x="8" y="1" width="1" height="1"/><rect x="9" y="1" width="1" height="1"/><rect x="10" y="1" width="1" height="1"/><rect x="6" y="2" width="1" height="1"/><rect x="7" y="2" width="1" height="1"/><rect x="8" y="2" width="1" height="1"/><rect x="6" y="3" width="1" height="1"/><rect x="7" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="6" y="4" width="1" height="1"/><rect x="7" y="4" width="1" height="1"/><rect x="10" y="4" width="1" height="1"/><rect x="6" y="5" width="1" height="1"/><rect x="7" y="5" width="1" height="1"/><rect x="8" y="5" width="1" height="1"/><rect x="9" y="5" width="1" height="1"/><rect x="10" y="5" width="1" height="1"/><rect x="2" y="6" width="1" height="1"/><rect x="8" y="6" width="1" height="1"/><rect x="9" y="6" width="1" height="1"/><rect x="10" y="6" width="1" height="1"/><rect x="11" y="6" width="1" height="1"/><rect x="14" y="6" width="1" height="1"/><rect x="1" y="7" width="1" height="1"/><rect x="5" y="7" width="1" height="1"/><rect x="6" y="7" width="1" height="1"/><rect x="14" y="7" width="1" height="1"/><rect x="15" y="7" width="1" height="1"/><rect x="0" y="8" width="1" height="1"/><rect x="2" y="8" width="1" height="1"/><rect x="3" y="8" width="1" height="1"/><rect x="4" y="8" width="1" height="1"/><rect x="7" y="8" width="1" height="1"/><rect x="8" y="8" width="1" height="1"/><rect x="10" y="8" width="1" height="1"/><rect x="12" y="8" width="1" height="1"/><rect x="16" y="8" width="1" height="1"/><rect x="0" y="9" width="1" height="1"/><rect x="2" y="9" width="1" height="1"/><rect x="7" y="9" width="1" height="1"/><rect x="9" y="9" width="1" height="1"/><rect x="12" y="9" width="1" height="1"/><rect x="14" y="9" width="1" height="1"/><rect x="15" y="9" width="1" height="1"/><rect x="16" y="9" width="1" height="1"/><rect x="0" y="10" width="1" height="1"/><rect x="1" y="10" width="1" height="1"/><rect x="2" y="10" width="1" height="1"/><rect x="8" y="10" width="1" height="1"/><rect x="10" y="10" width="1" height="1"/><rect x="12" y="10" width="1" height="1"/><rect x="14" y="10" width="1" height="1"/><rect x="6" y="11" width="1" height="1"/><rect x="10" y="11" width="1" height="1"/><rect x="11" y="11" width="1" height="1"/><rect x="12" y="11" width="1" height="1"/><rect x="14" y="11" width="1" height="1"/><rect x="16" y="11" width="1" height="1"/><rect x="6" y="12" width="1" height="1"/><rect x="7" y="12" width="1" height="1"/><rect x="11" y="12" width="1" height="1"/><rect x="13" y="12" width="1" height="1"/><rect x="14" y="12" width="1" height="1"/><rect x="15" y="12" width="1" height="1"/><rect x="8" y="13" width="1" height="1"/><rect x="10" y="13" width="1" height="1"/><rect x="11" y="13" width="1" height="1"/><rect x="13" y="13" width="1" height="1"/><rect x="14" y="13" width="1" height="1"/><rect x="15" y="13" width="1" height="1"/><rect x="16" y="13" width="1" height="1"/><rect x="6" y="14" width="1" height="1"/><rect x="9" y="14" width="1" height="1"/><rect x="10" y="14" width="1" height="1"/><rect x="14" y="14" width="1" height="1"/><rect x="15" y="14" width="1" height="1"/><rect x="6" y="15" width="1" height="1"/><rect x="7" y="15" width="1" height="1"/><rect x="9" y="15" width="1" height="1"/><rect x="13" y="15" width="1" height="1"/><rect x="14" y="15" width="1" height="1"/><rect x="15" y="15" width="1" height="1"/><rect x="16" y="15" width="1" height="1"/><rect x="6" y="16" width="1" height="1"/><rect x="8" y="16" width="1" height="1"/><rect x="11" y="16" width="1" height="1"/><rect x="12" y="16" width="1" height="1"/><rect x="13" y="16" width="1" height="1"/><rect x="0" y="0" width="5" height="5"/><rect x="1" y="1" width="3" height="3" fill="#fff"/><rect x="2" y="2" width="1" height="1"/><rect x="12" y="0" width="5" height="5"/><rect x="13" y="1" width="3" height="3" fill="#fff"/><rect x="14" y="2" width="1" height="1"/><rect x="0" y="12" width="5" height="5"/><rect x="1" y="13" width="3" height="3" fill="#fff"/><rect x="2" y="14" width="1" height="1"/></svg><span>(512) 555-0142</span></div></div><figcaption>Flyer, letter size</figcaption></figure>
+      <figure><div class="sharepic"><img src="/tmp/claude-0/s/133163079455/scratchpad/mock-assets/dog-retriever-golden.jpg" alt=""><div><strong>Lost: Biscuit</strong><span>Rosedale, Austin</span></div></div><figcaption>For a post or a text</figcaption></figure>
+      <div class="kit-btns"><a class="btn btn-line" href="#"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="8" rx="1"/><path d="M7 14h10v6.5H7z"/></svg>Print flyers</a><a class="btn btn-line" href="#"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M12 15V3.5M7.5 7.5L12 3l4.5 4.5"/><path d="M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5"/></svg>Send a picture</a></div>
+    </div>
+  </section>
+
+  <section class="sect pp-about">
+    <div class="sect-head"><h2 class="t-h2">About Biscuit</h2></div>
+    <div class="card about"><dl class="facts">
+      <div><dt>Looks like</dt><dd>Golden, 68 lb, feathered tail</dd></div>
+      <div><dt>Wearing</dt><dd>Purple harness, no tag</dd></div>
+      <div><dt>Microchip</dt><dd>Yes</dd></div>
+      <div><dt>With strangers</dt><dd>Runs. Do not call him.</dd></div>
+      <div><dt>Likes</dt><dd>Hot dogs, a squeaky ball</dd></div>
+      <div><dt>Reported by</dt><dd>Avery, his owner</dd></div>
+    </dl></div>
+  </section>
+
+  <section class="sect pp-near">
+    <div class="sect-head"><h2 class="t-h2">Also missing near here</h2><a href="home.html">Austin now</a></div>
+    <article class="pet">
+  <a class="pet-photo" href="#"><img src="/tmp/claude-0/s/133163079455/scratchpad/mock-assets/cat-4.jpg" alt="Mochi, a grey and white cat with a red collar"></a>
+  <a class="pet-body" href="#"><span class="chip chip-lost"><i></i>Lost 22 hours ago</span><span class="pet-name">Mochi</span><span class="pet-meta">Grey and white cat</span><span class="pet-meta">Hyde Park · <b>1.7 mi</b> away</span></a>
+  <div class="pet-dial dialbox"><svg class="dial" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29.5" fill="var(--dial-ground)" fill-opacity="1"/><circle cx="32" cy="32" r="11.1" fill="var(--home)" fill-opacity="0.2"/><path d="M39.8 24.2L52.9 11.1M39.8 39.8L52.9 52.9M24.2 39.8L11.1 52.9M24.2 24.2L11.1 11.1" fill="none" stroke="var(--dial-line)" stroke-width="1"/><circle cx="32" cy="32" r="11.1" fill="none" stroke="var(--dial-line)" stroke-width="1"/><circle cx="32" cy="32" r="29.5" fill="none" stroke="var(--dial-edge)" stroke-width="1.3"/><circle cx="32" cy="32" r="11.1" fill="none" stroke="var(--dial-next)" stroke-width="2"/><circle cx="32" cy="32" r="2.8" fill="var(--lost)" stroke="var(--dial-ground)" stroke-width="1.5"/><path d="M32 0v3.4" stroke="var(--dial-edge)" stroke-width="1.5" stroke-linecap="round"/></svg><b>1 of 5</b><span>21 h ago</span></div>
+  <a class="pet-foot" href="#"><span>Nobody is out. Last night's search has nearly faded.</span><b>Help search<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M9 5l7 7-7 7"/></svg></b></a>
+</article>
+  </section>
+
+  <p class="caseline">AUS-2026-0412 · lost at 30.3142, -97.7451</p>
+</main>
+<footer class="foot"><div class="foot-in">
+  <div><div class="foot-brand"><img src="/tmp/claude-0/s/133163079455/scratchpad/mock-assets/logo-192.png" alt="">ReunitePets</div><p>Search and rescue for lost pets, done by the people who live nearby. Free to use.</p></div>
+  <div><h4>Do something</h4><ul><li><a href="#">Report a lost pet</a></li><li><a href="#">Report a found pet</a></li><li><a href="#">Help near you</a></li><li><a href="#">Get alerts near home</a></li></ul></div>
+  <div><h4>Places</h4><ul><li><a href="#">Austin, TX</a></li><li><a href="#">Find another town</a></li><li><a href="#">Shelters near you</a></li><li><a href="#">Lost &amp; found, everywhere</a></li></ul></div>
+  <div><h4>More</h4><ul><li><a href="#">Pet care and the Health Book</a></li><li><a href="#">For shelters and rescues</a></li><li><a href="#">The Hub</a></li><li><a href="#">About</a></li></ul></div>
+  <div class="foot-legal"><span>2026 ReunitePets</span><a href="#">Privacy</a><a href="#">Terms</a><a href="#">Contact</a></div>
+</div></footer>
+<nav class="tabs" aria-label="Main"><a class="tab" href="#" aria-current="page"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.4"/><path d="M14.4 9.6l4-4M9.6 9.6l-4-4M14.4 14.4l4 4M9.6 14.4l-4 4"/></svg><span>Near me</span></a><a class="tab" href="#"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M9 21h6v-9.5l2.2-3V5.5H6.8v3l2.2 3z"/><path d="M6.8 8.5h10.4"/><path d="M12 13.2v2.6"/><path d="M12 1.2v1.6M6.2 2.4l.9 1.4M17.8 2.4l-.9 1.4"/></svg><span>Help</span></a><a class="tab tab-report" href="#"><span class="tab-plus"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="2.25"><path d="M12 5v14M5 12h14"/></svg></span><span>Report</span></a><a class="tab" href="#"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="1.5"><ellipse cx="6.1" cy="10.6" rx="1.6" ry="2.2" transform="rotate(-18 6.1 10.6)"/><ellipse cx="10" cy="6.6" rx="1.6" ry="2.3" transform="rotate(-6 10 6.6)"/><ellipse cx="14.4" cy="6.6" rx="1.6" ry="2.3" transform="rotate(6 14.4 6.6)"/><ellipse cx="18.2" cy="10.6" rx="1.6" ry="2.2" transform="rotate(18 18.2 10.6)"/><path d="M12.2 12c-2.5 0-4.7 2.4-4.7 4.7 0 1.5 1.1 2.4 2.6 2.4.9 0 1.4-.4 2.1-.4s1.2.4 2.1.4c1.5 0 2.6-.9 2.6-2.4 0-2.3-2.2-4.7-4.7-4.7z"/></svg><span>Pet care</span></a><a class="tab" href="#"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>More</span></a></nav>
+</body>
+</html>

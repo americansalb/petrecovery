@@ -1,42 +1,46 @@
 'use client';
 
 /**
- * The top of every tab of a Rescue Force's page: the map, the force's
- * name, the one action (Join to help, or Member for a member's menu),
- * Share, and the three tabs: Pets, Needs, Discussion.
+ * Around every tab of a Rescue Force's page: the force's name, who is in
+ * it, the one action (Join to help, or Member for a member's menu), Share,
+ * and the three tabs: Pets, Needs, Discussion.
  *
- * On a phone the map comes first and stays above the tabs. On a computer
- * it moves into the Pets tab, beside the list (ForceMapSlot decides which
- * one draws, so there is only ever one map). The Lost / Found / Reunited
- * filters live here too, because the map and the Pets list both follow
- * them; reunited pets are hidden until asked for.
+ * On a computer all of that is one row under the universal navbar (sticky
+ * top-16, never in its place: CLAUDE.md), so the page below gets the rest
+ * of the screen. On a phone the Pets tab lays it out itself, around its
+ * map (./PetsTab.js, which uses ForceIdentity and ForceTabs from here);
+ * the other two tabs keep the map in a band at the top, as before.
  *
- * The tabs sit under the universal navbar (sticky top-16), never in its
- * place (CLAUDE.md).
+ * Duty is kept here, because the bar, the map and the phone all show it:
+ * on duty for the next 12 hours, a sighting of one of the force's pets
+ * wakes this person's phone (POST /api/rescue-forces/[id]/duty,
+ * app/lib/duty.js). The Lost / Found / Reunited filters live here too,
+ * because the map and the list both follow them; reunited pets are hidden
+ * until asked for.
  */
 
-import { createContext, useContext, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import nextDynamic from 'next/dynamic';
 import { usePathname, useRouter } from 'next/navigation';
 import { Check, ChevronLeft, Loader2, Lock, Share2, Shield, UserPlus } from 'lucide-react';
-import DutySwitch from './DutySwitch';
 import { getBaseUrl } from '@/app/lib/config';
 import ShareSheet from '@/app/cases/[caseNumber]/components/ShareSheet';
 import JoinForceSheet from '@/app/components/help/JoinForceSheet';
 import MembersSheet, { Avatar } from './MembersSheet';
 import MemberMenu from './MemberMenu';
+import { DutyInline } from './Duty';
+import { Lit, Line } from './kit';
+import { ForceContext, useForce } from './forceContext';
+
+export { useForce };
+import './force.css';
 
 const ForceMap = nextDynamic(() => import('./ForceMap'), {
   ssr: false,
   loading: () => <div className="h-full w-full animate-pulse bg-midnight-100" aria-hidden="true" />,
 });
 
-const ForceContext = createContext(null);
-
-export function useForce() {
-  return useContext(ForceContext);
-}
 
 const LEADER_ROLES = ['FOUNDER', 'LEADER', 'ADMINISTRATOR'];
 
@@ -53,35 +57,137 @@ function useWide() {
   return wide;
 }
 
-/** The map, drawn in the phone's band (`band`) or beside the Pets list (`side`), never both. */
-export function ForceMapSlot({ where }) {
+/** The map in the phone's band above the Needs and Discussion tabs. The Pets tab draws its own (./PetsTab.js). */
+export function ForceMapSlot() {
   const { force, pets, shown, wide } = useForce();
   const router = useRouter();
-  const active = wide !== null && (where === 'side' ? wide : !wide);
-  if (!active) return <div className="h-full w-full bg-midnight-100" aria-hidden="true" />;
-  return (
-    <ForceMap
-      force={force}
-      pets={pets}
-      shown={shown}
-      wide={where === 'side'}
-      onOpen={(caseNumber) => router.push(`/cases/${encodeURIComponent(caseNumber)}`)}
-    />
-  );
+  if (wide !== false) return <div className="h-full w-full bg-midnight-100" aria-hidden="true" />;
+  return <ForceMap force={force} pets={pets} shown={shown} onOpen={(caseNumber) => router.push(`/cases/${encodeURIComponent(caseNumber)}`)} />;
 }
 
 function ForceBadge({ force, className }) {
   if (force.photo) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={force.photo} alt="" className={`${className} shrink-0 rounded-[14px] object-cover`} />;
+    return <img src={force.photo} alt="" className={`${className} shrink-0 object-cover`} />;
   }
   return (
-    <span
-      className={`${className} flex shrink-0 items-center justify-center rounded-[14px] bg-gradient-to-br from-midnight-800 to-midnight-900 text-flash-400`}
-      aria-hidden="true"
-    >
+    <span className={`${className} flex shrink-0 items-center justify-center bg-gradient-to-br from-midnight-800 to-midnight-900 text-flash-400`} aria-hidden="true">
       <Shield className="h-1/2 w-1/2" />
     </span>
+  );
+}
+
+/** "14 members · 3 on duty", with the first faces: opens the list of members. */
+function MembersLink({ withLeader = false, faces = 'h-[26px] w-[26px] text-[11px]' }) {
+  const { members, onDutyNow, openSheet } = useForce();
+  const leader = members.find((m) => LEADER_ROLES.includes(m.role) && m.name);
+  const count = `${members.length} ${members.length === 1 ? 'member' : 'members'}${onDutyNow > 0 ? ` · ${onDutyNow} on duty` : ''}`;
+  return (
+    <button type="button" onClick={() => openSheet('members')} className="flex min-h-0 min-w-0 items-center gap-2 text-left">
+      <span className="flex shrink-0">
+        {members.slice(0, 3).map((m, i) => (
+          <span key={m.id} className={`rounded-full ring-2 ring-white ${i ? '-ml-2' : ''}`}>
+            <Avatar person={m} i={i} size={faces} />
+          </span>
+        ))}
+      </span>
+      <span className="truncate text-[13px] font-bold leading-[19px] text-midnight-600 underline underline-offset-2">
+        {count}
+        {withLeader && leader && <span className="hidden xl:inline">{` · Led by ${leader.name}`}</span>}
+      </span>
+    </button>
+  );
+}
+
+/** The three tabs. Under the navbar on a computer; where the Pets tab puts them on a phone. */
+export function ForceTabs({ className = '' }) {
+  const { force, needsCount, viewer } = useForce();
+  const pathname = usePathname() || '';
+  const base = `/rescue-forces/${force.id}`;
+  const canReadDiscussion = viewer.isMember || viewer.isAdmin;
+  const tabs = [
+    { href: base, label: 'Pets', active: pathname === base },
+    { href: `${base}/needs`, label: 'Needs', count: needsCount, active: pathname.startsWith(`${base}/needs`) },
+    { href: `${base}/discussion`, label: 'Discussion', locked: !canReadDiscussion, active: pathname.startsWith(`${base}/discussion`) },
+  ];
+  return (
+    <nav aria-label={force.name} className={`flex ${className}`}>
+      {tabs.map((t) => (
+        <Link
+          key={t.href}
+          href={t.href}
+          aria-current={t.active ? 'page' : undefined}
+          className={`relative inline-flex flex-1 items-center justify-center gap-1.5 border-y-[3px] border-t-transparent text-[15px] transition lg:flex-none lg:px-5 ${
+            t.active ? 'border-b-midnight-900 font-extrabold text-midnight-900' : 'border-b-transparent font-semibold text-midnight-500 hover:text-midnight-800'
+          }`}
+        >
+          {t.label}
+          {t.count > 0 && (
+            <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-flash-400 bg-gradient-to-b from-flash-300 to-flash-400 px-1.5 text-xs font-extrabold text-midnight-900">
+              {t.count}
+            </span>
+          )}
+          {t.locked && (
+            <>
+              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="sr-only">(members only)</span>
+            </>
+          )}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** The force's name and who is in it, as a phone shows it, with the member's chip. */
+export function ForceIdentity({ className = '' }) {
+  const { force, viewer, openSheet } = useForce();
+  return (
+    <div className={`flex min-h-[44px] items-center gap-2.5 ${className}`}>
+      <ForceBadge force={force} className="h-10 w-10 rounded-xl" />
+      <div className="min-w-0 flex-1">
+        <h1 className="truncate text-[17px] font-bold leading-[23px] tracking-tight text-midnight-900">{force.name}</h1>
+        <div className="flex items-center justify-between gap-2">
+          <MembersLink faces="h-[18px] w-[18px] text-[9px]" />
+          {viewer.isMember && (
+            <button
+              type="button"
+              onClick={() => openSheet('member')}
+              aria-label="You are a member"
+              className="rf-line flex h-6 min-h-0 min-w-0 shrink-0 items-center gap-1 rounded-full border-[1.5px] border-midnight-900 pl-[7px] pr-[9px] text-[13px] font-bold leading-[19px] text-midnight-900"
+            >
+              <Check className="h-[13px] w-[13px]" strokeWidth={3} aria-hidden="true" />
+              Member
+            </button>
+          )}
+        </div>
+        {!force.isActive && <p className="mt-1 inline-flex rounded-full bg-midnight-100 px-2.5 py-0.5 text-[13px] font-medium text-midnight-700">Waiting to be activated</p>}
+      </div>
+    </div>
+  );
+}
+
+/** "Join to help" for someone who is not a member, with what went wrong if it did. */
+export function JoinButton({ size = 'lg', className = '' }) {
+  const { join, joining, joinError } = useForce();
+  return (
+    <>
+      <Lit
+        onClick={join}
+        disabled={joining}
+        size={size}
+        className={className}
+        icon={joining ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <UserPlus className={size === 'sm' ? 'h-4 w-4' : 'h-5 w-5'} aria-hidden="true" />}
+        arrow={size !== 'sm'}
+      >
+        Join to help
+      </Lit>
+      {joinError && (
+        <p role="alert" className="mt-2 text-sm text-red-700">
+          {joinError}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -94,13 +200,18 @@ export default function ForceShell({ data, children }) {
   const [sheet, setSheet] = useState(null); // members | join | member | share
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState('');
+  const [dutyUntil, setDutyUntil] = useState(viewer.onDutyUntil || null);
+  const [dutyBusy, setDutyBusy] = useState(false);
+  const [dutyError, setDutyError] = useState('');
+
+  useEffect(() => setDutyUntil(viewer.onDutyUntil || null), [viewer.onDutyUntil]);
 
   const base = `/rescue-forces/${force.id}`;
-  const canReadDiscussion = viewer.isMember || viewer.isAdmin;
-  const leader = members.find((m) => LEADER_ROLES.includes(m.role) && m.name);
-  const count = `${members.length} ${members.length === 1 ? 'member' : 'members'}${onDuty > 0 ? ` · ${onDuty} on duty` : ''}`;
+  const onPets = pathname === base;
   const shareUrl = `${getBaseUrl()}${base}`;
   const shareText = `${force.name}: neighbors who help find lost pets${force.city ? ` in ${force.city}` : ''}.`;
+  // The count the page was read with, moved by this person's own switch until the next read.
+  const onDutyNow = Math.max(0, onDuty - (viewer.onDutyUntil ? 1 : 0) + (dutyUntil ? 1 : 0));
 
   const toggle = (status) =>
     setShown((prev) => {
@@ -109,6 +220,27 @@ export default function ForceShell({ data, children }) {
       else next.add(status);
       return next;
     });
+
+  async function toggleDuty() {
+    if (dutyBusy) return;
+    setDutyBusy(true);
+    setDutyError('');
+    try {
+      const res = await fetch(`/api/rescue-forces/${force.id}/duty`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hours: dutyUntil ? 0 : 12 }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'That did not go through. Try again in a moment.');
+      setDutyUntil(body.onDutyUntil || null);
+      router.refresh();
+    } catch (e) {
+      setDutyError(e.message);
+    } finally {
+      setDutyBusy(false);
+    }
+  }
 
   async function join() {
     if (!viewer.signedIn) {
@@ -152,168 +284,96 @@ export default function ForceShell({ data, children }) {
     setSheet('share');
   }
 
-  const tabs = [
-    { href: base, label: 'Pets', active: pathname === base },
-    { href: `${base}/needs`, label: 'Needs', count: needsCount, active: pathname.startsWith(`${base}/needs`) },
-    {
-      href: `${base}/discussion`,
-      label: 'Discussion',
-      locked: !canReadDiscussion,
-      active: pathname.startsWith(`${base}/discussion`),
-    },
-  ];
-
-  const context = { force, members, pets, needsCount, viewer, shown, toggle, wide, join, joining, openSheet: setSheet };
+  const context = {
+    force,
+    members,
+    pets,
+    needsCount,
+    viewer,
+    shown,
+    toggle,
+    wide,
+    join,
+    joining,
+    joinError,
+    share,
+    openSheet: setSheet,
+    onDutyNow,
+    duty: { until: dutyUntil, on: Boolean(dutyUntil), busy: dutyBusy, error: dutyError, toggle: toggleDuty },
+  };
 
   return (
     <ForceContext.Provider value={context}>
       <div className="min-h-screen bg-white">
-        {/* Phone: the map leads, with the way back on it. */}
-        <div className="relative isolate h-[230px] bg-midnight-100 lg:hidden">
-          <ForceMapSlot where="band" />
-          <Link
-            href="/rescue-forces"
-            className="absolute left-2.5 top-2.5 z-[1000] flex h-10 items-center gap-0.5 rounded-full bg-white pl-2 pr-3.5 text-sm font-bold text-midnight-900 shadow-[0_2px_8px_rgba(15,23,42,0.25)]"
-          >
+        {/* Computer: the force, its tabs and its one action in a single row under the navbar. */}
+        <div className="sticky top-16 z-30 hidden h-14 items-center gap-3 border-b border-midnight-200 bg-white px-6 lg:flex">
+          <Link href="/rescue-forces" aria-label="All Rescue Forces" title="All Rescue Forces" className="-ml-2 flex h-9 min-h-0 w-9 min-w-0 shrink-0 items-center justify-center rounded-lg text-midnight-500 hover:bg-midnight-50 hover:text-midnight-900">
             <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-            All Rescue Forces
           </Link>
+          <ForceBadge force={force} className="h-9 w-9 rounded-[10px]" />
+          <h1 className="min-w-0 truncate text-[21px] font-bold leading-7 tracking-tight text-midnight-900">{force.name}</h1>
+          <span className="ml-2 min-w-0">
+            <MembersLink withLeader />
+          </span>
+          {!force.isActive && <span className="shrink-0 rounded-full bg-midnight-100 px-3 py-1 text-sm font-medium text-midnight-700">Waiting to be activated</span>}
+          <ForceTabs className="ml-auto shrink-0 self-stretch pl-3" />
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            {/* On the Pets tab the duty switch is on the map; on the other tabs it is here. */}
+            {viewer.isMember && !onPets && <DutyInline />}
+            {viewer.isMember ? (
+              <Line onClick={() => setSheet('member')} strong className="!h-10 !min-h-0 !px-3.5 !text-sm" icon={<Check className="h-4 w-4" strokeWidth={2.6} aria-hidden="true" />}>
+                Member
+              </Line>
+            ) : (
+              <span>
+                <JoinButton size="sm" />
+              </span>
+            )}
+            <button type="button" onClick={share} aria-label={`Share ${force.name}`} className="rf-line flex h-10 min-h-0 w-10 min-w-0 shrink-0 items-center justify-center border-2 border-midnight-200 text-midnight-900">
+              <Share2 className="h-[18px] w-[18px]" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
-        <header className="border-b border-midnight-100 lg:border-midnight-200">
-          <div className="px-4 py-3.5 lg:flex lg:items-center lg:justify-between lg:gap-8 lg:px-8 lg:py-5">
-            <div className="min-w-0">
+        {/* Phone, Needs and Discussion: the map leads, with the way back on it. The Pets tab lays its own out. */}
+        {!onPets && (
+          <div className="lg:hidden">
+            <div className="relative isolate h-[200px] bg-midnight-100">
+              <ForceMapSlot />
               <Link
                 href="/rescue-forces"
-                className="-ml-1 mb-2 hidden items-center gap-1 px-1 text-sm font-medium text-midnight-500 hover:text-midnight-900 lg:inline-flex"
+                className="absolute left-2.5 top-2.5 z-[1000] flex h-10 items-center gap-0.5 rounded-full bg-white pl-2 pr-3.5 text-sm font-bold text-midnight-900 shadow-[0_2px_8px_rgba(15,23,42,0.25)]"
               >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                <ChevronLeft className="h-5 w-5" aria-hidden="true" />
                 All Rescue Forces
               </Link>
-              <div className="flex items-center gap-3 lg:gap-4">
-                <ForceBadge force={force} className="h-12 w-12 lg:h-14 lg:w-14" />
-                <div className="min-w-0">
-                  <h1 className="break-words text-[22px] font-extrabold leading-tight tracking-tight text-midnight-900 lg:text-[28px]">
-                    {force.name}
-                  </h1>
-                  <button type="button" onClick={() => setSheet('members')} className="flex items-center gap-2 text-left">
-                    <span className="flex">
-                      {members.slice(0, 3).map((m, i) => (
-                        <span key={m.id} className={`rounded-full ring-2 ring-white ${i ? '-ml-2' : ''}`}>
-                          <Avatar person={m} i={i} size="h-6 w-6 text-[11px]" />
-                        </span>
-                      ))}
-                    </span>
-                    <span className="text-sm font-bold text-midnight-700 underline underline-offset-2">
-                      {count}
-                      <span className="hidden lg:inline">{leader ? ` · Led by ${leader.name}` : ''}</span>
-                    </span>
-                  </button>
+              <button type="button" onClick={share} aria-label={`Share ${force.name}`} className="absolute right-2.5 top-2.5 z-[1000] flex h-10 w-10 items-center justify-center rounded-full bg-white text-midnight-900 shadow-[0_2px_8px_rgba(15,23,42,0.25)]">
+                <Share2 className="h-[18px] w-[18px]" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="px-4 pb-3 pt-3.5">
+              <ForceIdentity />
+              {viewer.isMember ? (
+                <div className="mt-3">
+                  <DutyInline block />
                 </div>
-              </div>
-              {!force.isActive && (
-                <p className="mt-2 inline-flex rounded-full bg-midnight-100 px-3 py-1 text-sm font-medium text-midnight-700">
-                  Waiting to be activated
-                </p>
+              ) : (
+                <div className="mt-3">
+                  <JoinButton className="w-full" />
+                </div>
               )}
             </div>
-
-            <div className="mt-3.5 lg:mt-0 lg:shrink-0">
-              {viewer.isMember && <DutySwitch forceId={force.id} onDutyUntil={viewer.onDutyUntil} onChanged={() => router.refresh()} />}
-              <div className="flex gap-2.5">
-                {viewer.isMember ? (
-                  <button
-                    type="button"
-                    onClick={() => setSheet('member')}
-                    className="flex h-[52px] flex-1 items-center justify-center gap-2 rounded-[14px] border-2 border-midnight-900 bg-white text-base font-extrabold text-midnight-900 lg:flex-none lg:px-7"
-                  >
-                    <Check className="h-5 w-5" strokeWidth={2.6} aria-hidden="true" />
-                    Member
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={join}
-                    disabled={joining}
-                    className="flex h-[52px] flex-1 items-center justify-center gap-2 rounded-[14px] bg-flash-400 text-base font-extrabold text-midnight-900 shadow-[0_2px_6px_rgba(202,138,4,0.28)] disabled:opacity-60 lg:flex-none lg:px-7"
-                  >
-                    {joining ? (
-                      <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <UserPlus className="h-5 w-5" aria-hidden="true" />
-                    )}
-                    Join to help
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={share}
-                  aria-label={`Share ${force.name}`}
-                  className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[14px] border-2 border-midnight-200 bg-white text-midnight-900 transition hover:bg-midnight-50"
-                >
-                  <Share2 className="h-5 w-5" aria-hidden="true" />
-                </button>
-              </div>
-              {joinError && (
-                <p role="alert" className="mt-2 text-sm text-red-700">
-                  {joinError}
-                </p>
-              )}
-            </div>
+            <ForceTabs className="sticky top-16 z-30 h-12 border-b border-midnight-200 bg-white" />
           </div>
-        </header>
-
-        <nav aria-label={force.name} className="sticky top-16 z-30 border-b border-midnight-200 bg-white">
-          <div className="flex lg:px-3">
-            {tabs.map((t) => (
-              <Link
-                key={t.href}
-                href={t.href}
-                aria-current={t.active ? 'page' : undefined}
-                className={`relative inline-flex h-[50px] flex-1 items-center justify-center gap-1.5 border-b-[3px] text-[15px] transition lg:flex-none lg:px-6 ${
-                  t.active
-                    ? 'border-midnight-900 font-extrabold text-midnight-900'
-                    : 'border-transparent font-semibold text-midnight-500 hover:text-midnight-800'
-                }`}
-              >
-                {t.label}
-                {t.count > 0 && (
-                  <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-flash-400 bg-gradient-to-b from-flash-300 to-flash-400 px-1.5 text-xs font-extrabold text-midnight-900">
-                    {t.count}
-                  </span>
-                )}
-                {t.locked && (
-                  <>
-                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span className="sr-only">(members only)</span>
-                  </>
-                )}
-              </Link>
-            ))}
-          </div>
-        </nav>
+        )}
 
         {children}
       </div>
 
-      <MembersSheet
-        open={sheet === 'members'}
-        onClose={() => setSheet(null)}
-        force={force}
-        members={members}
-        onJoin={viewer.isMember ? null : joinFromSheet}
-      />
-      {viewer.isMember && (
-        <MemberMenu open={sheet === 'member'} onClose={() => setSheet(null)} force={force} viewer={viewer} />
-      )}
+      <MembersSheet open={sheet === 'members'} onClose={() => setSheet(null)} force={force} members={members} onJoin={viewer.isMember ? null : joinFromSheet} />
+      {viewer.isMember && <MemberMenu open={sheet === 'member'} onClose={() => setSheet(null)} force={force} viewer={viewer} />}
       <JoinForceSheet open={sheet === 'join'} onClose={() => setSheet(null)} force={force} signedIn={viewer.signedIn} />
-      <ShareSheet
-        open={sheet === 'share'}
-        onClose={() => setSheet(null)}
-        url={shareUrl}
-        title={force.name}
-        text={shareText}
-      />
+      <ShareSheet open={sheet === 'share'} onClose={() => setSheet(null)} url={shareUrl} title={force.name} text={shareText} />
     </ForceContext.Provider>
   );
 }

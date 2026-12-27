@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Help near you</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<style>
+
+.help{max-width:560px;margin:0 auto}
+.lead{overflow:hidden}
+.lead-map{height:212px;border:0;border-bottom:var(--hair)}
+.lead-body{padding:14px 14px 16px}
+.lead-pet{display:flex;align-items:center;gap:10px;text-decoration:none}
+.lead-pet img{width:40px;height:40px;border-radius:50%;object-fit:cover}
+.lead-pet b{display:block;font:600 15px/20px var(--f-head)}
+.lead-pet span{display:block;font:400 13px/18px var(--f-text);color:var(--ink-2)}
+.lead-pet .chip{margin-left:auto}
+.lead h2{margin-top:12px}
+.lead .where{margin-top:4px;color:var(--ink-2)}
+.lead .figs{margin-top:14px}
+.lead .sarama{margin-top:14px}
+.lead .btn-next{margin-top:16px}
+.lead .other{display:flex;justify-content:center;margin-top:4px}
+.alerts-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 12px 12px 14px}
+.alerts-row h3{font:600 16px/20px var(--f-head)}
+.alerts-row p{font:400 13px/18px var(--f-text);color:var(--ink-2)}
+
+.told-map{height:196px;border:0;border-bottom:var(--hair);border-radius:0}
+.setup{overflow:hidden}
+.setup-body{display:grid;gap:14px;padding:16px 14px}
+.setup .t-body{margin-top:-8px;color:var(--ink-2)}
+.told-fact{display:flex;gap:8px;align-items:flex-start;font:400 14px/20px var(--f-text);color:var(--ink-2)}
+.told-fact .ic{width:18px;height:18px;margin-top:1px;color:var(--ink-3)}
+.sms{padding:12px 14px}
+.sms header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.sms b{font:600 13px/18px var(--f-head)}
+.sms time{font:400 13px/18px var(--f-text);color:var(--ink-3)}
+.sms p{margin-top:4px;font:400 15px/22px var(--f-text)}
+.sms u{text-decoration-color:var(--line-2);text-underline-offset:3px}
+.todo .job time b{font-size:22px}
+.todo .box{display:grid;place-items:center;width:24px;height:24px;border:1.5px solid var(--line-2);border-radius:4px}
+.far{padding:0 14px 14px}
+
+</style>
+</head>
+<body id="full" class="has-tabs ">
+<header class="bar">
+  <a class="bar-brand" href="#"><img src="/tmp/claude-0/s/133163079455/scratchpad/mock-assets/logo-192.png" alt=""><span>ReunitePets</span></a>
+  <nav class="bar-links" aria-label="Main"><a class="bar-link" href="#">Near me</a><a class="bar-link" href="#" aria-current="page">Help</a><a class="bar-link" href="#">Lost &amp; found</a><span class="bar-sep"></span><a class="bar-link" href="#">Shelters</a><a class="bar-link" href="#">Pet care</a></nav>
+  <div class="bar-right"><a class="bar-report" href="#"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="2.25"><path d="M12 5v14M5 12h14"/></svg>Report a pet</a><a class="bar-signin" href="#">Sign in</a></div>
+</header>
+
+<main class="help">
+<header class="phead">
+  <div class="phead-place"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M12 21s6.5-6 6.5-11a6.5 6.5 0 1 0-13 0c0 5 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>Rosedale, Austin<a href="#">Change</a></div>
+  <h1 class="t-h1">Help near you</h1>
+  <p class="t-body muted">2 searches within 2 miles. Light until 8:31 pm.</p>
+</header>
+
+<section class="sect" style="padding-top:16px">
+  <article class="card lead">
+    <div class="map lead-map"><img class="map-base" src="maps/help-lead.svg" alt="" style="object-position:50% 50%"><div class="map-canvas" style="width:356px;height:212px;left:calc(50% - 178px);top:calc(50% - 106px)"><svg class="map-over" width="356" height="212" viewBox="0 0 356 212" aria-hidden="true"><circle cx="178" cy="101.5" r="92.4" fill="var(--dial-ground)" fill-opacity="0.5"/><path d="M243.4 36.2A92.4 92.4 0 0 1 243.4 166.9L202.5 126.1A34.7 34.7 0 0 0 202.5 77Z" fill="var(--home)" fill-opacity="0.5"/><circle cx="178" cy="101.5" r="34.7" fill="var(--home)" fill-opacity="0.6"/><path d="M202.5 77L243.4 36.2M202.5 126.1L243.4 166.9M153.5 126.1L112.6 166.9M153.5 77L112.6 36.2" fill="none" stroke="var(--dial-line)" stroke-width="1.25"/><circle cx="178" cy="101.5" r="34.7" fill="none" stroke="var(--dial-line)" stroke-width="1.25"/><circle cx="178" cy="101.5" r="92.4" fill="none" stroke="var(--dial-edge)" stroke-width="1.6"/><path d="M116.9 35.5A90 90 0 0 1 239.1 35.5L203.2 74.3A37.1 37.1 0 0 0 152.8 74.3Z" fill="var(--home)" fill-opacity=".1" stroke="var(--home)" stroke-width="2.5" stroke-dasharray="7 5" stroke-linejoin="round" class="dial-now"/><path d="M243.4 166.9A92.4 92.4 0 0 1 112.6 166.9L153.5 126.1A34.7 34.7 0 0 0 202.5 126.1Z" fill="none" stroke="var(--dial-next)" stroke-width="3" stroke-linejoin="round"/><text class="map-road" transform="translate(318.3 34.1) rotate(11)" text-anchor="middle" dy="4.5">W 45th St</text><text class="map-road" transform="translate(299.3 101.4) rotate(-79)" text-anchor="middle" dy="4.5">Bellvue Ave</text><text class="map-road" transform="translate(34.2 61.3) rotate(-79)" text-anchor="middle" dy="4.5">Jefferson St</text><text class="map-area" x="178" y="38" text-anchor="middle" dy="4.5">North</text><text class="map-area" x="241.6" y="101.5" text-anchor="middle" dy="4.5">East</text><text class="map-area" x="178" y="165.1" text-anchor="middle" dy="4.5">South</text><text class="map-area" x="114.4" y="101.5" text-anchor="middle" dy="4.5">West</text><text class="map-area" x="178" y="121" text-anchor="middle" dy="4.5">Middle</text><circle cx="196.7" cy="181" r="7" fill="var(--seen)" stroke="var(--dial-ground)" stroke-width="2.5"/><circle cx="178" cy="101.5" r="7" fill="var(--lost)" stroke="var(--dial-ground)" stroke-width="2.5"/></svg><a class="mchip" href="#" style="left:196.7px;top:181px;--dx:12px;--dy:-50%"><i class="dot dot-seen"></i>Seen 5:12 pm</a></div></div>
+    <div class="lead-body">
+      <a class="lead-pet" href="pet.html"><img src="/tmp/claude-0/s/133163079455/scratchpad/mock-assets/dog-retriever-golden.jpg" alt=""><div><b>Biscuit</b><span>Golden retriever, purple harness</span></div><span class="chip chip-lost"><i></i>Lost 3 h</span></a>
+      <h2 class="t-h2">Search the south side</h2>
+      <p class="t-body where">Ramsey Ave to Rosedale Ave, from W 42nd St down to W 40th St.</p>
+      <ul class="figs"><li><b>0.6 mi</b><span>from you</span></li><li><b>40 min</b><span>on foot</span></li><li><b>1</b><span>person out now</span></li></ul>
+      <div class="sarama"><img src="/tmp/claude-0/s/133163079455/scratchpad/mock-assets/sarama-480.png" alt="Sarama"><p>Biscuit runs from strangers. If you see him, do not call him or walk toward him. Sit down, look away and phone Avery.</p></div>
+      <a class="btn btn-next btn-lg btn-block" href="search-phone.html">I can search the south side</a>
+      <div class="other"><a class="link-row" href="#">Give me a different area</a></div>
+    </div>
+  </article>
+</section>
+
+<section class="sect">
+  <div class="sect-head"><h2 class="t-h2">Other jobs in the next hour</h2></div>
+  <div class="card"><a class="job" href="#"><time><b>20</b>min</time><div><h3>Put up 10 flyers on Burnet Rd</h3><p><b>Biscuit</b> · the flyer is ready to print</p></div><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M9 5l7 7-7 7"/></svg></a><a class="job" href="#"><time><b>10</b>min</time><div><h3>Check your doorbell camera</h3><p><b>Biscuit</b> · 2:30 to 6 pm, Ramsey Ave or W 41st St</p></div><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M9 5l7 7-7 7"/></svg></a><a class="job" href="#"><time><b>5</b>min</time><div><h3>Look in your own yard and shed</h3><p><b>Mochi</b> · if you live on Avenue A to D</p></div><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M9 5l7 7-7 7"/></svg></a><a class="job" href="#"><time><b>1</b>min</time><div><h3>Send Mochi's page to your street</h3><p><b>Mochi</b> · 1.7 mi from you</p></div><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M9 5l7 7-7 7"/></svg></a></div>
+</section>
+
+<section class="sect">
+  <div class="sect-head"><h2 class="t-h2">Also missing near you</h2></div>
+  <article class="pet">
+  <a class="pet-photo" href="#"><img src="/tmp/claude-0/s/133163079455/scratchpad/mock-assets/cat-4.jpg" alt="Mochi, a grey and white cat with a red collar"></a>
+  <a class="pet-body" href="#"><span class="chip chip-lost"><i></i>Lost 22 hours ago</span><span class="pet-name">Mochi</span><span class="pet-meta">Grey and white cat</span><span class="pet-meta">Hyde Park · <b>1.7 mi</b> away</span></a>
+  <div class="pet-dial dialbox"><svg class="dial" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29.5" fill="var(--dial-ground)" fill-opacity="1"/><circle cx="32" cy="32" r="11.1" fill="var(--home)" fill-opacity="0.2"/><path d="M39.8 24.2L52.9 11.1M39.8 39.8L52.9 52.9M24.2 39.8L11.1 52.9M24.2 24.2L11.1 11.1" fill="none" stroke="var(--dial-line)" stroke-width="1"/><circle cx="32" cy="32" r="11.1" fill="none" stroke="var(--dial-line)" stroke-width="1"/><circle cx="32" cy="32" r="29.5" fill="none" stroke="var(--dial-edge)" stroke-width="1.3"/><circle cx="32" cy="32" r="11.1" fill="none" stroke="var(--dial-next)" stroke-width="2"/><circle cx="32" cy="32" r="2.8" fill="var(--lost)" stroke="var(--dial-ground)" stroke-width="1.5"/><path d="M32 0v3.4" stroke="var(--dial-edge)" stroke-width="1.5" stroke-linecap="round"/></svg><b>1 of 5</b><span>21 h ago</span></div>
+  <a class="pet-foot" href="#"><span>Nobody is out. Last night's search has nearly faded.</span><b>Help search<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M9 5l7 7-7 7"/></svg></b></a>
+</article>
+</section>
+
+<section class="sect">
+  <div class="card alerts-row"><div><h3>Alerts are off</h3><p>Get a text when a pet is lost within a mile of you.</p></div><a class="btn btn-line btn-sm" href="help-quiet.html">Turn on alerts</a></div>
+</section>
+</main>
+<footer class="foot"><div class="foot-in">
+  <div><div class="foot-brand"><img src="/tmp/claude-0/s/133163079455/scratchpad/mock-assets/logo-192.png" alt="">ReunitePets</div><p>Search and rescue for lost pets, done by the people who live nearby. Free to use.</p></div>
+  <div><h4>Do something</h4><ul><li><a href="#">Report a lost pet</a></li><li><a href="#">Report a found pet</a></li><li><a href="#">Help near you</a></li><li><a href="#">Get alerts near home</a></li></ul></div>
+  <div><h4>Places</h4><ul><li><a href="#">Austin, TX</a></li><li><a href="#">Find another town</a></li><li><a href="#">Shelters near you</a></li><li><a href="#">Lost &amp; found, everywhere</a></li></ul></div>
+  <div><h4>More</h4><ul><li><a href="#">Pet care and the Health Book</a></li><li><a href="#">For shelters and rescues</a></li><li><a href="#">The Hub</a></li><li><a href="#">About</a></li></ul></div>
+  <div class="foot-legal"><span>2026 ReunitePets</span><a href="#">Privacy</a><a href="#">Terms</a><a href="#">Contact</a></div>
+</div></footer>
+<nav class="tabs" aria-label="Main"><a class="tab" href="#"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.4"/><path d="M14.4 9.6l4-4M9.6 9.6l-4-4M14.4 14.4l4 4M9.6 14.4l-4 4"/></svg><span>Near me</span></a><a class="tab" href="#" aria-current="page"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M9 21h6v-9.5l2.2-3V5.5H6.8v3l2.2 3z"/><path d="M6.8 8.5h10.4"/><path d="M12 13.2v2.6"/><path d="M12 1.2v1.6M6.2 2.4l.9 1.4M17.8 2.4l-.9 1.4"/></svg><span>Help</span></a><a class="tab tab-report" href="#"><span class="tab-plus"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="2.25"><path d="M12 5v14M5 12h14"/></svg></span><span>Report</span></a><a class="tab" href="#"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="1.5"><ellipse cx="6.1" cy="10.6" rx="1.6" ry="2.2" transform="rotate(-18 6.1 10.6)"/><ellipse cx="10" cy="6.6" rx="1.6" ry="2.3" transform="rotate(-6 10 6.6)"/><ellipse cx="14.4" cy="6.6" rx="1.6" ry="2.3" transform="rotate(6 14.4 6.6)"/><ellipse cx="18.2" cy="10.6" rx="1.6" ry="2.2" transform="rotate(18 18.2 10.6)"/><path d="M12.2 12c-2.5 0-4.7 2.4-4.7 4.7 0 1.5 1.1 2.4 2.6 2.4.9 0 1.4-.4 2.1-.4s1.2.4 2.1.4c1.5 0 2.6-.9 2.6-2.4 0-2.3-2.2-4.7-4.7-4.7z"/></svg><span>Pet care</span></a><a class="tab" href="#"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>More</span></a></nav>
+</body>
+</html>

@@ -220,7 +220,7 @@ export default function Navigation() {
               {sessionStatus === 'loading' ? (
                 /* Placeholder with the footprint of the bell + user chip so
                    the bar settles without shifting once the session resolves */
-                <div className="hidden lg:block w-40 h-9 rounded-xl bg-midnight-800 animate-pulse" aria-hidden="true" />
+                <div className="hidden lg:block w-[156px] h-9 rounded-xl bg-midnight-800 animate-pulse" aria-hidden="true" />
               ) : session ? (
                 <>
                   {/* Notifications bell - logged-in only */}
@@ -311,8 +311,8 @@ export default function Navigation() {
                   </div>
                 </>
               ) : (
-                /* Guest: Sign in + Sign up */
-                <div className="hidden lg:flex items-center gap-2">
+                /* Guest: Sign in + Sign up. The same width as the placeholder above, so nothing in the bar moves. */
+                <div className="hidden lg:flex w-[156px] items-center justify-end gap-2">
                   <Link href="/login">
                     <Button variant="ghost" size="sm" className="text-white hover:bg-midnight-800 whitespace-nowrap">
                       Sign in
@@ -570,6 +570,7 @@ function NavLink({ href, active, children }) {
   return (
     <Link
       href={href}
+      prefetch={false}
       aria-current={active ? 'page' : undefined}
       className={`flex items-center gap-2 px-3 xl:px-4 py-2 text-sm font-medium rounded-xl transition whitespace-nowrap ${active
         ? 'bg-midnight-800 text-white'
@@ -628,6 +629,7 @@ function MobileNavLink({ href, icon: Icon, label, active, onClick }) {
   return (
     <Link
       href={href}
+      prefetch={false}
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
       className={`flex items-center gap-3 px-4 py-3 transition ${active

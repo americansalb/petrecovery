@@ -1,0 +1,297 @@
+/* ReunitePets, direction "Live town": components.
+   Phone first; one breakpoint at 1024px for a computer.
+
+   House rules this file keeps:
+   - One .btn-next (yellow) to a screen, and it is the next step.
+   - Round is for ground: the search circle, a pin, a face. Everything else has corners of 6px or less.
+   - Cards are hairlines on paper. Only what floats over a map casts a shadow.
+   - Nothing is set under 13px. Nothing to tap is under 44px. */
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;overflow-x:clip}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 15px/22px var(--f-text);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:clip}
+h1,h2,h3,h4,p,ul,ol,figure{margin:0;padding:0}
+ul,ol{list-style:none}
+img{display:block;max-width:100%}
+a{color:inherit}
+button{font:inherit;color:inherit}
+.ic{flex:none;display:block}
+
+/* ---------- type ---------- */
+.t-display{font:700 30px/34px var(--f-head);letter-spacing:-.025em}
+.t-h1{font:700 26px/30px var(--f-head);letter-spacing:-.02em}
+.t-h2{font:700 20px/26px var(--f-head);letter-spacing:-.015em}
+.t-h3{font:600 17px/22px var(--f-head);letter-spacing:-.01em}
+.t-lead{font:400 16px/24px var(--f-text);color:var(--ink-2)}
+.t-body{font:400 15px/22px var(--f-text)}
+.t-small{font:400 13px/18px var(--f-text);color:var(--ink-2)}
+.t-data{font:500 13px/18px var(--f-data);letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.t-strong{font-weight:600;color:var(--ink)}
+.muted{color:var(--ink-2)}
+.quiet{color:var(--ink-3)}
+@media(min-width:1024px){
+  .t-display{font-size:44px;line-height:48px}
+  .t-h1{font-size:34px;line-height:40px}
+  .t-h2{font-size:24px;line-height:30px}
+  .t-lead{font-size:17px;line-height:26px}
+}
+.link{font-weight:600;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:3px;text-decoration-color:var(--line-2)}
+.link-row{display:inline-flex;align-items:center;gap:6px;min-height:44px;font:600 15px/1 var(--f-head);text-decoration:none}
+.link-row .ic{width:18px;height:18px}
+
+/* ---------- the top bar: one bar, every route, every person ---------- */
+.bar{position:sticky;top:0;z-index:50;height:56px;background:var(--midnight);color:#fff;display:flex;align-items:center;padding:0 8px 0 14px}
+.bar-brand{display:flex;align-items:center;gap:8px;height:44px;text-decoration:none;color:#fff;font:700 18px/1 var(--f-head);letter-spacing:-.015em}
+.bar-brand img{width:38px;height:38px}
+.bar-links{display:none}
+.bar-right{margin-left:auto;display:flex;align-items:center;gap:4px}
+.bar-report{display:none}
+.bar-signin{display:inline-flex;align-items:center;height:44px;padding:0 12px;font:600 15px/1 var(--f-head);color:#fff;text-decoration:none}
+.bar-bell{position:relative;display:grid;place-items:center;width:44px;height:44px;color:#fff}
+.bar-bell b{position:absolute;top:5px;right:3px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#fff;color:var(--ink);font:700 13px/18px var(--f-head);text-align:center}
+.bar-me{display:grid;place-items:center;width:44px;height:44px}
+.bar-me span{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--midnight-2);box-shadow:inset 0 0 0 1.5px var(--on-midnight-2);font:700 14px/1 var(--f-head);color:#fff}
+@media(min-width:1024px){
+  .bar{height:64px;padding:0 24px 0 24px}
+  .bar-brand{font-size:19px;gap:10px}
+  .bar-links{display:flex;align-items:stretch;height:100%;margin-left:28px}
+  .bar-link{position:relative;display:flex;align-items:center;padding:0 14px;font:600 15px/1 var(--f-head);color:var(--on-midnight-2);text-decoration:none}
+  .bar-link[aria-current]{color:#fff}
+  .bar-link[aria-current]::after{content:"";position:absolute;left:14px;right:14px;bottom:0;height:3px;background:#fff}
+  .bar-sep{width:1px;height:22px;align-self:center;margin:0 10px;background:var(--midnight-line)}
+  .bar-report{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px 0 12px;margin-right:8px;border-radius:var(--r);background:#fff;color:var(--ink);font:600 15px/1 var(--f-head);text-decoration:none}
+  .bar-report .ic{width:18px;height:18px}
+}
+
+/* the one approved strip under the bar: a guest owner's way back to their own search */
+.ownerstrip{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;background:var(--surface);border-bottom:var(--hair);font:600 16px/1 var(--f-head);text-decoration:none}
+.ownerstrip i{width:8px;height:8px;border-radius:50%;background:var(--lost)}
+.ownerstrip span{font-weight:400;color:var(--ink-2)}
+.ownerstrip .ic{margin-left:auto;width:18px;height:18px;color:var(--ink-3)}
+
+/* ---------- the phone tab bar: one bar, every route, every person ---------- */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(5,1fr);height:calc(64px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:var(--surface);border-top:var(--hair)}
+.tab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font:600 13px/1 var(--f-head);color:var(--ink-3);text-decoration:none}
+.tab .ic{width:24px;height:24px}
+.tab[aria-current]{color:var(--ink)}
+.tab[aria-current]::before{content:"";position:absolute;top:-1px;left:20px;right:20px;height:3px;background:var(--ink)}
+.tab-plus{display:grid;place-items:center;width:44px;height:26px;border-radius:var(--r);background:var(--ink);color:#fff}
+.tab-plus .ic{width:18px;height:18px}
+.tab-report{color:var(--ink)}
+.has-tabs{padding-bottom:64px}
+@media(min-width:1024px){.tabs{display:none}.has-tabs{padding-bottom:0}}
+/* for a full-page picture of a phone screen (file.html#full): the tab bar sits at the end of the page, not over it */
+body:target .tabs{position:static}
+body:target.has-tabs{padding-bottom:0}
+body:target .foot{padding-bottom:32px}
+
+/* ---------- buttons ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border:1px solid transparent;border-radius:var(--r);background:none;font:600 16px/1 var(--f-head);letter-spacing:-.005em;text-decoration:none;white-space:nowrap;cursor:pointer;transition:transform var(--t-press) var(--ease),background var(--t-press)}
+.btn:active{transform:translateY(1px)}
+.btn .ic{width:20px;height:20px}
+.btn-next{background:var(--flash);color:#0B1730;box-shadow:inset 0 -2px 0 rgba(11,23,48,.18)}   /* the next step. Once per screen. */
+.btn-solid{background:var(--ink);color:var(--paper)}
+.btn-line{background:var(--surface);border-color:var(--line-2);color:var(--ink)}
+.btn-lg{min-height:56px;font-size:18px}
+.btn-sm{min-height:44px;padding:0 14px;font-size:15px}
+.btn-block{display:flex;width:100%}
+.btn i.dot{width:8px;height:8px;border-radius:50%}
+.btn[disabled]{background:var(--sunk);color:var(--ink-3);box-shadow:none;border-color:transparent}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+/* ---------- inputs ---------- */
+.field{display:block}
+.field>b{display:block;margin-bottom:6px;font:600 13px/18px var(--f-head);color:var(--ink)}
+.field>small{display:block;margin-top:6px;font:400 13px/18px var(--f-text);color:var(--ink-3)}
+.input{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:0 12px;border:1px solid var(--line-2);border-radius:var(--r);background:var(--surface);font:400 16px/1 var(--f-text);color:var(--ink)}
+.input .ic{width:20px;height:20px;color:var(--ink-3)}
+.input.is-empty{color:var(--ink-3)}
+.input.is-focus{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.input.is-wrong{border-color:var(--lost);box-shadow:0 0 0 1px var(--lost)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--line-2);border-radius:var(--r);background:var(--surface);overflow:hidden}
+.seg>*{display:grid;place-items:center;min-height:46px;padding:0 10px;font:600 15px/1 var(--f-head);color:var(--ink-2);border-left:1px solid var(--line);text-decoration:none}
+.seg>*:first-child{border-left:0}
+.seg>.is-on{background:var(--ink);color:var(--paper)}
+.tick{display:flex;align-items:center;gap:10px;min-height:44px;font:500 15px/20px var(--f-text)}
+.tick i{display:grid;place-items:center;flex:none;width:22px;height:22px;border:1.5px solid var(--line-2);border-radius:4px;background:var(--surface);color:#fff}
+.tick.is-on i{background:var(--ink);border-color:var(--ink)}
+.tick i .ic{width:16px;height:16px}
+
+/* ---------- status chips: a colour says one thing ---------- */
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:var(--r-chip);background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);font:600 13px/1 var(--f-head);color:var(--ink);white-space:nowrap}
+.chip i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--ink-3)}
+.chip .ic{width:14px;height:14px}
+.chip-lost{background:var(--lost-wash);box-shadow:none;color:var(--lost-ink)}.chip-lost i{background:var(--lost)}
+.chip-found{background:var(--found-wash);box-shadow:none;color:var(--found-ink)}.chip-found i{background:var(--found)}
+.chip-home{background:var(--home-wash);box-shadow:none;color:var(--home-ink)}
+.chip-seen{background:var(--seen-wash);box-shadow:none;color:var(--seen-ink)}.chip-seen i{background:var(--seen)}
+.chip-now{box-shadow:inset 0 0 0 1px var(--home);color:var(--home-ink);background:var(--surface)}
+.chip-now i{background:none;box-shadow:inset 0 0 0 2px var(--home)}
+.chip-solid{background:var(--lost);color:#fff;box-shadow:none}.chip-solid i{background:#fff}
+.dot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%}
+.dot-lost{background:var(--lost)}.dot-found{background:var(--found)}.dot-seen{background:var(--seen)}.dot-home{background:var(--home)}
+.count{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:var(--r-chip);background:var(--ink);color:var(--paper);font:700 13px/1 var(--f-data)}
+
+/* a figure: a number and its unit. Numbers line up in columns. */
+.fig{font:600 15px/20px var(--f-head);font-variant-numeric:tabular-nums;white-space:nowrap}
+.fig i{font-style:normal;font-weight:400;color:var(--ink-2)}
+.figs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border-top:var(--hair);border-bottom:var(--hair)}
+.figs li{padding:10px 0 10px 12px;border-left:var(--hair)}
+.figs li:first-child{padding-left:0;border-left:0}
+.figs b{display:block;font:700 20px/24px var(--f-head);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.figs span{display:block;font:400 13px/18px var(--f-text);color:var(--ink-2)}
+
+/* ---------- layout ---------- */
+.wrap{padding-left:16px;padding-right:16px}
+.stack>*+*{margin-top:12px}
+.sect{padding:28px 16px 0}
+.sect-head{display:flex;align-items:baseline;gap:10px;margin-bottom:12px}
+.sect-head .count{align-self:center}
+.sect-head a{margin-left:auto;font:600 15px/22px var(--f-head);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line-2);white-space:nowrap}
+.card{background:var(--surface);border:var(--hair);border-radius:var(--r)}
+.rule{height:1px;background:var(--line);border:0;margin:0}
+@media(min-width:1024px){
+  .page{max-width:1240px;margin:0 auto;padding:0 32px}
+  .sect{padding:56px 0 0}
+  .sect-head{margin-bottom:20px}
+}
+
+/* ---------- page header ---------- */
+.phead{padding:20px 16px 0}
+.phead-place{display:flex;align-items:center;gap:6px;min-height:44px;margin:-10px 0 -6px -2px;font:600 15px/1 var(--f-head)}
+.phead-place .ic{width:18px;height:18px}
+.phead-place a{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;font-weight:500;color:var(--ink-2);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line-2)}
+.phead h1{margin-top:0}
+.phead p{margin-top:8px}
+@media(min-width:1024px){.phead{padding:40px 0 0}}
+
+/* ---------- the map ---------- */
+.map{position:relative;overflow:hidden;background:var(--map-land);border-top:var(--hair);border-bottom:var(--hair)}
+.map-base{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:none}
+.map-canvas{position:absolute}
+.map-over{display:block;position:absolute;inset:0;overflow:visible}
+.map-road{font:500 13px var(--f-head);fill:var(--map-label);paint-order:stroke;stroke:var(--map-halo);stroke-width:3.5px;stroke-linejoin:round}
+.map-hood{font:600 13px var(--f-head);letter-spacing:.12em;fill:var(--map-hood);paint-order:stroke;stroke:var(--map-halo);stroke-width:3.5px;stroke-linejoin:round}
+.map-park{font:500 13px var(--f-head);fill:var(--map-park-label);paint-order:stroke;stroke:var(--map-park);stroke-width:3px;stroke-linejoin:round}
+.map-inst{font:500 13px var(--f-head);fill:var(--map-label);paint-order:stroke;stroke:var(--map-inst);stroke-width:3px;stroke-linejoin:round}
+.map-area{font:700 13px var(--f-head);fill:var(--ink);paint-order:stroke;stroke:var(--dial-ground);stroke-width:4px;stroke-linejoin:round;stroke-opacity:.92}
+.map.is-framed{border:var(--hair);border-radius:var(--r)}
+/* a label on the map: a pet's name, a time. It floats, so it has the one shadow. */
+.mchip{position:absolute;z-index:2;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 9px;border-radius:var(--r-chip);background:var(--surface);box-shadow:var(--float);font:600 13px/1 var(--f-head);color:var(--ink);white-space:nowrap;text-decoration:none;transform:translate(var(--dx,0),var(--dy,-50%))}
+.mchip i{flex:none;width:8px;height:8px;border-radius:50%}
+.mchip em{font:500 13px/1 var(--f-head);font-style:normal;color:var(--ink-3)}
+.mchip-quiet{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);font-weight:500;color:var(--ink-2)}
+.mchip .ic{width:14px;height:14px}
+.map-tools{position:absolute;z-index:3;right:12px;bottom:12px;display:grid;gap:8px}
+.map-tool{display:grid;place-items:center;width:44px;height:44px;border-radius:var(--r);background:var(--surface);box-shadow:var(--float);color:var(--ink)}
+.map-tool .ic{width:20px;height:20px}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font:500 13px/18px var(--f-text);color:var(--ink-2)}
+.legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.legend .sw{flex:none;width:14px;height:14px;border-radius:50%}
+.sw-ground{background:linear-gradient(90deg,rgba(15,122,75,.7),rgba(15,122,75,.12));border-radius:2px!important;width:30px!important;height:10px!important}
+.sw-now{box-shadow:inset 0 0 0 2px var(--home);background:none;border-radius:2px!important;outline:2px dashed var(--surface);outline-offset:-2px}
+.sw-next{box-shadow:inset 0 0 0 2.5px var(--ink);border-radius:2px!important}
+.map-legend{position:absolute;z-index:3;left:12px;bottom:12px;padding:10px 12px;border-radius:var(--r);background:rgba(255,255,255,.94);box-shadow:var(--float)}
+
+/* live: the one thing that moves by itself. A dashed edge walks round ground someone is on. */
+@keyframes walk{to{stroke-dashoffset:-140}}
+.dial-now{animation:walk 14s linear infinite}
+@media(prefers-reduced-motion:reduce){.dial-now{animation:none}}
+
+/* ---------- the dial with its caption ---------- */
+.dialbox{display:grid;justify-items:center;gap:4px;text-align:center}
+.dialbox b{font:700 14px/16px var(--f-head);color:var(--ink);font-variant-numeric:tabular-nums}
+.dialbox span{font:400 13px/16px var(--f-text);color:var(--ink-2)}
+
+/* ---------- a pet on the board ---------- */
+.pet{display:grid;grid-template-columns:104px minmax(0,1fr) auto;background:var(--surface);border:var(--hair);border-radius:var(--r);overflow:hidden}
+.pet-photo{grid-row:1;position:relative;display:block;background:var(--sunk)}
+.pet-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pet-body{display:block;padding:12px 8px 12px 14px;min-width:0;text-decoration:none}
+.pet-body .chip{margin-bottom:8px}
+.pet-name{display:block;font:700 20px/24px var(--f-head);letter-spacing:-.015em}
+.pet-meta{display:block;margin-top:2px;font:400 13px/18px var(--f-text);color:var(--ink-2)}
+.pet-meta b{font-weight:600;color:var(--ink)}
+.pet-dial{padding:12px 12px 10px 4px;align-self:center}
+.pet-foot{grid-column:1/-1;display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 6px 6px 14px;border-top:var(--hair);font:500 14px/18px var(--f-text);color:var(--ink);text-decoration:none}
+.pet-foot .dot{margin-right:-2px}
+.pet-foot span{flex:1;min-width:0}
+.pet-foot b{display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 10px 0 12px;border-radius:var(--r);background:var(--ink);color:var(--paper);font:600 14px/1 var(--f-head);white-space:nowrap}
+.pet-foot b .ic{width:16px;height:16px}
+
+/* a pet as one row: found, home again, nearest search */
+.prow{display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:72px;padding:8px 12px 8px 8px;text-decoration:none}
+.prow+.prow{border-top:var(--hair)}
+.prow img{width:56px;height:56px;border-radius:var(--r-chip);object-fit:cover}
+.prow h3{font:600 16px/20px var(--f-head)}
+.prow p{font:400 13px/18px var(--f-text);color:var(--ink-2)}
+.prow .ic{width:18px;height:18px;color:var(--ink-3)}
+.prow h3 .chip{margin-right:6px;vertical-align:1px}
+
+/* ---------- a job: what needs doing, and how long it takes ---------- */
+.job{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:0 14px;min-height:64px;padding:10px 10px 10px 14px;text-decoration:none}
+.job+.job{border-top:var(--hair)}
+.job time{display:grid;justify-items:start;font:400 13px/15px var(--f-text);color:var(--ink-2)}
+.job time b{font:700 22px/24px var(--f-head);letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}
+.job h3{font:600 15px/20px var(--f-head)}
+.job p{font:400 13px/18px var(--f-text);color:var(--ink-2)}
+.job p b{font-weight:600;color:var(--ink)}
+.job img{width:32px;height:32px;border-radius:50%;object-fit:cover}
+.job .ic{width:18px;height:18px;color:var(--ink-3)}
+.job-end{display:flex;align-items:center;gap:6px}
+
+/* ---------- a log: what happened, newest first, times in a column ---------- */
+.log{display:grid}
+.log li{display:grid;grid-template-columns:62px 10px minmax(0,1fr);gap:0 10px;padding:10px 0;position:relative}
+.log li+li{border-top:var(--hair)}
+.log time{font:500 13px/22px var(--f-data);letter-spacing:-.03em;color:var(--ink-2)}
+.log .dot{margin-top:7px;justify-self:center;background:var(--line-2)}
+.log .dot-lost{background:var(--lost)}.log .dot-seen{background:var(--seen)}.log .dot-home{background:var(--home)}.log .dot-found{background:var(--found)}
+.log p{font:400 15px/22px var(--f-text)}
+.log p b{font-weight:600}
+.log q{display:block;quotes:none;margin-top:2px;font:400 14px/20px var(--f-text);color:var(--ink-2)}
+
+/* ---------- a table of facts: label left, value right, hairlines ---------- */
+.facts{display:grid}
+.facts>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:10px 0}
+.facts>div+div{border-top:var(--hair)}
+.facts dt{font:400 14px/20px var(--f-text);color:var(--ink-2)}
+.facts dd{margin:0;font:500 14px/20px var(--f-text);text-align:right}
+.facts dd.t-data{font:500 13px/20px var(--f-data)}
+
+/* ---------- Sarama: small, under a heading, and only when she adds something ---------- */
+.sarama{display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;align-items:start}
+.sarama img{width:36px;height:36px;object-fit:contain}
+.sarama p{font:400 15px/21px var(--f-text);color:var(--ink)}
+
+/* ---------- note: what to do if you see the pet. Navy rule, never yellow. ---------- */
+.note{padding:12px 14px;border-left:3px solid var(--ink);background:var(--surface);border-radius:0 var(--r) var(--r) 0;box-shadow:inset 0 0 0 1px var(--line)}
+.note h3{font:700 15px/20px var(--f-head)}
+.note p{margin-top:2px;font:400 15px/21px var(--f-text)}
+.strip{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border-radius:var(--r);font:600 15px/20px var(--f-head);text-decoration:none}
+.strip-seen{background:var(--seen-wash);color:var(--seen-ink)}
+.strip-home{background:var(--home-wash);color:var(--home-ink)}
+.strip .ic{width:18px;height:18px;margin-left:auto}
+
+/* ---------- empty state ---------- */
+.empty{display:grid;justify-items:start;gap:10px;padding:20px 16px}
+.empty h3{font:700 18px/24px var(--f-head)}
+.empty p{color:var(--ink-2)}
+
+/* ---------- footer ---------- */
+.foot{margin-top:48px;padding:32px 16px 96px;background:var(--midnight);color:var(--on-midnight-2);font:400 14px/22px var(--f-text)}
+.foot-brand{display:flex;align-items:center;gap:8px;font:700 18px/1 var(--f-head);color:#fff}
+.foot-brand img{width:32px;height:32px}
+.foot p{margin-top:10px;max-width:34ch}
+.foot h4{margin:24px 0 4px;font:600 13px/18px var(--f-head);color:#fff}
+.foot li a{display:flex;align-items:center;min-height:44px;text-decoration:none;font-size:15px}
+.foot-legal{margin-top:20px;padding-top:16px;border-top:1px solid var(--midnight-line);display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px}
+.foot-legal a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
+@media(min-width:1024px){
+  .foot{margin-top:72px;padding:48px 0 32px}
+  .foot-in{max-width:1240px;margin:0 auto;padding:0 32px;display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:32px}
+  .foot h4{margin-top:4px}
+  .foot li a{min-height:32px}
+  .foot-legal{grid-column:1/-1;margin-top:8px}
+  .foot-legal a{min-height:32px}
+}

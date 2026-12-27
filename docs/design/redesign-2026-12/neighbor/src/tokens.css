@@ -1,0 +1,78 @@
+/* ReunitePets redesign, direction "Home Ground" (the Neighbors angle).
+   Tokens only. Components are in components.css.
+
+   Three rules hold the whole direction together:
+   1. Yellow is the next step and nothing else. One yellow thing to a screen.
+   2. Only two things are round: a person and a circle of ground.
+      Everything else has corners of 3 to 8 px.
+   3. A first name is always set bold. Times, distances and case numbers
+      are always set in the mono face. */
+
+@font-face { font-family: "Bricolage Grotesque"; src: url("file:///tmp/claude-0/s/133163079455/scratchpad/mock-assets/fonts/bricolage-latin-800.woff2") format("woff2"); font-weight: 200 800; font-display: block; }
+@font-face { font-family: "Instrument Sans"; src: url("file:///tmp/claude-0/s/133163079455/scratchpad/mock-assets/fonts/instrument-all-400.ttf") format("truetype"); font-weight: 400; font-display: block; }
+@font-face { font-family: "Instrument Sans"; src: url("file:///tmp/claude-0/s/133163079455/scratchpad/mock-assets/fonts/instrument-all-500.ttf") format("truetype"); font-weight: 500; font-display: block; }
+@font-face { font-family: "Instrument Sans"; src: url("file:///tmp/claude-0/s/133163079455/scratchpad/mock-assets/fonts/instrument-all-600.ttf") format("truetype"); font-weight: 600; font-display: block; }
+@font-face { font-family: "Instrument Sans"; src: url("file:///tmp/claude-0/s/133163079455/scratchpad/mock-assets/fonts/instrument-all-700.ttf") format("truetype"); font-weight: 700; font-display: block; }
+@font-face { font-family: "JetBrains Mono"; src: url("file:///tmp/claude-0/s/133163079455/scratchpad/mock-assets/fonts/jetbrains-latin-500.woff2") format("woff2"); font-weight: 400 800; font-display: block; }
+
+:root {
+  /* Faces */
+  --display: "Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif; /* headlines and pet names */
+  --ui: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;   /* everything read or tapped */
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;         /* times, distances, case numbers */
+
+  /* Midnight navy: the bar, all text, the strong button, the desk */
+  --ink: #0B1730;
+  --ink-2: #1A2846;      /* pressed ink, panels on the desk */
+  --ink-70: #36425C;     /* secondary text */
+  --ink-55: #566176;     /* quiet text, 5.3:1 on paper */
+  --ink-30: #A3AAB7;     /* placeholder, disabled */
+
+  /* Paper: warm neutrals built to sit under the navy */
+  --paper: #F5F1E8;      /* the page */
+  --paper-2: #ECE6D8;    /* sunken ground, the land on a map */
+  --sheet: #FFFEFA;      /* a card */
+  --line: #DAD3C2;       /* every hairline */
+  --line-2: #B9AF98;     /* input edges */
+
+  /* Flashlight yellow: the next step, and nothing else */
+  --flash: #FFD01A;
+  --flash-press: #F0C000;
+
+  /* One meaning each */
+  --lost: #D3261C;   --lost-wash: #FBE7E3;   /* lost */
+  --found: #0B6FB8;  --found-wash: #E2EFF9;  /* found */
+  --home: #0B7A5B;   --home-wash: #DDF0E8;   /* home, always with a check mark; searched ground */
+  --seen: #C74A06;   --seen-wash: #FBE8DA;   /* a sighting */
+  --seen-pin: #EA5B0C;
+
+  /* The desk (dark) */
+  --desk: #0A0D14;       /* neutral near-black */
+  --desk-panel: #11151E;
+  --desk-line: #262C39;
+  --desk-text: #E7E9EE;
+  --desk-quiet: #98A0AF;
+
+  /* Corners. Round is kept for people and circles of ground. */
+  --r-stamp: 3px;
+  --r-ctl: 6px;      /* buttons, inputs */
+  --r-card: 8px;     /* cards, photos, maps */
+
+  /* Edges and depth */
+  --hair: 1px solid var(--line);
+  --edge: 1.5px solid var(--ink);
+  --lift: 0 10px 28px -8px rgba(11, 23, 48, .22), 0 2px 6px rgba(11, 23, 48, .08); /* overlays only */
+
+  /* Motion */
+  --quick: 150ms cubic-bezier(.2, .7, .2, 1);  /* press, hover */
+  --sheet-in: 240ms cubic-bezier(.2, .7, .2, 1); /* sheets and menus */
+
+  /* Layout */
+  --gutter: 16px;
+  --bar-h: 56px;
+  --tabs-h: 64px;
+}
+
+@media (min-width: 1024px) {
+  :root { --gutter: 32px; --bar-h: 64px; }
+}

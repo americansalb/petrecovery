@@ -17,7 +17,9 @@ import ReportChooser from './ReportChooser';
  * so one Pet Care tab serves guests and members alike.
  */
 const LEFT_TABS = [
-  { href: '/dashboard', icon: Home, label: 'Home', exact: true },
+  // /home sends a signed-in person to their dashboard, as this tab always did, and a signed-out
+  // person to the homepage. It pointed straight at /dashboard, which sent them to the sign-in page.
+  { href: '/home', icon: Home, label: 'Home', match: ['/', '/dashboard'] },
   { href: '/care', icon: PawPrint, label: 'Pet Care', alsoActive: ['/pets'] },
 ];
 
@@ -40,8 +42,8 @@ export default function GlobalBottomNav() {
   if (hidesBottomNav(pathname)) return null;
 
   const renderItem = (item) => {
-    const isActive = item.exact
-      ? pathname === item.href
+    const isActive = item.match
+      ? item.match.includes(pathname)
       : pathname.startsWith(item.href) || (item.alsoActive || []).some((p) => pathname.startsWith(p));
     const Icon = item.icon;
 
@@ -49,6 +51,7 @@ export default function GlobalBottomNav() {
       <Link
         key={item.href}
         href={item.href}
+        prefetch={false}
         aria-current={isActive ? 'page' : undefined}
         className={`flex flex-col items-center justify-center flex-1 h-full transition-colors ${
           isActive ? 'text-midnight-900' : 'text-slate-500 hover:text-slate-700'
