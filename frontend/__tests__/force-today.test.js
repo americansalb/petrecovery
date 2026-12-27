@@ -485,6 +485,15 @@ describe('nothing the page had is gone', () => {
   });
 });
 
+describe('the force chat on a phone', () => {
+  test('the box to write in stands above the tab bar on the first screen', () => {
+    // At 55vh of list the box began under the phone's tab bar: a member opened the chat to "No messages yet"
+    // and no way to write one in sight (seen 2026-12-27, walking the members' screens).
+    const chat = read('app/rescue-forces/[id]/chat/ChatClient.js');
+    expect(chat).toMatch(/className="h-\[42vh\] min-h-\[14rem\] space-y-3 overflow-y-auto p-4 sm:h-\[55vh\] sm:min-h-\[18rem\]"/);
+  });
+});
+
 describe('house rules', () => {
   test.each([...PAGE, `${TABS}/force.css`, `${TABS}/forceContext.js`])('no em dash in %s', (rel) => {
     expect(read(rel)).not.toMatch(/—|–/);
