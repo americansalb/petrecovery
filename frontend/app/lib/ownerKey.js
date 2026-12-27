@@ -24,6 +24,21 @@
  * It is also how the site knows a browser already has an open search,
  * which is one of the checks that keep reports from being made in bulk
  * (app/api/reports/create/route.js).
+ *
+ * The owner's link in a later email. The key is in the first email only,
+ * because only its hash is kept. So the email that says "Max was just
+ * seen" sent the owner to the search as a visitor, on any browser that
+ * was not signed in and was not the one that made the report. Founder,
+ * 2026-12-27, having opened it: "it's asking me to sign in and things
+ * like that. Shouldn't it recognize the email that I'm the owner? ...
+ * Even if I'm not signed in, it should know that." A later email to the
+ * owner now carries a link of its own (`mintOwnerLink`): the case, a date
+ * a week ahead, and a signature made with the site's secret, so it needs
+ * nothing stored and cannot be made by anyone else. Opened, it does what
+ * the key does, for that one search, until its date. Like the key it goes
+ * only to the address or number the owner gave, never into a page, and
+ * it is never accepted from a form: typing an owner's email proves
+ * nothing and opens nothing.
  */
 import crypto from 'crypto';
 import prisma from '@/app/lib/prisma';
@@ -31,6 +46,10 @@ import { isCaseOpen } from '@/app/lib/caseStatus';
 
 /** How long a key is good for, from the moment the report is made. */
 export const OWNER_KEY_DAYS = 60;
+/** How long the owner's link in a later email is good for, from the moment it is sent. */
+export const OWNER_LINK_DAYS = 7;
+const LINK_PREFIX = 'l1.';
+const DAY_SECONDS = 24 * 60 * 60;
 const OWNER_KEY_MS = OWNER_KEY_DAYS * 24 * 60 * 60 * 1000;
 const PREFIX = 'rp_owner_';
 /** How many keys one request is read for: a browser holds one per report it sent. */
@@ -60,6 +79,52 @@ export function keyMatches(key, hash) {
   if (typeof key !== 'string' || key.length < 20 || key.length > 200 || typeof hash !== 'string' || !/^[0-9a-f]{64}$/.test(hash)) return false;
   const a = Buffer.from(hashOwnerKey(key), 'hex');
   const b = Buffer.from(hash, 'hex');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+/** What links are signed with: the site's own secret, which is never sent anywhere. Without one, no link is made or taken. */
+function linkSecret() {
+  const secret = process.env.NEXTAUTH_SECRET || '';
+  return secret.length >= 16 ? secret : '';
+}
+
+function linkSignature(secret, caseId, exp) {
+  return crypto.createHmac('sha256', secret).update(`owner-link.v1|${caseId}|${exp}`).digest('base64url');
+}
+
+/**
+ * The owner's link for a later email about one search: `l1.<when it ends,
+ * in seconds>.<signature>`, or null where the site has no secret to sign
+ * with. Nothing is stored for it. It opens that one search as its owner
+ * until its date (GET /api/mission/[missionId]/own?t=...).
+ */
+export function mintOwnerLink(caseId, now = Date.now()) {
+  const secret = linkSecret();
+  if (!caseId || !secret) return null;
+  const exp = Math.floor(now / 1000) + OWNER_LINK_DAYS * DAY_SECONDS;
+  return `${LINK_PREFIX}${exp}.${linkSignature(secret, String(caseId), exp)}`;
+}
+
+/** When a link ends, as a time in milliseconds, or 0 for anything that is not shaped like one. */
+function linkEnds(token) {
+  if (typeof token !== 'string' || token.length > 120 || !token.startsWith(LINK_PREFIX)) return 0;
+  const parts = token.slice(LINK_PREFIX.length).split('.');
+  if (parts.length !== 2 || !/^\d{9,11}$/.test(parts[0]) || !/^[A-Za-z0-9_-]{43}$/.test(parts[1])) return 0;
+  return Number(parts[0]) * 1000;
+}
+
+/**
+ * Whether a link is this site's own for this case and still good: signed
+ * with the site's secret, compared in constant time, not past its date,
+ * and not dated further ahead than a link is ever made for.
+ */
+export function linkMatches(token, caseId, now = Date.now()) {
+  const secret = linkSecret();
+  const ends = linkEnds(token);
+  if (!secret || !caseId || !ends || ends <= now || ends > now + (OWNER_LINK_DAYS * DAY_SECONDS + 300) * 1000) return false;
+  const [exp, signature] = token.slice(LINK_PREFIX.length).split('.');
+  const a = Buffer.from(signature, 'base64url');
+  const b = Buffer.from(linkSignature(secret, String(caseId), Number(exp)), 'base64url');
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
@@ -94,12 +159,18 @@ export function ownerKeyFrom(request, caseId) {
   return cookiesOf(request).get(ownerCookieName(caseId)) || null;
 }
 
-/** The cookie that carries a key: name, value and how it is set. */
-export function ownerCookie(caseId, key) {
+/**
+ * The cookie that carries a key, or the owner's link from a later email:
+ * name, value and how it is set. A key's cookie lasts as long as a key
+ * does; a link's until the link ends.
+ */
+export function ownerCookie(caseId, key, now = Date.now()) {
+  const ends = linkEnds(key);
+  const maxAge = ends ? Math.max(0, Math.floor((ends - now) / 1000)) : OWNER_KEY_DAYS * DAY_SECONDS;
   return {
     name: ownerCookieName(caseId),
     value: key,
-    options: { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: OWNER_KEY_DAYS * 24 * 60 * 60 },
+    options: { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge },
   };
 }
 
@@ -108,10 +179,21 @@ export function madeCookie(caseId) {
   return { name: madeCookieName(caseId), value: '1', options: ownerCookie(caseId, '').options };
 }
 
-/** Whether this request holds the good key for a case row ({ id, ownerKeyHash, ownerKeyAt }). */
+/**
+ * Whether what a browser carries for a case row ({ id, ownerKeyHash,
+ * ownerKeyAt }) makes it the owner: the report's key while it is good, or
+ * the owner's link from a later email until its date.
+ */
+function carriesOwner(carried, pet, now) {
+  if (!pet?.id || !carried) return false;
+  if (pet.ownerKeyHash && keyIsFresh(pet.ownerKeyAt, now) && keyMatches(carried, pet.ownerKeyHash)) return true;
+  return linkMatches(carried, pet.id, now);
+}
+
+/** Whether this request holds the good key for a case row ({ id, ownerKeyHash, ownerKeyAt }), or its owner's link. */
 export function holdsOwnerKey(request, pet, now = Date.now()) {
-  if (!pet?.ownerKeyHash || !keyIsFresh(pet.ownerKeyAt, now)) return false;
-  return keyMatches(ownerKeyFrom(request, pet.id), pet.ownerKeyHash);
+  if (!pet?.id) return false;
+  return carriesOwner(ownerKeyFrom(request, pet.id), pet, now);
 }
 
 /**
@@ -142,7 +224,7 @@ export async function casesHeldBy(request, { madeHere = false, now = Date.now() 
     .findMany({ where: { id: { in: [...keyOf.keys()] } }, select: { id: true, caseNumber: true, petName: true, status: true, reportType: true, expiresAt: true, createdAt: true, lastSeenAt: true, ownerKeyHash: true, ownerKeyAt: true } })
     .catch(() => []);
   return (rows || [])
-    .filter((row) => keyIsFresh(row.ownerKeyAt, now) && keyMatches(keyOf.get(row.id), row.ownerKeyHash))
+    .filter((row) => carriesOwner(keyOf.get(row.id), row, now))
     .map(({ id, caseNumber, petName, status, reportType, expiresAt, createdAt, lastSeenAt }) => ({ id, caseNumber, petName, status, reportType, expiresAt: expiresAt || null, createdAt, lastSeenAt }));
 }
 

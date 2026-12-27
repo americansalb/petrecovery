@@ -13,6 +13,7 @@
 import {
   COVER_CHOICES, ME_NEAR_M, ME_VIEW_M, areaByKey, areaLine, canTake, cautionLines, fullLine, heldArea, inOrder, mineLine, minutesLine,
   nextArea, placeToSearch, searchAsked, searchLabel, takeLabel, whereLine,
+  pawsLeft, myTrailLine, teamTrailLine, searchLabelShort,
 } from '@/app/lib/areaSearch';
 import { RING, rankAreas } from '@/app/lib/searchCircle';
 
@@ -158,6 +159,55 @@ describe('the one caution a card carries', () => {
     const said = cautionLines(area({ hazards: [{ kind: 'rail', name: '', what: 'rail' }] })).join(' ');
     expect(said).toMatch(/rail line/);
     expect(said).not.toMatch(/\bsafe\b|no hazards|nothing to worry/i);
+  });
+});
+
+describe('the button\'s words where there is room for few', () => {
+  test('a sighting\'s circle is "Go to the sighting" whatever the pet is called, and an area keeps its name', () => {
+    expect(searchLabelShort({ ring: RING.SEEN, name: 'Where Princess Peach was seen' })).toBe('Go to the sighting');
+    expect(searchLabelShort({ ring: RING.SIDE, name: 'South side' })).toBe('Search the south side');
+    expect(searchLabelShort({ ring: RING.MIDDLE, name: 'The middle' })).toBe('Search the middle');
+    expect(searchLabelShort(null)).toBe('');
+    // The full one, where there is room, still names the pet.
+    expect(searchLabel({ ring: RING.SEEN, name: 'Where Max was seen' })).toBe('Go to where Max was seen');
+  });
+});
+
+describe('the game: paw prints on the pet\'s page', () => {
+  // Founder, 2026-11-13: "This has to feel like a fun game and drive engagement, not feel like a chore." The
+  // search screen showed a helper their paw prints; when searching moved onto the pet's page (2026-12-27) they
+  // did not come with it. These are that screen's counts and words (app/lib/trail.js).
+  test('a search leaves three and its debrief one more, whatever the answer', () => {
+    expect(pawsLeft({ id: 'z', name: 'South side', minutes: 40, short: false })).toEqual({ search: 3, debrief: 1 });
+  });
+
+  test('a search far shorter than the area takes leaves none, and neither does a debrief on it: nothing is paid for speed', () => {
+    expect(pawsLeft({ id: 'z', name: 'South side', minutes: 40, short: true })).toEqual({ search: 0, debrief: 0 });
+    expect(pawsLeft(null)).toEqual({ search: 0, debrief: 0 });
+  });
+
+  test('their own prints, their rank, and how far the next one is', () => {
+    const mine = (paws) => ({ paws: 30, helpers: 3, mine: { paws } });
+    expect(myTrailLine(mine(4), 'Max')).toBe("You have 4 paw prints on Max's search. Scout. 4 more to Tracker.");
+    expect(myTrailLine(mine(1), 'Max')).toBe("You have 1 paw print on Max's search. Scout. 7 more to Tracker.");
+    expect(myTrailLine(mine(8), 'Max')).toBe("You have 8 paw prints on Max's search. Tracker. 12 more to Trail lead.");
+    expect(myTrailLine(mine(24), 'Max')).toBe("You have 24 paw prints on Max's search. Trail lead.");
+  });
+
+  test('nothing before the first print, and nothing for someone the board does not know', () => {
+    expect(myTrailLine({ paws: 12, helpers: 2, mine: { paws: 0 } }, 'Max')).toBe('');
+    expect(myTrailLine({ paws: 12, helpers: 2, mine: null }, 'Max')).toBe('');
+    expect(myTrailLine(null, 'Max')).toBe('');
+  });
+
+  test('the team is one count: how many helpers and how many prints, never who has the most', () => {
+    expect(teamTrailLine({ paws: 12, helpers: 3, mine: null })).toBe('3 helpers have left 12 paw prints on this search.');
+    expect(teamTrailLine({ paws: 4, helpers: 1, mine: null })).toBe('1 helper has left 4 paw prints on this search.');
+    expect(teamTrailLine({ paws: 1, helpers: 1, mine: null })).toBe('1 helper has left 1 paw print on this search.');
+    expect(teamTrailLine({ paws: 0, helpers: 0, mine: null })).toBe('');
+    expect(teamTrailLine(null)).toBe('');
+    // No name is ever in it.
+    expect(teamTrailLine({ paws: 12, helpers: 3, mine: null, who: ['Dana'] })).not.toMatch(/Dana/);
   });
 });
 

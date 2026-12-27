@@ -27,7 +27,7 @@ jest.mock('@/app/lib/push', () => ({ __esModule: true, isPushConfigured: jest.fn
 import fs from 'fs';
 import path from 'path';
 import { forceGuide } from '@/app/lib/forceGuide';
-import { groundWords, pickPet, seenWords, whereNext, NEXT_SHOWN } from '@/app/lib/forceToday';
+import { groundWords, pickPet, seenWords, whereNext, myPrints, NEXT_SHOWN } from '@/app/lib/forceToday';
 
 const root = path.join(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
@@ -155,7 +155,7 @@ describe('where to search next and the forces around, on the page', () => {
   test('the page reads both with the day, and hands them to the card and the map', () => {
     expect(today).toMatch(/readForcesAround\(data\.force\),/);
     expect(today).toMatch(/next: whereNext\(lost, ground, \{ now \}\),\s*around,/);
-    expect(tab).toMatch(/<GoalCard goal=\{today\.ground\.goal\} hours=\{today\.freshHours\} \/>\s*<NextCard rows=\{today\.next\} onOpen=\{openPet\} \/>\s*<NeedsCard/);
+    expect(tab).toMatch(/<GoalCard goal=\{today\.ground\.goal\} hours=\{today\.freshHours\} prints=\{today\.prints\} \/>\s*<NextCard rows=\{today\.next\} onOpen=\{openPet\} \/>\s*<NeedsCard/);
     expect(tab).toMatch(/around=\{today\.around\}\s*onForce=\{toForce\}/);
   });
 
@@ -174,7 +174,7 @@ describe('where to search next and the forces around, on the page', () => {
   });
 
   test('the card\'s main button names the area the search would give next, and "Help search" where it has none yet', () => {
-    expect(tab).toMatch(/<span className="truncate">\{next \? searchLabel\(next\) : `Help search for \$\{pet\.name\}`\}<\/span>/);
+    expect(tab).toMatch(/<span className=\{`rf-words \$\{compact \? 'text-left' : 'text-center'\}`\}>\{next \? searchLabel\(next\) : `Help search for \$\{pet\.name\}`\}<\/span>/);
     expect(tab.match(/next=\{searchOf\((pet|picked)\)\?\.next \|\| null\}/g)).toHaveLength(2);
   });
 
@@ -222,6 +222,55 @@ describe('where to search next and the forces around, on the page', () => {
     expect(row).toMatch(/min-h-\[44px\]/);
     expect(row).toMatch(/\{n\.lost > 0 \? `\$\{n\.lost\} lost` : 'No pets lost'\}/);
     expect(row).toMatch(/if \(!around\?\.length\) return null;/);
+  });
+});
+
+describe('the reader\'s own paw prints, on the force\'s page', () => {
+  // The canvas drew "Your paw prints: 12. Tracker on Maximilian's search" in the goal card. A rank is of one pet's
+  // search (app/lib/trail.js), so the card names the search they have the most on.
+  const lost = [{ id: 'a', caseNumber: 'N-a', name: 'Ash' }, { id: 'b', caseNumber: 'N-b', name: 'Bo' }];
+  const visit = (caseId, { covered = 'MOST', minutesOn = 30, areaMinutes = 40, who = 'me' } = {}) => ({ caseId, searcherId: who, outcome: 'SEARCHED', covered, startedAt: min(200 + minutesOn), endedAt: min(200), zone: { minutes: areaMinutes } });
+
+  test('three for a search and one for its debrief, on the search they have the most on', () => {
+    const got = myPrints([visit('a'), visit('b'), visit('b', { covered: null })], lost, 'me');
+    expect(got).toEqual({ paws: 7, rank: 'Scout', name: 'Bo', caseNumber: 'N-b' });
+    expect(myPrints([visit('a'), visit('a')], lost, 'me')).toEqual({ paws: 8, rank: 'Tracker', name: 'Ash', caseNumber: 'N-a' });
+  });
+
+  test('with the same count on two searches, the pet lost most lately, which is the page\'s order', () => {
+    expect(myPrints([visit('b'), visit('a')], lost, 'me').name).toBe('Ash');
+  });
+
+  test('a search far shorter than its area takes leaves none, as on the search\'s own board', () => {
+    expect(myPrints([visit('a', { minutesOn: 1 })], lost, 'me')).toBeNull();
+    expect(myPrints([visit('a', { minutesOn: 1 }), visit('a')], lost, 'me').paws).toBe(4);
+  });
+
+  test('theirs alone: nobody else\'s search counts, and nobody signed out has any', () => {
+    expect(myPrints([visit('a', { who: 'someone-else' })], lost, 'me')).toBeNull();
+    expect(myPrints([visit('a')], lost, null)).toBeNull();
+    expect(myPrints([], lost, 'me')).toBeNull();
+    // A search of a pet that is no longer among the force's lost pets names nothing.
+    expect(myPrints([visit('z')], lost, 'me')).toBeNull();
+  });
+
+  test('the page asks for the reader\'s own searches only, and the card shows nothing before the first print', () => {
+    const today = read('app/lib/forceToday.js');
+    expect(today).toMatch(/where: \{ caseId: \{ in: lost\.map\(\(p\) => p\.id\) \}, searcherId: userId, outcome: 'SEARCHED', endedAt: \{ not: null \} \},/);
+    expect(today).toMatch(/userId && lost\.length\s*\? prisma\.searchZoneVisit/);
+    expect(today).toMatch(/prints: myPrints\(myVisits \|\| \[\], lost, userId\),/);
+    const tab = read(`${TABS}/PetsTab.js`);
+    expect(tab).toMatch(/<GoalCard goal=\{today\.ground\.goal\} hours=\{today\.freshHours\} prints=\{today\.prints\} \/>/);
+    expect(tab).toMatch(/\{prints && \(/);
+    expect(tab).toMatch(/Your paw prints: \{prints\.paws\}/);
+    expect(tab).toMatch(/\{prints\.rank\} on \{prints\.name\}&apos;s search/);
+    // One way of counting: the board and the page ask the same question of a finished search.
+    const zones = read('app/lib/searchZones.js');
+    const helper = zones.slice(zones.indexOf('export function leftNoPrints(visit, areaMinutes) {'), zones.indexOf('\n}\n', zones.indexOf('export function leftNoPrints(visit, areaMinutes) {')));
+    expect(helper).toMatch(/return visit\?\.outcome === 'SEARCHED' && pawsForSearch\(minutesSpent\(visit\.startedAt, visit\.endedAt, areaMinutes\), areaMinutes\) === 0;/);
+    // The board's own line, which it must match (trail.test.js holds that line).
+    expect(zones).toMatch(/short: v\.outcome === 'SEARCHED' && pawsForSearch\(minutesSpent\(v\.startedAt, v\.endedAt, takes\.get\(v\.zoneId\)\), takes\.get\(v\.zoneId\)\) === 0/);
+    expect(today).toMatch(/short: leftNoPrints\(v, v\.zone\?\.minutes\)/);
   });
 });
 
@@ -433,6 +482,15 @@ describe('nothing the page had is gone', () => {
     expect(today).toMatch(/place: member \? partyRow\.eventPlace \|\| null : null/);
     expect(today).toMatch(/member\s*\?\s*prisma\.squadPost\.findMany/);
     expect(today).toMatch(/readForceGround\(lost, \{ withNames: member, now \}\)/);
+  });
+});
+
+describe('the force chat on a phone', () => {
+  test('the box to write in stands above the tab bar on the first screen', () => {
+    // At 55vh of list the box began under the phone's tab bar: a member opened the chat to "No messages yet"
+    // and no way to write one in sight (seen 2026-12-27, walking the members' screens).
+    const chat = read('app/rescue-forces/[id]/chat/ChatClient.js');
+    expect(chat).toMatch(/className="h-\[42vh\] min-h-\[14rem\] space-y-3 overflow-y-auto p-4 sm:h-\[55vh\] sm:min-h-\[18rem\]"/);
   });
 });
 

@@ -84,6 +84,19 @@
     transform 0.15s,
     box-shadow 0.2s;
 }
+/* The words of a main button that names an area ("Go to where Whiskers was seen"). On a narrow phone they take
+   a second line inside the button before they are cut: on a 375px phone the button read "Go to where Whiskers
+   was s...". */
+.rf-beam .rf-words {
+  display: -webkit-box;
+  overflow: hidden;
+  min-width: 0;
+  white-space: normal;
+  line-height: 1.15;
+  text-wrap: balance;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .rf-beam.is-ink {
   --shine: rgba(148, 163, 184, 0.4);
   color: #ffffff;
@@ -269,6 +282,25 @@
 /* The area to search next: its yellow edge breathes, so the eye finds it without a label. */
 .leaflet-container path.rf-next {
   animation: rf-next 1.1s ease-in-out infinite alternate;
+}
+/* A paw print landing on the search (AreaSteps.js, PawRow): each a moment after the one before it. */
+@keyframes rf-paw-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(-18deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rf-paw {
+  animation: rf-paw-in 0.36s cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rf-paw {
+    animation: none;
+  }
 }
 @keyframes rf-next {
   from {

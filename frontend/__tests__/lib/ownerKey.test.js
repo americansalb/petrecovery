@@ -21,6 +21,7 @@ jest.mock('@/app/lib/prisma', () => ({
 
 import prisma from '@/app/lib/prisma';
 import {
+  OWNER_LINK_DAYS, mintOwnerLink, linkMatches,
   OWNER_KEY_DAYS, ownerCookieName, madeCookieName, madeCookie, hashOwnerKey, mintOwnerKey, keyMatches, keyIsFresh, cookiesOf, ownerKeyFrom, ownerCookie, holdsOwnerKey, ownerByKey, casesHeldBy, openSearchesMadeHere,
 } from '@/app/lib/ownerKey';
 
@@ -127,6 +128,109 @@ describe('holding the key to a search', () => {
     expect(await ownerByKey(request(`rp_owner_case-1=${mintOwnerKey().key}`), 'case-1', NOW)).toBeNull();
     prisma.case.findUnique.mockRejectedValue(new Error('down'));
     expect(await ownerByKey(request(`rp_owner_case-1=${key}`), 'case-1', NOW)).toBeNull();
+  });
+});
+
+describe('the owner\'s link in a later email', () => {
+  // Founder, 2026-12-27, having opened his search from the email that said his pet was seen: "it's asking me to
+  // sign in and things like that. Shouldn't it recognize the email that I'm the owner? ... Even if I'm not
+  // signed in, it should know that." The key is in the first email only (only its hash is kept), so a later
+  // email carries a link the site signs: the case, a date a week ahead, and a signature.
+  const SECRET = process.env.NEXTAUTH_SECRET;
+  afterEach(() => {
+    process.env.NEXTAUTH_SECRET = SECRET;
+  });
+  const link = mintOwnerLink('case-1', NOW);
+
+  test('is the case\'s own, dated a week ahead, and holds nothing of the owner', () => {
+    expect(link).toMatch(/^l1\.\d{10}\.[A-Za-z0-9_-]{43}$/);
+    expect(Number(link.split('.')[1]) * 1000).toBe(Math.floor(NOW / 1000) * 1000 + OWNER_LINK_DAYS * DAY);
+    expect(OWNER_LINK_DAYS).toBe(7);
+    // The same case and moment make the same link: nothing random is in it and nothing is stored for it.
+    expect(mintOwnerLink('case-1', NOW)).toBe(link);
+    expect(mintOwnerLink('case-2', NOW)).not.toBe(link);
+    expect(link).not.toMatch(/case-1|avery|@/);
+  });
+
+  test('opens that case until its date, and no other case', () => {
+    expect(linkMatches(link, 'case-1', NOW)).toBe(true);
+    expect(linkMatches(link, 'case-1', NOW + 6 * DAY)).toBe(true);
+    expect(linkMatches(link, 'case-1', NOW + 7 * DAY + 1000)).toBe(false);
+    expect(linkMatches(link, 'case-2', NOW)).toBe(false);
+    expect(linkMatches(link, '', NOW)).toBe(false);
+  });
+
+  test('cannot be made or stretched by anyone else: a changed date, a changed signature, another secret', () => {
+    const [, exp, signature] = link.split('.');
+    // A later date on a true signature.
+    expect(linkMatches(`l1.${Number(exp) + 86400}.${signature}`, 'case-1', NOW)).toBe(false);
+    expect(linkMatches(`l1.${exp}.${signature.slice(0, -1)}${signature.endsWith('A') ? 'B' : 'A'}`, 'case-1', NOW)).toBe(false);
+    expect(linkMatches(`l1.${exp}.${'A'.repeat(43)}`, 'case-1', NOW)).toBe(false);
+    // Signed by this site but dated further ahead than a link is ever made for: not one of ours.
+    const far = mintOwnerLink('case-1', NOW + 30 * DAY);
+    expect(linkMatches(far, 'case-1', NOW)).toBe(false);
+    process.env.NEXTAUTH_SECRET = 'another-secret-entirely-000';
+    expect(linkMatches(link, 'case-1', NOW)).toBe(false);
+  });
+
+  test('with no secret to sign with, no link is made and none is taken', () => {
+    for (const secret of ['', 'short']) {
+      process.env.NEXTAUTH_SECRET = secret;
+      expect(mintOwnerLink('case-1', NOW)).toBeNull();
+      expect(linkMatches(link, 'case-1', NOW)).toBe(false);
+    }
+    delete process.env.NEXTAUTH_SECRET;
+    expect(mintOwnerLink('case-1', NOW)).toBeNull();
+    process.env.NEXTAUTH_SECRET = SECRET;
+    expect(mintOwnerLink('', NOW)).toBeNull();
+  });
+
+  test('nothing that is not a link matches, and nothing throws', () => {
+    const { key } = mintOwnerKey();
+    for (const bad of [null, undefined, 42, {}, '', 'l1.', 'l1..', `l1.${'9'.repeat(10)}`, key, `l1.abc.${'A'.repeat(43)}`, `l2.${link.slice(3)}`, `${link}.more`, `${link}x`, 'l1.'.padEnd(500, 'A')]) {
+      expect(linkMatches(bad, 'case-1', NOW)).toBe(false);
+    }
+  });
+
+  test('held in the same cookie as the key, it makes the browser the owner of that one search', () => {
+    const pet = { id: 'case-1', reporterId: 'user-avery', ownerKeyHash: mintOwnerKey().hash, ownerKeyAt: new Date(NOW - DAY) };
+    expect(holdsOwnerKey(request(`rp_owner_case-1=${link}`), pet, NOW)).toBe(true);
+    expect(holdsOwnerKey(request(`rp_owner_case-2=${link}`), { ...pet, id: 'case-2' }, NOW)).toBe(false);
+    expect(holdsOwnerKey(request(`rp_owner_case-1=${link}`), pet, NOW + 8 * DAY)).toBe(false);
+    // A report made by someone signed in has no key at all. Its owner's link still opens it: this is how an
+    // owner with an account is known on a browser they are not signed in on.
+    expect(holdsOwnerKey(request(`rp_owner_case-1=${link}`), { ...pet, ownerKeyHash: null, ownerKeyAt: null }, NOW)).toBe(true);
+    // And a link outlives the sixty days of the key it stands beside, for its own week.
+    expect(holdsOwnerKey(request(`rp_owner_case-1=${link}`), { ...pet, ownerKeyAt: new Date(NOW - 90 * DAY) }, NOW)).toBe(true);
+    expect(holdsOwnerKey(request(`rp_owner_case-1=${link}`), null, NOW)).toBe(false);
+  });
+
+  test('the owner by link is the account the report was filed to', async () => {
+    prisma.case.findUnique.mockResolvedValue({ id: 'case-1', reporterId: 'user-avery', ownerKeyHash: null, ownerKeyAt: null });
+    expect(await ownerByKey(request(`rp_owner_case-1=${link}`), 'case-1', NOW)).toEqual({ userId: 'user-avery' });
+    expect(await ownerByKey(request(`rp_owner_case-1=${mintOwnerLink('case-9', NOW)}`), 'case-1', NOW)).toBeNull();
+    // A report with nobody it was filed to has no owner to be.
+    prisma.case.findUnique.mockResolvedValue({ id: 'case-1', reporterId: null, ownerKeyHash: null, ownerKeyAt: null });
+    expect(await ownerByKey(request(`rp_owner_case-1=${link}`), 'case-1', NOW)).toBeNull();
+  });
+
+  test('its cookie ends when the link does, and is as closed to scripts and other sites as the key\'s', () => {
+    const cookie = ownerCookie('case-1', link, NOW);
+    expect(cookie.name).toBe('rp_owner_case-1');
+    expect(cookie.value).toBe(link);
+    expect(cookie.options).toMatchObject({ httpOnly: true, sameSite: 'lax', path: '/', maxAge: OWNER_LINK_DAYS * 24 * 60 * 60 });
+    expect(ownerCookie('case-1', link, NOW + 3 * DAY).options.maxAge).toBe(4 * 24 * 60 * 60);
+    expect(ownerCookie('case-1', link, NOW + 30 * DAY).options.maxAge).toBe(0);
+    // A key's cookie is as it was.
+    expect(ownerCookie('case-1', mintOwnerKey().key, NOW).options.maxAge).toBe(OWNER_KEY_DAYS * 24 * 60 * 60);
+  });
+
+  test('a search held by link is among the searches a browser holds, and is never one it made', async () => {
+    prisma.case.findMany.mockResolvedValue([{ id: 'case-1', caseNumber: 'AUS-1', petName: 'Max', status: 'ACTIVE', reportType: 'LOST', ownerKeyHash: null, ownerKeyAt: null }]);
+    const held = await casesHeldBy(request(`rp_owner_case-1=${link}`), { now: NOW });
+    expect(held.map((c) => c.id)).toEqual(['case-1']);
+    // The link sets no "made here" cookie, so it never counts against the one-search limit of a guest.
+    expect(await casesHeldBy(request(`rp_owner_case-1=${link}`), { madeHere: true, now: NOW })).toEqual([]);
   });
 });
 

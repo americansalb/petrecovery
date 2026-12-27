@@ -177,6 +177,6 @@ describe('on a phone the send button is in reach', () => {
     expect(page).toMatch(/\} else if \(placing\) \{[\s\S]{0,400}<StickyActions watchId=\{SEEN_SEND_ID\} compact>\s*<button type="button" onClick=\{seeing\.send\} disabled=\{seeing\.busy \|\| !seeing\.ready\}/);
     expect(card).toMatch(/export const SEEN_SEND_ID = 'rf-seen-send';/);
     // The page's own pinned bar steps aside for the card.
-    expect(page).toMatch(/if \(status\.key === 'lost' && !isOwner && plainPage\) \{\s*bar = \(/);
+    expect(page).toMatch(/if \(status\.key === 'lost' && !isOwner && plainPage && hasGround\) \{/);
   });
 });
