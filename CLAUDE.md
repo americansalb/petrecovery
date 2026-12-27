@@ -524,6 +524,40 @@ or a crawler can reach. Enforced by
 `frontend/__tests__/lib/redraw-on-open.test.js` and
 `frontend/__tests__/lib/kit-refresh.test.js`.
 
+### An owner is known by what was sent to them, never by what they type
+
+Founder, 2026-12-27, having opened his search from the email that said
+his pet was seen: "it's asking me to sign in and things like that.
+Shouldn't it recognize the email that I'm the owner? ... Even if I'm not
+signed in, it should know that." Someone who reports a pet without
+signing in runs their search by the owner's key
+(`frontend/app/lib/ownerKey.js`): a cookie in the browser that made the
+report, and a link in the first email. Only the key's hash is kept, so a
+later email cannot repeat it, and the email about a sighting sent the
+owner to their own search as a visitor.
+
+That email, and the text to an owner who asked for texts, now carry a
+link of their own (`mintOwnerLink`,
+`GET /api/mission/[missionId]/own?t=`): the case, a date seven days
+ahead and a signature made with the site's secret, with nothing stored.
+Opened, it does what the key does: that one search, as its owner, on any
+phone or computer, until its date. An owner with an account is known the
+same way on a browser they are not signed in on. It opens nothing else of
+the account.
+
+- It goes to the address and the number on the report and nowhere else:
+  never into a page, a push, the bell, a post or a link anyone else is
+  sent.
+- An owner's link, a key or an email address is never accepted from a
+  form. Typing an owner's address proves nothing and must open nothing.
+- A wrong, changed or old link is answered exactly as a good one is.
+- A new email or text to an owner about their search should carry
+  `mintOwnerLink` the same way.
+
+Enforced by `frontend/__tests__/lib/ownerKey.test.js`,
+`frontend/__tests__/api/mission-own.test.js` and
+`frontend/__tests__/api/witness-sighting.test.js`.
+
 ### The site's address is built in, never configured
 
 Every absolute URL the pet site produces (email and SMS links, flyer QR

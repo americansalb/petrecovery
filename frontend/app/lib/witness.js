@@ -31,6 +31,7 @@ import { isPushConfigured, sendPushToUser } from '@/app/lib/push';
 import { sendEmail, escapeHtml } from '@/app/lib/email';
 import { textOwnerAboutSighting } from '@/app/lib/sms';
 import { getEmailBaseUrl } from '@/app/lib/config';
+import { mintOwnerLink, OWNER_LINK_DAYS } from '@/app/lib/ownerKey';
 import { onSeeing } from '@/app/lib/brief';
 import { SIGHTINGS_PER_HOUR, OWNER_EMAILS_PER_HOUR, SIGHTING_MAX_KM } from '@/app/lib/sightingLimits';
 
@@ -271,18 +272,24 @@ export async function recordWitnessSighting(caseParam, value, { userId = null, n
     if (isPushConfigured()) {
       sendPushToUser(prisma, pet.reporter.id, { title, body, url }).catch((e) => console.error('[witness] owner push failed:', e?.message));
     }
+    // The owner's own link (app/lib/ownerKey.js): it opens the search as them on any phone or computer, with no
+    // sign-in, for a week. It goes to the address and the number on the report and nowhere else: the bell and the
+    // push above keep the plain address. Before 2026-12-27 the email sent the owner to the search as a visitor,
+    // which asked them to join it or sign in.
+    const own = mintOwnerLink(pet.id, now.getTime());
+    const ownUrl = own ? `/api/mission/${encodeURIComponent(pet.caseNumber)}/own?t=${own}` : url;
     if (pet.reporter.email && thisHour < OWNER_EMAILS_PER_HOUR) {
-      const link = `${getEmailBaseUrl()}${url}`;
+      const link = `${getEmailBaseUrl()}${ownUrl}`;
       // Every word that came from the witness or the report is escaped: the place and the note are typed by strangers.
       sendEmail({
         to: pet.reporter.email,
         subject: `${title}${place ? ` near ${place}` : ''}`,
-        html: `<p>Hi ${escapeHtml(pet.reporter.firstName || 'there')},</p><p>${escapeHtml(body)}</p>${value.note ? `<p>"${escapeHtml(value.note)}"</p>` : ''}<p><a href="${link}">Open ${escapeHtml(name)}'s search</a> to see where on the map.</p>`,
+        html: `<p>Hi ${escapeHtml(pet.reporter.firstName || 'there')},</p><p>${escapeHtml(body)}</p>${value.note ? `<p>"${escapeHtml(value.note)}"</p>` : ''}<p><a href="${link}">Open ${escapeHtml(name)}'s search</a> to see where on the map.</p>${own ? `<p style="color:#64748b;font-size:13px;">The link opens the search as you, the owner, on any phone or computer for ${OWNER_LINK_DAYS} days. Keep it to yourself.</p>` : ''}`,
       }).catch((e) => console.error('[witness] owner email failed:', e?.message));
     }
     // And a text, to an owner who asked to be texted about sightings when they reported (app/lib/sms.js). Only where
     // the site can send texts, a few an hour at most; it says it sent one only when the text service took it.
-    textOwnerAboutSighting({ caseId: pet.id, title, place, url }).catch((e) => console.error('[witness] owner text failed:', e?.message));
+    textOwnerAboutSighting({ caseId: pet.id, title, place, url: ownUrl }).catch((e) => console.error('[witness] owner text failed:', e?.message));
   }
 
   // Everyone with the search open, live.
