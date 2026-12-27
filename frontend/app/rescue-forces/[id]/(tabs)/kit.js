@@ -73,8 +73,9 @@ export function Lit({ href, onClick, children, size = 'lg', icon = null, disable
 export function Ghost({ href, onClick, children, tint = 'seen', dark = true, icon = null, className = '' }) {
   const cls = `rf-ghost is-${tint} ${dark ? 'is-dark' : 'is-light'} h-11 px-4 text-[15px] ${className}`;
   if (href) {
+    // `onClick` with `href`, as on Lit: a link that a plain click may handle in place.
     return (
-      <Link href={href} prefetch={false} className={cls}>
+      <Link href={href} prefetch={false} onClick={onClick} className={cls}>
         {icon}
         {children}
       </Link>

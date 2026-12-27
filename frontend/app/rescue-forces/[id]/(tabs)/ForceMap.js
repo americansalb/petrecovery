@@ -35,6 +35,11 @@
  * nowhere (founder, 2026-12-27: "i just need quick access to my controls
  * and see my location"). This file reads no position itself.
  *
+ * While someone says where they saw the pet (`pet.placing`), a tap on the
+ * map is the place and its pin can be dragged (`onPlace`, `pet.pin`): the
+ * sighting's card on the pet's page has no map of its own, because this
+ * is the map (founder, 2026-12-27: "Sighting in page").
+ *
  * An area of the search that is drawn can be tapped (`onArea`): the pet's
  * page opens that area's card in place, so someone can pick ground from
  * the map (founder, 2026-12-27: "It should be simple ... like I can click
@@ -386,10 +391,12 @@ const PHONE_FIT = 2.08;
  *
  * `pet`: the pet whose page is open, or null:
  * { id, lat, lng, near (fly in close: a search still open), sightings: [{ id, at, lat, lng, address }],
- *   mark ({ next, picked, mine }: areas' keys), me ({ lat, lng, accuracy }: the reader's own place) }.
+ *   mark ({ next, picked, mine }: areas' keys), me ({ lat, lng, accuracy }: the reader's own place),
+ *   placing (a sighting's place is being put on the map), pin ({ lat, lng }: where it is so far) }.
  * `onArea(key, caseId)`: an area of the search that is drawn was tapped.
+ * `onPlace({ lat, lng })`: while `pet.placing`, the map was tapped or the pin dragged there.
  */
-export default function ForceMap({ force = null, pets, shown, onOpen, wide = false, stage = false, ground = null, selected = null, onSelect = null, lit = false, focus = null, home = 0, follow = false, onClose = null, pet = null, onArea = null }) {
+export default function ForceMap({ force = null, pets, shown, onOpen, wide = false, stage = false, ground = null, selected = null, onSelect = null, lit = false, focus = null, home = 0, follow = false, onClose = null, pet = null, onArea = null, onPlace = null }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const pinsRef = useRef(null);
@@ -404,6 +411,8 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
   const closeRef = useRef(onClose);
   const petRef = useRef(pet);
   const areaRef = useRef(onArea);
+  const placeRef = useRef(onPlace);
+  const pinRef = useRef(null);
   const seenRef = useRef(null);
   const meRef = useRef(null);
   // The marked area the map last moved for, and whether it went out past the pet's search to show it.
@@ -418,6 +427,7 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
   closeRef.current = onClose;
   petRef.current = pet;
   areaRef.current = onArea;
+  placeRef.current = onPlace;
 
   const padding = () =>
     stage && wide
@@ -558,6 +568,7 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
       litRef.current = null;
       seenRef.current = null;
       meRef.current = null;
+      pinRef.current = null;
       wrapsRef.current = new Map();
     };
     // Built once; pins, ground and light follow below.
@@ -691,6 +702,49 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
     seenRef.current = group;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pet?.id, pet?.sightings, ground]);
+
+  // Where a sighting is being put: a tap anywhere on the map is the place. An area under the tap does not open
+  // its card while this is on (the page hands in no `onArea` then), so the tap reaches the map.
+  const placing = Boolean(pet?.placing && onPlace);
+  useEffect(() => {
+    const map = mapRef.current;
+    const box = containerRef.current;
+    if (!map || !box) return undefined;
+    // Leaflet keeps its own classes on this node, so this one is set by hand.
+    box.classList.toggle('is-placing', placing);
+    if (!placing) return undefined;
+    const tapped = (e) => placeRef.current?.({ lat: e.latlng.lat, lng: e.latlng.lng });
+    map.on('click', tapped);
+    return () => {
+      map.off('click', tapped);
+      box.classList.remove('is-placing');
+    };
+  }, [placing]);
+  // And its pin: orange, as every sighting on the site is, and dragged to move it.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const at = placing && pet.pin && Number.isFinite(pet.pin.lat) && Number.isFinite(pet.pin.lng) ? [pet.pin.lat, pet.pin.lng] : null;
+    if (!at) {
+      if (pinRef.current) pinRef.current.remove();
+      pinRef.current = null;
+      return;
+    }
+    if (pinRef.current) {
+      pinRef.current.setLatLng(at);
+    } else {
+      const marker = L.marker(at, { icon: L.divIcon({ className: '', html: node('span', 'rf-seen-pin'), iconSize: [30, 38], iconAnchor: [15, 36] }), draggable: true, keyboard: false, zIndexOffset: 1500 });
+      marker.on('dragend', () => {
+        const to = marker.getLatLng();
+        placeRef.current?.({ lat: to.lat, lng: to.lng });
+      });
+      marker.addTo(map);
+      pinRef.current = marker;
+    }
+    // A street that was typed, or the phone's own reading, can be off the screen: the map takes it in with the search.
+    if (!clearView().contains(at)) map.flyToBounds(petBounds(pet).extend(at), { ...padding(), maxZoom: 17, duration: 0.6 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placing, pet?.pin?.lat, pet?.pin?.lng]);
 
   // The reader's own place, while they are out on an area they took: one blue dot, for them. The page hands it
   // in from their own browser (useMyPlace.js); nobody else's place is known to the site or drawn here.

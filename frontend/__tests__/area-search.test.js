@@ -43,10 +43,10 @@ const part = (source, from, to) => source.slice(source.indexOf(from), source.ind
 
 describe('helping search never leaves the page', () => {
   test('the main button of a lost pet opens the search here, on a computer and on a phone', () => {
-    expect(page).toMatch(/<AreaButton flow=\{flow\} name=\{name\} fallbackHref=\{missionHref\} \/>\s*\{areaCard\(true\)\}/);
+    expect(page).toMatch(/<AreaButton flow=\{flow\} name=\{name\} fallbackHref=\{missionHref\} \/>\}\s*\{stepCard\(true\)\}/);
     expect(page).toMatch(/<AreaButton flow=\{flow\} name=\{seenName\} fallbackHref=\{missionHref\} size="md" align="start" dark=\{false\} \/>/);
     // On a phone a step of the search rides first in the sheet, under the map.
-    expect(page).toMatch(/\{areaCard\(false\)\}\s*\{top\}/);
+    expect(page).toMatch(/\{stepCard\(false\)\}\s*\{top\}/);
     // No button that says "Help search" is a link to the search screen any more.
     expect(code(page)).not.toMatch(/<Lit href=\{missionHref\}[^>]*>\s*<span className="truncate">Help search/);
   });
@@ -62,8 +62,8 @@ describe('helping search never leaves the page', () => {
   });
 
   test('"Help search" on the force\'s page opens the pet in place with its search started', () => {
-    expect(shell).toMatch(/\(caseNumber, \{ search = '' \} = \{\}\) => \{/);
-    expect(shell).toMatch(/const url = `\$\{petPath\(caseNumber\)\}\$\{search \? `\?search=\$\{encodeURIComponent\(search\)\}` : ''\}`;/);
+    expect(shell).toMatch(/\(caseNumber, \{ search = '', seen = false \} = \{\}\) => \{/);
+    expect(shell).toMatch(/const url = `\$\{petPath\(caseNumber\)\}\$\{seen \? '\?seen=1' : search \? `\?search=\$\{encodeURIComponent\(search\)\}` : ''\}`;/);
     // The pet's page reads it from the address, so a link someone was sent opens the search too.
     expect(page).toMatch(/const asked = searchAsked\(window\.location\.search\);\s*if \(asked\) openArea\(asked\.key\);/);
     // An area tapped on the force's own map opens its pet with that area's card.
@@ -73,11 +73,11 @@ describe('helping search never leaves the page', () => {
 
   test('an area on the map or in the list opens its card: "like I can click here"', () => {
     expect(map).toMatch(/if \(tap\) \{\s*shape\.on\('click', \(e\) => \{\s*L\.DomEvent\.stopPropagation\(e\);\s*tap\(area\.key, search\.caseId\);/);
-    expect(page).toMatch(/const pickArea = hasGround && flow\.has && !flow\.held && !flow\.just \? openArea : null;/);
+    expect(page).toMatch(/const pickArea = hasGround && flow\.has && !flow\.held && !flow\.just && !seeing\.open \? openArea : null;/);
     expect(page).toMatch(/<SearchCard search=\{search\} name=\{name\} onPick=\{pickArea\} \/>/);
     expect(page).toMatch(/<button type="button" onClick=\{\(\) => onPick\(area\.key\)\}/);
     // The map marks the area to search next, the one whose card is open and the one this person took.
-    expect(page).toMatch(/next: flow\.step === 'look' \? flow\.next\?\.key \|\| null : null,/);
+    expect(page).toMatch(/next: plainPage \? flow\.next\?\.key \|\| null : null,/);
     expect(page).toMatch(/mine: flow\.held\?\.key \|\| null,/);
     // And shows an area that is off the screen: a pet can be seen a mile from where it was lost.
     expect(map).toMatch(/if \(marked && !clearView\(\)\.contains\(marked\.bounds\)\) \{\s*map\.flyToBounds\(petBounds\(pet\)\.extend\(marked\.bounds\)/);
@@ -249,7 +249,8 @@ describe('out on an area: two controls, and the rest under More', () => {
   });
 
   test('the pinned bar is not laid across a step of the search', () => {
-    expect(page).toMatch(/if \(status\.key === 'lost' && !isOwner && flow\.step === 'look'\) \{\s*bar = \(/);
+    expect(page).toMatch(/const plainPage = shownStep === 'look';/);
+    expect(page).toMatch(/if \(status\.key === 'lost' && !isOwner && plainPage\) \{\s*bar = \(/);
   });
 });
 

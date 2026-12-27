@@ -197,14 +197,42 @@ controls and see my location etc". So:
   nobody has opened is set out by its first read (its areas are made, and
   the map server is asked once for its streets), so that read waits for
   someone to ask to search: a visitor or a crawler must not start it.
-- The owner's desk is still the search screen (`/mission-control`), and so
-  is the form that reports a sighting. Do not add a new link from a
-  helper's button to `/mission-control`.
+- The owner's desk is still the search screen (`/mission-control`). Do not
+  add a new link from a helper's button to `/mission-control`.
 
 "Join to help" is "Join the force", and quiet beside the main button: he
 could not tell the two apart ("Now, how do I help? Do I join that, or do I
 click the help button"). Enforced by `frontend/__tests__/area-search.test.js`
 and `frontend/__tests__/lib/area-search.test.js`.
+
+A sighting is sent from the pet's page too. Asked on 2026-12-27 what to
+build next, he answered "Sighting in page": until then "I've seen Max"
+opened a sheet whose way to send one was a link to the search screen. The
+card stands where the search's cards stand
+(`frontend/app/cases/[caseNumber]/components/SeenSteps.js`,
+`useSighting.js`, words in `frontend/app/lib/sightingWords.js`). He chose
+it as the next thing to build and was not shown a drawing of it first: it
+is built in the search card's own language, and what he thinks of it was
+not known when this was written.
+
+- Where is a tap on the page's map, and the pin can be dragged. On a phone
+  the phone's own reading can be the place, when its owner asks for it
+  ("Use where I am"), held to the search's rule on a rough one. A street
+  can be typed instead. A computer's position is never asked for.
+- When is the search screen's four choices. One button sends it, to the
+  route that screen's form sends to, and the card says what goes: the
+  place and the time, never a number.
+- A street is named by its street, never by a house number. What the
+  owner did about a sighting is said as what they did and when ("Avery
+  said they are going, at 3:45 pm"), never as where they are.
+- The card writes no advice. How to behave near a pet is the owner's own
+  answer, shown on the page as "If you see Max".
+- "I've seen" on the force's page opens the pet in place with the card
+  (`?seen=1`). Where a page has no map to tap (a found pet, a report with
+  no place) the older sheet still leads to the search screen's form.
+
+Enforced by `frontend/__tests__/sighting-in-page.test.js` and
+`frontend/__tests__/lib/sighting-words.test.js`.
 
 ### Nobody is said to be somewhere unless the site is tracking them
 

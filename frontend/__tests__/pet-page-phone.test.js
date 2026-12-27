@@ -126,7 +126,8 @@ describe("the phone's page", () => {
     expect(phoneBranch).toMatch(/\{signedIn && !isOwner && help\}/);
     // The search opens here, in the sheet: the button names the area to search next (area-search.test.js).
     expect(phoneBranch).toMatch(/<AreaButton flow=\{flow\} name=\{seenName\} fallbackHref=\{missionHref\} size="md" align="start" dark=\{false\} \/>/);
-    expect(phoneBranch).toMatch(/<Ghost onClick=\{\(\) => setSheet\('sighting'\)\}/);
+    // "I've seen" opens the sighting's card here (sighting-in-page.test.js).
+    expect(phoneBranch).toMatch(/<Ghost onClick=\{openSeen\} tint="seen" dark=\{false\}/);
   });
 
   test('the owner\'s number shows whole: it never truncates, only the name before it does', () => {
@@ -137,7 +138,7 @@ describe("the phone's page", () => {
     expect(phoneBranch).toMatch(/\{!ownerView && \(\s*<IfYouSee/);
     expect(phoneBranch).toMatch(/\{!ownerView && others\}/);
     // Nor is the bar pinned across a step of the search, which has its own controls.
-    expect(phoneBranch).toMatch(/if \(status\.key === 'lost' && !isOwner && flow\.step === 'look'\) \{\s*bar = \(/);
+    expect(phoneBranch).toMatch(/if \(status\.key === 'lost' && !isOwner && plainPage\) \{\s*bar = \(/);
     expect(phoneBranch).toMatch(/<OwnerPanel \{\.\.\.ownerPanelProps\} reunitedButton=\{false\} \/>/);
     expect(phoneBranch).toMatch(/Open \$\{shortName\}'s search/);
   });

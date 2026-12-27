@@ -46,6 +46,13 @@
  * their eyes only (./components/useMyPlace.js). The owner's desk is still
  * the search screen.
  *
+ * A sighting is sent from here too (founder, 2026-12-27: "Sighting in
+ * page"). "I've seen Max" opens a card in the same place: a tap on the
+ * map is where, four words are when, and one button sends it
+ * (./components/SeenSteps.js, useSighting.js). Where the page has no map
+ * to tap (a found pet, a report with no place) the older sheet still
+ * leads to the search screen's form.
+ *
  * The link preview is built by the server page (page.js). This fetches the
  * public case, which never includes the owner's email, and the force's
  * part (/api/public/missions/[caseNumber]/help, app/lib/petRoom.js).
@@ -92,8 +99,10 @@ import StickyActions from './components/StickyActions';
 import FinderGuide, { IfYouSee } from './components/FinderGuide';
 import PhoneTop, { OwnerTop, OWNER_TILE } from './components/PhoneTop';
 import { AreaButton, AreaCard } from './components/AreaSteps';
+import { SeenCard, SEEN_SEND_ID } from './components/SeenSteps';
 import useAreaSearch from './components/useAreaSearch';
 import useMyPlace from './components/useMyPlace';
+import useSighting from './components/useSighting';
 
 const ForceMap = dynamic(() => import('@/app/rescue-forces/[id]/(tabs)/ForceMap'), {
   ssr: false,
@@ -420,14 +429,19 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
     };
   }, [caseNumber, attempt]);
 
-  // The homepage's "I've seen Linda" buttons link here with ?seen=1: open the
-  // sighting sheet as soon as the report has loaded, if it is still open.
-  useEffect(() => {
-    if (!ready) return;
-    if (new URLSearchParams(window.location.search).get('seen') !== '1') return;
-    const key = caseStatus(c).key;
-    if (key === 'lost' || key === 'found') setSheet('sighting');
-  }, [ready, c]);
+  // The pet again, without the page going back to its skeleton: after a sighting is sent from here, so that it
+  // is on the map and in the list at once.
+  const refreshPet = useCallback(async () => {
+    if (!caseNumber) return;
+    try {
+      const res = await fetch(`/api/public/missions/${encodeURIComponent(caseNumber)}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      setGot((g) => (g.ref === caseNumber ? { ref: caseNumber, c: data } : g));
+    } catch {
+      /* the page keeps what it has */
+    }
+  }, [caseNumber]);
 
   // The force looking for the pet, its needs for the pet, the ground of the
   // search and the rest (app/lib/petRoom.js). Again when the viewer signs
@@ -471,7 +485,41 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
   // Their own place on the map, while they are out on an area and only then.
   const myPlace = useMyPlace(flow.step === 'taken');
   const openArea = flow.open;
+  const reloadFlow = flow.reload;
+  const flowReady = flow.ready;
   const caseId = c?.id || null;
+
+  /* ---------------------------- A sighting, on this page ---------------------------- */
+
+  // "I've seen Max" for the same pets and people as the search: a lost pet with a place on the map, and anyone
+  // but its owner. Where the page has no map to tap, the older sheet still leads to the search screen's form.
+  const afterSighting = useCallback(() => {
+    refreshPet();
+    loadRoom();
+    // The search has a new circle round the sighting. A search nobody has opened is not set out by this.
+    if (flowReady) reloadFlow();
+  }, [refreshPet, loadRoom, flowReady, reloadFlow]);
+  const seeing = useSighting({ caseId: canSearch ? c.id : null, caseNumber: canSearch ? c.missionNumber || caseNumber : '', on: canSearch, onSent: afterSighting });
+  const startSeeing = seeing.start;
+  const openSeen = useCallback(() => (canSearch ? startSeeing() : setSheet('sighting')), [canSearch, startSeeing]);
+  // The homepage's "I've seen Linda" buttons, and "I've seen" on a Rescue Force's page, come here with ?seen=1:
+  // the sighting opens as soon as the report has loaded, if it is still open. Once for each time the pet is
+  // opened: the page reads the pet again after a sighting is sent, and that must not open the form again.
+  const seenAsked = useRef(null);
+  useEffect(() => {
+    if (!ready) {
+      seenAsked.current = null;
+      return;
+    }
+    if (seenAsked.current === caseId) return;
+    seenAsked.current = caseId;
+    if (new URLSearchParams(window.location.search).get('seen') !== '1') return;
+    const key = caseStatus(c).key;
+    if (key === 'lost' && canSearch) startSeeing();
+    else if (key === 'lost' || key === 'found') setSheet('sighting');
+  }, [ready, c, caseId, canSearch, startSeeing]);
+  // Which card is in front of the person: a sighting's, or a step of the search.
+  const shownStep = seeing.open ? (seeing.sent ? 'sent' : 'seen') : flow.step;
   // "Help search" on the force's page, and a link someone was sent, open the search here: ?search=1 is the
   // area to search next, ?search=<key> that area.
   useEffect(() => {
@@ -484,11 +532,11 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
   const stepWas = useRef('look');
   useEffect(() => {
     const was = stepWas.current;
-    stepWas.current = flow.step;
-    if (was === flow.step || flow.step === 'look') return;
+    stepWas.current = shownStep;
+    if (was === shownStep || shownStep === 'look') return;
     if (window.matchMedia('(max-width: 1023.98px)').matches) window.scrollTo({ top: 0, behavior: 'smooth' });
     else document.getElementById(ACTIONS_ID)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [flow.step]);
+  }, [shownStep]);
 
   // Someone who is not in the force taps a need: they join first, then
   // what they tapped goes through.
@@ -890,36 +938,57 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
   const meWhere = placeToSearch(myPlace.place, [hasCoords ? { lat, lng } : null, flow.held?.center], distanceMeters);
   const myDot = { asked: myPlace.asked, problem: myPlace.problem, shown: meWhere === 'near' || meWhere === 'away', away: meWhere === 'away', far: meWhere === 'far', start: myPlace.start };
   const briefPet = { petName, petSpecies: c.petSpecies, petColor: c.petColor, petBreed: c.petBreed, details: c.details };
-  const areaCard = (dark) => (
-    <AreaCard
-      flow={flow}
-      dark={dark}
-      name={name}
-      seenName={dark ? name : seenName}
-      pet={briefPet}
-      ownerName={contactName || 'The owner'}
-      hasForce={Boolean(force)}
-      phone={phone}
-      callWho={contactName || 'the owner'}
-      kitReady={kitReady}
-      onSeen={() => setSheet('sighting')}
-      place={myDot}
-      searchHref={missionHref}
-    />
-  );
+  // The card in front of the person, in the pet's navy card on a computer (`dark`) and at the top of the sheet on
+  // a phone: a sighting's while one is being sent, or else the step of the search they are on.
+  const stepCard = (dark) =>
+    seeing.open ? (
+      <SeenCard
+        seeing={seeing}
+        dark={dark}
+        narrow={narrow}
+        name={name}
+        seenName={dark ? name : seenName}
+        signedIn={signedIn}
+        ownerName={contactName || 'the owner'}
+        phone={phone}
+        callWho={contactName || 'the owner'}
+        near={hasCoords ? { lat, lng } : null}
+        timeZone={c.timeZone || undefined}
+      />
+    ) : (
+      <AreaCard
+        flow={flow}
+        dark={dark}
+        name={name}
+        seenName={dark ? name : seenName}
+        pet={briefPet}
+        ownerName={contactName || 'The owner'}
+        hasForce={Boolean(force)}
+        phone={phone}
+        callWho={contactName || 'the owner'}
+        kitReady={kitReady}
+        onSeen={openSeen}
+        place={myDot}
+        searchHref={missionHref}
+      />
+    );
+  // The page as it stands, with no card of the search or of a sighting in front of it.
+  const plainPage = shownStep === 'look';
   // From "How you can help": the area to search next, or, for a job that already took an area, that area.
-  const reloadFlow = flow.reload;
   const searchHere = hasGround ? (how) => (how?.taken ? reloadFlow() : openArea()) : null;
   // An area tapped on the map or in the list opens its card. Not while they are out on one: that card stays.
-  const pickArea = hasGround && flow.has && !flow.held && !flow.just ? openArea : null;
+  // And not while a sighting is being put on the map: a tap is then the place.
+  const pickArea = hasGround && flow.has && !flow.held && !flow.just && !seeing.open ? openArea : null;
   const mark =
     flow.on && flow.has
       ? {
-          next: flow.step === 'look' ? flow.next?.key || null : null,
-          picked: flow.step === 'area' || flow.step === 'join' || flow.step === 'before' ? flow.pickedKey : null,
+          next: plainPage ? flow.next?.key || null : null,
+          picked: !seeing.open && (flow.step === 'area' || flow.step === 'join' || flow.step === 'before') ? flow.pickedKey : null,
           mine: flow.held?.key || null,
         }
       : null;
+  // Where the sighting is being put: a tap on the map, or the pin dragged.
+  const placing = seeing.open && !seeing.sent;
 
   const others = <OtherPets force={force} pets={room?.others} onOpen={openPet} onAll={back} />;
   const ownerPanelProps = {
@@ -1001,12 +1070,14 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
         mark,
         // Their own place, read by their own browser and drawn for them (useMyPlace.js). It goes to the map and nowhere else.
         me: flow.step === 'taken' ? myPlace.place : null,
+        placing,
+        pin: placing && seeing.where ? { lat: seeing.where.lat, lng: seeing.where.lng } : null,
       }
     : null;
   // The pet as a pin, for a stage with no force's pets to draw.
   const pin = hasCoords && open ? { id: c.id, caseNumber: caseRefNumber, name: title, species: c.petSpecies || null, status: status.key, when: caseTimeline(c), photo: c.petPhotoUrl || null, lat, lng } : null;
   const over = overFor({ share, backHref, backLabel: 'Lost & Found', locate: flow.step === 'taken' ? myDot : null });
-  const shown = { on: true, scene, title, map, pin, search, over, noPlace: !hasCoords, problem: false, onArea: pickArea };
+  const shown = { on: true, scene, title, map, pin, search, over, noPlace: !hasCoords, problem: false, onArea: pickArea, onPlace: placing ? seeing.place : null };
 
   /* ------------------------------ The phone's page ------------------------------ */
 
@@ -1059,8 +1130,8 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
             <div className="flex flex-col gap-2">
               {/* The one thing to do: the area to search next, opened here. Then the sighting, the owner's number
                   and the rest. */}
-              <AreaButton flow={flow} name={seenName} fallbackHref={missionHref} size="md" align="start" dark={false} />
-              <Ghost onClick={() => setSheet('sighting')} tint="seen" dark={false} icon={<Eye className="h-[18px] w-[18px] text-orange-600" aria-hidden="true" />}>
+              {!seeing.open && <AreaButton flow={flow} name={seenName} fallbackHref={missionHref} size="md" align="start" dark={false} />}
+              <Ghost onClick={openSeen} tint="seen" dark={false} icon={<Eye className="h-[18px] w-[18px] text-orange-600" aria-hidden="true" />}>
                 <span className="truncate">I&apos;ve seen {seenName}</span>
               </Ghost>
               {phone && (
@@ -1096,12 +1167,12 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
 
     // One row, 56px, that never wraps. A member: the map first, as on a computer.
     let bar = null;
-    // Not during a step of the search: that card has its own controls, and the bar would lie across them.
-    if (status.key === 'lost' && !isOwner && flow.step === 'look') {
+    // Not during a step of the search or a sighting: that card has its own controls, and the bar would lie across them.
+    if (status.key === 'lost' && !isOwner && plainPage) {
       bar = (
         <StickyActions watchId={ACTIONS_ID} compact>
           {signedIn && hasGround ? (
-            <button type="button" onClick={() => (flow.step === 'look' ? openArea() : window.scrollTo({ top: 0, behavior: 'smooth' }))} className={BAR_DARK}>
+            <button type="button" onClick={() => openArea()} className={BAR_DARK}>
               <MapIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
               <span className="truncate">{flow.held ? 'Your area' : flow.next ? searchLabel(flow.next) : 'Search on the map'}</span>
             </button>
@@ -1111,13 +1182,13 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
               <span className="truncate">Search on the map</span>
             </Link>
           ) : (
-            <button type="button" onClick={() => setSheet('sighting')} className={BAR_PRIMARY}>
+            <button type="button" onClick={openSeen} className={BAR_PRIMARY}>
               <Eye className="h-5 w-5 shrink-0" aria-hidden="true" />
               <span className="truncate">I&apos;ve seen {seenName}</span>
             </button>
           )}
           {signedIn && (
-            <button type="button" onClick={() => setSheet('sighting')} aria-label={`I've seen ${name}`} className={ICON_BUTTON}>
+            <button type="button" onClick={openSeen} aria-label={`I've seen ${name}`} className={ICON_BUTTON}>
               <Eye size={20} aria-hidden="true" />
             </button>
           )}
@@ -1128,6 +1199,16 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
           )}
           <button type="button" onClick={share} aria-label="Share" className={ICON_BUTTON}>
             <Share2 size={20} aria-hidden="true" />
+          </button>
+        </StickyActions>
+      );
+    } else if (placing) {
+      // A sighting's form is taller than the sheet's first screen: its send button is pinned until the card's
+      // own is on the screen, and waits, like that one, for a place.
+      bar = (
+        <StickyActions watchId={SEEN_SEND_ID} compact>
+          <button type="button" onClick={seeing.send} disabled={seeing.busy || !seeing.ready} className={`${BAR_DARK} disabled:opacity-50`}>
+            <span className="truncate">Send to {contactName || 'the owner'}</span>
           </button>
         </StickyActions>
       );
@@ -1151,8 +1232,8 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
       left: (
         <div className="mx-auto flex w-full max-w-lg flex-col gap-4 pb-2">
           <div className="mx-auto -mb-1 mt-2 h-1 w-9 shrink-0 rounded-full bg-midnight-300" aria-hidden="true" />
-          {/* A step of the search rides first in the sheet, under the map: the area, the tick, their two controls. */}
-          {areaCard(false)}
+          {/* A step of the search, or a sighting being sent, rides first in the sheet, under the map. */}
+          {stepCard(false)}
           {top}
 
           {isOwner && open && (
@@ -1222,11 +1303,11 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
   } else if (status.key === 'lost') {
     actions = (
       <>
-        <AreaButton flow={flow} name={name} fallbackHref={missionHref} />
-        {areaCard(true)}
-        {flow.step === 'look' && (
+        {!seeing.open && <AreaButton flow={flow} name={name} fallbackHref={missionHref} />}
+        {stepCard(true)}
+        {plainPage && (
           <>
-            <Ghost onClick={() => setSheet('sighting')} tint="seen" icon={<Eye className="h-[18px] w-[18px] text-orange-400" aria-hidden="true" />}>
+            <Ghost onClick={openSeen} tint="seen" icon={<Eye className="h-[18px] w-[18px] text-orange-400" aria-hidden="true" />}>
               <span className="truncate">I&apos;ve seen {name}</span>
             </Ghost>
             <div className="flex gap-2">
@@ -1372,6 +1453,7 @@ export default function CasePageClient() {
               selected={view.pin?.id || null}
               pet={view.map}
               onArea={view.onArea || null}
+              onPlace={view.onPlace || null}
               onOpen={NOWHERE}
             />
           ) : (
