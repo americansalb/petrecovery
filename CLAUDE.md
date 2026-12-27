@@ -106,9 +106,14 @@ What comes next for that page (founder, 2026-12-27): "the rescue forces page
 and the individual pet page have to be integrated into a single thing. It
 has to be a seamless experience. They have to be like a part of one." Today
 a pet still opens a page of its own (`/cases/[caseNumber]`) that looks
-nothing like the force's. The design that joins them is drawn on the same
-canvas and built once he has picked it; anything done to either page in the
-meantime should bring them closer, not further apart.
+nothing like the force's. The design that joins them is on the same canvas,
+under "New: the force and the pet are one page" (drawn 2026-12-27, shown to
+him, not yet picked): a pet opens inside the force's page, the same map
+flown in to its search and the same panels holding what the pet's page
+holds today, and the way back flies out; a pet's own link opens on the pet
+with its force as the way out, and on a phone the Rescue Forces tab stays
+lit through both. It is built once he has picked it; anything done to
+either page in the meantime should bring them closer, not further apart.
 
 ### Nobody is said to be somewhere unless the site is tracking them
 

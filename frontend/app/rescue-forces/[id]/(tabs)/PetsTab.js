@@ -170,7 +170,7 @@ function PetCard({ pet, card, lead, count = '', compact = false, onShow = null, 
  * the pet's page. Both are one tap, as before.
  */
 function PetRow({ pet, card, toMap, on, onPoint }) {
-  const detail = pet.status !== 'lost' ? pet.near : card?.taken ? (card.taken === 1 ? '1 area taken.' : `${card.taken} areas taken.`) : card?.started ? `${card.searched} of ${card.total} areas searched in 12 h.` : '';
+  const detail = pet.status !== 'lost' ? pet.near : card?.taken ? (card.taken === 1 ? '1 area taken.' : `${card.taken} areas taken.`) : card?.started ? `${card.searched} of ${card.total} searched in 12 h.` : '';
   return (
     <li>
       <Link

@@ -243,6 +243,13 @@ describe('house rules', () => {
     }
   });
 
+  test('a row of the list says its search in a line that fits beside "1 needed"', () => {
+    // On the live page "0 of 5 areas searched in 12 h." was cut to "0 of 5 areas sear..." beside the badge.
+    const tab = read(`${TABS}/PetsTab.js`);
+    expect(tab).toMatch(/\$\{card\.searched\} of \$\{card\.total\} searched in 12 h\./);
+    expect(tab).not.toMatch(/areas searched in 12 h/);
+  });
+
   test('the estimate is for shading: no screen prints it', () => {
     const tab = shown(`${TABS}/PetsTab.js`);
     expect(tab).not.toMatch(/strength/);
