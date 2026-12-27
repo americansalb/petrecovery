@@ -143,10 +143,31 @@ describe("the phone's page", () => {
     expect(phoneBranch).toMatch(/Open \$\{shortName\}'s search/);
   });
 
-  test('the pinned bar on a phone is one row of 56px whose words cannot wrap', () => {
+  test('the pinned bar on a phone is one row of 56px whose buttons cannot wrap onto a second', () => {
     expect(sticky).toMatch(/if \(compact\) \{\s*return \(\s*<div className="fixed inset-x-0 bottom-16 z-40 flex h-14 items-center/);
     expect(page).toMatch(/const BAR_PRIMARY =\s*'inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap/);
+    expect(page).toMatch(/const BAR_DARK =\s*'inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap/);
     expect(phoneBranch).toMatch(/<span className="truncate">I&apos;ve seen \{seenName\}<\/span>/);
-    expect(phoneBranch.match(/<StickyActions watchId=\{ACTIONS_ID\} compact>/g)).toHaveLength(2);
+  });
+
+  test('the bar\'s search button says its words whole, on two lines of the same 44px button', () => {
+    // Beside three other buttons, "Go to where Max was seen" read "Go to where Max ..." on one line.
+    expect(page).toMatch(/const BAR_WORDS = 'line-clamp-2 min-w-0 whitespace-normal text-left text-\[15px\] leading-\[1\.15\]'/);
+    expect(phoneBranch).toMatch(/<span className=\{BAR_WORDS\}>\{flow\.held \? 'Your area' : flow\.next \? searchLabel\(flow\.next\) : 'Search on the map'\}<\/span>/);
+    expect(phoneBranch).not.toMatch(/<span className="truncate">\{flow\.held/);
+  });
+
+  test('a found pet\'s call button is pinned only once the card\'s own has left the screen', () => {
+    // Watching the whole block of buttons put "Call the finder" directly under "Call the finder (512) 555-0102".
+    expect(page).toMatch(/<Lit id=\{narrow \? FOUND_CALL_ID : undefined\} href=\{`tel:\$\{phone\.tel\}`\}/);
+    expect(phoneBranch).toMatch(/\} else if \(isFound && phone && !isOwner\) \{[\s\S]{0,400}<StickyActions watchId=\{FOUND_CALL_ID\} compact>/);
+    expect(phoneBranch.match(/<StickyActions watchId=\{ACTIONS_ID\} compact>/g)).toHaveLength(1);
+  });
+
+  test('the newest sighting keeps its street: the words take a second line before they are cut', () => {
+    const top = fs.readFileSync(path.join(dir, 'components', 'PhoneTop.js'), 'utf8');
+    const line = top.slice(top.indexOf('export function LatestSighting'), top.indexOf('export default function PhoneTop'));
+    expect(line).toMatch(/<span className="line-clamp-2 min-w-0 flex-1 text-base font-semibold leading-snug text-midnight-900">\{words\}<\/span>/);
+    expect(line).not.toMatch(/className="[^"]*truncate/);
   });
 });

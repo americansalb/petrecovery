@@ -89,6 +89,14 @@ segment default.
   `missionShareMetadata` uses it once it is ready, the pet's photo until
   then. The kit redraws it when the report changes, and its URL carries the
   content hash, so a stale card is never served.
+- **A pet that is home is not shared as a pet to look for.** Once a pet is
+  back home, or its search has closed, `missionShareMetadata` says so
+  ("Max is back home in Austin, TX", "The search for Max in Austin, TX has
+  closed") on every mission-shaped route, the `join` variant included, and
+  the picture is the pet's photo: the kit's card says LOST and carries the
+  family's phone number. Why a search closed is never said. Before
+  2026-12-27 a link pasted weeks after a pet came home still read "Help
+  Find Biscuit".
 - **Raster only — never an SVG.** Facebook, Slack, iMessage, WhatsApp, X and
   LinkedIn all decline `image/svg+xml`, and they decline it silently: the tags
   validate, the URL returns 200, and the card unfurls with no picture. The

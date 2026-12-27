@@ -191,7 +191,9 @@ describe('nothing a pet\'s page had is gone', () => {
     for (const words of ['I&apos;ve seen {name}', 'Call the finder', 'Message the finder', 'Share the good news', 'This search has closed.', 'See pets still missing', 'Share this page', 'Share the link', 'Mark as reunited']) expect(pet).toContain(words);
     // The owner's desk is the search screen, and a search with no ground to give falls back to it.
     expect(pet).toMatch(/const missionHref = `\/mission-control\?mission=\$\{encodeURIComponent\(caseRefNumber\)\}`;/);
-    expect(phone.match(/<StickyActions watchId=\{ACTIONS_ID\} compact>/g)).toHaveLength(2);
+    // A phone pins two bars of buttons: a lost pet's, and a found pet's call button once the card's own is off the screen.
+    expect(phone.match(/<StickyActions watchId=\{ACTIONS_ID\} compact>/g)).toHaveLength(1);
+    expect(phone.match(/<StickyActions watchId=\{FOUND_CALL_ID\} compact>/g)).toHaveLength(1);
   });
 
   test('the owner\'s number is always digits someone can read and tap', () => {

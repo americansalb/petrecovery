@@ -124,6 +124,8 @@ const RecoveryKitPanel = dynamic(() => import('./components/RecoveryKitPanel'), 
 const MarkReunitedModal = dynamic(() => import('@/app/mission-control/components/overlays/MarkReunitedModal'), { ssr: false });
 
 const ACTIONS_ID = 'pet-actions';
+// A found pet's call button on a phone. Its pinned twin waits for this one to leave the screen.
+const FOUND_CALL_ID = 'pet-call-finder';
 const HOT_SIGHTING_MS = 60 * 60 * 1000;
 // A sighting this recent is still news where the search's own word on it is not to hand.
 const FRESH_SIGHTING_MS = 6 * HOT_SIGHTING_MS;
@@ -147,6 +149,10 @@ const BAR_PRIMARY =
   'inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-flash-400 px-3 text-base font-bold text-midnight-900 shadow-sm transition hover:bg-flash-500';
 const BAR_DARK =
   'inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-midnight-900 px-3 text-base font-semibold text-white shadow-sm';
+// The words of the bar's search button. They name the area to search next ("Go to where Max was seen"), and
+// beside three other buttons that is longer than its room: on one line it read "Go to where Max ...". So they
+// take two lines inside the same 44px button, and the bar stays one row.
+const BAR_WORDS = 'line-clamp-2 min-w-0 whitespace-normal text-left text-[15px] leading-[1.15]';
 
 // The force's part of the page when there is none, or it did not load.
 const NO_ROOM = { force: null, member: false, needs: [], done: [], party: null, searchingNow: 0, others: [], search: null };
@@ -873,7 +879,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
   const foundActions = (dark) => (
     <>
       {phone ? (
-        <Lit href={`tel:${phone.tel}`} size={narrow ? 'md' : 'lg'} tone={dark ? 'sun' : 'ink'} icon={<Phone className="h-[18px] w-[18px]" aria-hidden="true" />}>
+        <Lit id={narrow ? FOUND_CALL_ID : undefined} href={`tel:${phone.tel}`} size={narrow ? 'md' : 'lg'} tone={dark ? 'sun' : 'ink'} icon={<Phone className="h-[18px] w-[18px]" aria-hidden="true" />}>
           <span className="truncate">Call the finder</span>
           {narrow && <span className="shrink-0 whitespace-nowrap tabular-nums">{phone.display}</span>}
         </Lit>
@@ -1174,7 +1180,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
           {signedIn && hasGround ? (
             <button type="button" onClick={() => openArea()} className={BAR_DARK}>
               <MapIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
-              <span className="truncate">{flow.held ? 'Your area' : flow.next ? searchLabel(flow.next) : 'Search on the map'}</span>
+              <span className={BAR_WORDS}>{flow.held ? 'Your area' : flow.next ? searchLabel(flow.next) : 'Search on the map'}</span>
             </button>
           ) : signedIn ? (
             <Link href={missionHref} className={BAR_DARK}>
@@ -1213,8 +1219,11 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
         </StickyActions>
       );
     } else if (isFound && phone && !isOwner) {
+      // Pinned once the card's own call button has left the screen, and not before: watching the whole block
+      // of buttons, whose foot is under the tab bar on a first screen, put "Call the finder" under "Call the
+      // finder (512) 555-0102".
       bar = (
-        <StickyActions watchId={ACTIONS_ID} compact>
+        <StickyActions watchId={FOUND_CALL_ID} compact>
           <a href={`tel:${phone.tel}`} aria-label={`Call the finder, ${phone.display}`} className={BAR_PRIMARY}>
             <Phone className="h-5 w-5 shrink-0" aria-hidden="true" />
             <span className="truncate">Call the finder</span>

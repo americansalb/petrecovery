@@ -117,7 +117,10 @@ function Thumb({ src, alt, species }) {
   );
 }
 
-/** "Seen 9 minutes ago near Barton Springs Rd", one line, to the map. Never a house number. */
+/**
+ * "Seen 9 minutes ago near Barton Springs Rd", to the map. Never a house number. The street is the part someone
+ * can act on, so on a narrow phone the words take a second line: cut to one, they read "near Congre...".
+ */
 export function LatestSighting({ s, mapHref = '#pet-map' }) {
   const where = placeOnly(s.address);
   const hot = Date.now() - new Date(s.sightedAt).getTime() <= HOT_MS;
@@ -126,13 +129,13 @@ export function LatestSighting({ s, mapHref = '#pet-map' }) {
     <a
       href={mapHref}
       aria-label={`${words}. Show it on the map`}
-      className="flex min-h-[48px] items-center gap-3 rounded-xl bg-flash-50 px-3 ring-1 ring-flash-300"
+      className="flex min-h-[48px] items-center gap-3 rounded-xl bg-flash-50 px-3 py-1.5 ring-1 ring-flash-300"
     >
       <span className="relative flex h-3 w-3 shrink-0" aria-hidden="true">
         {hot && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-flash-400 opacity-75" />}
         <span className="relative inline-flex h-3 w-3 rounded-full bg-flash-500" />
       </span>
-      <span className="min-w-0 flex-1 truncate text-base font-semibold text-midnight-900">{words}</span>
+      <span className="line-clamp-2 min-w-0 flex-1 text-base font-semibold leading-snug text-midnight-900">{words}</span>
       <MapPin size={18} className="shrink-0 text-midnight-600" aria-hidden="true" />
     </a>
   );

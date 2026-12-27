@@ -16,7 +16,7 @@ import { getBaseUrl } from '@/app/lib/config';
 import { wholeDays } from '@/app/lib/elapsed';
 import { parsePlace } from '@/app/lib/placeLabel';
 import { looksLikeCoordinates } from '@/app/lib/maps/reverseLabel';
-import { known } from '@/app/lib/caseLabels';
+import { known, caseStatus } from '@/app/lib/caseLabels';
 import { speciesLabel } from '@/app/lib/species';
 
 export const SITE_NAME = 'ReunitePets';
@@ -146,6 +146,8 @@ export const missionShareSelect = {
   lastSeenAddress: true,
   lastSeenAt: true,
   status: true,
+  // With `status`, whether the pet is home: a search can be closed with "came home" as its reason.
+  resolution: true,
   // The kit's link-preview image (SOCIAL_OG, 1200×630: the photo, LOST, where and
   // when, what to do, the phone), once the cascade has drawn it.
   activation: {
@@ -240,7 +242,21 @@ export function missionShareMetadata(mission, { canonicalPath, index, variant } 
   let ogTitle;
   let twitterTitle;
   let twitterDescription;
-  if (variant === 'join') {
+  // A pet that is home, or a search that has closed, is not shared as a pet to look for. Until 2026-12-27 the
+  // link of a pet that had been home for weeks still read "Help Find Biscuit" in a chat, over the card that
+  // carries the family's phone number: people who see that go out looking, and call.
+  const state = caseStatus(mission).key;
+  const over = state === 'home' || state === 'closed';
+  if (state === 'home') {
+    const who = name || `this ${species}`;
+    const Who = name || `This ${species}`;
+    title = `${Who} is back home${inPlace}`;
+    ogTitle = name ? `HOME: ${name}${place ? ` - ${place}` : ''}` : `HOME: ${kind}${inPlace}`;
+    description = `${Who} is back home. Thank you to everyone who shared.`;
+  } else if (state === 'closed') {
+    title = `${isFound ? `The report of a found ${species}` : `The search for ${name || `this ${species}`}`}${inPlace} has closed`;
+    description = `This ${isFound ? 'report' : 'search'} has closed. Thank you to everyone who shared.`;
+  } else if (variant === 'join') {
     const seen = timeMissing ? `, ${isFound ? 'found' : 'last seen'} ${timeMissing}` : '';
     title = `Join the search for ${name || `a ${isFound ? 'found' : 'lost'} ${species}`}${inPlace} | ${SITE_NAME}`;
     description = `${name ? `${name} is a` : 'A'} ${isFound ? 'found' : 'lost'} ${kind}${seen}. Volunteer a few minutes. Every searcher helps bring ${name || 'them'} home.`;
@@ -266,7 +282,8 @@ export function missionShareMetadata(mission, { canonicalPath, index, variant } 
 
   // The kit's link-preview image when there is one (it is drawn for exactly this,
   // at the size messengers show); the pet's photo until the kit has drawn it.
-  const card = missionShareCard(mission);
+  // The kit's card says LOST, where and when, and the family's phone: it is for a pet still being looked for.
+  const card = over ? null : missionShareCard(mission);
   return buildShareMetadata({
     title,
     description,
@@ -276,7 +293,9 @@ export function missionShareMetadata(mission, { canonicalPath, index, variant } 
     image: card || shareImage(mission.petPhotoUrl),
     imageAlt: card
       ? `${isFound ? 'Found' : 'Lost'}: ${name || `a ${species}`}, with where and when and how to reach the family`
-      : [name, `${isFound ? 'Found' : 'Lost'} ${species}`].filter(Boolean).join(' - '),
+      : over
+        ? [name, speciesLabel(mission.petSpecies)].filter(Boolean).join(' - ')
+        : [name, `${isFound ? 'Found' : 'Lost'} ${species}`].filter(Boolean).join(' - '),
     canonical: canonicalPath,
     // Only the canonical case page should rank, and only while active
     index: index ?? false,
