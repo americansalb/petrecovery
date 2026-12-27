@@ -85,7 +85,7 @@ async function send(url, method, body) {
   return { ok: res.ok, status: res.status, data };
 }
 
-export default function HelpIntake({ name, caseId, caseNumber, signedIn, member, force, missionHref, onJoin, onChanged }) {
+export default function HelpIntake({ name, caseId, caseNumber, signedIn, member, force, missionHref, onSearch = null, onJoin, onChanged }) {
   const router = useRouter();
   const [way, setWay] = useState('foot');
   const [when, setWhen] = useState('now30');
@@ -107,7 +107,12 @@ export default function HelpIntake({ name, caseId, caseNumber, signedIn, member,
 
   async function ask() {
     if (!signedIn) {
-      // Searching an area needs no account: the search screen takes a first name, and opens on that card.
+      // Searching an area needs no account. On the pet's own page the search opens here (`onSearch`), with the
+      // area to search next; anywhere else the search screen takes a first name, and opens on that card.
+      if (way === 'foot' && onSearch) {
+        onSearch();
+        return;
+      }
       router.push(way === 'foot' ? `${missionHref}&action=walk` : `/login?callbackUrl=${encodeURIComponent(`/cases/${caseNumber}`)}`);
       return;
     }
@@ -157,7 +162,9 @@ export default function HelpIntake({ name, caseId, caseNumber, signedIn, member,
     try {
       if (j.kind === 'block') {
         const claimed = await claimBlocks(j);
-        if (claimed) router.push(missionHref);
+        // The area is theirs. The pet's own page shows it where they are; elsewhere, the search screen does.
+        if (claimed && onSearch) onSearch({ taken: true });
+        else if (claimed) router.push(missionHref);
         return;
       }
       if (!member) {

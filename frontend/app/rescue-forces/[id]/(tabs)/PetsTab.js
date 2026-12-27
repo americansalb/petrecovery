@@ -125,6 +125,13 @@ function PetCard({ pet, card, lead, count = '', compact = false, steady = false,
       onOpen(pet.caseNumber);
     }
   };
+  // The same, with its search started: the area to search next.
+  const search = (e) => {
+    if (plainClick(e)) {
+      e.preventDefault();
+      onOpen(pet.caseNumber, { search: '1' });
+    }
+  };
   return (
     <article className={`flex flex-col gap-3 rounded-2xl bg-midnight-900 p-4 shadow-[0_10px_15px_-3px_rgba(15,23,42,0.25)] ${className}`}>
       <div className="flex items-center justify-between gap-3">
@@ -177,7 +184,8 @@ function PetCard({ pet, card, lead, count = '', compact = false, steady = false,
       <div className={`flex flex-col gap-2 ${steady ? 'mt-auto' : ''}`}>
         {lost ? (
           <>
-            <Lit href={map} size={compact ? 'md' : 'lg'} align={compact ? 'start' : 'center'}>
+            {/* The search is on the pet's own page, here: the pet opens in place with the area to search next. */}
+            <Lit href={`${petPath(pet.caseNumber)}?search=1`} onClick={search} size={compact ? 'md' : 'lg'} align={compact ? 'start' : 'center'}>
               <span className="truncate">Help search for {pet.name}</span>
             </Lit>
             <Ghost href={`${map}&action=sighting`} tint="seen" icon={<Eye className="h-[18px] w-[18px] text-orange-400" aria-hidden="true" />}>
@@ -197,8 +205,8 @@ function PetCard({ pet, card, lead, count = '', compact = false, steady = false,
 /**
  * A row of the list. A tap opens the pet in place: the map flies in and the
  * panels become its page. For a member, a lost pet's row also carries the
- * way straight into its search, where the searching happens, so that is
- * still one tap.
+ * way straight into its search, so that is still one tap: the pet opens in
+ * place with the area to search next, and the searching happens there.
  */
 function PetRow({ pet, card, toMap, on, onPoint, onOpen }) {
   const detail = pet.status !== 'lost' ? pet.near : card?.taken ? (card.taken === 1 ? '1 area taken.' : `${card.taken} areas taken.`) : card?.started ? `${card.searched} of ${card.total} searched in 12 h.` : '';
@@ -231,8 +239,14 @@ function PetRow({ pet, card, toMap, on, onPoint, onOpen }) {
       </Link>
       {toMap && (
         <Link
-          href={`/mission-control?mission=${ref(pet)}`}
+          href={`${petPath(pet.caseNumber)}?search=1`}
           prefetch={false}
+          onClick={(e) => {
+            if (plainClick(e)) {
+              e.preventDefault();
+              onOpen(pet.caseNumber, { search: '1' });
+            }
+          }}
           aria-label={`Help search for ${pet.name}`}
           title={`Help search for ${pet.name}`}
           className="rf-key flex h-9 min-h-0 w-9 min-w-0 shrink-0 items-center justify-center !rounded-[10px] !p-0"
@@ -560,9 +574,9 @@ export default function PetsTab({ justCreated = false, today }) {
   const scrolledTo = useRef(0);
   const wasOpen = useRef(opened.ref);
   const openIn = opened.open;
-  const openPet = (caseNumber) => {
+  const openPet = (caseNumber, how) => {
     if (!opened.ref) scrolledTo.current = window.scrollY;
-    openIn(caseNumber);
+    openIn(caseNumber, how);
   };
   useEffect(() => {
     const before = wasOpen.current;
@@ -582,11 +596,20 @@ export default function PetsTab({ justCreated = false, today }) {
   }, [opened.ref, pets]);
   // The map draws the ground the page was read with. A pet whose search is not among those (the force has
   // more open searches than the map draws, or the search began a moment ago) brings its own.
+  // And the open pet's own reading of its search is the newer one: it is read again each time someone takes
+  // an area or says one is searched from this page, so the map shows it at once.
   const mapGround = useMemo(() => {
     const own = view.search;
-    if (!own || today.ground.searches.some((s) => s.caseId === own.caseId)) return today.ground;
-    return { ...today.ground, searches: [...today.ground.searches, own] };
+    if (!own) return today.ground;
+    const at = today.ground.searches.findIndex((s) => s.caseId === own.caseId);
+    if (at >= 0 && today.ground.searches[at] === own) return today.ground;
+    return { ...today.ground, searches: at >= 0 ? today.ground.searches.map((s, i) => (i === at ? own : s)) : [...today.ground.searches, own] };
   }, [today.ground, view.search]);
+  // An area tapped on the force's map opens its pet, with that area's card: the search is on the pet's page.
+  const tapArea = (key, caseId) => {
+    const pet = pets.find((p) => p.id === caseId);
+    if (pet) openPet(pet.caseNumber, { search: key });
+  };
 
   const counts = { lost: 0, found: 0, home: 0 };
   pets.forEach((p) => {
@@ -779,6 +802,7 @@ export default function PetsTab({ justCreated = false, today }) {
               follow={!wide && !inPet}
               onClose={setClose}
               pet={inPet ? view.map : null}
+              onArea={inPet ? view.onArea || null : tapArea}
               onOpen={openPet}
             />
           )

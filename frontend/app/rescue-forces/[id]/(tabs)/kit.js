@@ -1,13 +1,20 @@
 'use client';
 
 /**
- * The buttons of a Rescue Force's page: light on dark glass. The look is
- * in ./force.css (the lit edge, the moving light, hover and press); this
- * file is their shapes. Founder, 2026-12-26, on the flat yellow button:
- * "clip-art looking ... it should look more.. Interactive/futuristic", and
- * on this one: "I like the button but make it more highlighted".
+ * The buttons of a Rescue Force's page. The look is in ./force.css (the
+ * depth, the light under the pointer, hover and press); this file is their
+ * shapes.
  *
- *  - Lit: the main action. One on a card.
+ * The main button has been three things. A flat yellow slab: "clip-art
+ * looking ... it should look more.. Interactive/futuristic" (founder,
+ * 2026-12-26). Dark glass with a lit edge, then lit harder at his word,
+ * and then: "a little too highlighted. It's hard to read almost. I like
+ * the tracking of the mouse and all that", "the arrow still looks like
+ * clip art" (2026-12-27). So it is solid again with depth to it, the
+ * words plain on it, a light that follows the pointer, and no arrow.
+ *
+ *  - Lit: the main action. One on a card. Yellow on a navy card; `tone`
+ *    "ink" is navy, for a white card.
  *  - Ghost: the second action, with an edge in the color of what it
  *    reports (a sighting is orange, a found pet blue).
  *  - Key: an action on a white card.
@@ -17,7 +24,7 @@
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 
-/** The pointer's place on a lit button, kept on the button so its light can follow. */
+/** The pointer's place on the main button, kept on the button so its light can follow. */
 function track(e) {
   const el = e.currentTarget;
   const box = el.getBoundingClientRect();
@@ -30,25 +37,24 @@ function untrack(e) {
 }
 
 const LIT = {
-  lg: { box: 'h-[54px] rounded-[14px]', body: 'rounded-[11.5px] px-4 text-[17px]', cap: 32, right: 8 },
-  md: { box: 'h-[52px] rounded-[14px]', body: 'rounded-[11.5px] px-4 text-base', cap: 28, right: 9 },
-  sm: { box: 'is-small h-10 min-h-0 rounded-xl', body: 'rounded-[9.5px] px-4 text-sm', cap: 0, right: 0 },
+  lg: 'h-[54px] rounded-[14px] px-[18px] text-[17px]',
+  md: 'h-[52px] rounded-[14px] px-[18px] text-base',
+  sm: 'h-10 min-h-0 rounded-xl px-4 text-sm',
 };
 
-export function Lit({ href, onClick, children, size = 'lg', arrow = true, icon = null, disabled = false, className = '', align = 'center', ...rest }) {
-  const s = LIT[size] || LIT.lg;
+export function Lit({ href, onClick, children, size = 'lg', icon = null, disabled = false, className = '', align = 'center', tone = 'sun', ...rest }) {
   const inner = (
-    <span className={`${s.body} ${align === 'start' ? '!justify-start' : ''}`}>
+    <>
       {icon}
       {children}
-      {arrow && s.cap > 0 && (
-        <span className="rf-cap rf-go" style={{ right: s.right, width: s.cap, height: s.cap, marginTop: -s.cap / 2 }} aria-hidden="true">
-          <ArrowRight style={{ width: s.cap * 0.55, height: s.cap * 0.55 }} strokeWidth={2.8} />
-        </span>
-      )}
-    </span>
+    </>
   );
-  const shared = { className: `rf-beam ${s.box} ${className}`, onMouseMove: track, onMouseLeave: untrack, ...rest };
+  const shared = {
+    className: `rf-beam ${tone === 'ink' ? 'is-ink' : ''} ${LIT[size] || LIT.lg} ${align === 'start' ? '!justify-start' : ''} ${className}`,
+    onMouseMove: track,
+    onMouseLeave: untrack,
+    ...rest,
+  };
   if (href) {
     // `onClick` with `href`: a link that a plain click may handle in place (a pet opening inside the force's page).
     return (

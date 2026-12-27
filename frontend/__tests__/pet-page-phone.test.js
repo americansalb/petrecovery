@@ -124,7 +124,8 @@ describe("the phone's page", () => {
 
   test('a visitor who is not signed in gets the two ways to help, and no job picker or force needs', () => {
     expect(phoneBranch).toMatch(/\{signedIn && !isOwner && help\}/);
-    expect(phoneBranch).toMatch(/<Lit href=\{missionHref\} size="md" align="start">\s*<span className="truncate">Help search for \{seenName\}<\/span>/);
+    // The search opens here, in the sheet: the button names the area to search next (area-search.test.js).
+    expect(phoneBranch).toMatch(/<AreaButton flow=\{flow\} name=\{seenName\} fallbackHref=\{missionHref\} size="md" align="start" dark=\{false\} \/>/);
     expect(phoneBranch).toMatch(/<Ghost onClick=\{\(\) => setSheet\('sighting'\)\}/);
   });
 
@@ -135,7 +136,8 @@ describe("the phone's page", () => {
   test('the owner gets their own page: no finder\'s box, no other pets, no pinned bar', () => {
     expect(phoneBranch).toMatch(/\{!ownerView && \(\s*<IfYouSee/);
     expect(phoneBranch).toMatch(/\{!ownerView && others\}/);
-    expect(phoneBranch).toMatch(/if \(status\.key === 'lost' && !isOwner\) \{\s*bar = \(/);
+    // Nor is the bar pinned across a step of the search, which has its own controls.
+    expect(phoneBranch).toMatch(/if \(status\.key === 'lost' && !isOwner && flow\.step === 'look'\) \{\s*bar = \(/);
     expect(phoneBranch).toMatch(/<OwnerPanel \{\.\.\.ownerPanelProps\} reunitedButton=\{false\} \/>/);
     expect(phoneBranch).toMatch(/Open \$\{shortName\}'s search/);
   });
