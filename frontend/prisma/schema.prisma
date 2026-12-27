@@ -103,6 +103,11 @@ model User {
   lastLoginAt        DateTime?
   profileImage       String?
 
+  // The most this person may spend on Sarama's answers, in cents. Null: the
+  // limit their role has (app/lib/sarama/budget.js). An admin gives one.
+  saramaLimitCents Int?
+  saramaUsage      SaramaUsage[]
+
   // Volunteer Coordination (Phases 1-10)
   searchedGridCells GridCell[]
   squadJoinRequests SquadJoinRequest[]
@@ -3671,6 +3676,28 @@ model SearchTask {
   doneAt    DateTime?
 
   @@index([caseId])
+}
+
+// One answer from Sarama, and what it cost: the ledger behind each person's
+// limit (app/lib/sarama/budget.js). A row is written before the model is
+// asked, at the most the answer can cost, and set to what it did cost when
+// the answer comes back. No question and no answer is kept here.
+model SaramaUsage {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  userId String
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  caseId String?
+
+  model        String
+  inputTokens  Int     @default(0)
+  outputTokens Int     @default(0)
+  // Millionths of a dollar.
+  costMicros   Int
+  settled      Boolean @default(false)
+
+  @@index([userId])
 }
 
 model SearchZoneVisit {
