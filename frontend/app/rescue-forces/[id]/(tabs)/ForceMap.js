@@ -78,8 +78,8 @@ import 'leaflet/dist/leaflet.css';
 import { PET_COLOR } from '@/app/lib/petColors';
 import { RING, heartOf, outlineOf } from '@/app/lib/searchCircle';
 import { lostWords, placeNames } from '@/app/lib/nearNames';
-import { placeGroundLabels } from '@/app/lib/groundLabels';
-import { stackPins, stackKey } from '@/app/lib/pinStacks';
+import { placeGroundLabels, wordBoxes, wordsAcross } from '@/app/lib/groundLabels';
+import { stackPins, stackKey, stackParts } from '@/app/lib/pinStacks';
 import { ME_NEAR_M, ME_VIEW_M } from '@/app/lib/areaSearch';
 import { timeAgo } from '@/app/lib/caseLabels';
 
@@ -419,13 +419,30 @@ function placeLabels(map, group) {
     const wide = group.rfSeen.el.querySelector('.rf-ground-label')?.offsetWidth || 0;
     avoid.push({ x1: at.x - 9, x2: at.x + (wide ? 14 + wide : 9), y1: at.y - 12, y2: at.y + 11 });
   }
-  const spots = placeGroundLabels(
-    labels.map((l) => ({ ring: l.ring, from: l.from, to: l.to, span: l.span, c: map.project(l.center), h: map.project(l.heart), w: l.el.offsetWidth || 84, tall: l.el.offsetHeight || 30 })),
-    { avoid }
-  );
+  const sized = labels.map((l) => ({ ring: l.ring, from: l.from, to: l.to, span: l.span, c: map.project(l.center), h: map.project(l.heart), w: l.el.offsetWidth || 84, tall: l.el.offsetHeight || 30 }));
+  const spots = placeGroundLabels(sized, { avoid });
   labels.forEach((l, i) => {
     l.el.style.visibility = spots[i].show ? '' : 'hidden';
     if (spots[i].show) l.marker.setLatLng(map.unproject(L.point(spots[i].x, spots[i].y)));
+  });
+  // Kept for the pin in the middle of them, which makes room where other pets share its spot (foldStacks).
+  group.rfWords = wordBoxes(sized, spots);
+}
+
+/**
+ * Pets on the spot of the pet whose search is drawn show behind its pin, to the east of it, with their count.
+ * The words on that ground keep clear of a pin, and a stack is wider than one: on a phone the east side's
+ * "Not searched yet" ran under the pets behind ("lot searched yet", seen on the live page, 2026-12-27). So
+ * where the words need that room the pets behind are put away and the count keeps to the pin (`stackParts`).
+ * With room, as on a computer, and on every other stack, nothing changes.
+ */
+function foldStacks(map, group, markers) {
+  const drawn = group && map.hasLayer(group) ? markers.get(group.rfOne) || null : null;
+  new Set(markers.values()).forEach((marker) => {
+    const stack = marker.rfStack;
+    if (!stack) return;
+    const parts = marker === drawn ? stackParts(map.project(marker.getLatLng()), { behind: stack.behind, countWide: stack.count.offsetWidth }) : null;
+    stack.wrap.classList.toggle('is-folded', Boolean(parts) && wordsAcross(group.rfWords || [], parts));
   });
 }
 
@@ -624,6 +641,7 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
         if (!close && map.hasLayer(layer)) layer.remove();
         if (close) placeLabels(map, layer);
       }
+      foldStacks(map, layer, markersRef.current);
       closeRef.current?.(close);
       restackRef.current?.();
     };
@@ -670,6 +688,8 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
         zIndexOffset: head.status === 'lost' ? 200 : 0,
       });
       marker.rfRest = head.status === 'lost' ? 200 : 0;
+      // What a stack takes up beside its pin, for the words on the ground around it (foldStacks).
+      marker.rfStack = many ? { wrap, behind: wrap.querySelectorAll('.force-pet-behind').length, count: wrap.querySelector('.force-pet-count') } : null;
       // On a computer a click on a stack lists its pets, and a click on one of them opens it in place. On a
       // phone the map is too small to hold a list under its own buttons: a tap opens the pet that leads the
       // stack, and the pet's own screen steps on to the next.
@@ -693,6 +713,8 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
     pinsRef.current = group;
     wrapsRef.current = wraps;
     markersRef.current = markers;
+    // New pins: the one whose search is drawn makes room for the words on its ground again.
+    foldStacks(map, groundRef.current, markers);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pets, shown, ground, pet?.id, pet?.near, restack]);
 
@@ -772,6 +794,8 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
     const drawn = ground.searches.filter((search) => search.caseId === one);
     const tap = onArea ? (key, caseId) => areaRef.current?.(key, caseId) : null;
     drawn.forEach((search) => groundFor(search, group, true, { mark: pet?.near && search.caseId === pet.id ? pet.mark || null : null, tap }));
+    // Whose ground this is: its pin makes room for the words where other pets share its spot (foldStacks).
+    group.rfOne = one;
     groundRef.current = group;
     // The area whose card is open, or the one this person took, is brought onto the screen when it is not on
     // it, with the pet's own search still in view; and the map goes back to the search when it is let go.

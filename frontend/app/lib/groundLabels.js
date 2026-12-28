@@ -43,6 +43,19 @@ const ARC_EDGE = 10;
 
 const apart = (a, b) => a.x2 + GAP <= b.x1 || b.x2 + GAP <= a.x1 || a.y2 + GAP <= b.y1 || b.y2 + GAP <= a.y1;
 
+/** The boxes of the words that are drawn, as placed: `labels` as handed to `placeGroundLabels`, `spots` as it gave them back. */
+export const wordBoxes = (labels, spots) =>
+  labels
+    .map((l, i) => (spots[i]?.show ? { x1: spots[i].x - l.w / 2, x2: spots[i].x + l.w / 2, y1: spots[i].y - l.tall / 2, y2: spots[i].y + l.tall / 2 } : null))
+    .filter(Boolean);
+
+/**
+ * Whether any of those words would lie across one of these boxes, or touch it. The map asks it of the pets that
+ * show behind the pin of a pet whose search is drawn: where the words need that room, the pets behind are put
+ * away (`stackParts` in app/lib/pinStacks.js).
+ */
+export const wordsAcross = (words, boxes) => words.some((w) => boxes.some((b) => !apart(w, b)));
+
 /** Where a label stands when its line from the middle is turned by `turn` degrees, and whether it has room there. */
 function spotOn(l, turn, pinClear, inside) {
   const t = (turn * Math.PI) / 180;

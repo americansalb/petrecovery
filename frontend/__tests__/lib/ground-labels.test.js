@@ -6,7 +6,8 @@
  * side and "searched yet" on the east: the whole search is under 200 px
  * across there and the pin stands in its middle.
  */
-import { placeGroundLabels, PIN_CLEAR } from '@/app/lib/groundLabels';
+import { placeGroundLabels, wordBoxes, wordsAcross, PIN_CLEAR } from '@/app/lib/groundLabels';
+import { stackParts } from '@/app/lib/pinStacks';
 import { areasOf, CIRCLES, RING } from '@/app/lib/searchCircle';
 
 /** The labels of a search drawn `across` pixels wide, each `w` by `tall`, as the map hands them in. */
@@ -180,5 +181,75 @@ describe('the words on the sides of an open pet\'s search', () => {
     const spots = placeGroundLabels([{ ring: 1, from: 0, to: 100, c: { x: 5, y: 5 }, h: { x: 5, y: 5 }, w: 84, tall: 30 }]);
     expect(spots).toEqual([{ show: false, x: 0, y: 0 }]);
     expect(placeGroundLabels([])).toEqual([]);
+  });
+});
+
+/**
+ * Pets lost on one spot are one pin with the others showing behind it, to the east, and a count
+ * (app/lib/pinStacks.js). The words keep clear of a pin, and that is wider than one. On the live page of
+ * 2026-12-27 a phone's east side read "lot searched yet" under the pets behind the open pet's pin. Where the
+ * words need that room the stack folds to its pin and its count, and the words stay where they were.
+ */
+describe('where other pets share the spot of the pet whose search is drawn', () => {
+  const pin = { x: 0, y: 0 };
+  /** The search on the phone that showed it: about 170 px across on a screen 390 px wide. */
+  const LIVE_PHONE = { across: 170, w: 84, tall: 30 };
+
+  test.each([
+    ['a phone', PHONE],
+    ['the phone that showed it', LIVE_PHONE],
+    ['the smallest phone', SMALL_PHONE],
+  ])('on %s the east side\'s words would lie across the pets behind the pin, and no other side\'s', (_, size) => {
+    for (const circle of [CIRCLES.DOG, CIRCLES.CAT]) {
+      const labels = labelsOf(circle, size);
+      const spots = placeGroundLabels(labels);
+      expect(wordBoxes(labels, spots)).toHaveLength(4);
+      for (const behind of [1, 2]) {
+        const open = stackParts(pin, { behind });
+        expect(wordsAcross(wordBoxes(labels, spots), open)).toBe(true);
+        labels.forEach((l, i) => expect(wordsAcross([boxOf(l, spots[i])], open)).toBe(l.key === 'east'));
+        // Folded, the stack is its pin and its count: every side's words are clear of it, where they stood.
+        expect(wordsAcross(wordBoxes(labels, spots), stackParts(pin, { behind, folded: true }))).toBe(false);
+      }
+    }
+  });
+
+  test('on a computer the search has room for both: the pets behind stay', () => {
+    for (const circle of [CIRCLES.DOG, CIRCLES.CAT]) {
+      const labels = labelsOf(circle, COMPUTER);
+      const words = wordBoxes(labels, placeGroundLabels(labels));
+      expect(words).toHaveLength(4);
+      expect(wordsAcross(words, stackParts(pin, { behind: 2 }))).toBe(false);
+    }
+  });
+
+  test('whatever the size of the search on the screen, no words lie across a folded stack', () => {
+    for (const circle of [CIRCLES.DOG, CIRCLES.CAT]) {
+      for (const widened of [false, true]) {
+        for (let across = 60; across <= 2400; across += 35) {
+          for (const size of [{ w: 84, tall: 30 }, { w: 84, tall: 15 }, { w: 150, tall: 32 }, { w: 190, tall: 32 }]) {
+            const labels = labelsOf(circle, { across, ...size, widened });
+            const words = wordBoxes(labels, placeGroundLabels(labels));
+            for (const countWide of [22, 30, 38]) {
+              expect(wordsAcross(words, stackParts(pin, { behind: 2, countWide, folded: true }))).toBe(false);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  test('words that are not drawn ask for no room, and words that only touch do', () => {
+    // A widened search on a phone has no words on the map: the pets behind stay.
+    const labels = labelsOf(CIRCLES.DOG, { ...PHONE, widened: true });
+    const words = wordBoxes(labels, placeGroundLabels(labels));
+    expect(words).toEqual([]);
+    expect(wordsAcross(words, stackParts(pin, { behind: 2 }))).toBe(false);
+    // The pets behind a pin reach 39 px east of its middle: words that start there touch them, and words two
+    // pixels on are clear.
+    const [faces] = stackParts(pin, { behind: 2 });
+    expect(faces.x2).toBe(39);
+    expect(wordsAcross([{ x1: 39, x2: 120, y1: -15, y2: 15 }], [faces])).toBe(true);
+    expect(wordsAcross([{ x1: 41, x2: 120, y1: -15, y2: 15 }], [faces])).toBe(false);
   });
 });

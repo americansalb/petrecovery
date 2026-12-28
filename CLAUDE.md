@@ -153,7 +153,15 @@ other at the zoom the map is at are one pin with a count
 (`frontend/app/lib/pinStacks.js`): on a computer a click lists the pets
 and a row opens one in place, on a phone a tap opens the pet that leads
 the stack. Those six are test pets, but two pets lost from one home share
-a spot for real. Enforced by `frontend/__tests__/lib/pin-stacks.test.js`.
+a spot for real. Up to two of the others show behind the pin, to the east
+of it. The words on a search's ground keep clear of a pin, and that is
+wider than one: on the live page of 2026-12-27 a phone's east side read
+"lot searched yet" under them. So where those words need the room the pets
+behind are put away and the count stays on the pin (`stackParts`, and
+`foldStacks` in `ForceMap.js`); with room, as on a computer, nothing
+changes. Built without a drawing, as a fix to words that could not be
+read. Enforced by `frontend/__tests__/lib/pin-stacks.test.js` and
+`frontend/__tests__/lib/ground-labels.test.js`.
 
 The forces around a force are on its map, and the page says where to
 search next. Founder, 2026-12-27: "we should be showing adjacent rescue
