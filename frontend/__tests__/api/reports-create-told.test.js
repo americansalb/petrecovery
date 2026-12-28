@@ -108,13 +108,16 @@ describe('a pet already missing', () => {
     getServerSession.mockResolvedValue({ user: { id: 'u-admin', email: 'admin@example.com', name: 'Admin' } });
     mockTx.user.findUnique.mockResolvedValue({ id: 'u-admin', email: 'admin@example.com', emailVerified: new Date() });
     mockTx.pet.findFirst.mockResolvedValue({ id: 'pet-max', name: 'Max', ownerId: 'u-admin' });
-    mockTx.case.findFirst.mockResolvedValue({ caseNumber: 'AUS-2026-MAX001', petName: 'Max' });
+    mockTx.case.findFirst.mockResolvedValue({ caseNumber: 'AUS-2026-MAX001', petName: 'Max', status: 'ACTIVE', resolution: null, reportType: 'LOST', lastSeenLatitude: 30.2672, lastSeenLongitude: -97.7431 });
 
     const res = await post({ selectedPetId: 'pet-max' });
     const body = await res.json();
     expect(res.status).toBe(409);
-    // The wizard shows openUrl as "Open that search" for this code.
-    expect(body).toMatchObject({ code: 'OPEN_REPORT_EXISTS', reason: 'PET_ALREADY_MISSING', caseNumber: 'AUS-2026-MAX001', openUrl: '/mission-control?mission=AUS-2026-MAX001' });
+    // The wizard shows openUrl as "Open that search" for this code. That search is run from Max's own page
+    // (app/lib/searchHome.js; founder, 2026-12-28: "Pet page links").
+    expect(body).toMatchObject({ code: 'OPEN_REPORT_EXISTS', reason: 'PET_ALREADY_MISSING', caseNumber: 'AUS-2026-MAX001', openUrl: '/cases/AUS-2026-MAX001' });
+    // The open search is read with what says where it is run.
+    expect(mockTx.case.findFirst.mock.calls[0][0].select).toEqual({ caseNumber: true, petName: true, status: true, resolution: true, reportType: true, lastSeenLatitude: true, lastSeenLongitude: true });
     expect(body.error).toBe('Max already has a search open. Add anything new to that search instead of starting a second one.');
     expect(mockTx.case.findFirst.mock.calls[0][0].where).toMatchObject({ petId: 'pet-max', reportType: 'LOST', status: { in: ['ACTIVE', 'IN_PROGRESS', 'SIGHTING_REPORTED'] } });
     expect(mockTx.pet.update).not.toHaveBeenCalled();

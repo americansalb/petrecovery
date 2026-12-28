@@ -24,7 +24,8 @@ import { sendWord, wordsForDesk, wordsForPerson, markWordsSeen, cleanWord, WordE
 import { handleFor } from '@/app/lib/searchTeam';
 
 const CASE = 'case-max';
-const PET = { id: CASE, caseNumber: 'AUS-2026-0001', petName: 'Max', reporterId: 'u-avery' };
+// A lost pet still being searched for, with the place every report has: its search is run from its own page.
+const PET = { id: CASE, caseNumber: 'AUS-2026-0001', status: 'ACTIVE', resolution: null, reportType: 'LOST', petName: 'Max', reporterId: 'u-avery', lastSeenLatitude: 30.2672, lastSeenLongitude: -97.7431 };
 const OWNER = { id: 'u-avery', kind: 'user', userId: 'u-avery', firstName: 'Avery', isOwner: true, seesNames: true, leads: true };
 const LEAD = { id: 'u-sarah', kind: 'user', userId: 'u-sarah', firstName: 'Sarah', isOwner: false, seesNames: true, leads: true };
 const MEMBER = { id: 'u-mike', kind: 'user', userId: 'u-mike', firstName: 'Mike', isOwner: false, seesNames: true, leads: false };
@@ -78,13 +79,33 @@ describe('sendWord: who may write to whom', () => {
     expect(prisma.notification.create).toHaveBeenCalledTimes(1);
     const notice = prisma.notification.create.mock.calls[0][0].data;
     // The lead is not named to them: it is about the search, and the words say the rest.
-    expect(notice).toMatchObject({ userId: 'u-mike', type: WORD_NOTICE, title: 'About the search for Max', message: 'Can you take Burnet Rd?', actionUrl: '/mission-control?mission=AUS-2026-0001' });
+    // It opens Max's own page, where the word is read and answered (app/lib/searchHome.js), not another screen. And
+    // it opens on the talk: on a phone what was written is otherwise a scroll below the first screen of that page.
+    expect(notice).toMatchObject({ userId: 'u-mike', type: WORD_NOTICE, title: 'About the search for Max', message: 'Can you take Burnet Rd?', actionUrl: '/cases/AUS-2026-0001?talk=1' });
     expect(JSON.stringify(notice)).not.toContain('Sarah');
-    expect(sendPushToUser).toHaveBeenCalledWith(prisma, 'u-mike', { title: 'About the search for Max', body: 'Can you take Burnet Rd?', url: '/mission-control?mission=AUS-2026-0001' });
+    expect(sendPushToUser).toHaveBeenCalledWith(prisma, 'u-mike', { title: 'About the search for Max', body: 'Can you take Burnet Rd?', url: '/cases/AUS-2026-0001?talk=1' });
     // From the owner it is the owner's, by name: that name is on the pet's page already.
     prisma.notification.create.mockClear();
     await sendWord({ caseId: CASE, pet: PET, searcher: OWNER, to: MIKE, text: 'Thank you.', now: NOW });
     expect(prisma.notification.create.mock.calls[0][0].data.title).toBe('Avery, about the search for Max');
+  });
+
+  test('a word about a report the pet\'s page does not run opens the search screen, as before', async () => {
+    // A found pet's reporter and the people helping them still meet on the search screen.
+    await sendWord({ caseId: CASE, pet: { ...PET, reportType: 'FOUND' }, searcher: LEAD, to: MIKE, text: 'Is the dog still with you?', now: NOW });
+    expect(prisma.notification.create.mock.calls[0][0].data.actionUrl).toBe('/mission-control?mission=AUS-2026-0001');
+    // And with no pet read at all, the search screen by the search's own id.
+    prisma.notification.create.mockClear();
+    await sendWord({ caseId: CASE, pet: null, searcher: LEAD, to: MIKE, text: 'Hello.', now: NOW });
+    expect(prisma.notification.create.mock.calls[0][0].data.actionUrl).toBe(`/mission-control?mission=${CASE}`);
+  });
+
+  test('the message route reads what says where the search is run', () => {
+    const route = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app/api/mission/[missionId]/message/route.js'), 'utf8');
+    expect(route).toMatch(/const CASE_SELECT = \{ id: true, caseNumber: true, status: true, resolution: true, reportType: true, petName: true, reporterId: true, lastSeenLatitude: true, lastSeenLongitude: true \};/);
+    const talk = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app/lib/searchTalk.js'), 'utf8');
+    expect(talk).toMatch(/const url = pet \? searchHome\(pet, \{ talk: true \}\) : searchScreen\(caseId\);/);
+    expect(talk).not.toMatch(/mission-control\?mission=/);
   });
 
   test('nobody else can write to a helper: a member, a helper, anyone', async () => {
@@ -99,6 +120,8 @@ describe('sendWord: who may write to whom', () => {
     expect(prisma.searchMessage.create).toHaveBeenCalledWith({ data: { caseId: CASE, fromId: 'v:vol-1', fromName: 'Dana', fromDesk: false, toId: null, toName: null, text: 'Gate open behind the school.', about: null } });
     // The title says what happened and no more: it is used for anyone who writes, searching or not.
     expect(prisma.notification.create.mock.calls[0][0].data).toMatchObject({ userId: 'u-avery', title: 'Dana wrote about the search for Max', message: 'Gate open behind the school.' });
+    // It opens their own page with their team's talk in front of them (app/lib/searchHome.js, `talk`).
+    expect(prisma.notification.create.mock.calls[0][0].data.actionUrl).toBe('/cases/AUS-2026-0001?talk=1');
   });
 
   test('what a message is about, when the screen knows and the person did not type it, is kept beside the words', async () => {

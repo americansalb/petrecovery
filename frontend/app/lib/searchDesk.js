@@ -32,9 +32,17 @@
  *
  * Sarama speaks as "I" and to the person whose pet is missing she is calm:
  * she says the next thing she would do, never that nothing is waiting.
+ *
+ * When the pet was seen, that comes before everything else: where, when,
+ * and the way there (newsSighting, and the first of deskTips). The emails
+ * and the text that say a pet was seen open this page (founder,
+ * 2026-12-28: "Pet page links"), so what the search screen gave an owner
+ * who came from one is here too: directions to the place, which also tell
+ * the person who saw the pet that the owner is coming.
  */
 import { RING, inWords, needsSearch } from '@/app/lib/searchCircle';
 import { timeAgo } from '@/app/lib/caseLabels';
+import { clockWords, directionsTo } from '@/app/lib/sightingWords';
 import { CHECK_EVERY_HOURS, KEPT_KINDS, dueCheck, nextStep } from '@/app/lib/searchPlan';
 import { FRESH_HOURS, freshAreas } from '@/app/lib/trail';
 
@@ -238,6 +246,35 @@ export function planTitle(plan) {
   return animal ? `The plan for ${animal}` : 'The plan';
 }
 
+/* ------------------------------ The pet was seen ------------------------------ */
+
+/** A sighting is news for this long after the pet was seen, after it was sent, or after the owner opened it. */
+export const NEWS_MS = 60 * 60 * 1000;
+/** Past this, a sighting the owner never opened is history, not news: the map still shows it. */
+export const UNOPENED_NEWS_MS = 48 * 60 * 60 * 1000;
+
+/**
+ * The sighting that leads the page of whoever runs the search: the newest
+ * place the pet was seen, while that is news to them. It is news when the
+ * pet was seen within the hour, when it only reached the owner within the
+ * hour ("seen yesterday", sent now), and for as long as the owner has not
+ * opened it, then an hour more: someone who wakes at seven to a sighting
+ * from two in the night still has the way there in front of them.
+ *
+ * The search screen leads its owner's card by the same rule
+ * (app/mission-control/lib/words.js, ownerSighting), so both screens lead
+ * with the same sighting. `sightings` is the search picture's, newest
+ * first ({ id, at, place, ownerSeenAt, ownerGoingAt, sentAt }, with its place on the map).
+ */
+export function newsSighting(sightings = [], now = Date.now()) {
+  const newest = Array.isArray(sightings) ? sightings[0] : null;
+  if (!newest || !newest.id) return null;
+  const since = (date) => (date ? now - new Date(date).getTime() : Infinity);
+  if (Math.min(since(newest.at), since(newest.sentAt), since(newest.ownerSeenAt)) <= NEWS_MS) return newest;
+  if (!newest.ownerSeenAt && Math.min(since(newest.at), since(newest.sentAt)) <= UNOPENED_NEWS_MS) return newest;
+  return null;
+}
+
 /* ------------------------------ What Sarama would do ------------------------------ */
 
 /**
@@ -248,6 +285,7 @@ export function planTitle(plan) {
  * the thing is a step of the plan, and `acts` is what can be done about it
  * from where she says it:
  *
+ *   { do: 'go', sighting, href }        the way to where the pet was seen
  *   { do: 'ask', handle, name, area }   ask this person to search the area
  *   { do: 'pick', area }                choose someone else to ask
  *   { do: 'answer', handle, name }      write back to this person
@@ -258,16 +296,48 @@ export function planTitle(plan) {
  * `next` is the area to search next (the one the slide names), `areas`
  * the board's, `people` its roster, `kinds` and `tasks` the plan's, `talk`
  * the search's words. Anything not read yet is left out, and what is known
- * is still said.
+ * is still said. `news` is the sighting that is news to them
+ * (newsSighting), `advice` the advice engine's own line for someone going
+ * to their pet (app/lib/adviceFor.js), and `timeZone` the search's.
  *
- * The order: the ground that needs someone (a place the pet was seen
- * before any side), a word nobody has answered, a station, camera or trap
- * due a look, then the next step of the plan. Where none of those holds
- * she says how the map stands, in the count anyone can check on it.
+ * The order: the pet was seen (where, and the way there), the ground that
+ * needs someone (a place the pet was seen before any side), a word nobody
+ * has answered, a station, camera or trap due a look, then the next step
+ * of the plan. Where none of those holds she says how the map stands, in
+ * the count anyone can check on it.
+ *
+ * Of a sighting she says where and when, and what the way there also
+ * does. She does not say to hurry, and what to do near the pet is the
+ * advice engine's sentence, under its name (`advice`), never hers.
  */
-export function deskTips({ name = 'the pet', next = null, areas = [], people = null, kinds = null, tasks = null, talk = null, now = Date.now() } = {}) {
+export function deskTips({ name = 'the pet', next = null, areas = [], people = null, kinds = null, tasks = null, talk = null, news = null, advice = '', timeZone, now = Date.now() } = {}) {
   const tips = [];
   const team = people ? teamOf(people, now) : null;
+
+  // The pet was seen, and that is news to whoever runs the search: where, when, and the way there.
+  const way = news ? directionsTo(news) : null;
+  if (news && way) {
+    const when = timeAgo(news.at, now);
+    const say = `${capital(name)} was seen${news.place ? ` near ${news.place}` : ''}${when ? ` ${when}` : ''}.`;
+    const told = news.ownerGoingAt ? clockWords(news.ownerGoingAt, timeZone) : '';
+    tips.push({
+      key: `seen-${news.id}`,
+      pose: 'point',
+      say,
+      // A phone's line has the way there beside it, and the pet's own line above it says when and where.
+      short: `${capital(name)} was seen.`,
+      // What came with the sighting: what the person who saw the pet wrote, or where they wrote nothing, the
+      // site's own line for who sent it ("Seen by Jo."). The page's card for a recent sighting says it, and for
+      // whoever runs the search this is that card.
+      detail: typeof news.note === 'string' ? news.note.trim() : '',
+      advice: advice || '',
+      // What the button also does, said before it is pressed, and what it did, after.
+      note: news.ownerGoingAt
+        ? `The person who saw ${name} was told you are coming${told ? `, at ${told}` : ''}.`
+        : `Directions also tells the person who saw ${name} that you are coming.`,
+      acts: [{ do: 'go', sighting: news.id, href: way, told: Boolean(news.ownerGoingAt) }],
+    });
+  }
 
   // The ground that needs someone: the area the slide names, while nobody has it and nobody was asked for it.
   if (next && needsSearch(next) && (next.on || 0) + (next.coming || 0) === 0) {
@@ -362,6 +432,7 @@ function capital(text) {
 /** What a button for one of those says. */
 export function actLabel(act) {
   if (!act) return '';
+  if (act.do === 'go') return 'Directions';
   if (act.do === 'ask') return `Ask ${act.name}`;
   if (act.do === 'pick') return 'Ask someone else';
   if (act.do === 'answer') return `Answer ${act.name}`;

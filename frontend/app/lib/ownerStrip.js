@@ -12,12 +12,26 @@
  * under the top bar on every page, only in the browser that reported it.
  * ... The bar itself stays identical; a strip below it links to their
  * search." Pure, so every word is tested (__tests__/global-chrome.test.js).
+ *
+ * Their search is on the pet's own page (founder, 2026-12-28, asked whether
+ * the strip should open the pet's page instead of the search screen: "Pet
+ * page links"). The strip is only ever an open lost search, which is what
+ * the pet's page runs (app/lib/searchHome.js), so that page is where it
+ * goes, and on that page the strip is not drawn: it would be a link to the
+ * page it is on.
  */
 import { caseTimeline } from '@/app/lib/caseLabels';
+import { petPage } from '@/app/lib/searchHome';
 
 /** Where the strip goes: the owner's own search, the same place the report form's notice sends them. */
 export function stripHref(caseNumber) {
-  return `/mission-control?mission=${encodeURIComponent(String(caseNumber))}`;
+  return petPage(caseNumber);
+}
+
+/** Whether `path` is the page the strip goes to: the strip is not drawn there, and the answer is asked again on leaving it. */
+export function onOwnPage(path, open) {
+  if (!open || typeof open.caseNumber !== 'string' || !open.caseNumber) return false;
+  return String(path || '') === stripHref(open.caseNumber);
 }
 
 /**
@@ -38,9 +52,10 @@ export function stripWords(open, now = Date.now()) {
 
 /**
  * Whether the answer may have changed while the visitor was on `path`: the
- * report form makes a search, and the search screen is where it is closed.
+ * report form makes a search, and the search screen is where one is closed.
  * The strip asks once when the page loads, and again only on coming back
- * from one of these.
+ * from one of these or from the pet's own page (onOwnPage), where a search
+ * is closed too.
  */
 export function mayChangeOn(path) {
   const p = String(path || '');

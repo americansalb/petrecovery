@@ -211,7 +211,8 @@ export async function ownerByKey(request, caseId, now = Date.now()) {
 
 /**
  * The cases this browser holds a good key for: [{ id, caseNumber, petName,
- * status, reportType, expiresAt, createdAt, lastSeenAt }]. It is how the site knows a browser
+ * status, reportType, expiresAt, createdAt, lastSeenAt, resolution,
+ * lastSeenLatitude, lastSeenLongitude }]. It is how the site knows a browser
  * already has a search open, without asking who is using it. With
  * `madeHere`, only the ones this browser itself reported (see MADE).
  */
@@ -221,11 +222,27 @@ export async function casesHeldBy(request, { madeHere = false, now = Date.now() 
   if (!held.length) return [];
   const keyOf = new Map(held.map(([name, value]) => [name.slice(PREFIX.length), value]));
   const rows = await prisma.case
-    .findMany({ where: { id: { in: [...keyOf.keys()] } }, select: { id: true, caseNumber: true, petName: true, status: true, reportType: true, expiresAt: true, createdAt: true, lastSeenAt: true, ownerKeyHash: true, ownerKeyAt: true } })
+    .findMany({
+      where: { id: { in: [...keyOf.keys()] } },
+      select: { id: true, caseNumber: true, petName: true, status: true, resolution: true, reportType: true, expiresAt: true, createdAt: true, lastSeenAt: true, lastSeenLatitude: true, lastSeenLongitude: true, ownerKeyHash: true, ownerKeyAt: true },
+    })
     .catch(() => []);
   return (rows || [])
     .filter((row) => carriesOwner(keyOf.get(row.id), row, now))
-    .map(({ id, caseNumber, petName, status, reportType, expiresAt, createdAt, lastSeenAt }) => ({ id, caseNumber, petName, status, reportType, expiresAt: expiresAt || null, createdAt, lastSeenAt }));
+    .map(({ id, caseNumber, petName, status, resolution, reportType, expiresAt, createdAt, lastSeenAt, lastSeenLatitude, lastSeenLongitude }) => ({
+      id,
+      caseNumber,
+      petName,
+      status,
+      reportType,
+      expiresAt: expiresAt || null,
+      createdAt,
+      lastSeenAt,
+      // What says where the search is run (app/lib/searchHome.js): a link back to it opens that place.
+      resolution: resolution || null,
+      lastSeenLatitude,
+      lastSeenLongitude,
+    }));
 }
 
 /**

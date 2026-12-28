@@ -30,7 +30,7 @@ jest.mock('@/app/lib/searchZones', () => ({
   // Never answers either: what the map shows on the ground is read beside the board, not before it.
   ensureHazards: jest.fn(() => new Promise(() => {})),
   actOnZone: jest.fn(),
-  zoneForBoard: jest.fn((zone) => ({ id: zone.id, name: zone.name, reach: '150 m to 400 m west of where Max was lost', status: 'UNSEARCHED' })),
+  zoneForBoard: jest.fn((zone) => ({ id: zone.id, key: zone.key, name: zone.name, reach: '150 m to 400 m west of where Max was lost', status: 'UNSEARCHED' })),
   askZone: jest.fn(),
   unaskZonePerson: jest.fn(async () => ({ count: 1 })),
   cannotSearch: jest.fn(),
@@ -348,15 +348,22 @@ describe('PATCH: asking a person', () => {
   test('the owner asks Jo to search the west side: the board says so, and Jo hears it by name in their bell and on their phone', async () => {
     searcherFor.mockResolvedValue(OWNER);
     personByHandle.mockResolvedValue(JO);
-    askZone.mockResolvedValue({ zone: { id: 'z-west', name: 'West side' }, title: 'the west side' });
+    askZone.mockResolvedValue({ zone: { id: 'z-west', key: 'side-w', name: 'West side' }, title: 'the west side' });
     const out = await patch({ unit: 'area', id: 'z-west', action: 'ask', person: 'h-jo', note: 'Start at the creek path, please.' });
     expect(out.status).toBe(200);
     expect(out.body).toMatchObject({ success: true, unit: 'area', item: { id: 'z-west' } });
     expect(askZone).toHaveBeenCalledWith({ caseId: CASE, zoneId: 'z-west', person: JO, searcher: OWNER, note: 'Start at the creek path, please.' });
+    // The bell opens Max's own page on the card of the area Jo was asked for (founder, 2026-12-28: "Pet page
+    // links"). The address opens the card and takes nothing: taking the area is Jo's to do, on the card.
+    const where = '/cases/AUS-2026-TEST01?search=side-w';
     expect(prisma.notification.create).toHaveBeenCalledWith({
-      data: { userId: 'u-jo', type: 'SEARCH_ASK', title: 'Avery asked you to search the west side', message: 'For Max. 150 m to 400 m west of where Max was lost.', actionUrl: '/mission-control?mission=AUS-2026-TEST01', data: JSON.stringify({ caseId: CASE, zoneId: 'z-west' }) },
+      data: { userId: 'u-jo', type: 'SEARCH_ASK', title: 'Avery asked you to search the west side', message: 'For Max. 150 m to 400 m west of where Max was lost.', actionUrl: where, data: JSON.stringify({ caseId: CASE, zoneId: 'z-west' }) },
     });
-    expect(sendPushToUser).toHaveBeenCalledWith(prisma, 'u-jo', { title: 'Avery asked you to search the west side', body: 'For Max. 150 m to 400 m west of where Max was lost.', url: '/mission-control?mission=AUS-2026-TEST01' });
+    expect(sendPushToUser).toHaveBeenCalledWith(prisma, 'u-jo', { title: 'Avery asked you to search the west side', body: 'For Max. 150 m to 400 m west of where Max was lost.', url: where });
+    const source = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app/api/mission/[missionId]/board/route.js'), 'utf8');
+    expect(source).toMatch(/const url = searchHome\(pet, \{ area: item\.key \}\);/);
+    // What says where the search is run comes with the pet the board reads.
+    for (const field of ['status', 'resolution', 'reportType', 'lastSeenLatitude', 'lastSeenLongitude']) expect(source).toMatch(new RegExp(`const CASE_SELECT = \\{[^}]*\\b${field}: true`));
     // Everyone with the board open hears that it changed, and not who was asked.
     expect(broadcast).toHaveBeenCalledWith(CASE, { type: 'AREA_UPDATED', unit: 'area' });
   });

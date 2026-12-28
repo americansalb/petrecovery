@@ -77,6 +77,9 @@ const MAX = {
   lastSeenAddress: '1200 Barton Springs Rd, Austin, TX',
   reporter: { id: 'avery', email: 'avery@example.test', firstName: 'Avery' },
 };
+// Max as a report really is: a lost pet with the place it was lost from, which every report has. The links the site
+// sends about a sighting go to where that search is run, which for Max is his own page (app/lib/searchHome.js).
+const MAX_LOST = { ...MAX, resolution: null, reportType: 'LOST', lastSeenLatitude: 30.2672, lastSeenLongitude: -97.7431 };
 const NOW = new Date('2026-11-03T18:00:00Z');
 // Two streets of a board that cross at (30.3105, -97.7470).
 const BOARD = [
@@ -120,6 +123,7 @@ describe('checkWitnessSighting', () => {
 
 describe('recordWitnessSighting', () => {
   test('recorded with no author, the case marked seen, the owner and the force told', async () => {
+    prisma.case.findFirst.mockResolvedValueOnce(MAX_LOST);
     const out = await recordWitnessSighting('AUS-2026-0001', { lat: 30.26, lng: -97.74, sure: 'SURE', direction: 'WEST', name: 'Jo', note: 'Blue collar', address: 'Zilker Park, Austin' }, { now: NOW });
     expect(out.error).toBeUndefined();
     expect(prisma.caseSighting.create).toHaveBeenCalledWith(
@@ -130,12 +134,13 @@ describe('recordWitnessSighting', () => {
     expect(prisma.case.update).toHaveBeenCalledWith({ where: { id: 'case-max' }, data: { status: 'SIGHTING_REPORTED' } });
     // No account, no Discussion post; the wake-up goes out regardless.
     expect(postToForces).not.toHaveBeenCalled();
-    expect(wakeForces).toHaveBeenCalledWith(expect.objectContaining({ forceIds: ['force-1'], exceptUserId: null, title: 'Max was just seen', url: '/mission-control?mission=AUS-2026-0001' }));
+    // The force's members are sent to Max's own page, where they search: not to another screen.
+    expect(wakeForces).toHaveBeenCalledWith(expect.objectContaining({ forceIds: ['force-1'], exceptUserId: null, title: 'Max was just seen', url: '/cases/AUS-2026-0001' }));
     // What to do on seeing the pet is the searcher's brief's own first sentence.
     expect(wakeForces.mock.calls[0][0].body).toBe("Near Zilker Park. Heading west. Jo is sure it was Max. If you see Max, don't chase or call out.");
     // The owner: bell, push, email.
-    expect(prisma.notification.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ userId: 'avery', type: 'SIGHTING', actionUrl: '/mission-control?mission=AUS-2026-0001' }) }));
-    expect(sendPushToUser).toHaveBeenCalledWith(prisma, 'avery', expect.objectContaining({ title: 'Max was just seen' }));
+    expect(prisma.notification.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ userId: 'avery', type: 'SIGHTING', actionUrl: '/cases/AUS-2026-0001' }) }));
+    expect(sendPushToUser).toHaveBeenCalledWith(prisma, 'avery', expect.objectContaining({ title: 'Max was just seen', url: '/cases/AUS-2026-0001' }));
     expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: 'avery@example.test', subject: 'Max was just seen near Zilker Park' }));
     // And a text, for an owner who chose to be texted: the wizard promises "We text you when someone reports a
     // sighting" (2026-11-16: nothing sent one). Whether to text, and the limit, are app/lib/sms.js's.
@@ -540,18 +545,31 @@ describe('what a stranger types never reaches other people as written', () => {
     expect(elsewhere).not.toContain('/own?');
   });
 
-  test('where the site has no secret to sign with, the email keeps its plain link', async () => {
+  test('where the site has no secret to sign with, the email keeps its plain link, to the pet\'s own page', async () => {
     const secret = process.env.NEXTAUTH_SECRET;
     delete process.env.NEXTAUTH_SECRET;
     try {
-      await recordWitnessSighting('case-max', checkWitnessSighting({ lat: 1, lng: 1, name: 'Jo' }).value, { now: NOW });
+      prisma.case.findFirst.mockResolvedValueOnce(MAX_LOST);
+      await recordWitnessSighting('case-max', checkWitnessSighting({ lat: 30.26, lng: -97.74, name: 'Jo' }).value, { now: NOW });
       const { html } = sendEmail.mock.calls[0][0];
-      expect(html.match(/<a href="([^"]+)"/g)).toEqual(['<a href="https://reunitepets.test/mission-control?mission=AUS-2026-0001"']);
+      expect(html.match(/<a href="([^"]+)"/g)).toEqual(['<a href="https://reunitepets.test/cases/AUS-2026-0001"']);
       expect(html).not.toContain('as you, the owner');
-      expect(textOwnerAboutSighting.mock.calls[0][0].url).toBe('/mission-control?mission=AUS-2026-0001');
+      expect(textOwnerAboutSighting.mock.calls[0][0].url).toBe('/cases/AUS-2026-0001');
     } finally {
       process.env.NEXTAUTH_SECRET = secret;
     }
+  });
+
+  test('the pet is read with what says where its search is run, and the address is built by that one rule', async () => {
+    // Founder, 2026-12-28, asked whether the emailed owner's link should open the pet's page: "Pet page links".
+    await recordWitnessSighting('case-max', checkWitnessSighting({ lat: 1, lng: 1, name: 'Jo' }).value, { now: NOW });
+    const select = prisma.case.findFirst.mock.calls[0][0].select;
+    for (const field of ['status', 'resolution', 'reportType', 'lastSeenLatitude', 'lastSeenLongitude', 'caseNumber']) expect(select[field]).toBe(true);
+    const source = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app', 'lib', 'witness.js'), 'utf8');
+    expect(source).toMatch(/const url = searchHome\(pet\);/);
+    expect(source).not.toMatch(/mission-control\?mission=/);
+    // The emailed link is still the owner's own, through the route that makes them the owner and then goes to the same place.
+    expect(source).toMatch(/const ownUrl = own \? `\/api\/mission\/\$\{encodeURIComponent\(pet\.caseNumber\)\}\/own\?t=\$\{own\}` : url;/);
   });
 
   test('everyone watching hears the place and the time, never who sent it or what they wrote', async () => {

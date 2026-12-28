@@ -22,7 +22,14 @@
  *  - Sarama: the one thing she would do next, with the button that does
  *    it, and a step to her next one. Then the box to ask her, for someone
  *    who has a limit (app/components/AskSarama.js). She is calm here and
- *    nothing cheers: this person's pet is missing.
+ *    nothing cheers: this person's pet is missing. When the pet was seen
+ *    that is her first thing: where, when and "Directions", which opens
+ *    the way there and tells the person who saw the pet that the owner is
+ *    coming. The emails and the text about a sighting open this page
+ *    (founder, 2026-12-28: "Pet page links"), and this is what the search
+ *    screen gave an owner who came from one. That the owner has seen a
+ *    sighting is told to its sender only once it was on their screen
+ *    (./useShown.js).
  *  - The plan: one line, which opens to every task in the plan's order
  *    for the animal, each with what the site already made for it and the
  *    way to put it on the list (app/lib/searchPlan.js).
@@ -39,13 +46,15 @@
  * in place: the plan is under Sarama's.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, ChevronRight, Copy, ExternalLink, ImageDown, MessageSquare, Phone, Printer, Send, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Copy, ExternalLink, ImageDown, MessageSquare, Navigation, Phone, Printer, Send, X } from 'lucide-react';
 import AskSarama from '@/app/components/AskSarama';
 import { SaramaPose } from '@/app/mission-control/components/Sarama';
+import { adviceFor } from '@/app/lib/adviceFor';
 import { timeAgo } from '@/app/lib/caseLabels';
 import { CHECK_EVERY_HOURS, KEPT_KINDS, dueCheck } from '@/app/lib/searchPlan';
-import { actLabel, askedWords, canAsk, deskTips, myLine, personLine, planLine, planSteps, planTitle, talkLines, teamLine, teamOf, teamShort, unanswered } from '@/app/lib/searchDesk';
+import { actLabel, askedWords, canAsk, deskTips, myLine, newsSighting, personLine, planLine, planSteps, planTitle, talkLines, teamLine, teamOf, teamShort, unanswered } from '@/app/lib/searchDesk';
 import { Key } from '@/app/rescue-forces/[id]/(tabs)/kit';
+import useShown from './useShown';
 
 const CARD = 'rounded-2xl bg-white p-4 shadow-[0_10px_15px_-3px_rgba(15,23,42,0.16),0_4px_6px_-4px_rgba(15,23,42,0.1)]';
 // Room kept from the top bar and the phone's tab bar when a part is scrolled onto the screen.
@@ -62,8 +71,13 @@ const TOUCHES = ['pointerdown', 'keydown', 'wheel'];
  * it. So a part that has just opened is brought on again when it grows,
  * until its reader touches the screen: after that the page is theirs to
  * move, and a task they open or earlier talk they show moves nothing.
+ *
+ * `page`: the part was not opened by its reader, it is what the page opens
+ * on (her line, when the pet was seen). What is above it is still being
+ * read then, and a caution that arrives over the slide pushes it back under
+ * the bar, so it is brought on again when the page grows too.
  */
-function useBrought(open) {
+function useBrought(open, page = false) {
   const box = useRef(null);
   useEffect(() => {
     const el = box.current;
@@ -72,12 +86,16 @@ function useBrought(open) {
     bring();
     if (typeof ResizeObserver === 'undefined') return undefined;
     let tall = el.offsetHeight;
+    let whole = page ? document.body.offsetHeight : 0;
     const grown = new ResizeObserver(() => {
-      if (el.offsetHeight === tall) return;
+      const now = page ? document.body.offsetHeight : 0;
+      if (el.offsetHeight === tall && now === whole) return;
       tall = el.offsetHeight;
+      whole = now;
       bring();
     });
     grown.observe(el);
+    if (page) grown.observe(document.body);
     let timer = 0;
     const leave = () => {
       grown.disconnect();
@@ -87,7 +105,7 @@ function useBrought(open) {
     timer = setTimeout(leave, SETTLE_MS);
     TOUCHES.forEach((kind) => window.addEventListener(kind, leave, { capture: true, passive: true }));
     return leave;
-  }, [open]);
+  }, [open, page]);
   return box;
 }
 const EYEBROW = 'text-[11px] font-bold uppercase leading-[15px] tracking-[0.14em] text-midnight-500';
@@ -151,20 +169,36 @@ function WriteBox({ label, placeholder, onSend, busy = false, note = '', max = 4
 
 /* ----------------------------------- Sarama ----------------------------------- */
 
-/** One thing Sarama would do, with what does it. */
-function Tip({ tip, team, busy, picking, onAct }) {
+/** One thing Sarama would do, with what does it. `shown`: the ref of what says the pet was seen, where that is this. */
+function Tip({ tip, team, busy, picking, onAct, shown = null }) {
   const first = tip.acts.find((a) => a.do === 'ask') || null;
   const pick = tip.acts.find((a) => a.do === 'pick') || null;
   const others = pick && team ? team.free.filter((p) => !first || p.handle !== first.handle) : [];
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-[15px] font-semibold leading-[22px] text-midnight-900">{tip.say}</p>
+      <p ref={shown} className="text-[15px] font-semibold leading-[22px] text-midnight-900">
+        {tip.say}
+      </p>
+      {/* What came with the sighting: what the person who saw the pet wrote, or else who sent it. */}
+      {tip.detail && <p className="break-words text-[14px] leading-5 text-midnight-600">{tip.detail}</p>}
       {/* A step of the plan, in the plan's own sentence (app/lib/searchPlan.js). */}
       {tip.more && <p className={SOFT}>{tip.more}</p>}
+      {/* For someone going to their pet: the advice engine's own sentence, under its name (app/lib/adviceFor.js). */}
+      {tip.advice && (
+        <p className={SOFT}>
+          <span className="font-bold text-midnight-700">ReunitePets advice.</span> {tip.advice}
+        </p>
+      )}
       {tip.acts.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {tip.acts.map((act, i) =>
-            i === 0 ? (
+            act.do === 'go' ? (
+              // A link the browser opens by itself, beside the search: telling the person who saw the pet runs with it.
+              <a key={act.do} href={act.href} target="_blank" rel="noopener noreferrer" onClick={() => onAct(act)} className="rf-key h-10 px-[18px] text-sm">
+                <Navigation className="h-4 w-4" aria-hidden="true" />
+                {actLabel(act)}
+              </a>
+            ) : i === 0 ? (
               <Key key={act.do} cap={null} onClick={() => onAct(act)} disabled={Boolean(busy)} className="!h-10 min-h-0 !text-sm">
                 {actLabel(act)}
               </Key>
@@ -176,6 +210,8 @@ function Tip({ tip, team, busy, picking, onAct }) {
           )}
         </div>
       )}
+      {/* What the way there also does, and once it was pressed, what it did. */}
+      {tip.note && <p className={SOFT}>{tip.note}</p>}
       {picking && pick && (
         <ul aria-label="Who to ask" className="flex flex-wrap gap-1.5">
           {others.map((p) => (
@@ -480,7 +516,7 @@ function Person({ p, now, next, desk, writeTo, setWriteTo, onAsk, onUnask, petNa
   );
 }
 
-function TeamBody({ team, held, next, lines, desk, now, name, writeTo, setWriteTo, onAsk, onUnask, all, setAll, said }) {
+function TeamBody({ team, held, next, lines, desk, now, name, writeTo, setWriteTo, onAsk, onUnask, all, setAll, said, talkRef = null }) {
   const [earlier, setEarlier] = useState(false);
   const busy = Boolean(desk.busy);
   // Someone being written to is on the screen, wherever on the list they are.
@@ -558,7 +594,7 @@ function TeamBody({ team, held, next, lines, desk, now, name, writeTo, setWriteT
         </p>
       )}
 
-      <div className="flex flex-col gap-2 border-t border-midnight-200 pt-3">
+      <div ref={talkRef} className={`${ON_SCREEN} flex flex-col gap-2 border-t border-midnight-200 pt-3`}>
         <p className={EYEBROW}>Team talk</p>
         {talk.length > 0 ? (
           <ul className="flex flex-col gap-1.5">
@@ -593,9 +629,10 @@ function TeamBody({ team, held, next, lines, desk, now, name, writeTo, setWriteT
  * `desk`: useSearchDesk's. `flow`: useAreaSearch's, for the areas, the one
  * to search next, the reader's own area and the team. `onShare`: the
  * page's own share. `updates`: what the owner has told everyone, from the
- * pet's page. `narrow`: a phone's sheet.
+ * pet's page. `narrow`: a phone's sheet. `talk`: the page was opened from
+ * the notice of a word (`?talk=1`: app/lib/searchHome.js).
  */
-export default function OwnerDesk({ desk, flow, name, caseNumber, onShare, updates = null, narrow = false }) {
+export default function OwnerDesk({ desk, flow, name, caseNumber, onShare, updates = null, narrow = false, talk = false }) {
   const now = useNow();
   const [at, setAt] = useState(0);
   const [picking, setPicking] = useState(false);
@@ -608,8 +645,23 @@ export default function OwnerDesk({ desk, flow, name, caseNumber, onShare, updat
   // A phone's two lines, each opening in place.
   const [guide, setGuide] = useState(false);
   const [teamOpen, setTeamOpen] = useState(false);
+  // Opened from the notice of a word: the team is open, and what is brought onto the screen is what was written,
+  // at the foot of the team, not the top of a long list of people. Closing the team ends it: opened again by
+  // hand, the team is brought on from its top as it always is.
+  const [toTalk, setToTalk] = useState(false);
+  useEffect(() => {
+    if (!talk) return;
+    setGuide(false);
+    setTeamOpen(true);
+    setToTalk(true);
+  }, [talk]);
+  const closeTeam = () => {
+    setTeamOpen(false);
+    setToTalk(false);
+  };
   const guideBox = useBrought(narrow && guide);
-  const teamBox = useBrought(narrow && teamOpen);
+  const teamBox = useBrought(narrow && teamOpen && !toTalk);
+  const talkBox = useBrought(toTalk && Boolean(flow.people) && (teamOpen || !narrow));
 
   const people = flow.people;
   const next = flow.next;
@@ -617,12 +669,28 @@ export default function OwnerDesk({ desk, flow, name, caseNumber, onShare, updat
   const tasks = desk.plan?.tasks || null;
   const team = useMemo(() => teamOf(people || [], now), [people, now]);
   const steps = useMemo(() => (kinds ? planSteps(kinds, tasks || [], now) : []), [kinds, tasks, now]);
-  const tips = useMemo(() => deskTips({ name, next, areas: flow.areas, people, kinds, tasks, talk: desk.talk, now }), [name, next, flow.areas, people, kinds, tasks, desk.talk, now]);
+  // The pet was seen and that is news to them: it leads, with the way there.
+  const seen = desk.seen;
+  const news = useMemo(() => newsSighting(seen?.sightings || [], now), [seen, now]);
+  // What the advice engine says first to someone going to their pet, word for word (the search screen's owner card has the same line).
+  const advice = useMemo(
+    () => (news && seen ? adviceFor({ petSpecies: seen.pet?.species, escapeScenario: seen.pet?.howOut, petDescription: seen.pet?.description, lastSeenAt: seen.lostAt }).mistakes[0]?.full || '' : ''),
+    [news, seen]
+  );
+  const tips = useMemo(
+    () => deskTips({ name, next, areas: flow.areas, people, kinds, tasks, talk: desk.talk, news, advice, timeZone: seen?.timeZone, now }),
+    [name, next, flow.areas, people, kinds, tasks, desk.talk, news, advice, seen, now]
+  );
   const lines = useMemo(() => talkLines(desk.talk || [], now, updates || []), [desk.talk, now, updates]);
   const waiting = useMemo(() => unanswered(desk.talk || []).length, [desk.talk]);
   // What she said first may be done by now: the list is shorter, and she is on what is first.
   const tipAt = tips.length ? Math.min(at, tips.length - 1) : 0;
   const tip = tips[tipAt] || null;
+  // "Has seen it" is said to the person who sent the sighting, so it is said once her sentence about it was on this
+  // screen: in her card, or on a phone in her line of the sheet. Named with where it is drawn, so the look moves with it.
+  const newsShown = Boolean(news && !news.ownerSeenAt && tip?.key === `seen-${news.id}`);
+  const sawNews = desk.saw;
+  const newsBox = useShown(newsShown ? `${news.id}:${narrow ? (guide ? 'card' : 'line') : 'wide'}` : '', () => sawNews(news.id));
 
   const askPerson = async (person, area) => {
     setSaid('');
@@ -639,6 +707,8 @@ export default function OwnerDesk({ desk, flow, name, caseNumber, onShare, updat
   };
   const run = async (act) => {
     setSaid('');
+    // The link opens the way there by itself. Told once: opening it again tells nobody twice.
+    if (act.do === 'go') return act.told ? undefined : desk.going(act.sighting);
     if (act.do === 'ask') return askPerson({ handle: act.handle, name: act.name }, act.area);
     if (act.do === 'pick') return setPicking((p) => !p);
     if (act.do === 'answer') {
@@ -662,8 +732,23 @@ export default function OwnerDesk({ desk, flow, name, caseNumber, onShare, updat
     setAt((tipAt + 1) % Math.max(1, tips.length));
   };
 
+  // The way to where the pet was seen, where that is what she says now.
+  const way = tip?.acts.find((a) => a.do === 'go') || null;
+  // An owner who comes from the email that says their pet was seen lands, on a phone, on a first screen that ends
+  // at her line or above it: the tab bar lies over what Directions also does, which has to be read before it is
+  // tapped, and a caution over the slide pushes the whole line under the bar. So while a sighting leads her line
+  // and the page is as it opened, the line is brought clear of the bars: before the way there was taken and
+  // after, when it says what was done and is still the way back to the route. Once its reader touches the
+  // screen the page is theirs to move, and a sighting that arrives after that moves nothing under a thumb.
+  const [still, setStill] = useState(true);
+  useEffect(() => {
+    const moved = () => setStill(false);
+    TOUCHES.forEach((kind) => window.addEventListener(kind, moved, { capture: true, passive: true }));
+    return () => TOUCHES.forEach((kind) => window.removeEventListener(kind, moved, true));
+  }, []);
+  const lineBox = useBrought(narrow && still && !guide && !teamOpen && !talk && flow.step === 'look' && Boolean(way), true);
   const tipPart = tip ? (
-    <Tip tip={tip} team={team} busy={desk.busy} picking={picking} onAct={run} />
+    <Tip tip={tip} team={team} busy={desk.busy} picking={picking} onAct={run} shown={newsShown ? newsBox : null} />
   ) : (
     <p role="status" className={SOFT}>
       Reading how the search stands.
@@ -671,7 +756,7 @@ export default function OwnerDesk({ desk, flow, name, caseNumber, onShare, updat
   );
   const planPart = desk.plan ? <PlanBody data={desk.plan} steps={steps} desk={desk} stepOpen={stepOpen} setStepOpen={setStepOpen} form={form} setForm={setForm} now={now} /> : null;
   const teamPart = people ? (
-    <TeamBody team={team} held={flow.held} next={next} lines={lines} desk={desk} now={now} name={name} writeTo={writeTo} setWriteTo={setWriteTo} onAsk={(p) => askPerson(p, next)} onUnask={unaskPerson} all={all} setAll={setAll} said={said} />
+    <TeamBody team={team} held={flow.held} next={next} lines={lines} desk={desk} now={now} name={name} writeTo={writeTo} setWriteTo={setWriteTo} onAsk={(p) => askPerson(p, next)} onUnask={unaskPerson} all={all} setAll={setAll} said={said} talkRef={talkBox} />
   ) : (
     <p role="status" className={SOFT}>
       Reading who is on the search.
@@ -695,11 +780,27 @@ export default function OwnerDesk({ desk, flow, name, caseNumber, onShare, updat
             {ask}
           </section>
         ) : (
-          <button type="button" onClick={() => setGuide(true)} aria-expanded={false} className="flex min-h-[48px] w-full items-center gap-2.5 rounded-2xl bg-midnight-50 py-1.5 pl-2 pr-2.5 text-left ring-1 ring-midnight-200">
-            <SaramaPose pose={tip?.pose || 'sit'} size={36} still />
-            <span className="min-w-0 flex-1 text-sm font-semibold leading-5 text-midnight-900">{tip?.short || 'What I would do next'}</span>
-            <ChevronRight className="h-[18px] w-[18px] shrink-0 text-midnight-500" aria-hidden="true" />
-          </button>
+          <div ref={lineBox} className={`${ON_SCREEN} flex flex-col rounded-2xl bg-midnight-50 ring-1 ring-midnight-200`}>
+            <div className="flex items-center gap-1.5">
+              <button type="button" onClick={() => setGuide(true)} aria-expanded={false} className="flex min-h-[48px] min-w-0 flex-1 items-center gap-2.5 rounded-2xl py-1.5 pl-2 pr-2.5 text-left">
+                <SaramaPose pose={tip?.pose || 'sit'} size={36} still />
+                <span ref={newsShown ? newsBox : null} className="min-w-0 flex-1 text-sm font-semibold leading-5 text-midnight-900">
+                  {tip?.short || 'What I would do next'}
+                </span>
+                <ChevronRight className="h-[18px] w-[18px] shrink-0 text-midnight-500" aria-hidden="true" />
+              </button>
+              {/* The pet was seen: the way there is on her line itself, on a phone's first screen and one tap away,
+                  as it was on the search screen's card. A link cannot sit inside a button, so it is beside it. */}
+              {way && (
+                <a href={way.href} target="_blank" rel="noopener noreferrer" onClick={() => run(way)} className="rf-key mr-2 h-10 shrink-0 px-3.5 text-sm">
+                  <Navigation className="h-4 w-4" aria-hidden="true" />
+                  {actLabel(way)}
+                </a>
+              )}
+            </div>
+            {/* What the way there also does, said where it is pressed. Everything else she would do is in her card. */}
+            {way && tip.note && <p className={`${SOFT} pb-2.5 pl-[54px] pr-2.5`}>{tip.note}</p>}
+          </div>
         )}
         {teamOpen ? (
           <section ref={teamBox} id="rf-desk-team" aria-label="Your team" className={`${ON_SCREEN} flex flex-col gap-3 rounded-2xl bg-white p-3 ring-1 ring-midnight-200`}>
@@ -708,7 +809,7 @@ export default function OwnerDesk({ desk, flow, name, caseNumber, onShare, updat
                 <h2 className="text-[17px] font-bold leading-6 text-midnight-900">Your team</h2>
                 {people && <p className={SOFT}>{teamLine(team, Boolean(flow.held))}</p>}
               </div>
-              <button type="button" onClick={() => setTeamOpen(false)} aria-label="Close" className={ICON}>
+              <button type="button" onClick={closeTeam} aria-label="Close" className={ICON}>
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>

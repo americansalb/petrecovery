@@ -24,6 +24,7 @@ import { normalizeDetails, isEmptyDetails, needsMedication, healthUrgency, petFi
 import { signDetailsToken } from '@/app/lib/detailsToken';
 import { mintOwnerKey, ownerCookie, madeCookie, casesHeldBy } from '@/app/lib/ownerKey';
 import { OPEN_CASE_STATUSES, isCaseOpen } from '@/app/lib/caseStatus';
+import { searchHome } from '@/app/lib/searchHome';
 
 /**
  * How many searches one person can have open at once (founder, 2026-11-12:
@@ -92,7 +93,8 @@ export async function POST(request) {
             error: `You already have a search open for ${mine.petName}. Mark ${mine.petName} found or close that search before reporting another pet, or sign in to report a second one.`,
             code: 'OPEN_REPORT_EXISTS',
             caseNumber: mine.caseNumber,
-            openUrl: `/mission-control?mission=${encodeURIComponent(mine.caseNumber)}`,
+            // Where that search is run: the pet's own page (app/lib/searchHome.js).
+            openUrl: searchHome(mine),
             signInUrl: '/login?callbackUrl=%2Freport%2Fnew',
           },
           { status: 409 }
@@ -338,7 +340,8 @@ export async function POST(request) {
             status: { in: [...OPEN_CASE_STATUSES] },
             OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
           },
-          select: { caseNumber: true, petName: true },
+          // With what says where that search is run (app/lib/searchHome.js), for the link the answer carries.
+          select: { caseNumber: true, petName: true, status: true, resolution: true, reportType: true, lastSeenLatitude: true, lastSeenLongitude: true },
         });
         if (alreadyMissing) throw refusal('PET_ALREADY_MISSING', { open: alreadyMissing });
 
@@ -904,7 +907,9 @@ export async function POST(request) {
       const baseUrl = getEmailBaseUrl();
       const caseUrl = `${baseUrl}/cases/${report.caseNumber}`;
       // The owner's own way in: this link carries the key to this one search (app/lib/ownerKey.js), so opening it on
-      // any phone or computer runs the search without a password. It is sent only to the address they gave.
+      // any phone or computer runs the search without a password. It is sent only to the address they gave. It opens
+      // where the search is run (app/lib/searchHome.js): the pet's own page, as its owner. So the words below say
+      // "search", which is true of that page and of the search screen a report with no place still opens.
       const runUrl = ownerKey ? `${baseUrl}/api/mission/${encodeURIComponent(report.caseNumber)}/own?k=${ownerKey.key}` : caseUrl;
       const setPasswordUrl = `${baseUrl}/forgot-password?email=${encodeURIComponent(email)}`;
       // These values are user-supplied (the reporter's own name, pet name,
@@ -923,7 +928,7 @@ export async function POST(request) {
             <p>Hi ${firstNameSafe},</p>
             <p>Your lost-pet report for <strong>${petNameSafe}</strong> is now live${assignedSquad && !assignedSquad.setUpNow ? `, and ${escapeHtml(assignedSquad.name)} has it` : ''}. We email you here when someone reports a sighting.</p>
             <p style="margin:20px 0 8px;"><strong>Your case:</strong> ${caseNumberSafe}</p>
-            <p style="color:#64748b; font-size:14px;">The button below opens Mission Control as you, the owner: from there you see who is helping, mark ground searched, answer sightings and mark ${petNameSafe} found. It works on any phone or computer for 60 days. Keep this email to yourself: anyone who opens the link can run ${petNameSafe}'s search.</p>
+            <p style="color:#64748b; font-size:14px;">The button below opens ${petNameSafe}'s search as you, the owner: from there you see who is helping, mark ground searched, answer sightings and mark ${petNameSafe} found. It works on any phone or computer for 60 days. Keep this email to yourself: anyone who opens the link can run ${petNameSafe}'s search.</p>
             <p style="margin:16px 0 0; font-size:14px;"><a href="${caseUrl}" style="color:#0f172a; font-weight:600;">${petNameSafe}'s public page</a> &nbsp;·&nbsp; <a href="${setPasswordUrl}" style="color:#0f172a; font-weight:600;">Set a password</a></p>
           `,
           ctaLabel: `Run ${petName}'s search`,
@@ -1086,7 +1091,7 @@ export async function POST(request) {
           code: 'OPEN_REPORT_EXISTS',
           reason: 'PET_ALREADY_MISSING',
           caseNumber: open.caseNumber,
-          openUrl: `/mission-control?mission=${encodeURIComponent(open.caseNumber || '')}`,
+          openUrl: searchHome(open),
         },
         { status: 409 }
       );

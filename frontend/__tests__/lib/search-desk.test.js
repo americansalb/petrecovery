@@ -19,7 +19,7 @@
  * tactic is said to work, and a word nobody answered is not lost.
  */
 import {
-  actLabel, askedWords, canAsk, deskTips, myLine, personLine, planLine, planSteps, planTitle, talkLines, teamLine, teamOf, teamShort, unanswered,
+  NEWS_MS, UNOPENED_NEWS_MS, actLabel, askedWords, canAsk, deskTips, myLine, newsSighting, personLine, planLine, planSteps, planTitle, talkLines, teamLine, teamOf, teamShort, unanswered,
 } from '@/app/lib/searchDesk';
 import { RING } from '@/app/lib/searchCircle';
 import { CHECK_EVERY_HOURS, planFor, taskOf } from '@/app/lib/searchPlan';
@@ -289,8 +289,113 @@ describe('what Sarama would do next', () => {
   });
 });
 
+describe('the pet was seen: that leads, with the way there', () => {
+  // The emails and the text that say a pet was seen open the pet's page (founder, 2026-12-28: "Pet page links"), so
+  // what the search screen gave an owner who came from one is here: where, when, and directions that also tell the
+  // person who saw the pet that the owner is coming.
+  const all = { name: 'Max', areas: [south], kinds: wary, tasks: [], talk: [], timeZone: 'America/Chicago', now: NOW };
+  const sighting = (over = {}) => ({ id: 's1', at: ago(20), sentAt: ago(19), lat: 30.2701, lng: -97.7412, place: 'Elm St', ownerSeenAt: null, ownerGoingAt: null, etaMinutes: null, ...over });
+  const HOUR = 60;
+
+  test('it is news for an hour: after the pet was seen, after it was sent, or after the owner opened it', () => {
+    expect(NEWS_MS).toBe(60 * 60 * 1000);
+    expect(newsSighting([sighting()], NOW).id).toBe('s1');
+    expect(newsSighting([sighting({ at: ago(59), sentAt: ago(59), ownerSeenAt: ago(59) })], NOW)).not.toBeNull();
+    // Seen yesterday, sent ten minutes ago: it only just reached them.
+    expect(newsSighting([sighting({ at: ago(26 * HOUR), sentAt: ago(10) })], NOW)).not.toBeNull();
+    // Seen and sent in the night, opened forty minutes ago: still in front of them.
+    expect(newsSighting([sighting({ at: ago(7 * HOUR), sentAt: ago(7 * HOUR), ownerSeenAt: ago(40) })], NOW)).not.toBeNull();
+    // Opened more than an hour ago: it is on the map, and no longer leads.
+    expect(newsSighting([sighting({ at: ago(7 * HOUR), sentAt: ago(7 * HOUR), ownerSeenAt: ago(61) })], NOW)).toBeNull();
+  });
+
+  test('one the owner never opened stays news for two days, and after that it is history', () => {
+    expect(UNOPENED_NEWS_MS).toBe(48 * 60 * 60 * 1000);
+    expect(newsSighting([sighting({ at: ago(30 * HOUR), sentAt: ago(30 * HOUR) })], NOW)).not.toBeNull();
+    expect(newsSighting([sighting({ at: ago(49 * HOUR), sentAt: ago(49 * HOUR) })], NOW)).toBeNull();
+  });
+
+  test('it is the newest place the pet was seen, never an older one under it', () => {
+    // The picture gives them newest first. A newest one that is history does not hand the lead to an older one.
+    const old = sighting({ id: 's0', at: ago(50 * HOUR), sentAt: ago(50 * HOUR) });
+    expect(newsSighting([sighting(), old], NOW).id).toBe('s1');
+    expect(newsSighting([sighting({ at: ago(3 * HOUR), sentAt: ago(3 * HOUR), ownerSeenAt: ago(2 * HOUR) }), sighting({ id: 's0' })], NOW)).toBeNull();
+    for (const none of [[], null, undefined, [{}], [null]]) expect(newsSighting(none, NOW)).toBeNull();
+  });
+
+  test('she says where and when, and the one thing to do is the way there', () => {
+    const tips = deskTips({ ...all, next: south, people: [free], news: sighting(), advice: 'From the advice engine.' });
+    expect(tips[0]).toEqual({
+      key: 'seen-s1',
+      pose: 'point',
+      say: 'Max was seen near Elm St 20 minutes ago.',
+      // A phone's line: the way there sits beside it, and the pet's own line above says when and where.
+      short: 'Max was seen.',
+      detail: '',
+      advice: 'From the advice engine.',
+      note: 'Directions also tells the person who saw Max that you are coming.',
+      acts: [{ do: 'go', sighting: 's1', href: 'https://www.google.com/maps/dir/?api=1&destination=30.2701,-97.7412', told: false }],
+    });
+    expect(actLabel(tips[0].acts[0])).toBe('Directions');
+    // Everything she would have said without it is still there, after it.
+    expect(tips.slice(1).map((t) => t.key)).toEqual(deskTips({ ...all, next: south, people: [free] }).map((t) => t.key));
+  });
+
+  test('what came with the sighting is under her sentence, word for word', () => {
+    // The page's own card for a recent sighting said it ("Seen by Jo."). For whoever runs the search her card is
+    // that card, so it is not said in a second one above hers.
+    expect(deskTips({ ...all, news: sighting({ note: 'Seen by Jo.' }) })[0].detail).toBe('Seen by Jo.');
+    expect(deskTips({ ...all, news: sighting({ note: '  Limping, heading north.  ' }) })[0].detail).toBe('Limping, heading north.');
+    for (const none of [undefined, null, '', 7, {}]) expect(deskTips({ ...all, news: sighting({ note: none }) })[0].detail).toBe('');
+  });
+
+  test('with no street to name, the map shows where', () => {
+    expect(deskTips({ ...all, news: sighting({ place: null }) })[0].say).toBe('Max was seen 20 minutes ago.');
+    expect(deskTips({ name: 'max', news: sighting({ place: '' }), now: NOW })[0].say).toBe('Max was seen 20 minutes ago.');
+  });
+
+  test('once they said they are going it says the person was told, and when, and the way there tells nobody twice', () => {
+    const tip = deskTips({ ...all, news: sighting({ ownerSeenAt: ago(8), ownerGoingAt: ago(5) }) })[0];
+    // 17:55 UTC is 11:55 in the search's own time zone.
+    expect(tip.note).toBe('The person who saw Max was told you are coming, at 11:55 am.');
+    expect(tip.acts).toEqual([{ do: 'go', sighting: 's1', href: 'https://www.google.com/maps/dir/?api=1&destination=30.2701,-97.7412', told: true }]);
+    // What they did and when, never where they are (founder, 2026-12-26).
+    expect(`${tip.say} ${tip.note}`).not.toMatch(/\bis (there|here|out|on the way)\b|\bon (their|your|the) way\b|\bminutes away\b|\barriv/i);
+  });
+
+  test('a sighting with no place on the map has no way there, so it is not said as one', () => {
+    for (const lost of [{ lat: null, lng: null }, { lat: undefined }, { lng: 'x' }]) {
+      const tips = deskTips({ ...all, next: south, people: [free], news: sighting(lost) });
+      expect(tips.some((t) => t.key.startsWith('seen-'))).toBe(false);
+    }
+    expect(deskTips({ ...all, next: south, people: [free], news: null })[0].key).toBe('ground-side-s');
+  });
+
+  test('what to do near the pet is the advice engine\'s sentence, passed in: none is written here', () => {
+    expect(deskTips({ ...all, news: sighting() })[0].advice).toBe('');
+    const words = fs.readFileSync(path.join(__dirname, '..', '..', 'app/lib/searchDesk.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    expect(words).toMatch(/advice: advice \|\| '',/);
+    expect(words).not.toMatch(/\b(chase|call (his|her|their|its) name|approach|crouch|sit down|treats?|food|lure|bait)\b/i);
+    // The place is the sighting's, read by the function that makes the link: nothing in this file holds a place.
+    expect(words).not.toMatch(/\blat\b|\blng\b|latitude|longitude|geolocation/i);
+  });
+
+  test('she hurries nobody about it, promises nothing, and nothing cheers', () => {
+    const said = [sighting(), sighting({ place: null }), sighting({ ownerGoingAt: ago(5) }), sighting({ at: ago(26 * HOUR), sentAt: ago(10) })]
+      .map((s) => deskTips({ ...all, news: s })[0])
+      .flatMap((t) => [t.say, t.short, t.note]);
+    expect(said).toHaveLength(12);
+    for (const line of said) {
+      expect(line).not.toMatch(/!|hurry|quick|fast|asap|right away|right now|urgent|go now|before/i);
+      expect(line).not.toMatch(/\bwill (find|work|bring|be)|works\b|best|guarantee|always|sure to|still there|good news|great/i);
+      expect(line).not.toMatch(/\bsafe\b|\u2014/);
+    }
+  });
+});
+
 describe('what a button for one of those says', () => {
   test('each names what it does, and who to', () => {
+    expect(actLabel({ do: 'go' })).toBe('Directions');
     expect(actLabel({ do: 'ask', name: 'Sarah' })).toBe('Ask Sarah');
     expect(actLabel({ do: 'pick' })).toBe('Ask someone else');
     expect(actLabel({ do: 'answer', name: 'Dana' })).toBe('Answer Dana');

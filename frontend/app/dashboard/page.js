@@ -24,6 +24,7 @@ import {
   PawPrint, Plus, ArrowRight, ArrowUpRight, Users, Search, Eye, Loader2,
 } from 'lucide-react';
 import { SPECIES_LABELS } from '@/app/lib/species';
+import { petPage } from '@/app/lib/searchHome';
 
 // Species wording lives in app/lib/species.js, not in a private copy per page.
 const SPECIES_LABEL = SPECIES_LABELS;
@@ -256,8 +257,10 @@ export default function DashboardPage() {
                 </p>
               </div>
             </Link>
+            {/* Their search is run from the pet's own page (app/lib/searchHome.js; founder, 2026-12-28: "Pet page
+                links"). Everything listed here is a lost report still open, which is what that page runs. */}
             <Link
-              href={`/mission-control?mission=${encodeURIComponent(p.caseNumber)}`}
+              href={petPage(p.caseNumber)}
               className="w-full sm:w-auto justify-center text-sm font-bold text-white bg-red-600 hover:bg-red-700 px-4 py-2.5 rounded-xl inline-flex items-center gap-1.5 shrink-0 transition"
             >
               Open search <ArrowRight className="w-4 h-4" />

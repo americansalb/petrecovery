@@ -1,11 +1,19 @@
 /**
  * The owner's link (GET /api/mission/[missionId]/own?k=...): the link in
  * the email sent when a report is made without an account. It swaps the
- * key for the cookie that carries it and goes to Mission Control.
+ * key for the cookie that carries it and goes to where that search is run.
+ *
+ * For a lost pet whose search is open that is the pet's own page: founder,
+ * 2026-12-28, asked whether the emailed owner's link should open the pet's
+ * page instead of the search screen, "Pet page links". Any other report
+ * (a found pet's, a search that has ended) opens the search screen, as it
+ * did, so nobody is given a page with a second tap on it
+ * (app/lib/searchHome.js).
  *
  * A wrong or old key changes nothing and is answered the same way, so
- * nothing is learned by trying keys. The way on is always the site's own
- * address, never one read from the request.
+ * nothing is learned by trying keys: where the link goes is decided by the
+ * report, never by the key. The way on is always the site's own address,
+ * never one read from the request.
  */
 
 jest.mock('@/app/lib/prisma', () => ({ __esModule: true, default: { case: { findFirst: jest.fn() } } }));
@@ -27,7 +35,10 @@ import { getBaseUrl } from '@/app/lib/config';
 import { GET } from '@/app/api/mission/[missionId]/own/route';
 
 const mine = mintOwnerKey();
-const PET = { id: 'case-1', caseNumber: 'AUS-2026-AAAAAA', ownerKeyHash: mine.hash, ownerKeyAt: new Date() };
+// A lost pet, still being searched for, with the place every report has.
+const PET = { id: 'case-1', caseNumber: 'AUS-2026-AAAAAA', ownerKeyHash: mine.hash, ownerKeyAt: new Date(), status: 'ACTIVE', resolution: null, reportType: 'LOST', lastSeenLatitude: 30.2672, lastSeenLongitude: -97.7431 };
+const PET_PAGE = `${getBaseUrl()}/cases/AUS-2026-AAAAAA`;
+const SEARCH_SCREEN = `${getBaseUrl()}/mission-control?mission=AUS-2026-AAAAAA`;
 const open = (k, host = 'evil.example') => GET(new NextRequest(`https://${host}/api/mission/AUS-2026-AAAAAA/own${k == null ? '' : `?k=${k}`}`), { params: Promise.resolve({ missionId: 'AUS-2026-AAAAAA' }) });
 
 beforeEach(() => {
@@ -36,11 +47,11 @@ beforeEach(() => {
   prisma.case.findFirst.mockResolvedValue(PET);
 });
 
-test('the right key is swapped for the cookie, and the way on is Mission Control at the site\'s own address', async () => {
+test('the right key is swapped for the cookie, and the way on is the pet\'s own page at the site\'s own address', async () => {
   const res = await open(mine.key);
   expect(res.status).toBe(303);
-  // Never the host the request came in on.
-  expect(res.headers.get('location')).toBe(`${getBaseUrl()}/mission-control?mission=AUS-2026-AAAAAA`);
+  // Never the host the request came in on, and no longer another screen: the search is run from the pet's page.
+  expect(res.headers.get('location')).toBe(PET_PAGE);
   const cookie = res.headers.get('set-cookie');
   expect(cookie).toMatch(new RegExp(`^rp_owner_case-1=${mine.key};`));
   expect(cookie).toMatch(/HttpOnly/i);
@@ -74,12 +85,70 @@ test('a wrong key, no key or an old key sets nothing, and is answered exactly as
   expect((await open(mine.key)).headers.get('set-cookie')).toBeNull();
 });
 
-test('a search that is not there goes to the same page, which says so', async () => {
+test('a search that is not there goes to the search screen, which says so', async () => {
   prisma.case.findFirst.mockResolvedValue(null);
   const res = await open(mine.key);
   expect(res.status).toBe(303);
   expect(res.headers.get('set-cookie')).toBeNull();
-  expect(res.headers.get('location')).toBe(`${getBaseUrl()}/mission-control?mission=AUS-2026-AAAAAA`);
+  expect(res.headers.get('location')).toBe(SEARCH_SCREEN);
+});
+
+describe('where the link goes is decided by the report, never by the key', () => {
+  test('the page is asked what says where a search is run, and nothing else about the pet', async () => {
+    await open(mine.key);
+    expect(prisma.case.findFirst.mock.calls[0][0].select).toEqual({
+      id: true,
+      caseNumber: true,
+      ownerKeyHash: true,
+      ownerKeyAt: true,
+      status: true,
+      resolution: true,
+      reportType: true,
+      lastSeenLatitude: true,
+      lastSeenLongitude: true,
+    });
+  });
+
+  test.each([
+    ['a found pet\'s report', { reportType: 'FOUND' }],
+    ['a pet that is home', { status: 'REUNITED' }],
+    ['a pet marked home while its status is still open', { resolution: 'REUNITED' }],
+    ['a search that was closed', { status: 'CLOSED_OTHER' }],
+    ['a report with no place on the map', { lastSeenLatitude: null, lastSeenLongitude: null }],
+  ])('%s opens the search screen, as before: the pet\'s page does not run it', async (_what, over) => {
+    prisma.case.findFirst.mockResolvedValue({ ...PET, ...over });
+    const res = await open(mine.key);
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe(SEARCH_SCREEN);
+    // The key still makes them the owner there.
+    expect(res.headers.get('set-cookie')).toMatch(new RegExp(`^rp_owner_case-1=${mine.key};`));
+  });
+
+  test.each([
+    ['a lost pet still being searched for', {}, PET_PAGE],
+    ['a found pet\'s report', { reportType: 'FOUND' }, SEARCH_SCREEN],
+    ['a search that was closed', { status: 'CLOSED_OTHER' }, SEARCH_SCREEN],
+  ])('%s: a wrong key, an old one and none at all land where the right one does', async (_what, over, where) => {
+    prisma.case.findFirst.mockResolvedValue({ ...PET, ...over });
+    expect((await open(mine.key)).headers.get('location')).toBe(where);
+    for (const k of [mintOwnerKey().key, 'short', '', null]) {
+      const res = await open(k);
+      expect(res.headers.get('location')).toBe(where);
+      expect(res.headers.get('set-cookie')).toBeNull();
+    }
+  });
+
+  test('the address is the report\'s own number, whatever the link was typed as', async () => {
+    const res = await GET(new NextRequest('https://evil.example/api/mission/case-1/own?k=x'), { params: Promise.resolve({ missionId: 'case-1' }) });
+    expect(res.headers.get('location')).toBe(PET_PAGE);
+  });
+
+  test('the route builds no address of its own: it asks the one rule', () => {
+    const route = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app/api/mission/[missionId]/own/route.js'), 'utf8');
+    expect(route).toMatch(/import \{ searchHome, searchScreen \} from '@\/app\/lib\/searchHome';/);
+    expect(route).toMatch(/NextResponse\.redirect\(`\$\{getBaseUrl\(\)\}\$\{pet \? searchHome\(pet\) : searchScreen\(missionId\)\}`, 303\)/);
+    expect(route).not.toMatch(/mission-control\?mission=/);
+  });
 });
 
 test('it is rate limited, and past the limit nothing is looked up', async () => {
@@ -95,17 +164,17 @@ test('it is rate limited, and past the limit nothing is looked up', async () => 
 describe('the owner\'s link from a later email (?t=)', () => {
   // The email that says a pet was seen carries it (app/lib/witness.js), so the owner lands in their own search
   // on any browser. Founder, 2026-12-27: "Shouldn't it recognize the email that I'm the owner? ... Even if I'm
-  // not signed in, it should know that."
+  // not signed in, it should know that." Their own search is the pet's own page (2026-12-28: "Pet page links").
   const DAY = 24 * 60 * 60;
   const link = () => mintOwnerLink('case-1');
   const openLink = (t, cookie = '') =>
     GET(new NextRequest(`https://evil.example/api/mission/AUS-2026-AAAAAA/own?t=${t}`, { headers: cookie ? { cookie } : {} }), { params: Promise.resolve({ missionId: 'AUS-2026-AAAAAA' }) });
 
-  test('a good link is kept as the cookie until it ends, and the way on is Mission Control at the site\'s own address', async () => {
+  test('a good link is kept as the cookie until it ends, and the way on is the pet\'s own page at the site\'s own address', async () => {
     const t = link();
     const res = await openLink(t);
     expect(res.status).toBe(303);
-    expect(res.headers.get('location')).toBe(`${getBaseUrl()}/mission-control?mission=AUS-2026-AAAAAA`);
+    expect(res.headers.get('location')).toBe(PET_PAGE);
     const cookie = res.headers.get('set-cookie');
     expect(cookie.startsWith(`rp_owner_case-1=${t};`)).toBe(true);
     expect(cookie).toMatch(/HttpOnly/i);
@@ -139,10 +208,18 @@ describe('the owner\'s link from a later email (?t=)', () => {
       const res = await openLink(t);
       expect(res.status).toBe(right.status);
       expect(res.headers.get('location')).toBe(right.headers.get('location'));
+      expect(res.headers.get('location')).toBe(PET_PAGE);
       expect(res.headers.get('set-cookie')).toBeNull();
     }
     prisma.case.findFirst.mockResolvedValue(null);
     expect((await openLink(good)).headers.get('set-cookie')).toBeNull();
+  });
+
+  test('a found pet\'s reporter is taken to the search screen by it, as before', async () => {
+    prisma.case.findFirst.mockResolvedValue({ ...PET, reportType: 'FOUND' });
+    const res = await openLink(link());
+    expect(res.headers.get('location')).toBe(SEARCH_SCREEN);
+    expect(res.headers.get('set-cookie')).toMatch(/^rp_owner_case-1=l1\./);
   });
 
   test('the link is read only from the address: a form or a typed email opens nothing', () => {

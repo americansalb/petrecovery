@@ -310,7 +310,7 @@ describe('nav components defer to the shared policy', () => {
 
 describe("the one strip under the bar: a guest owner's way back to their search (founder, 2026-11-17)", () => {
   const { renderToStaticMarkup } = require('react-dom/server');
-  const { stripWords, stripHref, mayChangeOn } = require('@/app/lib/ownerStrip');
+  const { stripWords, stripHref, mayChangeOn, onOwnPage } = require('@/app/lib/ownerStrip');
   const { OwnerSearchStripView } = require('@/app/components/OwnerSearchStrip');
   const strip = read('components/OwnerSearchStrip.js');
   const layout = read('layout.js');
@@ -333,9 +333,10 @@ describe("the one strip under the bar: a guest owner's way back to their search 
     }
   });
 
-  test('it hides only via isImmersiveRoute, with no route list of its own, and never pins itself to the top', () => {
+  test('it hides via isImmersiveRoute and on the page it links to, with no route list of its own, and never pins itself to the top', () => {
     expect(strip).toMatch(/isImmersiveRoute\(pathname\)/);
-    expect(strip).not.toMatch(/['"`]\/(mission-control|my-shelter|rasuwa|geo|report|login)\b/);
+    expect(strip).toMatch(/onOwnPage\(pathname, open\)/);
+    expect(strip).not.toMatch(/['"`]\/(mission-control|my-shelter|rasuwa|geo|report|login|cases)\b/);
     // It scrolls with the page, so subtabs at `sticky top-16` still sit right under the bar.
     const classes = strip.match(/className="[^"]*"/g) || [];
     expect(classes.length).toBeGreaterThan(0);
@@ -349,8 +350,8 @@ describe("the one strip under the bar: a guest owner's way back to their search 
     expect(strip).toMatch(/fetch\('\/api\/owner\/open-search', \{ cache: 'no-store' \}\)/);
     // Nothing kept in the browser, and no cookie read by script.
     expect(strip).not.toMatch(/document\.cookie|localStorage|sessionStorage/);
-    // Signed in, or not known yet: nothing drawn and nothing asked.
-    expect(strip).toMatch(/if \(status !== 'unauthenticated' \|\| isImmersiveRoute\(pathname\)\) return null;/);
+    // Signed in, or not known yet: nothing drawn and nothing asked. Nor is it drawn on the page it would open.
+    expect(strip).toMatch(/if \(status !== 'unauthenticated' \|\| isImmersiveRoute\(pathname\) \|\| onOwnPage\(pathname, open\)\) return null;/);
     expect(strip).toMatch(/if \(status !== 'unauthenticated'\) \{[\s\S]*?setOpen\(null\);\s*return;/);
   });
 
@@ -362,29 +363,38 @@ describe("the one strip under the bar: a guest owner's way back to their search 
     expect(stripWords({ caseNumber: 'AUS-2026-0007', petName: ' Rufus ', lostAt: threeDays }, NOW)).toEqual({
       name: "Rufus's search",
       status: 'Missing 3 days',
-      href: '/mission-control?mission=AUS-2026-0007',
+      // Their search is run from the pet's own page (founder, 2026-12-28: "Pet page links").
+      href: '/cases/AUS-2026-0007',
     });
     expect(stripWords({ caseNumber: 'AUS-1', petName: 'Mia', lostAt: new Date(NOW - 5 * HOUR).toISOString() }, NOW).status).toBe('Missing 5 hours');
-    // The strip often sits on the pet's own page: both say the same time, from the same function.
+    // The strip and the pet's own page say the same time, from the same function.
     const { caseTimeline } = require('@/app/lib/caseLabels');
     for (const ago of [20 * 60000, 100 * 60000, 23 * HOUR, 26 * HOUR, 40 * 24 * HOUR]) {
       const lastSeenAt = new Date(NOW - ago);
       expect(stripWords({ caseNumber: 'AUS-1', petName: 'Mia', lostAt: lastSeenAt.toISOString() }, NOW).status).toBe(caseTimeline({ reportType: 'LOST', status: 'ACTIVE', lastSeenAt }, NOW));
     }
     // No name, no date: still the way back, in plain words.
-    expect(stripWords({ caseNumber: 'AUS-1', petName: '', lostAt: null }, NOW)).toEqual({ name: "Your pet's search", status: '', href: '/mission-control?mission=AUS-1' });
-    expect(stripHref('A&B 1')).toBe('/mission-control?mission=A%26B%201');
+    expect(stripWords({ caseNumber: 'AUS-1', petName: '', lostAt: null }, NOW)).toEqual({ name: "Your pet's search", status: '', href: '/cases/AUS-1' });
+    expect(stripHref('A&B 1')).toBe('/cases/A%26B%201');
+    // It never goes to the search screen: the strip is only ever an open lost search, which the pet's page runs.
+    expect(read('lib/ownerStrip.js')).not.toMatch(/mission-control\?mission=/);
   });
 
-  test('it asks again only after the report form or the search screen, where a search is made or closed', () => {
+  test('it asks again only after the report form, the search screen or the pet\'s own page, where a search is made or closed', () => {
     for (const p of ['/report/new', '/report/found', '/mission-control', '/mission-control/x']) expect(mayChangeOn(p)).toBe(true);
     for (const p of ['/', '/lost-and-found', '/cases/AUS-1', '/reports', '/mission-controller', '', null]) expect(mayChangeOn(p)).toBe(false);
+    // The pet's own page is known from the answer, not from a list of routes: it is the page the strip goes to.
+    const open = { caseNumber: 'AUS-1', petName: 'Mia' };
+    expect(onOwnPage('/cases/AUS-1', open)).toBe(true);
+    for (const p of ['/cases/AUS-2', '/cases/AUS-1/flyer', '/cases', '/', '', null]) expect(onOwnPage(p, open)).toBe(false);
+    for (const none of [null, undefined, {}, { caseNumber: '' }, { caseNumber: 7 }]) expect(onOwnPage('/cases/AUS-1', none)).toBe(false);
+    expect(strip).toMatch(/if \(mayChangeOn\(pathname\) \|\| \(from !== pathname && onOwnPage\(from, known\.current\)\)\) stale\.current = true;/);
   });
 
   test('it is one slim line: 44px to tap, 16px type, one link to the search and nothing else', () => {
     const words = stripWords({ caseNumber: 'AUS-2026-0007', petName: 'Rufus', lostAt: new Date(NOW - 3 * 24 * HOUR).toISOString() }, NOW);
     const html = renderToStaticMarkup(<OwnerSearchStripView words={words} />);
-    expect(html).toContain('href="/mission-control?mission=AUS-2026-0007"');
+    expect(html).toContain('href="/cases/AUS-2026-0007"');
     expect(html).toContain('Rufus&#x27;s search');
     expect(html).toContain('Missing 3 days');
     expect(html).toMatch(/\bh-11\b/); // 44px, with a 1px rule under it

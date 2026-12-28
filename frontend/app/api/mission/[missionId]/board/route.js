@@ -74,6 +74,7 @@ import { broadcast } from '@/app/lib/sse/missionStream';
 import { forcesOf } from '@/app/lib/forceFeed';
 import { sharedTasks } from '@/app/lib/searchTasks';
 import { wakeForces, WAKE_KINDS } from '@/app/lib/wake';
+import { searchHome } from '@/app/lib/searchHome';
 import { logEvent } from '@/lib/logging';
 
 export const dynamic = 'force-dynamic';
@@ -84,6 +85,8 @@ const CASE_SELECT = {
   id: true,
   caseNumber: true,
   status: true,
+  // With the type and the place below, what says where the search is run (app/lib/searchHome.js).
+  resolution: true,
   reportType: true,
   petName: true,
   ownerName: true,
@@ -398,11 +401,13 @@ async function askOrAnswerArea({ pet, searcher, body, correlationId }) {
   const name = pet.petName || 'the pet';
   const item = zoneForBoard(result.zone, { viewer: searcher.id, withNames: searcher.seesNames, ownerId: pet.reporterId, ownerName: ownerFirst(pet), caseId: pet.id, name });
   // Someone with an account also hears it in their bell and, where they allowed it, on their phone. A helper
-  // without one has it on the search screen. The owner is named; anyone else who came to run a search is not.
+  // without one has it on the pet's page and the search screen. The owner is named; anyone else who came to run a search is not.
   if (!String(person.id).startsWith('v:') && person.id !== searcher.userId) {
     const title = `${searcher.isOwner ? `${ownerFirst(pet) || searcher.firstName} asked you` : 'You were asked'} to search ${result.title}`;
     const message = `For ${name}. ${item.reach}.`;
-    const url = `/mission-control?mission=${encodeURIComponent(pet.caseNumber || pet.id)}`;
+    // Where the search is run (app/lib/searchHome.js): for a lost pet, its own page, opened on the card of the area
+    // they were asked for. The address opens that card and takes nothing: taking it is theirs to do, on the card.
+    const url = searchHome(pet, { area: item.key });
     try {
       await prisma.notification.create({ data: { userId: person.id, type: ASK_NOTICE, title, message, actionUrl: url, data: JSON.stringify({ caseId: pet.id, zoneId: result.zone.id }) } });
       if (isPushConfigured()) await sendPushToUser(prisma, person.id, { title, body: message, url }).catch(() => null);

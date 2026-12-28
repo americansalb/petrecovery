@@ -24,6 +24,7 @@
  * under the top bar on every page (app/components/OwnerSearchStrip.js), which
  * names the pet and how long it has been lost (`lostAt`, when it was last
  * seen) and links to the search. Both are built from this answer alone.
+ * `url` is where that search is run: the pet's own page (app/lib/searchHome.js).
  */
 
 import { NextResponse } from 'next/server';
@@ -32,6 +33,7 @@ import { authOptions } from '@/app/lib/auth';
 import prisma from '@/app/lib/prisma';
 import { openSearchesMadeHere } from '@/app/lib/ownerKey';
 import { isDeliverableEmail } from '@/app/lib/placeholderEmail';
+import { searchHome } from '@/app/lib/searchHome';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,8 +57,9 @@ export async function GET(request) {
         open: {
           caseNumber: mine.caseNumber,
           petName: mine.petName,
-          // The same place the refusal at Post sends them: their own search, where they are the owner.
-          url: `/mission-control?mission=${encodeURIComponent(mine.caseNumber)}`,
+          // The same place the refusal at Post sends them: their own search, where they are the owner. It is run
+          // from the pet's own page (app/lib/searchHome.js).
+          url: searchHome(mine),
           hasEmail: isDeliverableEmail(filedTo?.reporter?.email),
           lostAt: isoOrNull(mine.lastSeenAt || mine.createdAt),
         },

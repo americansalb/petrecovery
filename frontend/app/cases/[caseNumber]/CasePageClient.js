@@ -99,6 +99,8 @@ import { getBaseUrl } from '@/app/lib/config';
 import { RING } from '@/app/lib/searchCircle';
 import { distanceMeters } from '@/app/lib/searchGrid';
 import { myTrailLine, placeToSearch, searchAsked, searchLabelShort, teamTrailLine } from '@/app/lib/areaSearch';
+import { newsSighting } from '@/app/lib/searchDesk';
+import { runsOnPetPage, talkAsked } from '@/app/lib/searchHome';
 import { sendSlide } from '@/app/lib/sightingWords';
 import { FRESH_HOURS } from '@/app/lib/trail';
 import JoinForceSheet from '@/app/components/help/JoinForceSheet';
@@ -115,7 +117,7 @@ import SightingSheet from './components/SightingSheet';
 import StickyActions from './components/StickyActions';
 import FinderGuide, { IfYouSee } from './components/FinderGuide';
 import PhoneTop, { OwnerTop, OWNER_TILE } from './components/PhoneTop';
-import { AreaButton, AreaCard } from './components/AreaSteps';
+import { AreaButton, AreaCard, SAID_ID } from './components/AreaSteps';
 import { SeenCard, SEEN_SEND_ID } from './components/SeenSteps';
 import useAreaSearch from './components/useAreaSearch';
 import useMyPlace from './components/useMyPlace';
@@ -144,6 +146,8 @@ const RecoveryKitPanel = dynamic(() => import('./components/RecoveryKitPanel'), 
 const MarkReunitedModal = dynamic(() => import('@/app/mission-control/components/overlays/MarkReunitedModal'), { ssr: false });
 
 const ACTIONS_ID = 'pet-actions';
+// How long a page opened from the notice of a word waits for the talk to be read, to bring it onto the screen.
+const TALK_WAIT_MS = 15000;
 // A found pet's call button on a phone. Its pinned twin waits for this one to leave the screen.
 const FOUND_CALL_ID = 'pet-call-finder';
 // A lost pet's slide on a phone. The pinned bar leaves its own way to the search out while this is on the screen.
@@ -582,10 +586,11 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
 
   /* --------------------------- Searching, on this page --------------------------- */
 
-  // For a pet still lost, with a place on the map. Its owner searches here like anyone: until 2026-12-28 the owner
+  // For a pet still lost, with a place on the map (app/lib/searchHome.js: the links sent about a search ask the same
+  // rule where to land). Its owner searches here like anyone: until 2026-12-28 the owner
   // was left out, and their page had a link to the search screen instead (founder, of that link: "it takes me
   // to another page ... I should be able to do everything I need to from this as a rescuer, from this page").
-  const canSearch = ready && caseStatus(c).key === 'lost' && c.lastSeenLatitude != null && c.lastSeenLongitude != null;
+  const canSearch = ready && runsOnPetPage(c);
   // The person looking runs this search: its owner, by their account or by the owner's key (the page's data says
   // which, by the rule the search uses: app/lib/ownerKey.js).
   const ownSearch = canSearch && c.viewerIsOwner === true;
@@ -620,6 +625,8 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
   // What its owner runs it with: the plan for the animal, the words between them and the team, and asking a
   // person to search an area (./components/useSearchDesk.js). Every route decides for itself who is asking.
   const desk = useSearchDesk({ caseId: ownSearch ? c.id : null, caseNumber: ownSearch ? c.missionNumber || caseNumber : '', on: ownSearch, reloadBoard: reloadFlow, onTold: refreshPet });
+  // The sighting that leads their page while it is news to them: the search screen's own rule (app/lib/searchDesk.js).
+  const deskNews = ownSearch ? newsSighting(desk.seen?.sightings || [], Date.now()) : null;
 
   /* ---------------------------- A sighting, on this page ---------------------------- */
 
@@ -667,6 +674,34 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
     if (asked.key && takeAsked(caseNumber)) goArea.current(asked.key, { unwarned: true });
     else openArea(asked.key);
   }, [canSearch, caseId, caseNumber, openArea]);
+  // The notice of a word comes here with ?talk=1 (app/lib/searchHome.js): what was written is brought in front of
+  // its reader, where on a phone it is otherwise a scroll below the first screen. Once for each time the pet is
+  // opened, like ?seen=1 above: the page keeps reading the talk, and a word that arrives later must not move the
+  // page under someone's thumb. Whoever runs the search has the talk in their team (OwnerDesk.js, `talk`).
+  const [talk, setTalk] = useState(false);
+  const talkRead = useRef(null);
+  useEffect(() => {
+    if (!ready) {
+      talkRead.current = null;
+      return;
+    }
+    if (talkRead.current === caseId) return;
+    talkRead.current = caseId;
+    setTalk(canSearch && talkAsked(window.location.search));
+  }, [ready, caseId, canSearch]);
+  const written = flow.words.length > 0;
+  useEffect(() => {
+    if (!talk || ownSearch || !written) return;
+    setTalk(false);
+    document.getElementById(SAID_ID)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [talk, ownSearch, written]);
+  // It is done as the page opens or not at all: with nothing written to read yet, a word that comes minutes later
+  // is new, and is not what the link was about.
+  useEffect(() => {
+    if (!talk) return undefined;
+    const late = setTimeout(() => setTalk(false), TALK_WAIT_MS);
+    return () => clearTimeout(late);
+  }, [talk]);
   // A step of the search is shown where the person is looking: the top of the sheet on a phone, the pet's
   // card on a computer.
   const stepWas = useRef('look');
@@ -1245,7 +1280,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
       <ChevronRight className="h-[18px] w-[18px] shrink-0 text-midnight-500" aria-hidden="true" />
     </a>
   ) : null;
-  const ownerDesk = (isNarrow) => <OwnerDesk desk={desk} flow={flow} name={name} caseNumber={caseRefNumber} onShare={share} updates={updates} narrow={isNarrow} />;
+  const ownerDesk = (isNarrow) => <OwnerDesk desk={desk} flow={flow} name={name} caseNumber={caseRefNumber} onShare={share} updates={updates} narrow={isNarrow} talk={talk} />;
 
   const sheets = (
     <>
@@ -1737,7 +1772,10 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
     right: ownSearch ? (
       // Running the search: what Sarama would do next, the plan and the team, then the rest one line each.
       <div className="rf-over-map flex flex-col gap-3">
-        {hot && <HotSighting s={hot} />}
+        {/* A recent sighting is the first thing Sarama's card says to whoever runs the search, with the way there
+            (app/lib/searchDesk.js). It is not said in a second card above hers: that card is here only until
+            the search's own picture is read, and when the two disagree about which sighting is the newest. */}
+        {hot && deskNews?.id !== hot.id && <HotSighting s={hot} />}
         {ownerDesk(false)}
         {ownerFolds}
         {deskLink}
