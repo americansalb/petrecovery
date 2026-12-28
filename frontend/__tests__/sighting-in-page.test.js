@@ -35,7 +35,8 @@ describe('"I\'ve seen" never leaves the page', () => {
   test('every "I\'ve seen" on a lost pet\'s page opens the card here', () => {
     // On a computer and on a phone, on the card of someone out on an area, and in the phone's pinned bar.
     expect(page.match(/onClick=\{openSeen\}/g).length).toBeGreaterThanOrEqual(4);
-    expect(page).toMatch(/onSeen=\{openSeen\}/);
+    // (Not for the pet's owner, who searches here since 2026-12-28: theirs would be sent to themself.)
+    expect(page).toMatch(/onSeen=\{isOwner \? null : openSeen\}/);
     // The card takes the place the search's cards take: the pet's navy card on a computer, the top of the sheet on a phone.
     expect(page).toMatch(/const stepCard = \(dark\) =>\s*seeing\.open \? \(\s*<SeenCard/);
     expect(page).toMatch(/\{stepCard\(false\)\}\s*\{top\}/);
@@ -44,9 +45,13 @@ describe('"I\'ve seen" never leaves the page', () => {
 
   test('the older sheet is kept only where the page has no map to tap', () => {
     // A lost pet with a place, and anyone but its owner: the card. A found pet, or a report with no place: the sheet.
-    expect(page).toMatch(/const openSeen = useCallback\(\(\) => \(canSearch \? startSeeing\(\) : setSheet\('sighting'\)\), \[canSearch, startSeeing\]\);/);
+    // The owner searches on this page since 2026-12-28, so "can search" no longer says "is not the owner":
+    // `canSee` does. The route a sighting goes to tells the owner of it, and theirs would be sent to themself.
+    expect(page).toMatch(/const canSee = canSearch && !ownSearch;/);
+    expect(page).toMatch(/const seeing = useSighting\(\{ caseId: canSee \? c\.id : null, caseNumber: canSee \? c\.missionNumber \|\| caseNumber : '', on: canSee, onSent: afterSighting \}\);/);
+    expect(page).toMatch(/const openSeen = useCallback\(\(\) => \(canSee \? startSeeing\(\) : setSheet\('sighting'\)\), \[canSee, startSeeing\]\);/);
     expect(code(page).match(/setSheet\('sighting'\)/g)).toHaveLength(2);
-    expect(page).toMatch(/if \(key === 'lost' && canSearch\) startSeeing\(\);\s*else if \(key === 'lost' \|\| key === 'found'\) setSheet\('sighting'\);/);
+    expect(page).toMatch(/if \(key === 'lost' && canSee\) startSeeing\(\);\s*else if \(key === 'lost' \|\| key === 'found'\) setSheet\('sighting'\);/);
     expect(page).toContain('<SightingSheet');
   });
 
@@ -54,7 +59,7 @@ describe('"I\'ve seen" never leaves the page', () => {
     expect(tab).toMatch(/<Ghost href=\{`\$\{petPath\(pet\.caseNumber\)\}\?seen=1`\} onClick=\{seen\} tint="seen"/);
     expect(shell).toMatch(/const url = `\$\{petPath\(caseNumber\)\}\$\{seen \? '\?seen=1' : /);
     // A link that a plain click handles in place.
-    expect(read(`${TABS}/kit.js`)).toMatch(/<Link href=\{href\} prefetch=\{false\} onClick=\{onClick\} className=\{cls\}>/);
+    expect(read(`${TABS}/kit.js`)).toMatch(/<Link href=\{href\} prefetch=\{false\} onClick=\{onClick\} className=\{cls\} \{\.\.\.rest\}>/);
   });
 
   test('?seen=1 opens it once for each time the pet is opened, not again when the page reads the pet after a send', () => {
@@ -90,21 +95,27 @@ describe('the card asks what the search screen\'s form asks, and sends it to the
 
   test('nothing is sent without a place, and a street typed and not picked is not one', () => {
     expect(hook).toMatch(/if \(!canSend\(where, unpicked\)\) \{/);
-    expect(card).toMatch(/<Lit id=\{SEEN_SEND_ID\} onClick=\{seeing\.send\} disabled=\{seeing\.busy \|\| !seeing\.ready\}/);
+    // It is sent by sliding, in a sighting's own orange, and the slide cannot be worked until there is a place.
+    expect(card).toMatch(/<Slide id=\{SEEN_SEND_ID\} idle=\{sendSlide\(ownerName\)\} done="Sent" tone="orange" mark="eye" dark=\{dark\} size="md" onDone=\{seeing\.send\} disabled=\{!seeing\.ready\} busy=\{seeing\.busy\} \/>/);
+    // The slide stays done only if it was sent: the hook answers true once the route has it, and false for anything else.
+    const send = hook.slice(hook.indexOf('const send = useCallback(async () => {'), hook.indexOf('return { on: Boolean(on)'));
+    expect(send.match(/return true;/g)).toHaveLength(1);
+    expect(send.match(/return false;/g).length).toBeGreaterThanOrEqual(3);
+    expect(send).toMatch(/if \(busy\) return false;/);
     expect(hook).toMatch(/const typed = useCallback\(\(text\) => \{\s*const some = Boolean\(String\(text \|\| ''\)\.trim\(\)\);\s*setUnpicked\(some\);\s*if \(some\) setWhere\(null\);/);
     // A tap on the map while a street is typed is the place.
     expect(hook).toMatch(/if \(from === 'map'\) setUnpicked\(false\);/);
   });
 
   test('when is one of the form\'s four choices, as a row of radio buttons', () => {
-    expect(card).toMatch(/import \{ WHEN, placedWords, sentWords, whatIsSent \} from '@\/app\/lib\/sightingWords';/);
+    expect(card).toMatch(/import \{ WHEN, placedWords, sendSlide, sentWords, whatIsSent \} from '@\/app\/lib\/sightingWords';/);
     expect(card).toMatch(/<div role="radiogroup" aria-labelledby="rf-seen-when"/);
     expect(card).toMatch(/role="radio"\s*aria-checked=\{on\}\s*onClick=\{\(\) => seeing\.setMinutes\(w\.minutes\)\}/);
   });
 
   test('the card writes no advice of its own: how to behave near the pet is the owner\'s answer, on the page', () => {
     expect(code(card)).not.toMatch(/chase|call out|crouch|approach|Look low|treat|leash/i);
-    expect(page).toMatch(/c\.finderGuide && \(\s*<FinderGuide name=\{name\} guide=\{c\.finderGuide\}/);
+    expect(page).toMatch(/c\.finderGuide && !ownSearch && \(\s*<FinderGuide name=\{name\} guide=\{c\.finderGuide\}/);
   });
 
   test('the owner\'s number is on the card in digits, before and after sending', () => {
@@ -174,7 +185,7 @@ describe('the map above the card is where the place is put', () => {
 
 describe('on a phone the send button is in reach', () => {
   test('it is pinned above the tab bar until the card\'s own is on the screen, and waits for a place like that one', () => {
-    expect(page).toMatch(/\} else if \(placing\) \{[\s\S]{0,400}<StickyActions watchId=\{SEEN_SEND_ID\} compact>\s*<button type="button" onClick=\{seeing\.send\} disabled=\{seeing\.busy \|\| !seeing\.ready\}/);
+    expect(page).toMatch(/\} else if \(placing\) \{[\s\S]{0,400}<StickyActions watchId=\{SEEN_SEND_ID\} compact>\s*<Slide idle=\{sendSlide\(contactName \|\| 'the owner'\)\} done="Sent" tone="orange" mark="eye" size="sm" dark=\{false\} onDone=\{seeing\.send\} disabled=\{!seeing\.ready\} busy=\{seeing\.busy\} className="min-w-0 flex-1" \/>/);
     expect(card).toMatch(/export const SEEN_SEND_ID = 'rf-seen-send';/);
     // The page's own pinned bar steps aside for the card.
     expect(page).toMatch(/if \(status\.key === 'lost' && !isOwner && plainPage && hasGround\) \{/);

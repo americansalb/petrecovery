@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * "I've seen Max", on the pet's own page: where and when with one button,
- * then what was sent.
+ * "I've seen Max", on the pet's own page: where and when with one slide to
+ * send it, then what was sent.
  *
  * Founder, 2026-12-27, asked what to build once searching had been moved
  * onto the page: "Sighting in page". The button used to open a sheet whose
@@ -22,14 +22,14 @@ import { useRef, useState } from 'react';
 import { Check, Eye, LocateFixed, MapPin, MousePointerClick, Phone, Search } from 'lucide-react';
 import LocationPicker from '@/app/components/report/LocationPicker';
 import { SIGHTING_ACCURACY_METERS } from '@/app/lib/sightingLimits';
-import { WHEN, placedWords, sentWords, whatIsSent } from '@/app/lib/sightingWords';
-import { Ghost, Lit } from '@/app/rescue-forces/[id]/(tabs)/kit';
+import { WHEN, placedWords, sendSlide, sentWords, whatIsSent } from '@/app/lib/sightingWords';
+import { Ghost, Lit, Slide } from '@/app/rescue-forces/[id]/(tabs)/kit';
 import { EYEBROW, TITLE, TONES, Problem, Back } from './stepKit';
 
 /** The card's own send button, by which the page knows whether to pin one like it on a phone. */
 export const SEEN_SEND_ID = 'rf-seen-send';
 
-/** Where and when, with one button. */
+/** Where and when, and the slide that sends it. */
 function SeenStep({ seeing, t, dark, name, ownerName, signedIn, phone, callWho, near, narrow }) {
   // A street is typed only when asked for: the map is the first way, and on a phone the phone's own reading the second.
   const [typing, setTyping] = useState(false);
@@ -113,11 +113,11 @@ function SeenStep({ seeing, t, dark, name, ownerName, signedIn, phone, callWho, 
         })}
       </div>
       <Problem t={t}>{seeing.problem}</Problem>
-      {/* On a phone this button can be under the fold: the page pins one like it above the tab bar until this
-          one is on the screen (SEEN_SEND_ID, CasePageClient.js). */}
-      <Lit id={SEEN_SEND_ID} onClick={seeing.send} disabled={seeing.busy || !seeing.ready} size="md" tone={dark ? 'sun' : 'ink'}>
-        <span className="truncate">Send to {ownerName}</span>
-      </Lit>
+      {/* A sighting is sent by sliding, in a sighting's own orange, as an area is taken by sliding (kit.js). It
+          cannot be slid until there is a place to send. On a phone this slide can be under the fold: the page
+          pins one like it above the tab bar until this one is on the screen (SEEN_SEND_ID, CasePageClient.js),
+          and each shows the other's send as it goes. */}
+      <Slide id={SEEN_SEND_ID} idle={sendSlide(ownerName)} done="Sent" tone="orange" mark="eye" dark={dark} size="md" onDone={seeing.send} disabled={!seeing.ready} busy={seeing.busy} />
       <p className={`text-center text-[13px] font-medium leading-[18px] ${t.soft}`}>{whatIsSent(signedIn)}</p>
       {phone && (
         // The owner's number, in digits: with the pet in sight, a call is quicker than a pin.
@@ -152,7 +152,7 @@ function SentStep({ seeing, t, dark, seenName, ownerName, signedIn, phone, callW
       </div>
       {words.detail && <p className={`text-[15px] font-medium leading-[21px] ${t.body}`}>{words.detail}</p>}
       {phone && (
-        <Lit href={`tel:${phone.tel}`} size="md" tone={dark ? 'sun' : 'ink'} icon={<Phone className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />} aria-label={`Call ${callWho}, ${phone.display}`}>
+        <Lit href={`tel:${phone.tel}`} size="md" tone={dark ? 'pale' : 'ink'} icon={<Phone className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />} aria-label={`Call ${callWho}, ${phone.display}`}>
           <span className="min-w-0 truncate">Call {callWho}</span>
           <span className="shrink-0 whitespace-nowrap tabular-nums">{phone.display}</span>
         </Lit>

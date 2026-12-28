@@ -9,8 +9,10 @@
  *    are there now FYI unless we are literally tracking its gps". The site
  *    takes one reading of a phone's place when a searcher asks for it and
  *    tracks nobody, so the page says who took an area and how long ago.
- *  - The buttons are the lit ones he picked over the flat yellow ("clip-art
- *    looking", then "I like the button but make it more highlighted").
+ *  - The main action of a search is a slide, not a button. He turned down
+ *    four buttons ("clip-art looking", "a little too highlighted", "now
+ *    the clip art yellow thing is back", then "get out of that mindset of
+ *    button") and picked the slide with "Build one page" on 2026-12-28.
  *  - Nothing the old page had is gone, and a pet still opens in one tap:
  *    in place since 2026-12-27, when the founder asked for the force's
  *    page and the pet's page to be one (__tests__/pet-in-force.test.js).
@@ -173,8 +175,9 @@ describe('where to search next and the forces around, on the page', () => {
     expect(card).not.toMatch(/mission-control/);
   });
 
-  test('the card\'s main button names the area the search would give next, and "Help search" where it has none yet', () => {
-    expect(tab).toMatch(/<span className=\{`rf-words \$\{compact \? 'text-left' : 'text-center'\}`\}>\{next \? searchLabel\(next\) : `Help search for \$\{pet\.name\}`\}<\/span>/);
+  test('the card\'s slide names the area the search would give next, and "Help search" stands where it has none yet', () => {
+    expect(tab).toMatch(/\{next \? \(\s*<Slide href=\{[^\n]*idle=\{compact \? slideLabelShort\(next\) : slideLabel\(next\)\}/);
+    expect(tab).toMatch(/<Ghost href=\{`\$\{petPath\(pet\.caseNumber\)\}\?search=1`\} onClick=\{search\} tint="plain" size="lg">\s*<span className="truncate">Help search for \{pet\.name\}<\/span>/);
     expect(tab.match(/next=\{searchOf\((pet|picked)\)\?\.next \|\| null\}/g)).toHaveLength(2);
   });
 
@@ -350,20 +353,66 @@ describe('the page\'s buttons', () => {
   const css = read(`${TABS}/force.css`);
   const kit = read(`${TABS}/kit.js`);
 
-  test('the main action is solid with depth, its words plain on it, a light that follows the pointer and no arrow', () => {
-    // It was dark glass with a lit edge and a yellow glow behind the words. Founder, 2026-12-27: "a little too
-    // highlighted. It's hard to read almost. I like the tracking of the mouse and all that", and "the arrow
-    // still looks like clip art". He was shown a solid one (yellow on a navy card, navy on white) on the canvas.
+  test('the main action of a search is a slide: a track and a thumb, in the colour the thing has on the map', () => {
+    // Four buttons stood here. A flat yellow slab ("clip-art looking"), dark glass with a lit edge, the same lit
+    // harder ("a little too highlighted. It's hard to read almost"), and solid yellow with depth ("now the clip
+    // art yellow thing is back ... Adding a little highlight thing doesn't fix it"). Then, of every button drawn:
+    // "you keep making the same types of buttons with different colors, and I think you need to get out of
+    // that mindset of button". He picked the slide on the canvas with "Build one page" (2026-12-28).
+    expect(kit).toMatch(/export function Slide\(\{ idle, done = '', tone = 'teal', dark = true, mark = 'paw', size = 'lg', onDone = null, href = null, disabled = false, busy = false, complete = false, className = '', \.\.\.rest \}\) \{/);
+    const slide = css.slice(css.indexOf('\n.rf-slide {'), css.indexOf('/* ---- The second action'));
+    // Teal takes an area, green says it was searched, orange sends a sighting.
+    expect(slide).toMatch(/\.rf-slide \{[^}]*--c0: #0f766e;\s*--c1: #14b8a6;/);
+    expect(slide).toMatch(/\.rf-slide\.is-green \{\s*--c0: #047857;\s*--c1: #10b981;/);
+    expect(slide).toMatch(/\.rf-slide\.is-orange \{\s*--c0: #c2410c;\s*--c1: #f97316;/);
+    // Never yellow, in any form: not the track, not the fill, not the thumb.
+    expect(slide.replace(/outline: 2px solid #fde047;/, '')).not.toMatch(/#fde047|#facc15|#eab308|250, 204, 21/);
+    // A finger moving across is the slide, and one moving down still scrolls the page.
+    expect(slide).toMatch(/touch-action: pan-y;/);
+    // The thumb is where the finger is while it is held, and across the track once it is let go far enough.
+    expect(slide).toMatch(/\.rf-slide-thumb \{[^}]*left: calc\(4px \+ var\(--x\)\);/);
+    expect(slide).toMatch(/\.rf-slide\.is-gone \.rf-slide-thumb \{\s*left: calc\(100% - var\(--h\) \+ 4px\);/);
+    expect(kit).toMatch(/const SLIDE_FAR = 0\.6;/);
+    expect(kit).toMatch(/if \(d\.room > 0 && d\.x >= d\.room \* SLIDE_FAR\) go\(false\);/);
+  });
+
+  test('nobody is stopped by a gesture they cannot make: a tap, a click and a key work the slide too', () => {
+    // A tap is a click, and a click runs the thumb across. Enter and Space click a button; Space does nothing
+    // on a link, so the slide that is a link takes it itself.
+    expect(kit).toMatch(/const click = \(e\) => \{[\s\S]{0,420}e\.preventDefault\(\);\s*go\(true\);\s*\};/);
+    expect(kit).toMatch(/const key = \(e\) => \{\s*if \(!href \|\| e\.key !== ' '\) return;\s*e\.preventDefault\(\);\s*go\(true\);/);
+    expect(kit).toMatch(/<button type="button" disabled=\{disabled\} aria-busy=\{state === 'going' \|\| undefined\} \{\.\.\.shared\}>/);
+    // With a key held, or the middle button, a slide that is a link opens its address as any link does.
+    expect(kit).toMatch(/if \(href && !plain\(e\)\) return;/);
+    // The click a browser sends after a drag is not a second go.
+    expect(kit).toMatch(/skipUntil\.current = Date\.now\(\) \+ 400;/);
+    // What it says is its name to a screen reader; the fill, the arrows and the thumb are for the eye.
+    for (const part of ['rf-slide-fill', 'rf-slide-chev', 'rf-slide-thumb']) expect(kit).toMatch(new RegExp(`<span className="${part}" aria-hidden="true"`));
+    // It shows a focus ring, and stops moving for someone who asked for less motion.
+    expect(css).toMatch(/\.rf-slide:focus-visible \{\s*outline: 2px solid #fde047;/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.rf-slide-knob,\s*\.rf-slide-shimmer,\s*\.rf-slide-chev svg \{\s*animation: none;\s*\}\s*\.rf-slide-fill,\s*\.rf-slide-thumb \{\s*transition: none;/);
+    expect(kit).toMatch(/if \(glide && !lessMotion\(\)\) await wait\(SLIDE_GLIDE_MS\);/);
+    // Where a system sets its own colors the words are plain, or the light crossing them would leave them see-through.
+    expect(css).toMatch(/@media \(forced-colors: active\) \{\s*\.rf-slide-shimmer \{\s*background-image: none;\s*-webkit-text-fill-color: currentColor;/);
+  });
+
+  test('a step\'s own button is plain: white on navy, navy on white, and a light only under the pointer', () => {
+    // "I like the tracking of the mouse and all that" (founder, 2026-12-27): the light under the pointer stayed.
     const beam = css.slice(css.indexOf('.rf-beam {'), css.indexOf('.rf-go {'));
-    expect(beam).toMatch(/\.rf-beam \{[^}]*color: #0f172a;[^}]*background: linear-gradient\(180deg, #fde047, #facc15 62%, #eab308\);/);
+    expect(beam).toMatch(/\.rf-beam \{[^}]*color: #0f172a;[^}]*background: linear-gradient\(180deg, #ffffff, #e6ebf3\);/);
     expect(beam).toMatch(/\.rf-beam\.is-ink \{[^}]*color: #ffffff;[^}]*background: linear-gradient\(180deg, #1e293b, #0f172a\);/);
-    expect(beam).toMatch(/\.rf-beam::before \{[^}]*radial-gradient\(140px 90px at var\(--mx, 50%\) var\(--my, -60%\), var\(--shine\), transparent 70%\)/);
+    expect(beam).not.toMatch(/background: [^;]*(#fde047|#facc15|#eab308)/);
+    // At rest it is plain: a glow left standing at its top edge read as a stain on the white one.
+    expect(beam).toMatch(/\.rf-beam::before \{[^}]*opacity: 0;[^}]*radial-gradient\(140px 90px at var\(--mx, 50%\) var\(--my, -60%\), var\(--shine\), transparent 70%\)/);
+    expect(beam).toMatch(/@media \(hover: hover\) \{\s*\.rf-beam:hover::before \{\s*opacity: 1;/);
     // Nothing glows behind the words, nothing spins, and there is no arrow in a disc.
     expect(beam).not.toMatch(/text-shadow|conic-gradient|animation/);
-    expect(css).not.toMatch(/rf-cap|rf-spin/);
+    expect(css).not.toMatch(/rf-cap|rf-spin|is-sun/);
     const lit = kit.slice(kit.indexOf('export function Lit('), kit.indexOf('export function Ghost('));
     expect(lit).not.toMatch(/ArrowRight|arrow/);
+    expect(lit).toMatch(/tone = 'pale'/);
     expect(lit).toMatch(/tone === 'ink' \? 'is-ink' : ''/);
+    expect(kit).not.toMatch(/'sun'/);
     expect(kit).toMatch(/setProperty\('--mx'/);
     expect(kit).toMatch(/export function Lit\b/);
     expect(kit).toMatch(/export function Ghost\b/);
@@ -399,13 +448,14 @@ describe('the page\'s buttons', () => {
 
   test('the help and the sighting are one tap from the page', () => {
     const tab = read(`${TABS}/PetsTab.js`);
-    // "Help search" opens the pet here with its search started. It left for another screen until 2026-12-27
-    // (founder: "it still seems to take us to a different page when I try to help for a dog").
-    // The search it starts is the area the search would give next, where it has areas already, and else the
-    // search itself ('1'), which the pet's page sets out when it is asked.
-    expect(tab).toMatch(/const toSearch = next\?\.key \|\| '1';/);
-    expect(tab).toMatch(/<Lit href=\{`\$\{petPath\(pet\.caseNumber\)\}\?search=\$\{encodeURIComponent\(toSearch\)\}`\} onClick=\{search\}/);
-    expect(tab).toMatch(/const search = \(e\) => \{\s*if \(plainClick\(e\)\) \{\s*e\.preventDefault\(\);\s*onOpen\(pet\.caseNumber, \{ search: toSearch \}\);/);
+    // The search opens the pet here. It left for another screen until 2026-12-27 (founder: "it still seems to
+    // take us to a different page when I try to help for a dog"). Where the search has its areas, the slide
+    // names the one it would give next and takes it on the pet's page; with a key held it is a link to that
+    // area's card. Where it has none yet, the pill opens the search itself ('1'), which the pet's page sets
+    // out when it is asked.
+    expect(tab).toMatch(/<Slide href=\{`\$\{petPath\(pet\.caseNumber\)\}\?search=\$\{encodeURIComponent\(next\.key\)\}`\}/);
+    expect(tab).toMatch(/const take = \(\) => \{\s*onOpen\(pet\.caseNumber, \{ search: next\.key, take: true \}\);/);
+    expect(tab).toMatch(/const search = \(e\) => \{\s*if \(plainClick\(e\)\) \{\s*e\.preventDefault\(\);\s*onOpen\(pet\.caseNumber, \{ search: '1' \}\);/);
     // And "I've seen" opens the pet here with the sighting's card (founder, 2026-12-27: "Sighting in page").
     expect(tab).toMatch(/<Ghost href=\{`\$\{petPath\(pet\.caseNumber\)\}\?seen=1`\} onClick=\{seen\} tint="seen"/);
     expect(tab).toMatch(/const seen = \(e\) => \{\s*if \(plainClick\(e\)\) \{\s*e\.preventDefault\(\);\s*onOpen\(pet\.caseNumber, \{ seen: true \}\);/);
@@ -431,8 +481,8 @@ describe('nothing the page had is gone', () => {
     expect(row).not.toMatch(/mission-control/);
     expect(row).toMatch(/aria-label=\{`Help search for \$\{pet\.name\}`\}/);
     expect(tab).toMatch(/toMap=\{Boolean\(viewer\.isMember\) && pet\.status === 'lost'\}/);
-    // The main button on the card is the other one-tap way in, for everyone.
-    expect(tab).toMatch(/<Lit href=\{`\$\{petPath\(pet\.caseNumber\)\}\?search=\$\{encodeURIComponent\(toSearch\)\}`\} onClick=\{search\} size=\{compact \? 'md' : 'lg'\}/);
+    // The slide on the card is the other way in, for everyone: one gesture, and a tap works it too.
+    expect(tab).toMatch(/<Slide href=\{`\$\{petPath\(pet\.caseNumber\)\}\?search=\$\{encodeURIComponent\(next\.key\)\}`\} idle=\{compact \? slideLabelShort\(next\) : slideLabel\(next\)\} size=\{compact \? 'md' : 'lg'\} onDone=\{take\} \/>/);
     expect(tab).toMatch(/onOpen=\{openPet\}/);
     // A pin opens its pet; a pin that holds several pets lists them, and a row opens the pet (pin-stacks.test.js).
     expect(read(`${TABS}/ForceMap.js`)).toMatch(/marker\.on\('click', \(\) => openRef\.current\(head\.caseNumber\)\)/);

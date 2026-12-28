@@ -1,8 +1,9 @@
 'use client';
 
 /**
- * Searching for a pet, on the pet's own page: the main button, and the card
- * that takes someone from an area to "I searched it".
+ * Searching for a pet, on the pet's own page: the slide that takes the area
+ * to search next, and the card that takes someone from an area to the slide
+ * that says it was searched.
  *
  * Founder, 2026-12-27: "It feels too much like I'm going onto a different
  * platform when I begin searching for a single pet", "I don't even know how
@@ -14,35 +15,47 @@
  * sarchign it needs to be simple with option for more info", "i just need
  * quick access to my controls and see my location etc".
  *
- * So the main button names the area to search next, an area's card is its
- * name, how it stands and one button, and someone out on an area has two
- * controls (I've seen the pet, I searched it) with the rest under More.
+ * The main action was a button until 2026-12-28. Of every one drawn he
+ * said "you keep making the same types of buttons with different colors,
+ * and I think you need to get out of that mindset of button", and he
+ * picked the slide with "Build one page" (the canvas, "one page. Nothing
+ * opens another screen"). So an area is taken by sliding (teal), and said
+ * to be searched by sliding (green): app/rescue-forces/[id]/(tabs)/kit.js.
+ *
+ * So the slide names the area to search next and takes it, an area's card
+ * is its name, how it stands and its slide, and someone out on an area has
+ * two controls (the slide that says it was searched, and I've seen the
+ * pet) with the rest under More.
  *
  * What does not get simpler is what the search asks of everyone:
  *  - the tick, in the waiver's own sentence, with the rules and the waiver
  *    one tap away, asked for the text as it reads today;
  *  - "Before you go out", which follows the tick and has one button;
- *  - on the card that gives an area, what the map shows in it that someone
- *    on foot should know of, and nothing where the map shows nothing;
+ *  - beside the slide that gives an area, what the map shows in it that
+ *    someone on foot should know of, and nothing where the map shows
+ *    nothing;
  *  - the debrief after a search: how much of it, and what could not be
  *    reached.
+ * Someone who has not agreed, or has not read "Before you go out", slides
+ * and is shown that step: its own button gives them the area.
  * Where to look is the site's brief, word for word (app/lib/brief.js).
  *
- * `AreaButton` is the page as it was with the one button changed;
- * `AreaCard` is every step after it. `flow` is useAreaSearch's.
+ * `AreaButton` is the page's main action; `AreaCard` is every step after
+ * it. `flow` is useAreaSearch's.
  */
 import { useState } from 'react';
-import { ChevronDown, Eye, LocateFixed, PawPrint, Phone, Printer, TriangleAlert } from 'lucide-react';
+import { ChevronDown, Eye, LocateFixed, PawPrint, Phone, Printer, Send, TriangleAlert } from 'lucide-react';
 import ReadSheet from '@/app/mission-control/components/ReadSheet';
 import { SAFETY_RULES, SAFETY_AGREEMENT, searchTraining } from '@/app/lib/safetyRules';
 import { briefFor } from '@/app/lib/brief';
 import { inWords } from '@/app/lib/searchCircle';
-import { COVER_CHOICES, areaLine, canTake, cautionLines, fullLine, inOrder, mineLine, minutesLine, pawsLeft, searchLabel, takeLabel, whereLine } from '@/app/lib/areaSearch';
-import { Ghost, Lit } from '@/app/rescue-forces/[id]/(tabs)/kit';
+import { COVER_CHOICES, SEARCHED_DONE, SEARCHED_SLIDE, areaLine, askedLine, canTake, cautionLines, fullLine, heldLabel, inOrder, mineLine, minutesLine, pawsLeft, slideLabel, whereLine, wordHead } from '@/app/lib/areaSearch';
+import { Ghost, Lit, Slide } from '@/app/rescue-forces/[id]/(tabs)/kit';
 import { EYEBROW, TITLE, FIELD, TONES, capital, Problem, Back } from './stepKit';
+import useShown from './useShown';
 
 /** What the map shows in the area that someone on foot should know of, with what to do. Nothing where it shows nothing. */
-function Caution({ lines, t }) {
+export function Caution({ lines, t }) {
   if (!lines.length) return null;
   return (
     <div className={`flex items-start gap-2 rounded-xl px-3 py-2 ring-1 ${t.warn}`}>
@@ -52,6 +65,91 @@ function Caution({ lines, t }) {
           <p key={line}>{line}</p>
         ))}
       </div>
+    </div>
+  );
+}
+
+/**
+ * The people running the search asked this person for the area. Said as
+ * theirs, by the slide that takes it, with their note in their own words
+ * and a quiet way to say no. They ask from the pet's page (./OwnerDesk.js),
+ * so the page of the person asked is where it is read.
+ */
+function Asked({ flow, area, t }) {
+  const box = useShown(area?.askedOfMe && area.askedSeen === false ? area.id : '', flow.sawAsk);
+  if (!area?.askedOfMe) return null;
+  return (
+    <div ref={box} className={`flex flex-col gap-0.5 rounded-xl px-3 py-2 ${t.well}`}>
+      <p className={`text-[13px] font-bold leading-[19px] ${t.head}`}>{askedLine(area)}</p>
+      {area.askedNote && <p className={`whitespace-pre-line break-words text-[13px] font-medium leading-[19px] ${t.body}`}>{area.askedNote}</p>}
+      <button type="button" onClick={flow.cannot} disabled={flow.busy} className={`min-h-[32px] self-start text-[13px] font-bold underline underline-offset-4 ${t.link}`}>
+        I can&apos;t
+      </button>
+    </div>
+  );
+}
+
+/** One line to write back in. `onSay` answers { ok } or { error }; the words stay until they are sent. */
+function AnswerLine({ label, onSay, t }) {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [problem, setProblem] = useState('');
+  const say = async (e) => {
+    e.preventDefault();
+    const words = text.trim();
+    if (!words || busy) return;
+    setBusy(true);
+    setProblem('');
+    setSent(false);
+    const result = await onSay(words);
+    setBusy(false);
+    if (result?.error) return setProblem(result.error);
+    setText('');
+    return setSent(true);
+  };
+  return (
+    <form method="post" onSubmit={say} className="flex flex-col gap-1">
+      <div className="flex items-center gap-2">
+        <input type="text" aria-label={label} placeholder={label} value={text} onChange={(e) => setText(e.target.value)} maxLength={400} autoComplete="off" className={`${FIELD} !h-11 min-w-0 flex-1 !text-[15px]`} />
+        <button type="submit" disabled={busy || !text.trim()} aria-label="Send" className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border disabled:opacity-50 ${t.quiet}`}>
+          <Send className="h-[18px] w-[18px]" aria-hidden="true" />
+        </button>
+      </div>
+      {sent && (
+        <p role="status" className={`text-[13px] font-semibold leading-[19px] ${t.soft}`}>
+          Sent.
+        </p>
+      )}
+      <Problem t={t}>{problem}</Problem>
+    </form>
+  );
+}
+
+/** How many of the words written to someone show: the latest. */
+const SAID_SHOWN = 3;
+
+/**
+ * What the people running the search wrote to this person, as theirs and
+ * with nothing added, and the line to answer in. Nothing where nobody has
+ * written: someone out on an area finds the line to write first under More.
+ */
+function Said({ flow, t, who }) {
+  const words = flow.words || [];
+  const unseen = words.filter((w) => !w.mine && w.seen === false).map((w) => w.id);
+  const box = useShown(unseen.join(' '), () => flow.sawWords(unseen));
+  if (!words.length) return null;
+  return (
+    <div ref={box} className={`flex flex-col gap-2 rounded-xl px-3 py-2.5 ${t.well}`}>
+      <ul className="flex flex-col gap-1.5">
+        {words.slice(-SAID_SHOWN).map((w) => (
+          <li key={w.id}>
+            <p className={`text-[12.5px] font-bold leading-[17px] ${t.soft}`}>{wordHead(w)}</p>
+            <p className={`whitespace-pre-line break-words text-[15px] font-medium leading-[21px] ${t.body}`}>{w.text}</p>
+          </li>
+        ))}
+      </ul>
+      <AnswerLine label={`Answer ${who}`} onSay={flow.reply} t={t} />
     </div>
   );
 }
@@ -70,35 +168,68 @@ function Fold({ label, t, children }) {
 }
 
 /**
- * The page's main button for a lost pet: the area to search next, opened in
- * place. Until the areas are read it asks for help by the pet's name, and
- * where a search has no ground to give it is the way to the search screen,
- * as it was.
+ * The page's main action for a lost pet: the area to search next, and the
+ * slide that takes it. What the map shows in that area is said above the
+ * slide, where it shows something: this is what gives the area.
+ *
+ * Until the areas are read there is no area to name, so it is a way in:
+ * "Help search for Max" opens the search's card, which reads them. A search
+ * nobody has opened is set out by that read, which is why it waits for
+ * someone to ask. Where a search has no ground to give it is the way to the
+ * search screen, as it was.
+ *
+ * `head`: the line that names the area above the slide (the pet's card on
+ * a computer). A phone's sheet has the slide alone, with how the area
+ * stands under it.
  */
-export function AreaButton({ flow, name, fallbackHref, size = 'lg', align = 'center', dark = true, id = undefined }) {
+export function AreaButton({ flow, name, fallbackHref, size = 'lg', dark = true, id = undefined, head = true, ownerName = 'the owner' }) {
   if (flow.on && flow.step !== 'look') return null;
-  const tone = dark ? 'sun' : 'ink';
+  const t = TONES[dark ? 'dark' : 'light'];
   if (!flow.on || (flow.ready && !flow.has)) {
     return (
-      <Lit href={fallbackHref} size={size} align={align} tone={tone}>
+      <Ghost href={fallbackHref} tint="plain" size="lg" dark={dark}>
         <span className="truncate">Help search for {name}</span>
-      </Lit>
+      </Ghost>
     );
   }
   const next = flow.next;
-  const note = next ? [areaLine(next), minutesLine(next)].filter(Boolean).join('. ') : '';
+  // The areas are on their way: the slide's place is held, so the card does not change shape under the pointer
+  // and "Help search" is not shown for a moment to someone whose slide is about to name an area.
+  if (flow.reading) {
+    return (
+      <p role="status" className={`flex items-center justify-center rounded-full border border-dashed px-4 text-center text-[14px] font-semibold ${size === 'lg' ? 'h-14' : 'h-[52px]'} ${t.edge} ${t.soft}`}>
+        Reading the areas of this search
+      </p>
+    );
+  }
+  if (!next) {
+    return (
+      <Ghost id={id} onClick={() => flow.open()} tint="plain" size="lg" dark={dark}>
+        <span className="truncate">Help search for {name}</span>
+      </Ghost>
+    );
+  }
+  const note = [areaLine(next), minutesLine(next)].filter(Boolean).join('. ');
   return (
     <>
-      <Lit id={id} onClick={() => flow.open()} size={size} align={align} tone={tone}>
-        <span className={`rf-words ${align === 'start' ? 'text-left' : 'text-center'}`}>{next ? searchLabel(next) : `Help search for ${name}`}</span>
-      </Lit>
-      {note && <p className={`-mt-0.5 text-[13px] font-medium leading-[19px] ${TONES[dark ? 'dark' : 'light'].soft}`}>{note}.</p>}
+      {head && (
+        <div className="min-w-0">
+          <p className={`text-[15px] font-bold leading-[21px] ${t.head}`}>Next: {inWords(next.name)}</p>
+          {note && <p className={`text-[13px] font-medium leading-[19px] ${t.soft}`}>{note}.</p>}
+        </div>
+      )}
+      <Asked flow={flow} area={next} t={t} />
+      <Caution lines={cautionLines(next)} t={t} />
+      <Slide id={id} idle={slideLabel(next)} done={heldLabel(next)} tone="teal" dark={dark} size={size} onDone={() => flow.go(next.key)} busy={flow.going} />
+      {!head && note && <p className={`-mt-0.5 text-[13px] font-medium leading-[19px] ${t.soft}`}>{note}.</p>}
+      <Problem t={t}>{flow.problem}</Problem>
+      <Said flow={flow} t={t} who={ownerName} />
     </>
   );
 }
 
-/** One area: its name, how it stands, where it is, what the map shows in it, and the button that takes it. */
-function AreaStep({ flow, t, dark, lines, searchHref }) {
+/** One area: its name, how it stands, what the map shows in it, and the slide that takes it. Where it is and how to look are folded under. */
+function AreaStep({ flow, t, dark, lines, own, searchHref }) {
   if (!flow.ready) {
     return (
       <section aria-label="The search" className="flex flex-col gap-2.5">
@@ -109,7 +240,7 @@ function AreaStep({ flow, t, dark, lines, searchHref }) {
         {flow.failed ? (
           <>
             <Problem t={t}>The areas of this search did not load.</Problem>
-            <Lit onClick={flow.reload} size="md" tone={dark ? 'sun' : 'ink'}>
+            <Lit onClick={flow.reload} size="md" tone={dark ? 'pale' : 'ink'}>
               Try again
             </Lit>
             <a href={searchHref} className={`inline-flex min-h-[44px] items-center justify-center text-sm font-bold underline underline-offset-4 ${t.link}`}>
@@ -150,11 +281,10 @@ function AreaStep({ flow, t, dark, lines, searchHref }) {
         <Back onClick={flow.close} t={t} />
       </div>
       <p className={`text-[15px] font-bold leading-[21px] ${t.head}`}>{state}.</p>
+      <Asked flow={flow} area={area} t={t} />
       <Caution lines={caution} t={t} />
       {canTake(area) ? (
-        <Lit onClick={flow.take} disabled={flow.busy} size="md" tone={dark ? 'sun' : 'ink'}>
-          <span className="truncate">{takeLabel(area)}</span>
-        </Lit>
+        <Slide idle={slideLabel(area)} done={heldLabel(area)} tone="teal" dark={dark} size="md" onDone={flow.take} busy={flow.going} disabled={flow.busy} />
       ) : (
         <p className={`text-[15px] font-medium leading-[21px] ${t.body}`}>{fullLine(area)}</p>
       )}
@@ -164,8 +294,10 @@ function AreaStep({ flow, t, dark, lines, searchHref }) {
       <Fold label="Where to look" t={t}>
         {whereLine(area) && <p>{whereLine(area)}</p>}
         <p>{look}</p>
-        <p>{call}</p>
-        <p>{never}</p>
+        {/* Whether to call out, and what never to do near the pet, are written for a stranger to it. Its owner is
+            not told how to be with their own pet: those two lines are left out, and nothing is put in their place. */}
+        {!own && <p>{call}</p>}
+        {!own && <p>{never}</p>}
       </Fold>
       {rest.length > 0 && (
         <Fold label="Other areas" t={t}>
@@ -225,7 +357,7 @@ function JoinStep({ flow, t, dark, name, ownerName, hasForce }) {
       </button>
       {reading && <ReadSheet rules={SAFETY_RULES} waiver={flow.waiver} onClose={() => setReading(false)} />}
       <Problem t={t}>{problem || flow.problem}</Problem>
-      <Lit onClick={submit} disabled={flow.busy} size="md" tone={dark ? 'sun' : 'ink'}>
+      <Lit onClick={submit} disabled={flow.busy} size="md" tone={dark ? 'pale' : 'ink'}>
         I agree
       </Lit>
       {/* Who sees what, said once and truthfully for the person reading it. */}
@@ -274,7 +406,7 @@ function BeforeStep({ flow, t, dark, name }) {
         })}
       </ol>
       <Problem t={t}>{flow.problem}</Problem>
-      <Lit onClick={flow.setOff} disabled={flow.busy} size="md" tone={dark ? 'sun' : 'ink'}>
+      <Lit onClick={flow.setOff} disabled={flow.busy} size="md" tone={dark ? 'pale' : 'ink'}>
         I understand. Give me my area
       </Lit>
     </section>
@@ -301,14 +433,21 @@ function PlaceLine({ place, t }) {
 }
 
 /**
- * Out on an area: its name and the two controls. Everything else is under
- * More, where it is one tap away and out of the way (founder, 2026-12-27:
- * "when actively sarchign it needs to be simple with option for more info").
+ * Out on an area: its name and the two controls, the slide that says it was
+ * searched and "I've seen". Everything else is under More, where it is one
+ * tap away and out of the way (founder, 2026-12-27: "when actively
+ * sarchign it needs to be simple with option for more info").
+ *
+ * `onSeen` null: no sighting to send from here. That is the pet's owner,
+ * whose sighting would be sent to themself.
  */
-function TakenStep({ flow, t, dark, seenName, lines, phone, callWho, kitReady, onSeen, place }) {
+function TakenStep({ flow, t, dark, seenName, lines, own, ownerName, phone, callWho, kitReady, onSeen, place }) {
   const [more, setMore] = useState(false);
   const area = flow.held;
   const caution = cautionLines(area);
+  // Taken from a card that did not say what the map shows in it (the force's own): this is the card that gives
+  // the area, so it says it in the open, once. Otherwise it was said above the slide, and is under More.
+  const told = caution.length > 0 && flow.unwarned === area.key;
   const [, look, call, never] = lines;
   return (
     <section aria-label="Your area" className="flex flex-col gap-2.5">
@@ -323,23 +462,26 @@ function TakenStep({ flow, t, dark, seenName, lines, phone, callWho, kitReady, o
           <ChevronDown className={`h-4 w-4 transition-transform ${more ? 'rotate-180' : ''}`} aria-hidden="true" />
         </button>
       </div>
-      <Ghost onClick={onSeen} tint="seen" dark={dark} icon={<Eye className={`h-[18px] w-[18px] ${dark ? 'text-orange-400' : 'text-orange-600'}`} aria-hidden="true" />}>
-        <span className="truncate">I&apos;ve seen {seenName}</span>
-      </Ghost>
-      <Lit onClick={flow.searched} disabled={flow.busy} size="md" tone={dark ? 'sun' : 'ink'}>
-        I searched it
-      </Lit>
+      {told && <Caution lines={caution} t={t} />}
+      <Slide idle={SEARCHED_SLIDE} done={SEARCHED_DONE} tone="green" dark={dark} size="md" onDone={flow.searched} disabled={flow.busy} />
+      {onSeen && (
+        <Ghost onClick={onSeen} tint="seen" dark={dark} icon={<Eye className={`h-[18px] w-[18px] ${dark ? 'text-orange-400' : 'text-orange-600'}`} aria-hidden="true" />}>
+          <span className="truncate">I&apos;ve seen {seenName}</span>
+        </Ghost>
+      )}
       <Problem t={t}>{flow.problem}</Problem>
       <PlaceLine place={place} t={t} />
+      {/* What the people running the search wrote to them is in front of them: it is not something to go and find. */}
+      <Said flow={flow} t={t} who={ownerName} />
       {/* Closed by its class, not by the `hidden` attribute: a class that sets the display (`flex`) wins over
           `hidden`, and the block then showed when it was closed. */}
       <div id="rf-area-more" className={more ? 'flex flex-col gap-2.5' : 'hidden'}>
-        <Caution lines={caution} t={t} />
+        {!told && <Caution lines={caution} t={t} />}
         <div className={`flex flex-col gap-1.5 rounded-xl px-3 py-2.5 text-[13px] font-medium leading-[19px] ${t.well} ${t.body}`}>
           {whereLine(area) && <p>{whereLine(area)}</p>}
           <p>{look}</p>
-          <p>{call}</p>
-          <p>{never}</p>
+          {!own && <p>{call}</p>}
+          {!own && <p>{never}</p>}
         </div>
         {place && !place.shown && (
           <button type="button" onClick={place.start} className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-3 text-sm font-bold ${t.quiet}`}>
@@ -361,6 +503,9 @@ function TakenStep({ flow, t, dark, seenName, lines, phone, callWho, kitReady, o
             Flyer
           </a>
         )}
+        {/* A word to the people running the search, where none has been written yet: once one has, the answer line
+            is above with it. The owner has nobody to write to here: their team is beside the map. */}
+        {!own && !(flow.words || []).length && <AnswerLine label={`Write to ${ownerName}`} onSay={flow.reply} t={t} />}
         <button type="button" onClick={flow.release} disabled={flow.busy} className={`min-h-[44px] self-start text-sm font-bold underline underline-offset-4 ${t.link}`}>
           I can&apos;t go after all
         </button>
@@ -370,8 +515,8 @@ function TakenStep({ flow, t, dark, seenName, lines, phone, callWho, kitReady, o
 }
 
 /**
- * After "I searched it": how much of the area, then anything they could not
- * get to, in their own words. One tap answers it and nothing waits on it
+ * After the slide that says it was searched: how much of the area, then
+ * anything they could not get to, in their own words. One tap answers it and nothing waits on it
  * (founder, 2026-11-13, on a bare "searched": "A real search and rescue
  * team would find this superficial and comical").
  */
@@ -397,7 +542,7 @@ function PawRow({ count, words, dark }) {
   );
 }
 
-function DebriefStep({ flow, t, dark, name }) {
+function DebriefStep({ flow, t, dark, name, own }) {
   const paws = pawsLeft(flow.just);
   const [covered, setCovered] = useState(null);
   const [note, setNote] = useState('');
@@ -420,8 +565,9 @@ function DebriefStep({ flow, t, dark, name }) {
   return (
     <section aria-label="About your search" className="flex flex-col gap-2.5">
       <h2 className={`${TITLE} ${t.head}`}>{capital(inWords(flow.just.name))} is down as searched</h2>
-      <p className={`text-[15px] font-medium leading-[21px] ${t.body}`}>Thank you.</p>
-      <PawRow count={paws.search} words={`paw prints on ${name}'s search`} dark={dark} />
+      {/* The game is for the people helping. To whoever runs the search nothing cheers: their pet is missing. */}
+      {!own && <p className={`text-[15px] font-medium leading-[21px] ${t.body}`}>Thank you.</p>}
+      {!own && <PawRow count={paws.search} words={`paw prints on ${name}'s search`} dark={dark} />}
       {/* A search far shorter than the area takes counts for next to nothing on the map, by design ("Searched" is
           a record, and nothing is paid for speed). Said here, or the area stays white and nobody knows why. */}
       {flow.just.short && flow.just.minutes > 0 && (
@@ -453,10 +599,10 @@ function DebriefStep({ flow, t, dark, name }) {
         </div>
       )}
       {/* One more for saying how it went, whatever the answer: a print for "all of it" would buy the answer. */}
-      {covered && <PawRow count={paws.debrief} words="paw print for telling us how it went" dark={dark} />}
-      {noted && <p className={`text-[13px] font-semibold leading-[19px] ${t.soft}`}>Noted. Thank you.</p>}
+      {covered && !own && <PawRow count={paws.debrief} words="paw print for telling us how it went" dark={dark} />}
+      {noted && <p className={`text-[13px] font-semibold leading-[19px] ${t.soft}`}>{own ? 'Noted.' : 'Noted. Thank you.'}</p>}
       <Problem t={t}>{problem}</Problem>
-      <Lit onClick={flow.endDebrief} size="md" tone={dark ? 'sun' : 'ink'}>
+      <Lit onClick={flow.endDebrief} size="md" tone={dark ? 'pale' : 'ink'}>
         Done
       </Lit>
     </section>
@@ -464,23 +610,25 @@ function DebriefStep({ flow, t, dark, name }) {
 }
 
 /**
- * Every step after the main button, in the place the caller gives it: the
+ * Every step after the main action, in the place the caller gives it: the
  * pet's navy card on a computer (`dark`), the top of the sheet on a phone.
  *
  * `pet`: what the brief needs ({ petName, petSpecies, petColor, petBreed,
  * details }). `place`: the person's own place on the map, from useMyPlace
- * ({ asked, shown, far, problem, start }).
+ * ({ asked, shown, far, problem, start }). `own`: the reader is the pet's
+ * owner, who is not told how to be with their own pet and has nobody to
+ * call. `onSeen` null leaves "I've seen" out.
  */
-export function AreaCard({ flow, name, seenName = name, pet, dark = false, ownerName = 'The owner', hasForce = false, phone = null, callWho = 'the owner', kitReady = false, onSeen, place = null, searchHref, className = '' }) {
+export function AreaCard({ flow, name, seenName = name, pet, dark = false, own = false, ownerName = 'The owner', hasForce = false, phone = null, callWho = 'the owner', kitReady = false, onSeen = null, place = null, searchHref, className = '' }) {
   if (!flow.on || flow.step === 'look') return null;
   const t = TONES[dark ? 'dark' : 'light'];
   const lines = briefFor({ way: 'foot', pet });
   let body;
-  if (flow.step === 'debrief') body = <DebriefStep key={flow.just.id} flow={flow} t={t} dark={dark} name={name} />;
-  else if (flow.step === 'taken') body = <TakenStep flow={flow} t={t} dark={dark} seenName={seenName} lines={lines} phone={phone} callWho={callWho} kitReady={kitReady} onSeen={onSeen} place={place} />;
+  if (flow.step === 'debrief') body = <DebriefStep key={flow.just.id} flow={flow} t={t} dark={dark} name={name} own={own} />;
+  else if (flow.step === 'taken') body = <TakenStep flow={flow} t={t} dark={dark} seenName={seenName} lines={lines} own={own} ownerName={ownerName} phone={own ? null : phone} callWho={callWho} kitReady={kitReady} onSeen={onSeen} place={place} />;
   else if (flow.step === 'join') body = <JoinStep flow={flow} t={t} dark={dark} name={name} ownerName={ownerName} hasForce={hasForce} />;
   else if (flow.step === 'before') body = <BeforeStep flow={flow} t={t} dark={dark} name={name} />;
-  else body = <AreaStep key={flow.pickedKey || 'area'} flow={flow} t={t} dark={dark} lines={lines} searchHref={searchHref} />;
+  else body = <AreaStep key={flow.pickedKey || 'area'} flow={flow} t={t} dark={dark} lines={lines} own={own} searchHref={searchHref} />;
   return (
     <div id="rf-area-card" className={className}>
       {body}

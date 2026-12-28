@@ -52,15 +52,21 @@
   }
 }
 
-/* ---- The main action: a solid button with depth, yellow on a navy card
-   and navy on white (.is-ink). A soft light under the pointer follows it
-   (--mx, --my are set on the button as it moves). Founder, 2026-12-27, of
-   the lit glass that stood here: "a little too highlighted. It's hard to
-   read almost. I like the tracking of the mouse and all that", and "the
-   arrow still looks like clip art". So nothing glows behind the words,
-   the words are dark on yellow or white on navy, and there is no arrow. ---- */
+/* ---- The main action of a search is the slide below, not a button. Founder,
+   2026-12-27, of the solid yellow button that stood here: "now the clip art
+   yellow thing is back ... Adding a little highlight thing doesn't fix it",
+   and of every button drawn after it: "you keep making the same types of
+   buttons with different colors, and I think you need to get out of that
+   mindset of button". So none of the controls below is a yellow slab.
+
+   .rf-beam is what is left for a step's own confirmation ("I agree") and
+   for a main action that is not a search (a number to call): plain, white
+   on a navy card and navy on white (.is-ink), with the soft light under
+   the pointer he liked ("I like the tracking of the mouse and all that";
+   --mx, --my are set on the button as it moves). Nothing glows behind the
+   words and there is no arrow. ---- */
 .rf-beam {
-  --shine: rgba(255, 255, 255, 0.75);
+  --shine: rgba(250, 204, 21, 0.4);
   position: relative;
   display: flex;
   align-items: center;
@@ -75,10 +81,9 @@
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
-  background: linear-gradient(180deg, #fde047, #facc15 62%, #eab308);
+  background: linear-gradient(180deg, #ffffff, #e6ebf3);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.7),
-    inset 0 -2px 0 rgba(161, 98, 7, 0.3),
+    inset 0 -2px 0 rgba(15, 23, 42, 0.12),
     0 6px 16px rgba(2, 6, 23, 0.35);
   transition:
     transform 0.15s,
@@ -105,12 +110,21 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
     0 6px 14px rgba(15, 23, 42, 0.22);
 }
+/* The light is the pointer's. At rest the button is plain: a glow left standing at its top edge read as a
+   stain on the white one. */
 .rf-beam::before {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
+  opacity: 0;
   background: radial-gradient(140px 90px at var(--mx, 50%) var(--my, -60%), var(--shine), transparent 70%);
+  transition: opacity 0.2s;
+}
+@media (hover: hover) {
+  .rf-beam:hover::before {
+    opacity: 1;
+  }
 }
 .rf-beam > * {
   position: relative;
@@ -144,6 +158,276 @@
   transform: translateX(3px);
 }
 
+/* ---- The slide: the main action of a search. A track, a thumb, and a fill in the colour the thing has on
+   the map: teal for an area that is taken, green for one that is searched, orange for a sighting. The thumb
+   is where --x puts it while it is held (kit.js sets it), and across the track once it is let go far enough
+   (.is-gone). Drawn on the canvas "Rescue Force page redesign" and picked by the founder on 2026-12-28. ---- */
+.rf-slide {
+  --h: 56px;
+  --x: 0px;
+  --c0: #0f766e;
+  --c1: #14b8a6;
+  position: relative;
+  display: block;
+  width: 100%;
+  height: var(--h);
+  flex: none;
+  box-sizing: border-box;
+  overflow: hidden;
+  isolation: isolate;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  font-family: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  /* A finger moving across is the slide; a finger moving down still scrolls the page. */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.rf-slide.is-md {
+  --h: 52px;
+}
+/* A short track (a card of the phone's deck, a 320px phone): the arrows give their room to the words, which
+   the thumb and the light crossing them still point the way for. */
+.rf-slide {
+  container-type: inline-size;
+}
+@container (max-width: 300px) {
+  .rf-slide > .rf-slide-chev {
+    display: none;
+  }
+  .rf-slide > .rf-slide-words:not(.is-done) {
+    padding-right: 16px;
+  }
+}
+/* On a phone's pinned bar: 44px, the bar's own height for a button. */
+.rf-slide.is-sm {
+  --h: 44px;
+}
+.rf-slide.is-sm .rf-slide-words {
+  font-size: 14px;
+}
+.rf-slide.is-green {
+  --c0: #047857;
+  --c1: #10b981;
+}
+.rf-slide.is-orange {
+  --c0: #c2410c;
+  --c1: #f97316;
+}
+.rf-slide.is-dark {
+  background: linear-gradient(180deg, rgba(2, 6, 23, 0.75), rgba(30, 41, 59, 0.6));
+  box-shadow:
+    inset 0 2px 6px rgba(2, 6, 23, 0.7),
+    inset 0 0 0 1px rgba(148, 163, 184, 0.34);
+}
+.rf-slide.is-light {
+  background: linear-gradient(180deg, #e1e7ef, #f1f5f9);
+  box-shadow:
+    inset 0 2px 5px rgba(15, 23, 42, 0.18),
+    inset 0 0 0 1px rgba(148, 163, 184, 0.5);
+}
+.rf-slide-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: calc(var(--x) + var(--h));
+  border-radius: 9999px;
+  background: linear-gradient(90deg, var(--c0), var(--c1));
+  transition: width 0.38s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.rf-slide-words {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Clear of the thumb on the left and of the arrows on the right, which reach 44px in from the edge: a line
+     that just fits ran into both ("Slide to go to where Perfy was seen", the force's card, 2026-12-28). */
+  padding: 0 52px 0 calc(var(--h) + 6px);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  pointer-events: none;
+}
+.rf-slide.is-dark .rf-slide-words {
+  color: #ffffff;
+}
+.rf-slide.is-light .rf-slide-words {
+  color: #0f172a;
+}
+/* The words are never cut: a long area ("Slide to go to where Whiskers was seen") takes a second line. */
+.rf-slide-words > span {
+  display: -webkit-box;
+  overflow: hidden;
+  min-width: 0;
+  text-wrap: balance;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.rf-slide-words.is-done {
+  padding: 0 var(--h) 0 14px;
+  color: #ffffff;
+}
+/* A light that crosses the words, the way the thumb is to go. */
+.rf-slide-shimmer {
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: rf-sweep 2.8s linear infinite;
+}
+.rf-slide.is-dark .rf-slide-shimmer {
+  background-image: linear-gradient(90deg, rgba(255, 255, 255, 0.84) 0%, rgba(255, 255, 255, 0.84) 35%, #ffffff 50%, rgba(255, 255, 255, 0.84) 65%, rgba(255, 255, 255, 0.84) 100%);
+}
+.rf-slide.is-light .rf-slide-shimmer {
+  background-image: linear-gradient(90deg, rgba(15, 23, 42, 0.86) 0%, rgba(15, 23, 42, 0.86) 35%, #0f172a 50%, rgba(15, 23, 42, 0.86) 65%, rgba(15, 23, 42, 0.86) 100%);
+}
+@keyframes rf-sweep {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+.rf-slide-chev {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  display: flex;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.rf-slide.is-dark .rf-slide-chev {
+  color: #ffffff;
+}
+.rf-slide.is-light .rf-slide-chev {
+  color: #0f172a;
+}
+.rf-slide-chev svg {
+  margin-left: -9px;
+  opacity: 0.25;
+  animation: rf-chev 1.5s ease-in-out infinite;
+}
+.rf-slide-chev svg:nth-child(2) {
+  animation-delay: 0.18s;
+}
+.rf-slide-chev svg:nth-child(3) {
+  animation-delay: 0.36s;
+}
+@keyframes rf-chev {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  45% {
+    opacity: 0.95;
+  }
+}
+.rf-slide-thumb {
+  position: absolute;
+  top: 4px;
+  left: calc(4px + var(--x));
+  width: calc(var(--h) - 8px);
+  height: calc(var(--h) - 8px);
+  transition: left 0.38s cubic-bezier(0.2, 0.8, 0.2, 1);
+  pointer-events: none;
+}
+.rf-slide-knob {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  box-shadow: 0 2px 8px rgba(2, 6, 23, 0.35);
+  animation: rf-nudge 2.6s ease-in-out infinite;
+}
+/* The mark on the thumb: a paw, an eye for a sighting, a tick once it is done. */
+.rf-slide-knob svg {
+  width: 46%;
+  height: 46%;
+}
+.rf-slide.is-dark .rf-slide-knob {
+  background: #ffffff;
+  color: #0f172a;
+}
+.rf-slide.is-light .rf-slide-knob {
+  background: #0f172a;
+  color: #ffffff;
+}
+.rf-slide:hover .rf-slide-knob {
+  animation-duration: 1.1s;
+}
+@keyframes rf-nudge {
+  0%,
+  55%,
+  100% {
+    transform: translateX(0);
+  }
+  28% {
+    transform: translateX(8px);
+  }
+}
+/* Held: the thumb is under the finger, with nothing between the two. */
+.rf-slide.is-held .rf-slide-fill,
+.rf-slide.is-held .rf-slide-thumb {
+  transition: none;
+}
+.rf-slide.is-held .rf-slide-knob,
+.rf-slide.is-gone .rf-slide-knob,
+.rf-slide.is-off .rf-slide-knob {
+  animation: none;
+}
+/* Let go far enough, tapped, or done: the thumb is across and the track is filled. */
+.rf-slide.is-gone .rf-slide-fill {
+  width: 100%;
+}
+.rf-slide.is-gone .rf-slide-thumb {
+  left: calc(100% - var(--h) + 4px);
+}
+.rf-slide.is-gone .rf-slide-words:not(.is-done) {
+  opacity: 0;
+}
+.rf-slide.is-off {
+  cursor: default;
+  opacity: 0.55;
+}
+.rf-slide:focus-visible {
+  outline: 2px solid #fde047;
+  outline-offset: 2px;
+}
+.rf-slide.is-light:focus-visible {
+  outline-color: #0f172a;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rf-slide-knob,
+  .rf-slide-shimmer,
+  .rf-slide-chev svg {
+    animation: none;
+  }
+  .rf-slide-fill,
+  .rf-slide-thumb {
+    transition: none;
+  }
+}
+/* A system that sets its own colors takes pictures out of backgrounds, and the light crossing the words is
+   one: without it the words would be see-through. They are plain there. */
+@media (forced-colors: active) {
+  .rf-slide-shimmer {
+    background-image: none;
+    -webkit-text-fill-color: currentColor;
+    animation: none;
+  }
+}
+
 /* ---- The second action: clear glass, with an edge in the color of what it reports. ---- */
 .rf-ghost,
 .rf-key,
@@ -171,6 +455,22 @@
 }
 .rf-ghost.is-found {
   border: 1px solid rgba(56, 189, 248, 0.6);
+}
+/* No colour of its own: a quiet edge. As a pill it is a pet's main action where there is nothing to slide for. */
+.rf-ghost.is-plain {
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+.rf-ghost.is-light.is-plain {
+  border-color: #cbd5e1;
+}
+.rf-ghost.is-plain:hover {
+  border-color: rgba(255, 255, 255, 0.6);
+}
+.rf-ghost.is-light.is-plain:hover {
+  border-color: #0f172a;
+}
+.rf-ghost.is-pill {
+  border-radius: 9999px;
 }
 .rf-ghost.is-dark {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02));
@@ -818,6 +1118,7 @@
 /* The pet's own cards, which a phone's sheet draws with a hairline, stand on the map with the panels' shadow. */
 @media (min-width: 1024px) {
   .rf-over-map > section,
+  .rf-over-map > details,
   .rf-over-map > [role='status'] {
     box-shadow:
       0 10px 15px -3px rgba(15, 23, 42, 0.16),

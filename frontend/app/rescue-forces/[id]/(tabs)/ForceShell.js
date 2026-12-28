@@ -41,7 +41,7 @@ import MembersSheet, { Avatar } from './MembersSheet';
 import MemberMenu from './MemberMenu';
 import { DutyInline } from './Duty';
 import { Lit, Line } from './kit';
-import { ForceContext, useForce, petInPath, petPath, plainClick } from './forceContext';
+import { ForceContext, useForce, askTake, petInPath, petPath, plainClick } from './forceContext';
 
 export { useForce };
 import './force.css';
@@ -237,9 +237,11 @@ export default function ForceShell({ data, children }) {
   // `search`: open the pet with its search started, on the page ('1': the area to search next; an area's key:
   // that area). `seen`: open it with a sighting started. The pet's page reads both from the address
   // (app/lib/areaSearch.js, searchAsked; ?seen=1).
+  // `take`: the slide on this page, which takes that area as the pet opens. That is not in the address.
   const openPet = useCallback(
-    (caseNumber, { search = '', seen = false } = {}) => {
+    (caseNumber, { search = '', seen = false, take = false } = {}) => {
       if (!caseNumber || typeof window === 'undefined') return;
+      if (take && search) askTake(caseNumber);
       const url = `${petPath(caseNumber)}${seen ? '?seen=1' : search ? `?search=${encodeURIComponent(search)}` : ''}`;
       if (petInPath(window.location.pathname)) window.history.replaceState({ rfFromForce: Boolean(window.history.state?.rfFromForce) }, '', url);
       else window.history.pushState({ rfFromForce: true }, '', url);

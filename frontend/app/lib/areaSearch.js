@@ -112,7 +112,7 @@ export function inOrder(areas = []) {
   return [...areas].sort((x, y) => Number(isSeen(x)) - Number(isSeen(y)) || (isSeen(x) ? seenAt(y) - seenAt(x) : x.ring - y.ring || turn(x) - turn(y)));
 }
 
-/** What the main button says: the ground it leads to. "Search the south side", "Go to where Max was seen". */
+/** The ground a search's main action leads to: "Search the south side", "Go to where Max was seen". The slide says "Slide to" before it. */
 export function searchLabel(area) {
   if (!area) return '';
   return `${isSeen(area) ? 'Go to' : 'Search'} ${inWords(area.name)}`;
@@ -129,11 +129,37 @@ export function searchLabelShort(area) {
   return isSeen(area) ? 'Go to the sighting' : searchLabel(area);
 }
 
-/** The button that takes an area: "I'll search the south side", "I'll go to where Max was seen". */
-export function takeLabel(area) {
-  if (!area) return '';
-  return `I'll ${isSeen(area) ? 'go to' : 'search'} ${inWords(area.name)}`;
+/**
+ * What the slide that takes an area says: "Slide to search the south side",
+ * "Slide to go to where Max was seen". The main action of a search is a
+ * slide (founder, 2026-12-28, "Build one page"; the why is in
+ * app/rescue-forces/[id]/(tabs)/kit.js), and its words are what the main
+ * button's were, so the area it names is the same one everywhere.
+ */
+export function slideLabel(area) {
+  const words = searchLabel(area);
+  return words ? `Slide to ${words.charAt(0).toLowerCase()}${words.slice(1)}` : '';
 }
+
+/** The same in few words, for a phone's pinned bar: "Slide to go to the sighting". */
+export function slideLabelShort(area) {
+  const words = searchLabelShort(area);
+  return words ? `Slide to ${words.charAt(0).toLowerCase()}${words.slice(1)}` : '';
+}
+
+/** What that slide says once the area is theirs: "You have the south side", and for the circle round a sighting "The sighting is yours". */
+export function heldLabel(area) {
+  if (!area) return '';
+  return isSeen(area) ? 'The sighting is yours' : `You have ${inWords(area.name)}`;
+}
+
+/**
+ * The slide that says an area was searched, and what it says once it is
+ * across. No thanks on it: the pet's owner slides it too, and to whoever
+ * runs the search nothing cheers. The debrief that follows thanks a helper.
+ */
+export const SEARCHED_SLIDE = 'Slide when you have searched it';
+export const SEARCHED_DONE = 'Down as searched';
 
 /** Whether this person can take the area: not theirs already, and not the circle round a sighting that has its one person. */
 export const canTake = (area) => Boolean(area) && !area.mine && !area.full;
@@ -199,6 +225,30 @@ export function minutesLine(area) {
  */
 export function cautionLines(area) {
   return hazardLines(area, { advice: true });
+}
+
+/**
+ * The people running the search asked this person for the area: "Avery
+ * asked you to search it." They ask from the pet's page (founder,
+ * 2026-12-27: "how I can delegate tasks"), so the page of the person asked
+ * says it, by the slide that takes the area. The name is the board's, and
+ * where it has none the search screen's own words stand.
+ */
+export function askedLine(area) {
+  if (!area?.askedOfMe) return '';
+  return `${area.askedBy || 'The people running the search'} asked you to ${isSeen(area) ? 'go there' : 'search it'}.`;
+}
+
+/**
+ * Whose a word is and when, for the person it was written to: "Avery, 12
+ * minutes ago", and their own answer "You, 5 minutes ago". `word` is the
+ * search picture's (app/lib/searchTalk.js, wordsForPerson).
+ */
+export function wordHead(word, now = Date.now()) {
+  if (!word) return '';
+  const who = word.mine ? 'You' : word.from || 'The people running the search';
+  const when = timeAgo(word.at, now);
+  return when ? `${who}, ${when}` : who;
 }
 
 /** Which area the address asks for: `?search=1` is the next one, `?search=<key>` that area. Null: no search asked for. */

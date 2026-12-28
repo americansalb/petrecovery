@@ -113,11 +113,12 @@ export default function useSighting({ caseId = null, caseNumber = '', on = false
     if (some) setWhere(null);
   }, []);
 
+  // Answers `true` once it is sent: the slide that sends it stays across only then.
   const send = useCallback(async () => {
-    if (busy) return;
+    if (busy) return false;
     if (!canSend(where, unpicked)) {
       setProblem(unpicked ? 'Pick the street from the list, or tap the map where you saw the pet.' : 'Mark where you saw the pet: tap the map, or type the street.');
-      return;
+      return false;
     }
     setBusy(true);
     setProblem('');
@@ -129,13 +130,13 @@ export default function useSighting({ caseId = null, caseNumber = '', on = false
     if (!res) {
       setBusy(false);
       setProblem(NO_SIGNAL);
-      return;
+      return false;
     }
     const data = await readJson(res);
     if (!res.ok || !data.sighting) {
       setBusy(false);
       setProblem(data.error || FAILED);
-      return;
+      return false;
     }
     // `at` is when the pet was seen, which can be yesterday. `sentAt` is now, and is what "Sent at" means.
     const mine = { id: data.sighting.id, at: data.sighting.sightedAt, sentAt: new Date().toISOString(), place: data.place || null };
@@ -145,6 +146,7 @@ export default function useSighting({ caseId = null, caseNumber = '', on = false
     setSent({ ...mine, again: Boolean(data.again), ownerName: data.ownerName || null });
     setWhere(null);
     told.current?.();
+    return true;
   }, [busy, where, unpicked, minutes, caseNumber, caseId]);
 
   // What the owner has done about it, while the card is open. The first look is at once: a sighting sent again

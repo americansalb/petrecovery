@@ -16,8 +16,14 @@
  * pet (the founder: "They have to be like a part of one"), so on a phone it
  * is a sheet over the map, under lg as the force's page is. Every rule above
  * holds in the sheet. What changed: the photo is a small one beside the
- * name, with the map over it; the lit "Help search" button leads, as on the
- * force's page, with "I've seen" under it; and tablets get the sheet too.
+ * name, with the map over it; the search leads, as on the force's page,
+ * with "I've seen" under it; and tablets get the sheet too.
+ *
+ * Since 2026-12-28 the search's main action is a slide, and the pet's owner
+ * has the same sheet as anyone, marked "Your pet", with the slide, Sarama
+ * and their team in it (founder: "Build one page"). No yellow button is on
+ * the phone's bar: the one that was there is an orange edge, the colour of
+ * a sighting.
  */
 import React from 'react';
 import fs from 'fs';
@@ -124,8 +130,8 @@ describe("the phone's page", () => {
 
   test('a visitor who is not signed in gets the two ways to help, and no job picker or force needs', () => {
     expect(phoneBranch).toMatch(/\{signedIn && !isOwner && help\}/);
-    // The search opens here, in the sheet: the button names the area to search next (area-search.test.js).
-    expect(phoneBranch).toMatch(/<AreaButton id=\{SEARCH_ID\} flow=\{flow\} name=\{seenName\} fallbackHref=\{missionHref\} size="md" align="start" dark=\{false\} \/>/);
+    // The search is here, in the sheet: the slide names the area to search next and takes it (area-search.test.js).
+    expect(phoneBranch).toMatch(/\{!seeing\.open && <AreaButton id=\{SEARCH_ID\} flow=\{flow\} name=\{seenName\} fallbackHref=\{missionHref\} size="md" head=\{false\} dark=\{false\} ownerName=\{callWho\} \/>\}/);
     // "I've seen" opens the sighting's card here (sighting-in-page.test.js).
     expect(phoneBranch).toMatch(/<Ghost onClick=\{openSeen\} tint="seen" dark=\{false\}/);
   });
@@ -134,18 +140,45 @@ describe("the phone's page", () => {
     expect(phoneBranch).toMatch(/<span className="min-w-0 truncate">Call \{callWho\}<\/span>\s*<span className="ml-auto shrink-0 whitespace-nowrap font-bold tabular-nums">\{phone\.display\}<\/span>/);
   });
 
-  test('the owner gets their own page: no finder\'s box, no other pets, no pinned bar', () => {
+  test('the owner of a report with no search here keeps their own page: no finder\'s box, no pinned bar', () => {
     expect(phoneBranch).toMatch(/\{!ownerView && \(\s*<IfYouSee/);
-    expect(phoneBranch).toMatch(/\{!ownerView && others\}/);
     // Nor is the bar pinned across a step of the search, which has its own controls.
     expect(phoneBranch).toMatch(/if \(status\.key === 'lost' && !isOwner && plainPage && hasGround\) \{/);
-    expect(phoneBranch).toMatch(/<OwnerPanel \{\.\.\.ownerPanelProps\} reunitedButton=\{false\} \/>/);
+    expect(phoneBranch).toMatch(/isOwner && open && <OwnerPanel \{\.\.\.ownerPanelProps\} reunitedButton=\{false\} \/>/);
+    // "Open Max's search" is left for a lost pet with no place on the map, which this page cannot search.
+    expect(phoneBranch).toMatch(/\} else if \(ownerView\) \{\s*top = \(\s*<OwnerTop /);
     expect(phoneBranch).toMatch(/Open \$\{shortName\}'s search/);
+    expect(phoneBranch).toMatch(/const ownerView = isOwner && open;/);
+    expect(phoneBranch).toMatch(/if \(ownSearch\) \{[\s\S]*\} else if \(ownerView\) \{/);
+  });
+
+  test('the owner of a search has the sheet everyone has, marked "Your pet", with the slide, Sarama and their team', () => {
+    // Founder, 2026-12-27, of the owner's phone as it was: "I'm not that big of a fan of the phone layout ... a
+    // little bit more cleaner". He picked the map with one sheet ("Build one page", 2026-12-28).
+    const own = phoneBranch.slice(phoneBranch.indexOf('if (ownSearch) {'), phoneBranch.indexOf('} else if (ownerView) {'));
+    expect(own).toMatch(/<PhoneTop\s/);
+    expect(own).toMatch(/chip="Your pet"/);
+    expect(own).toMatch(/<AreaButton id=\{SEARCH_ID\} flow=\{flow\} name=\{seenName\} fallbackHref=\{missionHref\} size="md" head=\{false\} dark=\{false\} \/>\s*\{ownerDesk\(true\)\}\s*\{ownerLinks\(false\)\}/);
+    // The newest sighting is one line by the name, orange while the search still follows it: no box of its own.
+    expect(own).toMatch(/sighting=\{null\}\s*seen=\{seenLine \? \{ text: seenLine, fresh: Boolean\(latest && seenFresh\) \} : null\}/);
+    // Everything the owner's page had is under it, one line each, and the force's other pets too: someone out
+    // looking for their own pet can come on another ("what if I'm searching for Tiffany ... and I find monkey?").
+    expect(phoneBranch).toMatch(/\{ownSearch \? \(\s*<>\s*\{ownerSees\}\s*\{ownerReport\}\s*\{ownerFolds\}\s*<\/>/);
+    expect(phoneBranch).toMatch(/\{\(!ownerView \|\| ownSearch\) && others\}/);
+    // No pinned bar for them: the slide is the first thing in their sheet.
+    expect(phoneBranch).not.toMatch(/<StickyActions[^>]*>[^<]*\{ownSearch/);
   });
 
   test('the pinned bar on a phone is one row of 56px whose buttons cannot wrap onto a second', () => {
     expect(sticky).toMatch(/if \(compact\) \{\s*return \(\s*<div className="fixed inset-x-0 bottom-16 z-40 flex h-14 items-center/);
-    expect(page).toMatch(/const BAR_PRIMARY =\s*'inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap/);
+    expect(page).toMatch(/const BAR_SEEN_WIDE = 'inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap/);
+    // No yellow button on the bar: "I've seen" has the orange edge a sighting has everywhere on these pages.
+    expect(page).not.toMatch(/const BAR_PRIMARY\b/);
+    for (const name of ['BAR_SEEN_WIDE', 'BAR_SEEN', 'BAR_SEARCH', 'BAR_DARK']) {
+      const line = page.split('\n').find((l) => l.startsWith(`const ${name} =`));
+      const value = line.trim().endsWith('=') ? page.split('\n')[page.split('\n').indexOf(line) + 1] : line;
+      expect(value).not.toMatch(/flash/);
+    }
     expect(page).toMatch(/const BAR_DARK =\s*'inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap/);
     expect(phoneBranch).toMatch(/<span className="truncate">I&apos;ve seen \{seenName\}<\/span>/);
   });
@@ -181,7 +214,7 @@ describe("the phone's page", () => {
     expect(bar).toMatch(/\{\(\{ partSeen \}\) => \(/);
     expect(bar).toMatch(/\{!partSeen && \(\s*<button type="button" onClick=\{\(\) => openArea\(\)\} className=\{BAR_SEARCH\}>/);
     // Then "I've seen" has the bar's width and its full words, as it had before.
-    expect(bar).toMatch(/\{partSeen \? \(\s*<button type="button" onClick=\{openSeen\} className=\{BAR_PRIMARY\}>\s*<Eye[^>]*\/>\s*<span className="truncate">I&apos;ve seen \{seenName\}<\/span>/);
+    expect(bar).toMatch(/\{partSeen \? \(\s*<button type="button" onClick=\{openSeen\} className=\{BAR_SEEN_WIDE\}>\s*<Eye[^>]*\/>\s*<span className="truncate">I&apos;ve seen \{seenName\}<\/span>/);
     expect(page).toMatch(/<AreaButton id=\{SEARCH_ID\} flow=\{flow\}/);
     // "On the screen" is above the tab bar and above the bar itself: a button the bar lies across is not seen.
     expect(sticky).toMatch(/const part = partId \? document\.getElementById\(partId\) : null;/);

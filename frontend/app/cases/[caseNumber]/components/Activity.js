@@ -4,6 +4,10 @@
  * "What happened" on the pet's page: sightings, the owner's updates, needs
  * members finished, and the day the pet went missing (or was found, or came
  * home), newest first. Three at first, then "Show all".
+ *
+ * `bare`: it stands under a line of the page that already says "What
+ * happened" (the page of someone running a search), so it has no heading
+ * and no frame of its own.
  */
 
 import { useState } from 'react';
@@ -100,7 +104,7 @@ const MARK = {
  * `done` is the force's finished needs for this pet ({ id, text, at });
  * `marks` the story's ends ({ kind: 'lost' | 'found' | 'home', text, at }).
  */
-export default function Activity({ sightings = [], updates = [], done = [], marks = [], emptyText }) {
+export default function Activity({ sightings = [], updates = [], done = [], marks = [], emptyText, bare = false }) {
   const [showAll, setShowAll] = useState(false);
 
   const items = [
@@ -118,15 +122,17 @@ export default function Activity({ sightings = [], updates = [], done = [], mark
   const shown = showAll ? items : items.slice(0, SHOWN_AT_FIRST);
 
   return (
-    <section aria-labelledby="activity-heading" className="rounded-2xl bg-white p-5 ring-1 ring-midnight-200 max-sm:p-4 sm:p-6">
-      <h2 id="activity-heading" className="text-lg font-semibold text-midnight-900">
-        What happened
-      </h2>
+    <section aria-labelledby={bare ? undefined : 'activity-heading'} aria-label={bare ? 'What happened' : undefined} className={bare ? 'px-2 pb-2' : 'rounded-2xl bg-white p-5 ring-1 ring-midnight-200 max-sm:p-4 sm:p-6'}>
+      {!bare && (
+        <h2 id="activity-heading" className="text-lg font-semibold text-midnight-900">
+          What happened
+        </h2>
+      )}
 
       {items.length === 0 ? (
-        <p className="mt-2 text-midnight-500">{emptyText}</p>
+        <p className={`${bare ? '' : 'mt-2'} text-midnight-500`}>{emptyText}</p>
       ) : (
-        <ol className="mt-4 space-y-5 max-md:mt-3 max-md:space-y-4">
+        <ol className={`${bare ? 'space-y-4' : 'mt-4 space-y-5 max-md:mt-3 max-md:space-y-4'}`}>
           {shown.map((item) => (
             <li key={item.key}>{item.node}</li>
           ))}

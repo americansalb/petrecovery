@@ -35,7 +35,7 @@ const DONE_SHOWN = 5;
 // What the owner last said they were doing (the "Where you are" buttons in OwnerPanel.js), as they said it.
 const OWNER_STATUS_WORDS = { SEARCHING: 'going out to search', AT_HOME: 'staying at home', AT_SHELTER: 'going to a shelter', MAKING_FLYERS: 'making flyers', SETTING_TRAP: 'setting a trap' };
 
-export default function HowToHelp({ name, caseId, caseNumber, signedIn, isOwner = false, lost, room, searchHref, onSearch = null, ways, onJoin, onChanged }) {
+export default function HowToHelp({ name, caseId, caseNumber, signedIn, isOwner = false, lost, room, searchHref, onSearch = null, ways, onJoin, onChanged, bare = false }) {
   const [active, setActive] = useState(null); // `${needId}:${action}` while it goes through
   const [errors, setErrors] = useState({});
   const [adding, setAdding] = useState(false);
@@ -98,10 +98,14 @@ export default function HowToHelp({ name, caseId, caseNumber, signedIn, isOwner 
   );
 
   return (
-    <section aria-labelledby="help-heading" className="rounded-2xl bg-white p-5 ring-1 ring-midnight-200 sm:p-6">
-      <h2 id="help-heading" className="text-lg font-semibold text-midnight-900">
-        How you can help
-      </h2>
+    // `bare`: under a line of the page that already names it (the page of someone running a search): no heading
+    // and no frame of its own, and no way to the search, which is that page's slide.
+    <section aria-labelledby={bare ? undefined : 'help-heading'} aria-label={bare ? 'How people can help' : undefined} className={bare ? 'px-2 pb-2' : 'rounded-2xl bg-white p-5 ring-1 ring-midnight-200 sm:p-6'}>
+      {!bare && (
+        <h2 id="help-heading" className="text-lg font-semibold text-midnight-900">
+          How you can help
+        </h2>
+      )}
       {room?.owner && (
         <p className="mt-1 text-sm font-semibold text-midnight-800">
           {room.owner.name}
@@ -137,13 +141,14 @@ export default function HowToHelp({ name, caseId, caseNumber, signedIn, isOwner 
               onChanged={onChanged}
             />
           )}
-          {/* On the pet's own page the search opens here, in place (`onSearch`). The owner's is the search screen. */}
-          {lost && onSearch && (
+          {/* On the pet's own page the search opens here, in place (`onSearch`). Someone running the search has
+              the page's own slide for it (`bare`), and a report this page cannot search keeps the search screen. */}
+          {lost && onSearch && !bare && (
             <button type="button" onClick={() => onSearch()} className="flex items-center gap-3 rounded-2xl bg-midnight-900 p-4 text-white shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-flash-400 w-full text-left">
               {searchRow}
             </button>
           )}
-          {lost && !onSearch && (
+          {lost && !onSearch && !bare && (
             <Link
               href={searchHref}
               className="flex items-center gap-3 rounded-2xl bg-midnight-900 p-4 text-white shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-flash-400"
@@ -193,7 +198,7 @@ export default function HowToHelp({ name, caseId, caseNumber, signedIn, isOwner 
       )}
 
       {ways.length > 0 && (
-        <div className="-mx-5 mt-4 border-t border-midnight-100 sm:-mx-6">
+        <div className={bare ? '-mx-2 mt-3 border-t border-midnight-100' : '-mx-5 mt-4 border-t border-midnight-100 sm:-mx-6'}>
           <WaysToHelp items={ways} />
         </div>
       )}

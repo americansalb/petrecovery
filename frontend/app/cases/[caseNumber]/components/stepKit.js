@@ -24,8 +24,10 @@ export const TONES = {
     quiet: 'border-midnight-600 text-midnight-100 hover:border-midnight-400 hover:text-white',
     warn: 'bg-amber-400/10 text-amber-50 ring-amber-300/40',
     warnIcon: 'text-amber-300',
-    pick: 'border-midnight-600 text-white hover:border-flash-300',
-    picked: 'border-flash-400 bg-flash-400 text-midnight-900',
+    // A choice that is picked is lit, never a yellow slab: the founder called that "clip art" wherever it stood
+    // on this page (2026-12-27), and the card's one solid thing is its slide or its "Done".
+    pick: 'border-midnight-600 text-white hover:border-midnight-300',
+    picked: 'border-white bg-white/15 text-white',
     problem: 'text-red-300',
     tick: 'accent-flash-400',
     link: 'text-white',

@@ -206,7 +206,11 @@ describe("the pet's page", () => {
 
   test('shows the owner panel to whoever the page data calls the owner, signed in or not', () => {
     expect(page).toMatch(/const isOwner = c\.viewerIsOwner === true;/);
-    expect(page).toMatch(/\{isOwner && open && \(\s*<OwnerPanel/);
+    expect(page).toMatch(/\{isOwner && open && !ownSearch && \(\s*<OwnerPanel/);
+    // The owner of a search runs it from this page, and is known the same way: by what the page's data says,
+    // which the server decides from their account or the owner's key. Their panel is under "Your report".
+    expect(page).toMatch(/const ownSearch = canSearch && c\.viewerIsOwner === true;/);
+    expect(page).toMatch(/<Fold id=\{REPORT_ID\} label="Your report"[^>]*>\s*<OwnerPanel \{\.\.\.ownerPanelProps\} reunitedButton=\{false\} bare tell=\{false\} \/>/);
   });
 
   test('marking the pet home uses the status route, which takes the owner\'s key', () => {
