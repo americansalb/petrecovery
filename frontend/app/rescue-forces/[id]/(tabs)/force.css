@@ -441,6 +441,16 @@
   text-align: center;
   pointer-events: none;
 }
+/* Where the words on the ground of the pet whose search is drawn need the room, as on a phone, the pets behind
+   its pin are put away and the count keeps to the pin, inside what the words keep clear of (foldStacks in
+   ForceMap.js, stackParts in app/lib/pinStacks.js). */
+.force-pet-wrap.is-stack.is-folded .force-pet-behind {
+  display: none;
+}
+.force-pet-wrap.is-stack.is-folded .force-pet-count {
+  left: auto;
+  right: -8px;
+}
 .leaflet-popup.rf-stack-pop .leaflet-popup-content-wrapper {
   padding: 0;
   border-radius: 14px;
