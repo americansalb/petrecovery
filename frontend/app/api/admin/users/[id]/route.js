@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/app/lib/auth';
 import prisma from '@/app/lib/prisma';
+import { allowanceFor, limitFromAdmin } from '@/app/lib/sarama/budget';
 
 // GET - Get user details
 export async function GET(request, { params }) {
@@ -62,8 +63,10 @@ export async function GET(request, { params }) {
 
     // Remove sensitive fields
     const { passwordHash, resetToken, ...safeUser } = user;
+    // What this person may spend on Sarama's answers, and what they have spent (app/lib/sarama/budget.js).
+    const sarama = await allowanceFor(user.id).catch(() => null);
 
-    return NextResponse.json({ user: safeUser });
+    return NextResponse.json({ user: { ...safeUser, sarama } });
   } catch (error) {
     console.error('Admin user detail error:', error);
     return NextResponse.json({ error: 'Failed to get user' }, { status: 500 });
@@ -96,6 +99,14 @@ export async function PATCH(request, { params }) {
         data[field] = updates[field];
       }
     }
+    // A limit on Sarama's answers, in cents, or null for what the person's role has.
+    if (updates.saramaLimitCents !== undefined) {
+      try {
+        data.saramaLimitCents = limitFromAdmin(updates.saramaLimitCents);
+      } catch (invalid) {
+        return NextResponse.json({ error: invalid.message }, { status: 400 });
+      }
+    }
 
     const user = await prisma.user.update({
       where: { id: params.id },
@@ -107,6 +118,7 @@ export async function PATCH(request, { params }) {
         lastName: true,
         role: true,
         rescueLevel: true,
+        saramaLimitCents: true,
       },
     });
 

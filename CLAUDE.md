@@ -451,6 +451,55 @@ the same vest and headlamp. The brand picture on the rest of the site is
 still `frontend/public/brand/sarama-480.png`. Enforced by
 `frontend/__tests__/lib/trail.test.js`.
 
+### Sarama answers questions on Haiku, inside a limit each person is given
+
+Founder, 2026-12-27, of the page drawn for someone running a search: "where
+can they see their AI companion that helps them through every step?", and,
+asked whether Sarama should answer questions as an AI: "Haiku with a limit
+we can give to people. Keep it $10 limit for me right nnow as a dev". So an
+open lost pet's page has a box to ask her
+(`frontend/app/components/AskSarama.js`, `POST /api/sarama/companion`).
+
+- The model is Claude Haiku, the current one (`SARAMA_MODEL` in
+  `frontend/app/lib/sarama/budget.js`), called through Anthropic's SDK. Its
+  prices are written in that file with the day they were read: a change of
+  model or of price is a change there and to its test.
+- Every person has a limit in dollars, and an admin gives it, one person at
+  a time, on that person's admin page (`User.saramaLimitCents`). The ADMIN
+  role has $10 without being given one, which is how "me ... as a dev" was
+  read. Everyone else has none: to them the box is not drawn, the route
+  answers 403, and the page is as it was.
+- The limit is a total. It does not come back each month, because nobody
+  asked for that: an admin raises it.
+- Every answer is written down with what it cost (`SaramaUsage`: token
+  counts and a cost, never the question or the answer). The row is written
+  before the model is asked, at the most the answer can cost, so two
+  questions sent at once cannot both pass under the limit, and a question
+  past the limit never reaches the model.
+- She answers from the site's own words and nothing else
+  (`frontend/app/lib/sarama/companion.js`): the plan for the animal, the
+  brief, the training, what the owner wrote for someone who sees the pet,
+  and how the search stands. The rules of this file are in what she is
+  told: no tactic said to work, no ground called safe, nobody sent onto
+  private property, a road, a rail line or into water, nobody said to be
+  anywhere. New advice still goes in `searchPlan.js` and `brief.js` with
+  its source, never into her instructions.
+- Nothing the site knows about a person is handed to the model: no name,
+  no phone number, and a place by its street. Someone helping is told of
+  the tasks helpers are shown, and no task's place or note goes to the
+  model for anyone.
+- These are instructions to a model, and a model can break them. The tests
+  hold what she is told and what the limit does, not what she answers: read
+  her answers on the live site before giving a limit to members.
+- The box is on the pet's own card on a computer and in the sheet on a
+  phone. It was built without a drawing of its own: the canvas drew it
+  inside Sarama's card on the one page that was not built when this was
+  written, and that is where it belongs once that page is.
+
+Enforced by `frontend/__tests__/lib/sarama-budget.test.js`,
+`frontend/__tests__/lib/sarama-companion.test.js` and
+`frontend/__tests__/api/sarama-companion.test.js`.
+
 ### The desk is a control room
 
 Founder, 2026-11-13, on the desk: "Something about this interface feels

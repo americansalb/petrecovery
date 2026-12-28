@@ -59,6 +59,9 @@ function PetCard({ pet }) {
   );
 }
 
+const centsDollars = (cents) => `$${((Number(cents) || 0) / 100).toFixed(2)}`;
+const spentDollars = (micros) => `$${((Number(micros) || 0) / 1000000).toFixed(2)}`;
+
 export default function AdminUserDetailPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -67,6 +70,32 @@ export default function AdminUserDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [savingRole, setSavingRole] = useState(false);
+  const [limitDollars, setLimitDollars] = useState('');
+  const [savingLimit, setSavingLimit] = useState(false);
+
+  // What this person may spend on Sarama's answers: a number of dollars, or back to what their role has.
+  const giveLimit = async (cents) => {
+    if (savingLimit) return;
+    setSavingLimit(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/users/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ saramaLimitCents: cents }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to save the limit');
+      const again = await fetch(`/api/admin/users/${id}`);
+      const fresh = await again.json();
+      if (again.ok) setUser(fresh.user);
+      setLimitDollars('');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSavingLimit(false);
+    }
+  };
 
   const changeRole = async (role) => {
     if (savingRole || role === user?.role) return;
@@ -159,6 +188,49 @@ export default function AdminUserDetailPage() {
         {error && (
           <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">{error}</div>
         )}
+        {/* Sarama's answers: what this person may spend, and what they have spent */}
+        <div className="bg-white rounded-lg shadow p-6 text-sm">
+          <p className="font-semibold text-gray-900">Sarama limit</p>
+          <p className="text-gray-500 mt-1">
+            {user.sarama?.on
+              ? `Spent ${spentDollars(user.sarama.spentMicros)} of ${centsDollars(user.sarama.limitCents)}.`
+              : 'No limit. Sarama does not answer questions for this person.'}{' '}
+            {user.saramaLimitCents == null ? 'This is what their role has.' : 'An admin gave this limit.'}
+          </p>
+          <form
+            method="post"
+            className="mt-3 flex flex-wrap items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const typed = Number(limitDollars);
+              if (limitDollars === '' || !Number.isFinite(typed) || typed < 0) {
+                setError('Type a number of dollars, 0 or more.');
+                return;
+              }
+              giveLimit(Math.round(typed * 100));
+            }}
+          >
+            <label htmlFor="sarama-limit" className="text-gray-700">Dollars</label>
+            <input
+              id="sarama-limit"
+              type="number"
+              min="0"
+              max="100"
+              step="0.01"
+              value={limitDollars}
+              onChange={(e) => setLimitDollars(e.target.value)}
+              className="!w-28 px-2.5 py-1.5 border border-gray-300 rounded-lg text-gray-900"
+            />
+            <button type="submit" disabled={savingLimit} className="px-3 py-1.5 rounded-lg bg-gray-900 text-white font-medium disabled:opacity-50">Give this limit</button>
+            {user.saramaLimitCents != null && (
+              <button type="button" disabled={savingLimit} onClick={() => giveLimit(null)} className="px-3 py-1.5 rounded-lg border border-gray-300 text-gray-900 font-medium disabled:opacity-50">
+                Back to what the role has
+              </button>
+            )}
+            {savingLimit && <Loader2 className="w-4 h-4 animate-spin text-gray-400" />}
+          </form>
+        </div>
+
         {/* Account facts */}
         <div className="bg-white rounded-lg shadow p-6 grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
           <div><p className="text-gray-500 flex items-center gap-1"><Mail className="w-3 h-3" /> Email</p><p className="font-medium text-gray-900 truncate">{user.email}</p></div>

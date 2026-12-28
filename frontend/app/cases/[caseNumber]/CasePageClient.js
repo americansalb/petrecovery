@@ -86,6 +86,7 @@ import { distanceMeters } from '@/app/lib/searchGrid';
 import { myTrailLine, placeToSearch, searchAsked, searchLabel, searchLabelShort, teamTrailLine } from '@/app/lib/areaSearch';
 import { FRESH_HOURS } from '@/app/lib/trail';
 import JoinForceSheet from '@/app/components/help/JoinForceSheet';
+import AskSarama from '@/app/components/AskSarama';
 import Stage from '@/app/rescue-forces/[id]/(tabs)/Stage';
 import { useForce, petPath, plainClick } from '@/app/rescue-forces/[id]/(tabs)/forceContext';
 import { Ghost, Line, Lit } from '@/app/rescue-forces/[id]/(tabs)/kit';
@@ -1302,6 +1303,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
           {/* A step of the search, or a sighting being sent, rides first in the sheet, under the map. */}
           {stepCard(false)}
           {top}
+          {open && status.key === 'lost' && <AskSarama caseNumber={caseRefNumber} name={name} />}
 
           {isOwner && open && (
             <OwnerPanel {...ownerPanelProps} reunitedButton={false} />
@@ -1434,6 +1436,8 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
           <div id={ACTIONS_ID} className="flex flex-col gap-2">
             {actions}
           </div>
+          {/* Sarama answers questions for someone who has a limit, and draws nothing for anyone else. */}
+          {open && status.key === 'lost' && <AskSarama caseNumber={caseRefNumber} name={name} dark />}
         </article>
 
         {joinRow && <div className={`${CARD} shrink-0 p-2`}>{joinRow}</div>}
