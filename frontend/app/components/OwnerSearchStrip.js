@@ -49,6 +49,7 @@ import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import PetStatusDot from './PetStatusDot';
 import { isImmersiveRoute } from '@/app/lib/navChrome';
+import { useTakeover } from '@/app/lib/takeover';
 import { stripWords, mayChangeOn, onOwnPage } from '@/app/lib/ownerStrip';
 
 /** The strip itself, from the words stripWords() made. 44px to tap, 16px type, one line at 375px wide. */
@@ -77,6 +78,7 @@ export function OwnerSearchStripView({ words }) {
 
 export default function OwnerSearchStrip() {
   const pathname = usePathname() || '/';
+  const takeover = useTakeover();
   const { status } = useSession();
   // The server's answer for this browser: null, or { caseNumber, petName, lostAt, ... }.
   const [open, setOpen] = useState(null);
@@ -114,5 +116,7 @@ export default function OwnerSearchStrip() {
   }, [status, pathname]);
 
   if (status !== 'unauthenticated' || isImmersiveRoute(pathname) || onOwnPage(pathname, open)) return null;
+  // Nor while a search has the whole screen (app/lib/takeover.js).
+  if (takeover) return null;
   return <OwnerSearchStripView words={stripWords(open)} />;
 }

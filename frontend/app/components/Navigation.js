@@ -57,6 +57,7 @@ import {
 import { Button } from '@/components/ui';
 import BrandLogo from './BrandLogo';
 import { isImmersiveRoute } from '@/app/lib/navChrome';
+import { useTakeover } from '@/app/lib/takeover';
 
 /**
  * The universal center link set: one home per domain, in one order, for
@@ -80,6 +81,8 @@ function isActive(pathname, href, activePrefixes = []) {
 export default function Navigation() {
   const { data: session, status: sessionStatus } = useSession();
   const pathname = usePathname();
+  // A search that has the whole screen (app/lib/takeover.js): the one takeover that is not an address.
+  const takeover = useTakeover();
   const [userSquads, setUserSquads] = useState([]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
@@ -140,7 +143,7 @@ export default function Navigation() {
   // The bar renders everywhere except intentional immersive takeovers
   // (shared policy in app/lib/navChrome.js) - auth pages included, so the
   // chrome never blinks in and out while moving through the site.
-  if (isImmersiveRoute(pathname)) return null;
+  if (isImmersiveRoute(pathname) || takeover) return null;
 
   const toggleDropdown = (name) => {
     setActiveDropdown(activeDropdown === name ? null : name);

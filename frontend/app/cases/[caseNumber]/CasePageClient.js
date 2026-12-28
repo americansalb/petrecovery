@@ -101,6 +101,7 @@ import { distanceMeters } from '@/app/lib/searchGrid';
 import { myTrailLine, placeToSearch, searchAsked, searchLabelShort, teamTrailLine } from '@/app/lib/areaSearch';
 import { newsSighting } from '@/app/lib/searchDesk';
 import { runsOnPetPage, talkAsked } from '@/app/lib/searchHome';
+import { setTakeover } from '@/app/lib/takeover';
 import { sendSlide } from '@/app/lib/sightingWords';
 import { FRESH_HOURS } from '@/app/lib/trail';
 import JoinForceSheet from '@/app/components/help/JoinForceSheet';
@@ -608,6 +609,49 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
   });
   // Their own place on the map, while they are out on an area and only then.
   const myPlace = useMyPlace(flow.step === 'taken');
+  // While they are out on an area the search has the whole screen: the map, the area, their own place and their
+  // controls (founder, 2026-12-27: "when actively sarchign it needs to be simple", "i just need quick access to
+  // my controls and see my location"; 2026-12-28, of the page with every panel still on it: "there are stil la
+  // lot of distrcting text"). `whole`: they asked for the pet's page while still out. The bars step aside for it
+  // (app/lib/takeover.js), and the pill on the map that names the pet's page is the way back out.
+  // It begins when they take an area here, or ask for it ("Search view"). A page that is opened by someone who
+  // already has an area stays the page, because a link opens on what it is about (a word, an ask, a sighting);
+  // the one case it comes back by itself is this same tab read again, which a phone does to a tab left alone.
+  const [view, setView] = useState(false);
+  const out = flow.step === 'taken' || flow.step === 'debrief';
+  const viewKey = c?.id ? `rp-search-view:${c.id}` : null;
+  const wasStep = useRef(null);
+  useEffect(() => {
+    const before = wasStep.current;
+    wasStep.current = flow.ready ? flow.step : null;
+    if (!flow.ready || !viewKey) return;
+    if (!out) {
+      setView(false);
+      try { window.sessionStorage.removeItem(viewKey); } catch { /* a browser that keeps nothing */ }
+      return;
+    }
+    if (before && before !== 'taken' && before !== 'debrief') return setView(true);
+    if (before === null) {
+      const asks = new URLSearchParams(window.location.search);
+      let kept = false;
+      try { kept = window.sessionStorage.getItem(viewKey) === '1'; } catch { /* as above */ }
+      if (kept && !asks.has('talk') && !asks.has('search') && !asks.has('seen')) setView(true);
+    }
+  }, [flow.ready, flow.step, out, viewKey]);
+  const enterView = useCallback(() => setView(true), []);
+  const leaveView = useCallback(() => setView(false), []);
+  const screen = out && view;
+  useEffect(() => {
+    if (!viewKey || !out) return;
+    try {
+      if (view) window.sessionStorage.setItem(viewKey, '1');
+      else window.sessionStorage.removeItem(viewKey);
+    } catch { /* as above */ }
+  }, [view, out, viewKey]);
+  useEffect(() => {
+    setTakeover(screen);
+    return () => setTakeover(false);
+  }, [screen]);
   const openArea = flow.open;
   const reloadFlow = flow.reload;
   const flowReady = flow.ready;
@@ -1326,8 +1370,67 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
     : null;
   // The pet as a pin, for a stage with no force's pets to draw.
   const pin = hasCoords && open ? { id: c.id, caseNumber: caseRefNumber, name: title, species: c.petSpecies || null, status: status.key, when: caseTimeline(c), photo: c.petPhotoUrl || null, lat, lng } : null;
-  const over = overFor({ share, backHref, backLabel: 'Lost & Found', locate: flow.step === 'taken' ? myDot : null });
+  const over = (
+    <>
+      {overFor({ share, backHref, backLabel: 'Lost & Found', locate: flow.step === 'taken' ? myDot : null })}
+      {out && !view && (
+        // Out on an area, with the pet's page asked for: the way back to the map and their controls alone.
+        <button type="button" onClick={enterView} className={`${PILL} absolute left-2.5 top-[60px] z-[1000] gap-1.5 pl-3 pr-3.5 ${around ? 'lg:left-[416px] lg:top-4' : 'lg:left-[416px] lg:top-[68px]'}`}>
+          <MapIcon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+          Search view
+        </button>
+      )}
+    </>
+  );
   const shown = { on: true, scene, title, map, pin, search, over, noPlace: !hasCoords, problem: false, onArea: pickArea, onPlace: placing ? seeing.place : null };
+
+  /* ------------------------- Out on an area: the search has the screen ------------------------- */
+
+  if (screen && map) {
+    return {
+      ...shown,
+      screen: true,
+      map: { ...map, screen: true, mark: map.mark ? { ...map.mark, screen: true } : null },
+      over: (
+        <>
+          <button type="button" onClick={leaveView} className={`${PILL} absolute left-2.5 top-2.5 z-[1000] max-w-[calc(100%-70px)] gap-0.5 pl-2 pr-3.5 lg:left-[416px] lg:top-4`}>
+            <ChevronLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{Name}&apos;s page</span>
+          </button>
+          {flow.step === 'taken' && (
+            <button
+              type="button"
+              onClick={myDot.start}
+              aria-label="Show where I am on the map"
+              aria-pressed={myDot.shown}
+              title="Show where I am"
+              className={`${PILL} absolute right-2.5 top-2.5 z-[1000] w-10 justify-center lg:right-4 lg:top-4 ${myDot.shown ? '!bg-blue-600 !text-white' : ''}`}
+            >
+              <LocateFixed className="h-[18px] w-[18px]" aria-hidden="true" />
+            </button>
+          )}
+        </>
+      ),
+      left: (
+        <div data-rf-card className="flex flex-col gap-3 px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-2 lg:rounded-2xl lg:bg-midnight-900 lg:p-4 lg:shadow-[0_10px_15px_-3px_rgba(15,23,42,0.25)]">
+          <div className="mx-auto h-1 w-9 shrink-0 rounded-full bg-midnight-300 lg:hidden" aria-hidden="true" />
+          {/* Who they are looking for, in one line: the face, the name, and what the pet looks like. */}
+          {pin && (
+            <div className="flex min-w-0 items-center gap-2.5">
+              <Face pet={pin} className="h-10 w-10 shrink-0 rounded-full border-[3px]" />
+              <p className="min-w-0 truncate text-[15px] font-bold leading-5 text-midnight-900 lg:text-white">
+                {title}
+                {descriptor && <span className="font-medium text-midnight-600 lg:text-midnight-300"> · {descriptor}</span>}
+              </p>
+            </div>
+          )}
+          {stepCard(!narrow)}
+        </div>
+      ),
+      right: null,
+      outside: sheets,
+    };
+  }
 
   /* ------------------------------ The phone's page ------------------------------ */
 
@@ -1816,6 +1919,7 @@ export default function CasePageClient() {
       <Stage
         alone
         scrollLeft
+        screen={Boolean(view.screen)}
         scene={view.scene}
         map={
           // The map waits until the pet's place is known, so it opens there instead of flying across the country.

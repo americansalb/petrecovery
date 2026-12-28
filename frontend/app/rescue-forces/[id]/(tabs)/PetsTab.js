@@ -918,6 +918,7 @@ export default function PetsTab({ justCreated = false, today }) {
     <>
       <Stage
         scene={inPet ? view.scene : 'force'}
+        screen={inPet && Boolean(view.screen)}
         scrollLeft={inPet}
         leftClass={inPet ? '' : 'is-force'}
         map={
