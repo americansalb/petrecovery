@@ -239,12 +239,15 @@ describe('the searches a browser holds', () => {
     const mine = mintOwnerKey();
     const old = mintOwnerKey();
     prisma.case.findMany.mockResolvedValue([
-      { id: 'case-1', caseNumber: 'AUS-1', petName: 'Max', status: 'ACTIVE', reportType: 'LOST', ownerKeyHash: mine.hash, ownerKeyAt: new Date(NOW - DAY) },
+      { id: 'case-1', caseNumber: 'AUS-1', petName: 'Max', status: 'ACTIVE', resolution: null, reportType: 'LOST', lastSeenLatitude: 30.2672, lastSeenLongitude: -97.7431, ownerKeyHash: mine.hash, ownerKeyAt: new Date(NOW - DAY) },
       { id: 'case-2', caseNumber: 'AUS-2', petName: 'Bo', status: 'ACTIVE', reportType: 'LOST', ownerKeyHash: mintOwnerKey().hash, ownerKeyAt: new Date(NOW - DAY) },
       { id: 'case-3', caseNumber: 'AUS-3', petName: 'Kit', status: 'ACTIVE', reportType: 'LOST', ownerKeyHash: old.hash, ownerKeyAt: new Date(NOW - 90 * DAY) },
     ]);
     const held = await casesHeldBy(request(`rp_owner_case-1=${mine.key}; rp_owner_case-2=guess; rp_owner_case-3=${old.key}; session=x`), { now: NOW });
-    expect(held).toEqual([{ id: 'case-1', caseNumber: 'AUS-1', petName: 'Max', status: 'ACTIVE', reportType: 'LOST', expiresAt: null }]);
+    // With what says where the search is run (app/lib/searchHome.js), so a link back to it opens that place.
+    expect(held).toEqual([{ id: 'case-1', caseNumber: 'AUS-1', petName: 'Max', status: 'ACTIVE', reportType: 'LOST', expiresAt: null, resolution: null, lastSeenLatitude: 30.2672, lastSeenLongitude: -97.7431 }]);
+    const { searchHome } = require('@/app/lib/searchHome');
+    expect(searchHome(held[0])).toBe('/cases/AUS-1');
     // The hash never leaves this file.
     expect(JSON.stringify(held)).not.toMatch(/ownerKey/);
     expect(prisma.case.findMany.mock.calls[0][0].where).toEqual({ id: { in: ['case-1', 'case-2', 'case-3'] } });

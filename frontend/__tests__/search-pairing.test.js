@@ -42,7 +42,12 @@ describe('every way into the search screen asks it for something it does', () =>
 
   test('there are links to check', () => {
     expect(links.length).toBeGreaterThan(5);
-    expect(links.map((l) => l.file)).toEqual(expect.arrayContaining(['app/cases/[caseNumber]/CasePageClient.js', 'app/join/[missionId]/JoinRedirect.js', 'app/lib/witness.js']));
+    expect(links.map((l) => l.file)).toEqual(expect.arrayContaining(['app/cases/[caseNumber]/CasePageClient.js', 'app/join/[missionId]/JoinRedirect.js', 'app/lib/searchHome.js']));
+    // What is sent to a person about a search (a sighting's bell and email among them) asks app/lib/searchHome.js
+    // where that search is run, and for an open lost pet it is the pet's own page (founder, 2026-12-28: "Pet page
+    // links"). So the notice of a sighting is no longer a way into this screen: lib/search-home.test.js names the
+    // files that still are.
+    expect(links.map((l) => l.file)).not.toContain('app/lib/witness.js');
   });
 
   test('the only action a link asks for is one the screen has: the sighting form, or the join card', () => {

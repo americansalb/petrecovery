@@ -12,7 +12,8 @@
  * search screen too, and a word written there is read here.
  *
  *   GET   /api/mission/[id]/plan      the plan for the animal and its tasks
- *   GET   /api/mission/[id]/picture   the words between the team and whoever runs the search
+ *   GET   /api/mission/[id]/picture   the words between the team and whoever runs the search, and the sightings
+ *   POST  /api/mission/[id]/answer    the owner opened a sighting, or is going to it: the person who sent it reads that
  *   PATCH /api/mission/[id]/board     ask a person to search an area, or take the ask back
  *   POST  /api/mission/[id]/message   a word to one person
  *   POST  /api/missions/[id]/notes    a word to everyone, shown on the pet's page
@@ -65,7 +66,7 @@ const json = (method, body) => ({ method, headers: { 'Content-Type': 'applicatio
  * page reads the pet again, so a word to everyone shows in "What happened".
  */
 export default function useSearchDesk({ caseId = null, caseNumber = '', on = false, reloadBoard = null, onTold = null }) {
-  const [got, setGot] = useState({ ref: null, plan: null, talk: null });
+  const [got, setGot] = useState({ ref: null, plan: null, talk: null, seen: null });
   const [busy, setBusy] = useState('');
   const [problem, setProblem] = useState('');
   const turn = useRef(0);
@@ -83,7 +84,7 @@ export default function useSearchDesk({ caseId = null, caseNumber = '', on = fal
     const mark = turn.current;
     const res = await call(`/api/mission/${encodeURIComponent(caseNumber)}/plan`, { cache: 'no-store' });
     if (mark !== turn.current || !res.ok) return;
-    setGot((g) => ({ ref: caseId, plan: res.data, talk: g.ref === caseId ? g.talk : null }));
+    setGot((g) => ({ ref: caseId, plan: res.data, talk: g.ref === caseId ? g.talk : null, seen: g.ref === caseId ? g.seen : null }));
   }, [caseId, caseNumber]);
 
   const readTalk = useCallback(async () => {
@@ -91,7 +92,15 @@ export default function useSearchDesk({ caseId = null, caseNumber = '', on = fal
     const mark = turn.current;
     const res = await call(`/api/mission/${encodeURIComponent(caseNumber)}/picture`, { cache: 'no-store' });
     if (mark !== turn.current || !res.ok) return;
-    setGot((g) => ({ ref: caseId, plan: g.ref === caseId ? g.plan : null, talk: Array.isArray(res.data.talk) ? res.data.talk : [] }));
+    const p = res.data || {};
+    // Where the pet was seen, newest first, with what the advice engine needs to pick its line for someone going there.
+    const seen = {
+      sightings: Array.isArray(p.sightings) ? p.sightings : [],
+      timeZone: p.timeZone || undefined,
+      pet: { species: p.pet?.species || null, howOut: p.pet?.howOut || null, description: p.pet?.description || null },
+      lostAt: p.lastSeen?.at || null,
+    };
+    setGot((g) => ({ ref: caseId, plan: g.ref === caseId ? g.plan : null, talk: Array.isArray(p.talk) ? p.talk : [], seen }));
   }, [caseId, caseNumber]);
 
   // One pet's search starts clean from the pet before it.
@@ -148,6 +157,22 @@ export default function useSearchDesk({ caseId = null, caseNumber = '', on = fal
   /** A word to everyone helping. It is shown on the pet's page, to anyone who opens it. */
   const tell = useCallback((text) => act('tell', () => call(`/api/missions/${encodeURIComponent(caseId)}/notes`, json('POST', { content: text })), async () => told.current?.()), [act, caseId]);
 
+  /**
+   * The owner's answer to a sighting, which the page of whoever sent it reads back to them: 'seen' (it was in front
+   * of the owner) or 'going'. Sent so that it still lands when the same tap opens the maps app. Nothing is shown
+   * while it is sent, and a refusal is not put on the page: the way there has opened either way.
+   */
+  const answer = useCallback(
+    async (sightingId, action) => {
+      const res = await call(`${url}/answer`, { ...json('POST', { sightingId, action }), keepalive: true });
+      if (res.ok) await readTalk();
+      return res.ok ? { ok: true } : { error: res.error };
+    },
+    [url, readTalk]
+  );
+  const saw = useCallback((sightingId) => answer(sightingId, 'seen'), [answer]);
+  const going = useCallback((sightingId) => answer(sightingId, 'going'), [answer]);
+
   /** Put a task of the plan on the list. */
   const setUp = useCallback((kind, { place = '', note = '' } = {}) => act(`plan-${kind}`, () => call(`${url}/plan`, json('POST', { kind, place, note })), readPlan), [act, url, readPlan]);
   /** Keep a task: 'checked' (a station, a camera or a trap was looked at), 'done' or 'drop'. */
@@ -157,6 +182,7 @@ export default function useSearchDesk({ caseId = null, caseNumber = '', on = fal
     on: Boolean(live),
     plan: mine ? got.plan : null,
     talk: mine ? got.talk : null,
+    seen: mine ? got.seen : null,
     busy,
     problem,
     clear: useCallback(() => setProblem(''), []),
@@ -166,5 +192,7 @@ export default function useSearchDesk({ caseId = null, caseNumber = '', on = fal
     tell,
     setUp,
     keep,
+    saw,
+    going,
   };
 }

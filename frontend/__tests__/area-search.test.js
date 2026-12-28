@@ -157,7 +157,12 @@ describe('helping search never leaves the page', () => {
     // Founder, 2026-12-27, as the owner of the live test pets: "I click on open Tiffany's search, and then it
     // takes me to another page ... I should be able to do everything I need to from this as a rescuer, from
     // this page". Until 2026-12-28 the owner was left out of the search here.
-    expect(page).toMatch(/const canSearch = ready && caseStatus\(c\)\.key === 'lost' && c\.lastSeenLatitude != null && c\.lastSeenLongitude != null;/);
+    // Which pets the page searches for is one rule, in one place: the links the site sends about a search ask the
+    // same rule where to land (app/lib/searchHome.js). It names nobody: the owner is not left out of it.
+    expect(page).toMatch(/const canSearch = ready && runsOnPetPage\(c\);/);
+    const rule = require('fs').readFileSync(require('path').join(__dirname, '..', 'app/lib/searchHome.js'), 'utf8');
+    expect(rule).toMatch(/return caseStatus\(pet\)\.key === 'lost' && placed\(pet\.lastSeenLatitude\) && placed\(pet\.lastSeenLongitude\);/);
+    expect(rule).not.toMatch(/viewerIsOwner|isOwner|reporterId/);
     const own = part(page, '  if (ownSearch) {\n    // Their own pet', '  } else if (open && isOwner) {');
     expect(own).toMatch(/<AreaButton flow=\{flow\} name=\{name\} fallbackHref=\{missionHref\} \/>\s*\{stepCard\(true\)\}\s*\{plainPage && ownerLinks\(true\)\}/);
     expect(own).not.toMatch(/<Lit href=\{missionHref\}|Open the search/);

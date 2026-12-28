@@ -74,7 +74,7 @@ const aFlow = (over = {}) => ({ people: [dana(), person()], next: south, areas: 
 const show = (over = {}) => {
   const desk = over.desk || aDesk();
   const onShare = jest.fn();
-  const view = render(<OwnerDesk desk={desk} flow={over.flow || aFlow()} name="Max" caseNumber="AUS-2026-0001" onShare={onShare} updates={over.updates || null} narrow={Boolean(over.narrow)} />);
+  const view = render(<OwnerDesk desk={desk} flow={over.flow || aFlow()} name="Max" caseNumber="AUS-2026-0001" onShare={onShare} updates={over.updates || null} narrow={Boolean(over.narrow)} talk={Boolean(over.talk)} />);
   return { desk, onShare, ...view };
 };
 
@@ -85,8 +85,10 @@ beforeAll(() => {
 
 describe('the owner is someone who can search, from this page', () => {
   test('the page no longer leaves them out of its search', () => {
-    // Until 2026-12-28 this line ended "&& !c.viewerIsOwner": the owner was given a link to another screen.
-    expect(page).toMatch(/const canSearch = ready && caseStatus\(c\)\.key === 'lost' && c\.lastSeenLatitude != null && c\.lastSeenLongitude != null;/);
+    // Until 2026-12-28 this line ended "&& !c.viewerIsOwner": the owner was given a link to another screen. The rule
+    // is now app/lib/searchHome.js's, which the links sent about a search ask too, and it names no owner.
+    expect(page).toMatch(/const canSearch = ready && runsOnPetPage\(c\);/);
+    expect(read('app/lib/searchHome.js')).not.toMatch(/viewerIsOwner|isOwner|reporterId/);
     expect(page).toMatch(/const ownSearch = canSearch && c\.viewerIsOwner === true;/);
     // Their search is read as their page opens: this is where they run it, as the search screen was.
     expect(page).toMatch(/started: ownSearch \|\| groundStarted,/);
@@ -110,8 +112,10 @@ describe('the owner is someone who can search, from this page', () => {
   });
 
   test('beside it: Sarama, the plan and the team, then everything else one line each', () => {
-    expect(page).toMatch(/right: ownSearch \? \([\s\S]{0,260}\{hot && <HotSighting s=\{hot\} \/>\}\s*\{ownerDesk\(false\)\}\s*\{ownerFolds\}\s*\{deskLink\}/);
-    expect(page).toMatch(/const ownerDesk = \(isNarrow\) => <OwnerDesk desk=\{desk\} flow=\{flow\} name=\{name\} caseNumber=\{caseRefNumber\} onShare=\{share\} updates=\{updates\} narrow=\{isNarrow\} \/>;/);
+    // A recent sighting is the first thing her card says (below), so its own card above hers is there only until
+    // the search's picture is read.
+    expect(page).toMatch(/right: ownSearch \? \([\s\S]{0,700}\{hot && deskNews\?\.id !== hot\.id && <HotSighting s=\{hot\} \/>\}\s*\{ownerDesk\(false\)\}\s*\{ownerFolds\}\s*\{deskLink\}/);
+    expect(page).toMatch(/const ownerDesk = \(isNarrow\) => <OwnerDesk desk=\{desk\} flow=\{flow\} name=\{name\} caseNumber=\{caseRefNumber\} onShare=\{share\} updates=\{updates\} narrow=\{isNarrow\} talk=\{talk\} \/>;/);
     // Share, the flyers and the day the pet is home are quiet links by the slide.
     const links = page.slice(page.indexOf('const ownerLinks = (dark) => {'), page.indexOf('const alertedCount'));
     expect(links).toMatch(/onClick=\{share\}/);
@@ -443,6 +447,84 @@ describe('on a phone it is two lines of the sheet, each opening in place', () =>
     expect(team.className).toMatch(/scroll-mt-20 scroll-mb-24/);
   });
 
+  describe('opened from the notice of a word: what was written is in front of them', () => {
+    // "Sarah wrote about the search for Max" in the bell opens this page with ?talk=1 (app/lib/searchHome.js). The
+    // search screen had the word on the card in front of its reader; here the talk is at the foot of the team.
+    const talkOf = (team) => within(team).getByText('Team talk').parentElement;
+    const said = [{ id: 'm1', fromDesk: false, from: 'Sarah', fromHandle: 'h-sarah', text: 'Gate on Oak St is locked.', at: ago(2) }];
+
+    test('on a phone the team is open, and it is the talk that is brought onto the screen', () => {
+      Element.prototype.scrollIntoView.mockClear();
+      show({ narrow: true, talk: true, desk: aDesk({ talk: said }) });
+      const team = screen.getByRole('region', { name: 'Your team' });
+      expect(within(team).getByText('Gate on Oak St is locked.')).toBeTruthy();
+      // Her card is not opened over it: one thing opens.
+      expect(screen.queryByRole('region', { name: 'Sarama' })).toBeNull();
+      // Not the top of the team: with many people on it, the talk would be below the screen.
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(Element.prototype.scrollIntoView.mock.instances[0]).toBe(talkOf(team));
+      expect(Element.prototype.scrollIntoView).toHaveBeenLastCalledWith({ block: 'nearest', behavior: 'smooth' });
+      expect(talkOf(team).className).toMatch(/scroll-mt-20 scroll-mb-24/);
+    });
+
+    test('closed and opened again by hand, the team comes on from its top as it always does', () => {
+      show({ narrow: true, talk: true, desk: aDesk({ talk: said }) });
+      fireEvent.click(within(screen.getByRole('region', { name: 'Your team' })).getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('region', { name: 'Your team' })).toBeNull();
+      Element.prototype.scrollIntoView.mockClear();
+      fireEvent.click(screen.getByRole('button', { name: /Your team/ }));
+      const team = screen.getByRole('region', { name: 'Your team' });
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(Element.prototype.scrollIntoView.mock.instances[0]).toBe(team);
+    });
+
+    test('on a computer the team is on the page already, and the talk is brought to where they are looking', () => {
+      Element.prototype.scrollIntoView.mockClear();
+      show({ talk: true, desk: aDesk({ talk: said }) });
+      const team = screen.getByRole('region', { name: 'Your team' });
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(Element.prototype.scrollIntoView.mock.instances[0]).toBe(talkOf(team));
+      // Her card stays where it is: it is the first thing on a computer.
+      expect(screen.getByRole('region', { name: 'Sarama' })).toBeTruthy();
+    });
+
+    test('it waits for the team to be read: there is nothing to bring on before that', () => {
+      Element.prototype.scrollIntoView.mockClear();
+      const desk = aDesk({ talk: said });
+      const view = show({ narrow: true, talk: true, desk, flow: aFlow({ people: null }) });
+      expect(within(screen.getByRole('region', { name: 'Your team' })).getByText('Reading who is on the search.')).toBeTruthy();
+      expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+      view.rerender(<OwnerDesk desk={desk} flow={aFlow()} name="Max" caseNumber="AUS-2026-0001" onShare={jest.fn()} updates={null} narrow talk />);
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(Element.prototype.scrollIntoView.mock.instances[0]).toBe(talkOf(screen.getByRole('region', { name: 'Your team' })));
+    });
+
+    test('opened any other way, the page opens as it did: nothing is open and nothing moves', () => {
+      Element.prototype.scrollIntoView.mockClear();
+      show({ narrow: true, desk: aDesk({ talk: said }) });
+      expect(screen.queryByRole('region', { name: 'Your team' })).toBeNull();
+      expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    test('the page reads the address once for each time the pet is opened, and brings a helper their talk', () => {
+      // Once: the page keeps reading the talk, and a word that arrives later must not move the page under a thumb.
+      expect(page).toMatch(/const \[talk, setTalk\] = useState\(false\);\s*const talkRead = useRef\(null\);/);
+      expect(page).toMatch(/if \(talkRead\.current === caseId\) return;\s*talkRead\.current = caseId;\s*setTalk\(canSearch && talkAsked\(window\.location\.search\)\);/);
+      // Someone helping has what was written to them under the slide (AreaSteps.js, Said): that is what comes on.
+      expect(page).toMatch(/if \(!talk \|\| ownSearch \|\| !written\) return;\s*setTalk\(false\);\s*document\.getElementById\(SAID_ID\)\?\.scrollIntoView\(\{ block: 'nearest', behavior: 'smooth' \}\);/);
+      // As the page opens or not at all: a word that comes minutes later is new, and moves nothing.
+      expect(page).toMatch(/const TALK_WAIT_MS = 15000;/);
+      expect(page).toMatch(/if \(!talk\) return undefined;\s*const late = setTimeout\(\(\) => setTalk\(false\), TALK_WAIT_MS\);\s*return \(\) => clearTimeout\(late\);/);
+      const steps = read('app/cases/[caseNumber]/components/AreaSteps.js');
+      expect(steps).toMatch(/export const SAID_ID = 'rf-said';/);
+      // Clear of the top bar, and of a phone's pinned bar and its tabs, which are taller than the tabs alone.
+      expect(steps).toMatch(/<div ref=\{box\} id=\{SAID_ID\} className=\{`flex scroll-mb-36 scroll-mt-20 flex-col gap-2 rounded-xl px-3 py-2\.5 \$\{t\.well\}`\}>/);
+      // It is drawn in one place at a time, so the one id is one element.
+      expect(steps.match(/<Said /g)).toHaveLength(2);
+      expect(steps.match(/id=\{SAID_ID\}/g)).toHaveLength(1);
+    });
+  });
+
   describe('her card grows a moment after it opens, when the box to ask her is drawn', () => {
     let watchers;
     beforeEach(() => {
@@ -524,9 +606,331 @@ describe('on a phone it is two lines of the sheet, each opening in place', () =>
   });
 });
 
+describe('the pet was seen: the way there is on their page', () => {
+  // The emails and the text that say a pet was seen open this page (founder, 2026-12-28, asked whether the emailed
+  // owner's link should open the pet's page instead of the search screen: "Pet page links"). The search screen gave
+  // an owner who came from one a card with where, when and "Directions", which also told the person who saw the pet
+  // that the owner was coming. A page with less on it than the one it replaces is not shipped, so it is here.
+  const { adviceFor } = require('@/app/lib/adviceFor');
+  const sighting = (over = {}) => ({ id: 's1', at: ago(20), sentAt: ago(19), lat: 30.2701, lng: -97.7412, place: 'Elm St', ownerSeenAt: null, ownerGoingAt: null, etaMinutes: null, ...over });
+  const lostAt = ago(600);
+  const seenDesk = (over = {}, more = {}) =>
+    aDesk({ seen: { sightings: [sighting(over)], timeZone: 'America/Chicago', pet: { species: 'DOG', howOut: null, description: null }, lostAt }, saw: ok(), going: ok(), ...more });
+  const WAY = 'https://www.google.com/maps/dir/?api=1&destination=30.2701,-97.7412';
+
+  let watchers;
+  let onTop;
+  beforeEach(() => {
+    watchers = [];
+    onTop = undefined;
+    window.IntersectionObserver = class {
+      constructor(said) {
+        this.said = said;
+        watchers.push(this);
+      }
+      observe(el) {
+        this.el = el;
+      }
+      disconnect() {
+        this.gone = true;
+      }
+    };
+    // What is at the middle of the box: by default the box's own words, as when nothing lies over it.
+    document.elementFromPoint = jest.fn(() => (onTop === undefined ? watchers[watchers.length - 1]?.el || null : onTop));
+  });
+  afterEach(() => {
+    delete window.IntersectionObserver;
+    delete document.elementFromPoint;
+  });
+  const onScreen = () => act(() => watchers[watchers.length - 1].said([{ isIntersecting: true }]));
+
+  test('on a computer her card leads with it: where, when, the way there, and what the way there also does', () => {
+    show({ desk: seenDesk({ note: 'Seen by Jo.' }) });
+    const sarama = screen.getByRole('region', { name: 'Sarama' });
+    expect(within(sarama).getByText('Max was seen near Elm St 20 minutes ago.')).toBeTruthy();
+    // What the person who saw the pet sent with it, as the page's own card for a recent sighting said it.
+    expect(within(sarama).getByText('Seen by Jo.')).toBeTruthy();
+    const way = within(sarama).getByRole('link', { name: 'Directions' });
+    expect(way.getAttribute('href')).toBe(WAY);
+    // It opens beside the search, which stays where it is.
+    expect(way.getAttribute('target')).toBe('_blank');
+    expect(way.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(within(sarama).getByText('Directions also tells the person who saw Max that you are coming.')).toBeTruthy();
+    // It is the one thing in front: no second button beside it.
+    expect(within(sarama).queryByRole('button', { name: /^Ask / })).toBeNull();
+    // And the thing she would have said without it is her next one, one step on.
+    fireEvent.click(within(sarama).getByRole('button', { name: 'The next thing Sarama would do' }));
+    expect(within(sarama).getByText('Nobody has the south side yet. Sarah has no area. I would ask Sarah.')).toBeTruthy();
+  });
+
+  test('what to do near the pet is the advice engine\'s own first line, under its name', () => {
+    show({ desk: seenDesk() });
+    const first = adviceFor({ petSpecies: 'DOG', escapeScenario: null, petDescription: null, lastSeenAt: lostAt }).mistakes[0].full;
+    expect(first.length).toBeGreaterThan(10);
+    const line = screen.getByText('ReunitePets advice.').closest('p');
+    expect(line.textContent).toBe(`ReunitePets advice. ${first}`);
+    // The screen writes none of its own.
+    expect(deskSource).toMatch(/adviceFor\(\{ petSpecies: seen\.pet\?\.species, escapeScenario: seen\.pet\?\.howOut, petDescription: seen\.pet\?\.description, lastSeenAt: seen\.lostAt \}\)\.mistakes\[0\]\?\.full/);
+  });
+
+  test('"Directions" tells the person who saw the pet that the owner is going, and tells them once', async () => {
+    const { desk } = show({ desk: seenDesk() });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('link', { name: 'Directions' }));
+    });
+    expect(desk.going).toHaveBeenCalledTimes(1);
+    expect(desk.going).toHaveBeenCalledWith('s1');
+  });
+
+  test('once they said so the page says the person was told and when, and opening the way again tells nobody', async () => {
+    const { desk } = show({ desk: seenDesk({ ownerSeenAt: ago(8), ownerGoingAt: ago(5) }) });
+    expect(screen.getByText(/^The person who saw Max was told you are coming, at \d{1,2}:\d{2} (am|pm)\.$/)).toBeTruthy();
+    const way = screen.getByRole('link', { name: 'Directions' });
+    expect(way.getAttribute('href')).toBe(WAY);
+    await act(async () => {
+      fireEvent.click(way);
+    });
+    expect(desk.going).not.toHaveBeenCalled();
+  });
+
+  test('"has seen it" is said to the person who sent it only once her sentence was on the screen', () => {
+    const { desk } = show({ desk: seenDesk() });
+    // Fetched and drawn is not seen: the card may be below the screen's edge.
+    expect(desk.saw).not.toHaveBeenCalled();
+    expect(watchers).toHaveLength(1);
+    expect(watchers[0].el.textContent).toBe('Max was seen near Elm St 20 minutes ago.');
+    onScreen();
+    expect(desk.saw).toHaveBeenCalledTimes(1);
+    expect(desk.saw).toHaveBeenCalledWith('s1');
+  });
+
+  test('a card that something lies over was not seen', () => {
+    onTop = document.body;
+    const { desk } = show({ desk: seenDesk() });
+    onScreen();
+    expect(desk.saw).not.toHaveBeenCalled();
+  });
+
+  test('one they already opened is not said again', () => {
+    const { desk } = show({ desk: seenDesk({ ownerSeenAt: ago(8) }) });
+    expect(screen.getByText('Max was seen near Elm St 20 minutes ago.')).toBeTruthy();
+    expect(watchers).toHaveLength(0);
+    expect(desk.saw).not.toHaveBeenCalled();
+  });
+
+  test('while she is saying something else it is not on the screen, so it is not said to be seen', () => {
+    const { desk } = show({ desk: seenDesk() });
+    fireEvent.click(within(screen.getByRole('region', { name: 'Sarama' })).getByRole('button', { name: 'The next thing Sarama would do' }));
+    expect(screen.queryByText('Max was seen near Elm St 20 minutes ago.')).toBeNull();
+    expect(watchers[0].gone).toBe(true);
+    expect(desk.saw).not.toHaveBeenCalled();
+  });
+
+  describe('on a phone', () => {
+    test('her line says it, and the way there is on the line: one tap from the first screen, as it was on the search screen', async () => {
+      const { desk } = show({ desk: seenDesk(), narrow: true });
+      expect(screen.queryByRole('region', { name: 'Sarama' })).toBeNull();
+      // The pet's own line above says when and where, so hers is short and the way there fits beside it.
+      const line = screen.getByRole('button', { name: 'Max was seen.' });
+      expect(line.getAttribute('aria-expanded')).toBe('false');
+      const way = screen.getByRole('link', { name: 'Directions' });
+      expect(way.getAttribute('href')).toBe(WAY);
+      expect(way.getAttribute('target')).toBe('_blank');
+      // A link inside a button cannot be tapped: it is beside the line, in the same row, never in it or under it.
+      expect(line.contains(way)).toBe(false);
+      expect(way.parentElement).toBe(line.parentElement);
+      expect(way.parentElement.className).toMatch(/\bflex\b/);
+      expect(way.parentElement.className).not.toMatch(/flex-col/);
+      expect(screen.getByText('Directions also tells the person who saw Max that you are coming.')).toBeTruthy();
+      await act(async () => {
+        fireEvent.click(way);
+      });
+      expect(desk.going).toHaveBeenCalledWith('s1');
+    });
+
+    test('the line on the screen is what was seen; opened, her card is', () => {
+      const { desk } = show({ desk: seenDesk(), narrow: true });
+      expect(watchers[0].el.textContent).toBe('Max was seen.');
+      // The closed line is looked for again when it becomes her card: the look moves with what is drawn.
+      fireEvent.click(screen.getByRole('button', { name: 'Max was seen.' }));
+      const sarama = screen.getByRole('region', { name: 'Sarama' });
+      expect(watchers[0].gone).toBe(true);
+      const now = watchers[watchers.length - 1];
+      expect(sarama.contains(now.el)).toBe(true);
+      expect(desk.saw).not.toHaveBeenCalled();
+      act(() => now.said([{ isIntersecting: true }]));
+      expect(desk.saw).toHaveBeenCalledTimes(1);
+      // Open, the way there is in her card once, not twice, and her whole sentence is there.
+      expect(screen.getAllByRole('link', { name: 'Directions' })).toHaveLength(1);
+      expect(within(sarama).getByText('Max was seen near Elm St 20 minutes ago.')).toBeTruthy();
+    });
+
+    test('with no sighting her line and the sheet are as they were', () => {
+      show({ narrow: true });
+      expect(screen.getByRole('button', { name: /Next I would ask Sarah/ })).toBeTruthy();
+      expect(screen.queryByRole('link', { name: 'Directions' })).toBeNull();
+    });
+
+    describe('as the page opens, her line is brought clear of the bars', () => {
+      // Found by opening the emailed link on a phone (2026-12-28). The first screen ended at her line: what
+      // Directions also does, which has to be read before it is tapped, lay under the tab bar, and where the
+      // slide had a caution over it the whole line did, and "seen" was rightly never said. So the line, the way
+      // there and that sentence are brought on while the page is as it opened.
+      const looking = (over = {}) => aFlow({ step: 'look', ...over });
+      const lineOf = () => screen.getByRole('button', { name: 'Max was seen.' }).parentElement.parentElement;
+      const brought = () => Element.prototype.scrollIntoView.mock.instances;
+      let sizes;
+      beforeEach(() => {
+        sizes = [];
+        window.ResizeObserver = class {
+          constructor(said) {
+            this.said = said;
+            this.els = [];
+            this.gone = false;
+            sizes.push(this);
+          }
+          observe(el) {
+            this.els.push(el);
+          }
+          disconnect() {
+            this.gone = true;
+          }
+        };
+        Element.prototype.scrollIntoView.mockClear();
+      });
+      afterEach(() => {
+        delete window.ResizeObserver;
+        delete document.body.offsetHeight;
+      });
+
+      test('with the way there and what the way there also does', () => {
+        show({ desk: seenDesk(), flow: looking(), narrow: true });
+        expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+        expect(Element.prototype.scrollIntoView).toHaveBeenLastCalledWith({ block: 'nearest', behavior: 'smooth' });
+        const box = brought()[0];
+        expect(box).toBe(lineOf());
+        // Clear of the top bar and of a phone's tab bar.
+        expect(box.className).toMatch(/scroll-mt-20 scroll-mb-24/);
+        expect(within(box).getByRole('link', { name: 'Directions' })).toBeTruthy();
+        expect(within(box).getByText('Directions also tells the person who saw Max that you are coming.')).toBeTruthy();
+      });
+
+      test('a caution that arrives over the slide a moment later pushes it down, and it is brought on again', () => {
+        show({ desk: seenDesk(), flow: looking(), narrow: true });
+        expect(sizes).toHaveLength(1);
+        // It watches itself and the page above it.
+        expect(sizes[0].els).toEqual([lineOf(), document.body]);
+        sizes[0].said();
+        expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+        Object.defineProperty(document.body, 'offsetHeight', { configurable: true, get: () => 81 });
+        sizes[0].said();
+        expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(2);
+        expect(brought()[1]).toBe(lineOf());
+      });
+
+      test('once its reader touches the screen the page is theirs to move: a sighting that comes then moves nothing', () => {
+        const { rerender, onShare } = show({ flow: looking(), narrow: true });
+        expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+        fireEvent.pointerDown(document.body);
+        rerender(<OwnerDesk desk={seenDesk()} flow={looking()} name="Max" caseNumber="AUS-2026-0001" onShare={onShare} updates={null} narrow talk={false} />);
+        expect(screen.getByRole('link', { name: 'Directions' })).toBeTruthy();
+        expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+      });
+
+      test('a page they have not touched is brought to a sighting that comes while it is open', () => {
+        const { rerender, onShare } = show({ flow: looking(), narrow: true });
+        expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+        rerender(<OwnerDesk desk={seenDesk()} flow={looking()} name="Max" caseNumber="AUS-2026-0001" onShare={onShare} updates={null} narrow talk={false} />);
+        expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+        expect(brought()[0]).toBe(lineOf());
+      });
+
+      test('touching the screen ends it: the line is not followed after that', () => {
+        show({ desk: seenDesk(), flow: looking(), narrow: true });
+        expect(sizes[0].gone).toBe(false);
+        fireEvent.pointerDown(document.body);
+        expect(sizes[0].gone).toBe(true);
+        expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+      });
+
+      test('after the way there was taken too: the line says what was done and is still the way back to the route', () => {
+        show({ desk: seenDesk({ ownerSeenAt: ago(8), ownerGoingAt: ago(5) }), flow: looking(), narrow: true });
+        expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+        const box = brought()[0];
+        expect(box).toBe(lineOf());
+        expect(within(box).getByRole('link', { name: 'Directions' })).toBeTruthy();
+        expect(within(box).getByText(/^The person who saw Max was told you are coming, at /)).toBeTruthy();
+      });
+
+      test('a sighting that is no longer news leads nothing, and nothing is brought', () => {
+        show({ desk: seenDesk({ at: ago(300), sentAt: ago(299), ownerSeenAt: ago(200) }), flow: looking(), narrow: true });
+        expect(screen.queryByRole('link', { name: 'Directions' })).toBeNull();
+        expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+      });
+
+      test('not over a card the page was opened on: an area someone was asked for, or the talk', () => {
+        show({ desk: seenDesk(), flow: looking({ step: 'area' }), narrow: true });
+        expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+        show({ desk: seenDesk(), flow: looking({ step: 'taken' }), narrow: true });
+        expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+        // From the notice of a word it is the talk that is brought on, never her line.
+        show({ desk: seenDesk(), flow: looking(), narrow: true, talk: true });
+        for (const el of brought()) expect(el.getAttribute('aria-label')).not.toBe('Sarama');
+        for (const el of brought()) expect(within(el).queryByRole('link', { name: 'Directions' })).toBeNull();
+      });
+
+      test('a computer has her card in front already, and opening the page moves nothing', () => {
+        show({ desk: seenDesk(), flow: looking() });
+        expect(screen.getByRole('link', { name: 'Directions' })).toBeTruthy();
+        expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+      });
+
+      test('the rule, as written', () => {
+        expect(deskSource).toMatch(/const lineBox = useBrought\(narrow && still && !guide && !teamOpen && !talk && flow\.step === 'look' && Boolean\(way\), true\);/);
+        expect(deskSource).toMatch(/<div ref=\{lineBox\} className=\{`\$\{ON_SCREEN\} flex flex-col rounded-2xl bg-midnight-50 ring-1 ring-midnight-200`\}>/);
+        expect(deskSource).toMatch(/const moved = \(\) => setStill\(false\);\s*TOUCHES\.forEach\(\(kind\) => window\.addEventListener\(kind, moved, \{ capture: true, passive: true \}\)\);/);
+        expect(deskSource).toMatch(/if \(page\) grown\.observe\(document\.body\);/);
+      });
+    });
+  });
+
+  test('no sighting, no step: the page is as it was, and nothing is told to anyone', () => {
+    const { desk } = show({ desk: aDesk({ seen: { sightings: [], timeZone: 'America/Chicago', pet: { species: 'DOG' }, lostAt }, saw: ok(), going: ok() }) });
+    expect(screen.queryByRole('link', { name: 'Directions' })).toBeNull();
+    expect(screen.getByText('Nobody has the south side yet. Sarah has no area. I would ask Sarah.')).toBeTruthy();
+    expect(desk.saw).not.toHaveBeenCalled();
+    expect(desk.going).not.toHaveBeenCalled();
+  });
+
+  test('it is said once: her card is the card, with no second one above it', () => {
+    // Before this the page drew its card for a recent sighting ("Seen 5 minutes ago near Elm St") above hers, and
+    // the two said the same thing one over the other (founder, 2026-12-27: "a cluttered design is a poor design").
+    // For whoever runs the search that card is hers now. It is still drawn until the search's own picture is read,
+    // and when the two disagree about which sighting is the newest.
+    expect(page).toMatch(/const deskNews = ownSearch \? newsSighting\(desk\.seen\?\.sightings \|\| \[\], Date\.now\(\)\) : null;/);
+    expect(page).toMatch(/\{hot && deskNews\?\.id !== hot\.id && <HotSighting s=\{hot\} \/>\}\s*\{ownerDesk\(false\)\}/);
+    // Everyone else's page is as it was: the card, and no way there, which is the owner's.
+    expect(page).toMatch(/\{hot && <HotSighting s=\{hot\} \/>\}\s*\{searchCard\}/);
+    expect(page.match(/<HotSighting s=\{hot\} \/>/g)).toHaveLength(2);
+  });
+
+  test('the page reads the sightings from the picture it already read, and answers on the search\'s own route', () => {
+    // No route was added: the picture is the one the talk comes from, and the answer is the search screen's.
+    expect(hook).toMatch(/sightings: Array\.isArray\(p\.sightings\) \? p\.sightings : \[\],/);
+    expect(hook).toMatch(/const res = await call\(`\$\{url\}\/answer`, \{ \.\.\.json\('POST', \{ sightingId, action \}\), keepalive: true \}\);/);
+    expect(hook).toMatch(/const saw = useCallback\(\(sightingId\) => answer\(sightingId, 'seen'\), \[answer\]\);/);
+    expect(hook).toMatch(/const going = useCallback\(\(sightingId\) => answer\(sightingId, 'going'\), \[answer\]\);/);
+    expect(hook.match(/fetch\(/g)).toHaveLength(1);
+    // The route itself lets only the owner say it.
+    expect(read('app/api/mission/[missionId]/answer/route.js')).toMatch(/if \(!searcher\?\.isOwner\) return NextResponse\.json\(\{ error: 'Only the owner can answer a sighting\.' \}, \{ status: 403 \}\);/);
+    // No position is read to say how far away they are: this page asks no computer where it is.
+    for (const source of [deskSource, hook]) expect(code(source)).not.toMatch(/geolocation|getCurrentPosition|etaMinutes/);
+  });
+});
+
 describe('her words and the plan\'s are written in one place each, never in the screen', () => {
   test('the screen draws what the words file says, and writes no advice of its own', () => {
-    expect(deskSource).toMatch(/<p className="text-\[15px\] font-semibold leading-\[22px\] text-midnight-900">\{tip\.say\}<\/p>/);
+    expect(deskSource).toMatch(/<p ref=\{shown\} className="text-\[15px\] font-semibold leading-\[22px\] text-midnight-900">\s*\{tip\.say\}\s*<\/p>/);
     expect(deskSource).toMatch(/\{tip\.more && <p className=\{SOFT\}>\{tip\.more\}<\/p>\}/);
     expect(deskSource).toMatch(/\{step\.what && <p className=\{SOFT\}>\{step\.what\}<\/p>\}/);
     expect(deskSource).toMatch(/\{data\.plan\?\.about && <p className=\{SOFT\}>\{data\.plan\.about\}<\/p>\}/);

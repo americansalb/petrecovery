@@ -42,7 +42,8 @@ export const dynamic = 'force-dynamic';
 
 const WORD_LIMIT = { windowMs: 60 * 1000, maxRequests: 20, blockDurationMs: 60 * 1000 };
 const SEEN_LIMIT = { windowMs: 60 * 1000, maxRequests: 60, blockDurationMs: 60 * 1000 };
-const CASE_SELECT = { id: true, caseNumber: true, status: true, reportType: true, petName: true, reporterId: true };
+// `resolution` and the place say where the search is run, for the link a word's notice carries (app/lib/searchHome.js).
+const CASE_SELECT = { id: true, caseNumber: true, status: true, resolution: true, reportType: true, petName: true, reporterId: true, lastSeenLatitude: true, lastSeenLongitude: true };
 
 /** A request's body as an object, whatever was sent: nothing, a list or a bare value is an empty one. */
 async function bodyOf(request) {

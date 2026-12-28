@@ -37,6 +37,16 @@ export function clockWords(date, timeZone) {
 
 const isPlaced = (where) => Boolean(where) && Number.isFinite(Number(where.lat)) && Number.isFinite(Number(where.lng));
 
+/**
+ * The way to where a pet was seen, for whoever runs the search: it opens
+ * in the phone's or the computer's own maps. Null without a place. The
+ * place is the sighting's, which is the pet's, never a person's.
+ */
+export function directionsTo(sighting) {
+  if (!sighting || sighting.lat == null || sighting.lng == null || !isPlaced(sighting)) return null;
+  return `https://www.google.com/maps/dir/?api=1&destination=${Number(sighting.lat)},${Number(sighting.lng)}`;
+}
+
 /** Whether there is a place to send: one is set, and no street is typed and left unpicked. */
 export const canSend = (where, unpicked = false) => isPlaced(where) && !unpicked;
 

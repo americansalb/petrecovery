@@ -36,9 +36,10 @@ test('an owner who reported Pip and saved no profile sees Pip first, with the se
   expect(await screen.findByText('Pip has been missing 2d')).toBeTruthy();
   expect(screen.getByText("Pip still isn't home.")).toBeTruthy();
   expect(screen.getByText(/Mission AUS-2026-0042 · 2 sightings/)).toBeTruthy();
+  // Their search is run from Pip's own page (founder, 2026-12-28: "Pet page links"): the button opens it, not another screen.
   const open = screen.getByText('Open search').closest('a');
-  expect(open.getAttribute('href')).toBe('/mission-control?mission=AUS-2026-0042');
-  // The card itself opens the pet's page, where the owner's own tools are.
+  expect(open.getAttribute('href')).toBe('/cases/AUS-2026-0042');
+  // The card itself opens the same page.
   expect(screen.getByText('Pip has been missing 2d').closest('a').getAttribute('href')).toBe('/cases/AUS-2026-0042');
 });
 

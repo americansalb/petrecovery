@@ -32,6 +32,7 @@ import { sendEmail, escapeHtml } from '@/app/lib/email';
 import { textOwnerAboutSighting } from '@/app/lib/sms';
 import { getEmailBaseUrl } from '@/app/lib/config';
 import { mintOwnerLink, OWNER_LINK_DAYS } from '@/app/lib/ownerKey';
+import { searchHome } from '@/app/lib/searchHome';
 import { onSeeing } from '@/app/lib/brief';
 import { SIGHTINGS_PER_HOUR, OWNER_EMAILS_PER_HOUR, SIGHTING_MAX_KM } from '@/app/lib/sightingLimits';
 
@@ -125,6 +126,8 @@ export async function recordWitnessSighting(caseParam, value, { userId = null, n
       id: true,
       caseNumber: true,
       status: true,
+      resolution: true,
+      reportType: true,
       petName: true,
       petSpecies: true,
       lastSeenAddress: true,
@@ -215,8 +218,9 @@ export async function recordWitnessSighting(caseParam, value, { userId = null, n
   }
 
   const told = { owner: false, bell: 0, pushed: 0 };
-  // The search screen: where the sighting is on the map, and where the owner opens directions.
-  const url = `/mission-control?mission=${encodeURIComponent(pet.caseNumber)}`;
+  // Where the search is run (app/lib/searchHome.js): for a lost pet, its own page, with the sighting on its map and,
+  // for the owner, the way there. Founder, 2026-12-28, of the owner's link in the email below: "Pet page links".
+  const url = searchHome(pet);
   const near = place ? `Near ${place}.` : '';
   // With no street to name, the words say where to look for the place, after who saw it.
   const pinned = place ? '' : 'The pin on the map shows where.';

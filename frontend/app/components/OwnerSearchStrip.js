@@ -24,11 +24,12 @@
  * link come from that answer alone (app/lib/ownerStrip.js); the key never
  * leaves its HttpOnly cookie. Not drawn in the immersive routes
  * (app/lib/navChrome.js), which have their own way back, nor under the
- * report form, which covers the screen.
+ * report form, which covers the screen, nor on the pet's own page, which
+ * is where it goes: there it would be a link to the page it is on.
  *
  * When it asks: once when the page loads, and again only on coming back
- * from the report form or the search screen, where a search is made or
- * closed. Not on every page.
+ * from the report form, the search screen or the pet's own page, where a
+ * search is made or closed. Not on every page.
  *
  * Layout: nothing is held open while the answer is unknown, so a browser
  * without a key never moves. The key's cookie cannot be read by script and
@@ -48,7 +49,7 @@ import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import PetStatusDot from './PetStatusDot';
 import { isImmersiveRoute } from '@/app/lib/navChrome';
-import { stripWords, mayChangeOn } from '@/app/lib/ownerStrip';
+import { stripWords, mayChangeOn, onOwnPage } from '@/app/lib/ownerStrip';
 
 /** The strip itself, from the words stripWords() made. 44px to tap, 16px type, one line at 375px wide. */
 export function OwnerSearchStripView({ words }) {
@@ -83,8 +84,14 @@ export default function OwnerSearchStrip() {
   const stale = useRef(true);
   // Each ask's number. An answer that arrives after a newer ask, or after signing in, is dropped.
   const asks = useRef(0);
+  // The answer and the page before this one, for the effect below: it runs when the page changes, not when the answer does.
+  const known = useRef(open);
+  known.current = open;
+  const was = useRef(pathname);
 
   useEffect(() => {
+    const from = was.current;
+    was.current = pathname;
     if (status !== 'unauthenticated') {
       // Signed in, or not known yet: nothing is asked, and signing out asks afresh.
       asks.current += 1;
@@ -92,7 +99,8 @@ export default function OwnerSearchStrip() {
       setOpen(null);
       return;
     }
-    if (mayChangeOn(pathname)) stale.current = true;
+    // The pet's own page is where its search is run, and where it is closed: asked again on leaving it.
+    if (mayChangeOn(pathname) || (from !== pathname && onOwnPage(from, known.current))) stale.current = true;
     // Asked where it can be drawn: not inside a takeover, not under the report form.
     if (isImmersiveRoute(pathname) || mayChangeOn(pathname) || !stale.current) return;
     stale.current = false;
@@ -105,6 +113,6 @@ export default function OwnerSearchStrip() {
       .catch(() => {});
   }, [status, pathname]);
 
-  if (status !== 'unauthenticated' || isImmersiveRoute(pathname)) return null;
+  if (status !== 'unauthenticated' || isImmersiveRoute(pathname) || onOwnPage(pathname, open)) return null;
   return <OwnerSearchStripView words={stripWords(open)} />;
 }

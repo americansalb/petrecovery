@@ -49,11 +49,13 @@ the top bar on every page, only in the browser that reported it. ...
 The bar itself stays identical; a strip below it links to their
 search." That strip is `frontend/app/components/OwnerSearchStrip.js`,
 mounted in the root layout right after `<Navigation />`: "Rufus's search
-· Missing 3 days", linking to `/mission-control?mission=<caseNumber>`.
+· Missing 3 days", linking to the pet's own page (`/cases/<caseNumber>`),
+where their search is run (founder, 2026-12-28: "Pet page links", below).
 It shows only to a browser that is signed out and holds the owner's key
 to an open lost search it reported itself, from the answer of
 `GET /api/owner/open-search` for that browser's own cookies; never on an
-immersive route. It is the only addition: the bar's code does not know
+immersive route, and not on the pet's own page, where it would be a link
+to the page it is on. It is the only addition: the bar's code does not know
 it exists, nothing else person-specific goes beside it, and a signed-in
 owner reaches their search from the account menu instead. Enforced by
 the same test and `frontend/__tests__/owner-search-strip.test.js`.
@@ -381,10 +383,7 @@ screen") with "Build one page" on 2026-12-28. So:
 - The search screen (`/mission-control`) was not changed, and is one
   quiet line at the foot of their page for what this page does not do
   yet: putting an area first, widening the search, the photo from above.
-  The emailed owner's link, the strip under the bar and the bell of a
-  person asked for an area still open the search screen. Whether they
-  should open the pet's page is his to say, and he had not been asked
-  when this was written.
+  What is sent to them about their search opens this page (next).
 - The owner of a report this page cannot search (a found pet's, a lost
   pet with no place on the map) keeps the older page, and its "Open Max's
   search".
@@ -393,6 +392,72 @@ Enforced by `frontend/__tests__/one-page.test.js`,
 `frontend/__tests__/lib/search-desk.test.js`,
 `frontend/__tests__/shown-on-screen.test.js` and
 `frontend/__tests__/pet-page-phone.test.js`.
+
+A link to a search opens the pet's page. Asked on 2026-12-28 "Should the
+emailed owner's link and the strip under the bar open the pet's page
+instead of the search screen?", he answered "Pet page links". The question
+named two links and about twenty places built one. His answer was read as
+all of those that are sent to a person about an open lost search: that
+reading is not his words. So where a search is run is one function, and
+everything that sends someone to a search asks it (`searchHome` in
+`frontend/app/lib/searchHome.js`):
+
+- An open lost pet with a place on the map opens the pet's page. Any
+  other report (a found pet's, a search that has ended, a report with no
+  place) opens the search screen as before: the pet's page does not run
+  those, and sending their owner there would add a tap. The rule reads the
+  report and nothing about the person, and the pet's page asks the same
+  function whether it runs the search (`canSearch`), so a link and the
+  page cannot come apart.
+- What asks it: the owner's link in both emails and the text (through
+  `GET /api/mission/[missionId]/own`, which still answers a wrong link
+  exactly as a good one), the bell and the push about a sighting to the
+  owner and to the force's members, the bell of a word, the bell of a
+  person asked for an area, the strip under the bar, the report form's
+  notice and its refusal of a second search, and the dashboard's "Open
+  search".
+- A link opens on what it is about: nobody is sent to a page to go and
+  find the thing they were told of. An ask opens that area's card
+  (`?search=<area>`, which takes nothing). A word opens with the talk on
+  the screen (`?talk=1`: under the slide for someone helping, in "Your
+  team" for whoever runs the search), because on a phone the talk is
+  otherwise a scroll below the first screen. A sighting is the first thing
+  Sarama says to the owner (next).
+- An owner who comes from the email that says their pet was seen has the
+  way there on this page, as the search screen's card had. Sarama's card
+  leads with where and when, then what came with the sighting (what the
+  person who saw the pet wrote, or else who sent it), the advice engine's
+  first line under "ReunitePets advice." and
+  "Directions" (`newsSighting` and `deskTips` in `searchDesk.js`,
+  `directionsTo` in `sightingWords.js`). Directions is a link to a map's
+  directions to the sighting's place with no start given, so no position
+  is read. It tells the person who saw the pet that the owner is coming,
+  once, and the card says so before it is tapped. "Has seen it" is sent
+  only when her sentence was on the owner's screen (`useShown`). For the
+  owner the page's own "Seen 5 minutes ago" card is hers, so a sighting is
+  said once. On a phone Directions is on her line, and while a sighting
+  leads that line and the page is as it opened, the line is brought clear
+  of the bars with what Directions also does under it (a caution over the
+  slide, or a short phone, would leave it under the tab bar). Once its
+  reader touches the screen nothing moves it.
+  Built without a drawing, as the search screen's card moved to this page:
+  what he thinks of it was not known when this was written.
+- An email or a text that carries the owner's link says "search" for
+  where it goes ("Run Max's search", "opens Max's search as you"), never
+  the name of a screen: the same words are true of this page and of the
+  search screen.
+- Still opening the search screen, each for its reason and each named in
+  the test: the share link people join from, the flyer's "I saw this pet"
+  link, the last screen of the report form, the map link on a force's
+  post, notices from before a search had areas, and the quiet line at the
+  foot of the owner's page. Whether those move is his to say. A new link
+  to a search is built with `searchHome`, never written out.
+
+Enforced by `frontend/__tests__/lib/search-home.test.js`,
+`frontend/__tests__/one-page.test.js`,
+`frontend/__tests__/lib/search-desk.test.js`,
+`frontend/__tests__/owner-search-strip.test.js` and
+`frontend/__tests__/api/mission-own.test.js`.
 
 ### Nobody is said to be somewhere unless the site is tracking them
 
@@ -734,7 +799,9 @@ ahead and a signature made with the site's secret, with nothing stored.
 Opened, it does what the key does: that one search, as its owner, on any
 phone or computer, until its date. An owner with an account is known the
 same way on a browser they are not signed in on. It opens nothing else of
-the account.
+the account. It lands where the search is run, which for an open lost pet
+is the pet's own page (`searchHome`, above). Where it lands is decided by
+the report alone, never by the key or the link.
 
 - It goes to the address and the number on the report and nowhere else:
   never into a page, a push, the bell, a post or a link anyone else is

@@ -30,6 +30,7 @@ import prisma from '@/app/lib/prisma';
 import { isPushConfigured, sendPushToUser } from '@/app/lib/push';
 import { handleFor } from '@/app/lib/searchTeam';
 import { onlyText, hasText, cut } from '@/app/lib/searchText';
+import { searchHome, searchScreen } from '@/app/lib/searchHome';
 
 /** The longest a message may be. */
 export const WORD_MAX = 400;
@@ -126,7 +127,9 @@ export async function sendWord({ caseId, pet, searcher, to = null, text, about =
 
   // Someone with an account also gets it in their bell and, where they allowed it, on their phone.
   const name = pet?.petName || 'the pet';
-  const url = `/mission-control?mission=${encodeURIComponent(pet?.caseNumber || caseId)}`;
+  // Where the search is run (app/lib/searchHome.js): for a lost pet, its own page, where the word is read and
+  // answered. The link says it is about the talk, so the page opens with what was written in front of its reader.
+  const url = pet ? searchHome(pet, { talk: true }) : searchScreen(caseId);
   const tell = async (userId, title, tag) => {
     if (!userId || userId === searcher.userId) return;
     try {

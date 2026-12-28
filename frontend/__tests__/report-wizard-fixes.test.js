@@ -82,7 +82,7 @@ describe('a signed-in owner is asked the phone finders call', () => {
 
 describe("a guest is told at the start that a search is already open", () => {
   const mine = mintOwnerKey();
-  const OPEN = { id: 'case-1', caseNumber: 'AUS-2026-0001', petName: 'Mia', status: 'ACTIVE', reportType: 'LOST', expiresAt: null, ownerKeyHash: mine.hash, ownerKeyAt: new Date() };
+  const OPEN = { id: 'case-1', caseNumber: 'AUS-2026-0001', petName: 'Mia', status: 'ACTIVE', resolution: null, reportType: 'LOST', expiresAt: null, lastSeenLatitude: 30.2672, lastSeenLongitude: -97.7431, ownerKeyHash: mine.hash, ownerKeyAt: new Date() };
   const made = `rp_owner_case-1=${mine.key}; rp_made_case-1=1`;
   const ask = (cookie) => openSearch(new Request('http://localhost/api/owner/open-search', { headers: cookie ? { cookie } : {} }));
 
@@ -96,7 +96,8 @@ describe("a guest is told at the start that a search is already open", () => {
   test('the search this browser made is named, with the link to it', async () => {
     const res = await ask(made);
     expect(res.headers.get('cache-control')).toBe('no-store');
-    expect(await res.json()).toEqual({ open: { caseNumber: 'AUS-2026-0001', petName: 'Mia', url: '/mission-control?mission=AUS-2026-0001', hasEmail: true, lostAt: null } });
+    // The link is to where that search is run: Mia's own page (app/lib/searchHome.js; founder, 2026-12-28: "Pet page links").
+    expect(await res.json()).toEqual({ open: { caseNumber: 'AUS-2026-0001', petName: 'Mia', url: '/cases/AUS-2026-0001', hasEmail: true, lostAt: null } });
   });
 
   test('it says when the pet was lost, for the strip under the top bar, and names the newest search', async () => {
@@ -125,8 +126,8 @@ describe("a guest is told at the start that a search is already open", () => {
   });
 
   test('a guest who gave only a phone is not told to set a password with an email they never gave', () => {
-    const phoneOnly = renderToStaticMarkup(<OpenSearchNotice petName="Mia" url="/mission-control?mission=AUS-2026-0001" hasEmail={false} />);
-    expect(phoneOnly).toContain('href="/mission-control?mission=AUS-2026-0001"');
+    const phoneOnly = renderToStaticMarkup(<OpenSearchNotice petName="Mia" url="/cases/AUS-2026-0001" hasEmail={false} />);
+    expect(phoneOnly).toContain('href="/cases/AUS-2026-0001"');
     expect(phoneOnly).not.toMatch(/email|password|forgot-password/i);
     expect(phoneOnly).toContain('Reporting another pet now needs an account.');
     expect(phoneOnly).toContain('href="/register?callbackUrl=%2Freport%2Fnew"');
@@ -134,7 +135,7 @@ describe("a guest is told at the start that a search is already open", () => {
     // With no answer about an email, the notice says only what anyone can do.
     expect(renderToStaticMarkup(<OpenSearchNotice petName="Mia" url="/x" />)).not.toMatch(/forgot-password/);
 
-    const withEmail = renderToStaticMarkup(<OpenSearchNotice petName="Mia" url="/mission-control?mission=AUS-2026-0001" hasEmail />);
+    const withEmail = renderToStaticMarkup(<OpenSearchNotice petName="Mia" url="/cases/AUS-2026-0001" hasEmail />);
     expect(withEmail).toContain('Sign in to report another pet');
     expect(withEmail).toContain('href="/forgot-password"');
     expect(withEmail).toContain('Set one with your email');

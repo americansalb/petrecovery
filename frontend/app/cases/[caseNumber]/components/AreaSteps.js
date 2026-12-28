@@ -129,10 +129,17 @@ function AnswerLine({ label, onSay, t }) {
 /** How many of the words written to someone show: the latest. */
 const SAID_SHOWN = 3;
 
+/** Where the talk is on the page: the notice of a word opens the page on it (CasePageClient.js, `?talk=1`). */
+export const SAID_ID = 'rf-said';
+
 /**
  * What the people running the search wrote to this person, as theirs and
  * with nothing added, and the line to answer in. Nothing where nobody has
  * written: someone out on an area finds the line to write first under More.
+ *
+ * It is drawn in one place at a time (the slide's, or the card of someone
+ * out on an area), so it has the one id. Brought onto the screen it keeps
+ * clear of the top bar and of a phone's two bars, the pinned one and the tabs.
  */
 function Said({ flow, t, who }) {
   const words = flow.words || [];
@@ -140,7 +147,7 @@ function Said({ flow, t, who }) {
   const box = useShown(unseen.join(' '), () => flow.sawWords(unseen));
   if (!words.length) return null;
   return (
-    <div ref={box} className={`flex flex-col gap-2 rounded-xl px-3 py-2.5 ${t.well}`}>
+    <div ref={box} id={SAID_ID} className={`flex scroll-mb-36 scroll-mt-20 flex-col gap-2 rounded-xl px-3 py-2.5 ${t.well}`}>
       <ul className="flex flex-col gap-1.5">
         {words.slice(-SAID_SHOWN).map((w) => (
           <li key={w.id}>

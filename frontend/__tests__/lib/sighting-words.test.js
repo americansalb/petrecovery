@@ -9,7 +9,7 @@
  * what the owner did about it as what they did and when, never as where
  * they are.
  */
-import { WHEN, canSend, clockWords, placedWords, sentWords, whatIsSent } from '@/app/lib/sightingWords';
+import { WHEN, canSend, clockWords, directionsTo, placedWords, sentWords, whatIsSent } from '@/app/lib/sightingWords';
 
 const fs = require('fs');
 const path = require('path');
@@ -99,5 +99,29 @@ describe('what is sent, and what came of it', () => {
     }
     // Going outranks opened, and a going with no time on the way still says when.
     expect(sentWords({ ownerName: 'Avery', sent, report: { ownerGoingAt: '2026-12-27T21:45:00Z' }, timeZone: zone }).detail).toBe('At 3:45 pm.');
+  });
+});
+
+describe('the way to where the pet was seen, for whoever runs the search', () => {
+  // The owner's page gives it once the emails about a sighting open that page (founder, 2026-12-28: "Pet page
+  // links"): app/lib/searchDesk.js, the first thing Sarama says when the pet was seen.
+  test('is directions to the sighting\'s own place, opened in the reader\'s maps', () => {
+    expect(directionsTo({ id: 's1', lat: 30.2701, lng: -97.7412 })).toBe('https://www.google.com/maps/dir/?api=1&destination=30.2701,-97.7412');
+    expect(directionsTo({ lat: '30.2701', lng: '-97.7412' })).toBe('https://www.google.com/maps/dir/?api=1&destination=30.2701,-97.7412');
+    expect(directionsTo({ lat: 0, lng: 0 })).toBe('https://www.google.com/maps/dir/?api=1&destination=0,0');
+  });
+
+  test('with no place there is no way there', () => {
+    for (const none of [null, undefined, {}, { lat: null, lng: null }, { lat: 30.27 }, { lat: 30.27, lng: null }, { lat: 'north', lng: 'west' }, { lat: NaN, lng: 1 }]) {
+      expect(directionsTo(none)).toBeNull();
+    }
+  });
+
+  test('it names the place by where it is on the map, never by an address, a name or a person', () => {
+    const way = directionsTo({ id: 's1', lat: 30.2701, lng: -97.7412, place: '2100 Barton Springs Rd', by: 'Jo Whitfield', note: 'by my gate' });
+    expect(way).not.toMatch(/Barton|Jo|gate|origin=/);
+    // It gives no starting point: the site reads nobody's position to make it.
+    const source = read('app/lib/sightingWords.js');
+    expect(source).not.toMatch(/geolocation|getCurrentPosition|origin=/);
   });
 });

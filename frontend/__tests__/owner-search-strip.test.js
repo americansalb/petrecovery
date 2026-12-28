@@ -9,6 +9,11 @@
  * under the top bar on every page, only in the browser that reported it.
  * ... The bar itself stays identical; a strip below it links to their
  * search." The bar's side of that is held in __tests__/global-chrome.test.js.
+ *
+ * Their search is run from the pet's own page, so that is where the strip
+ * goes (founder, 2026-12-28, asked whether it should open the pet's page
+ * instead of the search screen: "Pet page links"). On that page it is not
+ * drawn: it would be a link to the page it is on.
  */
 import React from 'react';
 import { render, act } from '@testing-library/react';
@@ -21,7 +26,7 @@ jest.mock('next/link', () => ({ __esModule: true, default: ({ children, href, ..
 import OwnerSearchStrip from '@/app/components/OwnerSearchStrip';
 
 const DAY = 24 * 60 * 60 * 1000;
-const RUFUS = { caseNumber: 'AUS-2026-0007', petName: 'Rufus', url: '/mission-control?mission=AUS-2026-0007', hasEmail: true, lostAt: new Date(Date.now() - 3 * DAY - 60000).toISOString() };
+const RUFUS = { caseNumber: 'AUS-2026-0007', petName: 'Rufus', url: '/cases/AUS-2026-0007', hasEmail: true, lostAt: new Date(Date.now() - 3 * DAY - 60000).toISOString() };
 
 /** The server's answer for this browser, as fetch would give it. */
 function answers(...bodies) {
@@ -55,7 +60,8 @@ test("the browser that reported a lost pet sees the pet's search, with how long 
   answers({ open: RUFUS });
   const { container } = await visit('/');
   const link = container.querySelector('a');
-  expect(link.getAttribute('href')).toBe('/mission-control?mission=AUS-2026-0007');
+  // The pet's own page, where the search is run. Never the search screen.
+  expect(link.getAttribute('href')).toBe('/cases/AUS-2026-0007');
   expect(link.textContent).toContain("Rufus's search");
   expect(link.textContent).toContain('Missing 3 days');
   expect(global.fetch).toHaveBeenCalledTimes(1);
@@ -119,9 +125,56 @@ test('an answer that arrives after signing in is dropped', async () => {
 
 test('moving between ordinary pages asks once, and the strip stays on every one of them', async () => {
   answers({ open: RUFUS });
-  const { container } = await visit('/', '/lost-and-found', '/cases/AUS-2026-0007', '/shelters');
-  expect(container.textContent).toContain("Rufus's search");
+  // Another pet's page is an ordinary page.
+  const view = await visit('/', '/lost-and-found');
+  for (const p of ['/cases/AUS-2026-0001', '/shelters', '/rescue-forces/f1']) {
+    state.pathname = p;
+    await act(async () => view.rerender(<OwnerSearchStrip />));
+    expect(view.container.textContent).toContain("Rufus's search");
+  }
   expect(global.fetch).toHaveBeenCalledTimes(1);
+});
+
+test("on the pet's own page it is not drawn: it would be a link to the page it is on", async () => {
+  answers({ open: RUFUS });
+  const view = await visit('/');
+  expect(view.container.querySelector('a').getAttribute('href')).toBe('/cases/AUS-2026-0007');
+  state.pathname = '/cases/AUS-2026-0007';
+  await act(async () => view.rerender(<OwnerSearchStrip />));
+  expect(view.container.innerHTML).toBe('');
+  // Arriving there asks nothing: the answer is not in doubt until they leave.
+  expect(global.fetch).toHaveBeenCalledTimes(1);
+});
+
+test("a page load on the pet's own page asks once and draws nothing", async () => {
+  // The owner's emailed link lands here. The answer is what says this is their page.
+  answers({ open: RUFUS });
+  const view = await visit('/cases/AUS-2026-0007');
+  expect(global.fetch).toHaveBeenCalledTimes(1);
+  expect(view.container.innerHTML).toBe('');
+});
+
+test("leaving the pet's own page asks again: a search is closed there, and then the strip goes", async () => {
+  answers({ open: RUFUS }, { open: null });
+  const view = await visit('/cases/AUS-2026-0007');
+  expect(view.container.innerHTML).toBe('');
+  state.pathname = '/lost-and-found';
+  await act(async () => view.rerender(<OwnerSearchStrip />));
+  expect(global.fetch).toHaveBeenCalledTimes(2);
+  expect(view.container.innerHTML).toBe('');
+});
+
+test("leaving the pet's own page with the search still open brings the strip back", async () => {
+  answers({ open: RUFUS }, { open: RUFUS });
+  const view = await visit('/cases/AUS-2026-0007');
+  state.pathname = '/rescue-forces/f1';
+  await act(async () => view.rerender(<OwnerSearchStrip />));
+  expect(global.fetch).toHaveBeenCalledTimes(2);
+  expect(view.container.querySelector('a').getAttribute('href')).toBe('/cases/AUS-2026-0007');
+  // And from there on, ordinary pages ask nothing more.
+  state.pathname = '/shelters';
+  await act(async () => view.rerender(<OwnerSearchStrip />));
+  expect(global.fetch).toHaveBeenCalledTimes(2);
 });
 
 test('not drawn inside a takeover, which has its own way back; asked again on the way out of the search screen', async () => {
@@ -138,7 +191,7 @@ test('not drawn inside a takeover, which has its own way back; asked again on th
     expect(view.container.innerHTML).toBe('');
   }
   expect(global.fetch).toHaveBeenCalledTimes(1);
-  state.pathname = '/cases/AUS-2026-0007';
+  state.pathname = '/lost-and-found';
   await act(async () => view.rerender(<OwnerSearchStrip />));
   expect(global.fetch).toHaveBeenCalledTimes(2);
   expect(view.container.innerHTML).toBe('');
@@ -151,7 +204,7 @@ test('a page load on the report form asks nothing until the visitor leaves it, t
   state.pathname = '/';
   await act(async () => view.rerender(<OwnerSearchStrip />));
   expect(global.fetch).toHaveBeenCalledTimes(1);
-  expect(view.container.querySelector('a').getAttribute('href')).toBe('/mission-control?mission=AUS-2026-0007');
+  expect(view.container.querySelector('a').getAttribute('href')).toBe('/cases/AUS-2026-0007');
 });
 
 test('a failed or refused answer draws nothing', async () => {

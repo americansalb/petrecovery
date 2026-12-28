@@ -74,11 +74,14 @@ beforeEach(() => {
 describe('one search open to a person', () => {
   test('a browser that already has a search open is told which, sent to it, and nothing is written', async () => {
     const mine = mintOwnerKey();
-    prisma.case.findMany.mockResolvedValue([{ id: 'case-1', caseNumber: 'AUS-2026-AAAAAA', petName: 'Max', status: 'ACTIVE', reportType: 'LOST', ownerKeyHash: mine.hash, ownerKeyAt: new Date() }]);
+    prisma.case.findMany.mockResolvedValue([
+      { id: 'case-1', caseNumber: 'AUS-2026-AAAAAA', petName: 'Max', status: 'ACTIVE', resolution: null, reportType: 'LOST', lastSeenLatitude: 30.2672, lastSeenLongitude: -97.7431, ownerKeyHash: mine.hash, ownerKeyAt: new Date() },
+    ]);
     const res = await POST(req(`rp_owner_case-1=${mine.key}; rp_made_case-1=1`));
     const body = await res.json();
     expect(res.status).toBe(409);
-    expect(body).toMatchObject({ code: 'OPEN_REPORT_EXISTS', caseNumber: 'AUS-2026-AAAAAA', openUrl: '/mission-control?mission=AUS-2026-AAAAAA' });
+    // Sent to where that search is run: Max's own page (app/lib/searchHome.js).
+    expect(body).toMatchObject({ code: 'OPEN_REPORT_EXISTS', caseNumber: 'AUS-2026-AAAAAA', openUrl: '/cases/AUS-2026-AAAAAA' });
     expect(body.error).toMatch(/^You already have a search open for Max\./);
     expect(prisma.$transaction).not.toHaveBeenCalled();
     expect(mockTx.case.create).not.toHaveBeenCalled();
