@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { withRateLimitAsync, checkGlobalLimitAsync, rateLimitResponse } from '@/app/lib/rateLimit';
 import { validateImageUrl, fetchImageAsBase64 } from '@/app/lib/ai/imageFetch';
+import { HAIKU_MODEL, haiku, readAnswer, statusOf } from '@/app/lib/ai/haiku';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,13 +16,28 @@ export const dynamic = 'force-dynamic';
  *    This blocks cloud-metadata / internal-network fetches without an auth wall.
  *  - Rate limit (Redis-backed when available) to cap abuse / paid-API cost.
  *  - Size + media-type caps on the fetched image.
- *  - AbortController timeouts on both outbound fetches.
+ *  - A time limit on both outbound requests.
  *  - Model output is normalized/clamped to our Prisma enums before returning.
  */
 
 // Image guards (SSRF allowlist, size/type caps, timeouts) live in the
 // shared lib app/lib/ai/imageFetch.js, also used by comparePetPhotos.
 const ANTHROPIC_TIMEOUT_MS = 20000;
+/**
+ * Room for the model to think and then write a few lines of JSON. Its thinking counts toward this, so a limit
+ * sized for the JSON alone can run out before the first brace. It is a ceiling, not a cost: an answer is billed
+ * for what it used.
+ */
+const MAX_TOKENS = 2000;
+/**
+ * How hard the model thinks. The model before this one read photos here without thinking at all, and for a call
+ * like that Anthropic's guide for this model says to choose a low level. It is also the quickest, and a person is
+ * waiting on this answer in the report form.
+ */
+const EFFORT = 'low';
+
+/** What is returned when the model gave nothing to read: the photo only fills in fields a person can fill in themselves. */
+const NO_ANALYSIS = { species: 'OTHER', colors: [], size: '', confidence: 0, isIndoor: null };
 
 // Hard global ceiling on paid Anthropic calls per minute, across ALL callers.
 // Circuit-breaker for total spend; defends cost even if the per-IP limit is
@@ -120,38 +136,29 @@ export async function POST(request) {
       return NextResponse.json({ error: 'AI analysis temporarily at capacity' }, { status: 503 });
     }
 
-    // Call Anthropic (with timeout).
-    const aiController = new AbortController();
-    const aiTimer = setTimeout(() => aiController.abort(), ANTHROPIC_TIMEOUT_MS);
-
-    let response;
+    // Ask the model, once and within the time limit. Nothing is sent that it turns away: no temperature, top_p or
+    // top_k, and the conversation ends on our own message.
+    let answer;
     try {
-      response = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        signal: aiController.signal,
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': process.env.ANTHROPIC_API_KEY,
-          'anthropic-version': '2023-06-01',
-        },
-        body: JSON.stringify({
-          model: 'claude-haiku-4-5-20251001',
-          max_tokens: 300,
-          messages: [
-            {
-              role: 'user',
-              content: [
-                {
-                  type: 'image',
-                  source: {
-                    type: 'base64',
-                    media_type: imageMediaType,
-                    data: base64Image,
-                  },
+      answer = await haiku(ANTHROPIC_TIMEOUT_MS).messages.create({
+        model: HAIKU_MODEL,
+        max_tokens: MAX_TOKENS,
+        output_config: { effort: EFFORT },
+        messages: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'image',
+                source: {
+                  type: 'base64',
+                  media_type: imageMediaType,
+                  data: base64Image,
                 },
-                {
-                  type: 'text',
-                  text: `Analyze this pet photo. Return ONLY valid JSON with these fields:
+              },
+              {
+                type: 'text',
+                text: `Analyze this pet photo. Return ONLY valid JSON with these fields:
 {
   "species": "dog" | "cat" | "bird" | "other",
   "colors": ["color1", "color2"],
@@ -165,26 +172,30 @@ For size, estimate based on appearance: TINY (<10lbs), SMALL (10-25), MEDIUM (25
 For isIndoor, only answer for cats if there are clues in the photo. Otherwise null.
 If the image is not a pet, return {"species":"other","colors":[],"size":"","confidence":0,"isIndoor":null}.
 Return ONLY the JSON, no other text.`,
-                },
-              ],
-            },
-          ],
-        }),
+              },
+            ],
+          },
+        ],
       });
-    } catch {
-      return NextResponse.json({ error: 'AI analysis failed' }, { status: 504 });
-    } finally {
-      clearTimeout(aiTimer);
-    }
-
-    if (!response.ok) {
-      const errText = await response.text();
-      console.error('Anthropic API error:', response.status, errText);
+    } catch (error) {
+      const status = statusOf(error);
+      // No status: no answer came at all (it timed out, or the connection was lost).
+      if (!status) return NextResponse.json({ error: 'AI analysis failed' }, { status: 504 });
+      console.error('Anthropic API error:', status, error.message);
       return NextResponse.json({ error: 'AI analysis failed' }, { status: 502 });
     }
 
-    const data = await response.json();
-    const responseText = data.content?.[0]?.text || '';
+    // Whether the model declined is read before anything it wrote, and its words are its text blocks: an answer
+    // can begin with its thinking. No words at all is the same soft failure as words that are not JSON.
+    const read = readAnswer(answer);
+    const responseText = read.text;
+    if (!responseText) {
+      console.error(
+        'analyze-pet: no answer to read:',
+        read.declined ? `the model declined (${read.category || 'no category'})` : read.cut ? 'it ran into max_tokens' : 'no text'
+      );
+      return NextResponse.json(NO_ANALYSIS);
+    }
 
     let analysis;
     try {
@@ -195,13 +206,7 @@ Return ONLY the JSON, no other text.`,
       // analysis only auto-fills optional fields, so degrade to an empty analysis
       // (HTTP 200) rather than a 5xx that could surface as a failure to the user.
       console.error('Failed to parse AI response:', responseText);
-      return NextResponse.json({
-        species: 'OTHER',
-        colors: [],
-        size: '',
-        confidence: 0,
-        isIndoor: null,
-      });
+      return NextResponse.json(NO_ANALYSIS);
     }
 
     // Normalize/clamp untrusted model output to our Prisma enums before returning.

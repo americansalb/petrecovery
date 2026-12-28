@@ -18,8 +18,20 @@
 
 import { checkGlobalLimitAsync } from '@/app/lib/rateLimit';
 import { validateImageUrl, fetchImageAsBase64 } from '@/app/lib/ai/imageFetch';
+import { HAIKU_MODEL, haiku, readAnswer, statusOf } from '@/app/lib/ai/haiku';
 
 const ANTHROPIC_TIMEOUT_MS = 20000;
+/**
+ * Room for the model to think and then write three lines of JSON. Its thinking counts toward this, so a limit
+ * sized for the JSON alone can run out before the first brace. It is a ceiling, not a cost: an answer is billed
+ * for what it used.
+ */
+const MAX_TOKENS = 2000;
+/**
+ * How hard the model thinks. The model before this one compared photos here without thinking at all, and for a
+ * call like that Anthropic's guide for this model says to choose a low level.
+ */
+const EFFORT = 'low';
 const GLOBAL_MAX_PER_MIN = parseInt(process.env.AI_COMPARE_GLOBAL_MAX_PER_MIN || '60', 10);
 const VERDICTS = new Set(['SAME', 'DIFFERENT', 'UNSURE']);
 
@@ -58,46 +70,38 @@ export async function comparePetPhotos(photoUrlA, photoUrlB) {
     });
     if (!globalLimit.success) return null;
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), ANTHROPIC_TIMEOUT_MS);
-    let response;
+    // Ask the model, once and within the time limit. Nothing is sent that it turns away: no temperature, top_p or
+    // top_k, and the conversation ends on our own message.
+    let answer;
     try {
-      response = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        signal: controller.signal,
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': process.env.ANTHROPIC_API_KEY,
-          'anthropic-version': '2023-06-01',
-        },
-        body: JSON.stringify({
-          model: 'claude-haiku-4-5-20251001',
-          max_tokens: 200,
-          messages: [
-            {
-              role: 'user',
-              content: [
-                { type: 'image', source: { type: 'base64', media_type: a.mediaType, data: a.base64 } },
-                { type: 'image', source: { type: 'base64', media_type: b.mediaType, data: b.base64 } },
-                { type: 'text', text: PROMPT },
-              ],
-            },
-          ],
-        }),
+      answer = await haiku(ANTHROPIC_TIMEOUT_MS).messages.create({
+        model: HAIKU_MODEL,
+        max_tokens: MAX_TOKENS,
+        output_config: { effort: EFFORT },
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'image', source: { type: 'base64', media_type: a.mediaType, data: a.base64 } },
+              { type: 'image', source: { type: 'base64', media_type: b.mediaType, data: b.base64 } },
+              { type: 'text', text: PROMPT },
+            ],
+          },
+        ],
       });
-    } catch {
-      return null;
-    } finally {
-      clearTimeout(timer);
-    }
-
-    if (!response.ok) {
-      console.error('[compare-pets] Anthropic error:', response.status);
+    } catch (error) {
+      const status = statusOf(error);
+      // No status: no answer came at all (it timed out, or the connection was lost).
+      if (status) console.error('[compare-pets] Anthropic error:', status);
       return null;
     }
 
-    const data = await response.json();
-    const text = data.content?.[0]?.text || '';
+    // Whether the model declined is read before anything it wrote, and its words are its text blocks: an answer
+    // can begin with its thinking.
+    const read = readAnswer(answer);
+    if (read.declined) console.error('[compare-pets] the model declined:', read.category || 'no category');
+    if (read.cut) console.error('[compare-pets] the answer ran into max_tokens');
+    const text = read.text;
     let parsed;
     try {
       const jsonMatch = text.match(/\{[\s\S]*\}/);

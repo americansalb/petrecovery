@@ -651,6 +651,22 @@ its own built-in domain in `app/lib/geo/meta.js`. Enforced by
 - Merge policy (founder instruction, 2026-08-31: "always merge"): when a
   branch's work is complete and CI is green, merge its pull request into
   `pet_main` without waiting for a second go-ahead.
+- Claude models: the site's short AI calls (the report wizard's Sarama,
+  reading a pet's photo, comparing two, the words for a search's posts, the
+  search for groups to share in) ask the current Haiku through the SDK. The
+  model's name is in `frontend/app/lib/ai/haiku.js`, with how its answers
+  are read: an answer begins with the model's thinking, so never
+  `content[0]`; thinking counts toward `max_tokens`; and it can decline,
+  which arrives as an ordinary answer (`stop_reason: "refusal"`) whose
+  content is not to be used. It is the model Sarama's question box runs on
+  (`SARAMA_MODEL`), so a change of model is a change to both and to the
+  prices beside that one. The medication label reader
+  (`frontend/app/api/ai/parse-medication/route.js`) is on another model
+  with a request written by hand; nobody has asked for it to move. Enforced
+  by `frontend/__tests__/lib/haiku.test.js`. No test asks the real model:
+  `frontend/__tests__/live/haiku-calls.test.js` sends the five for real
+  when it is given a key and photos, and as of 2026-12-28 it had only been
+  run against a stand-in.
 - Dev DB: local Postgres via `DATABASE_URL` in `frontend/.env` /
   `.env.local`; `frontend/prisma/seed-sample-data.js` creates a local admin
   (`admin@localdev.test`) and demo entities for every page.

@@ -33,6 +33,7 @@ jest.mock('@/app/lib/rateLimit', () => ({
 }));
 
 import { POST } from '@/app/api/ai/analyze-pet/route';
+import { answered, answeredWith, declined, ranOut, turnedAway, isAnthropic, sentToAnthropic, expectFitsCurrentHaiku, thought } from '../helpers/haikuAnswer';
 
 const ALLOWED_HOST = 'cdn.example.com';
 const ALLOWED_IMAGE_URL = `https://${ALLOWED_HOST}/uploads/pet.jpg`;
@@ -54,19 +55,12 @@ function imageResponse({ contentType = 'image/jpeg', contentLength = '2048', byt
   return new Response(new ArrayBuffer(bytes), { status, headers });
 }
 
-// A real Response for the Anthropic messages call.
-function anthropicResponse(text, { status = 200 } = {}) {
-  return new Response(JSON.stringify({ content: [{ text }] }), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  });
-}
-
-// Route makes two outbound fetches: the image, then Anthropic. Branch on URL.
-function wireFetch({ image, anthropicText = '{"species":"dog","colors":["brown"],"size":"MEDIUM","confidence":0.9,"isIndoor":null}' } = {}) {
+// Route makes two outbound requests: the image, then Anthropic (through the SDK, which calls this same `fetch`).
+// The model's answer is a real Response in the current Haiku's shape: its thinking first, then its words
+// (helpers/haikuAnswer.js). `anthropic` replaces the whole answer.
+function wireFetch({ image, anthropicText = '{"species":"dog","colors":["brown"],"size":"MEDIUM","confidence":0.9,"isIndoor":null}', anthropic } = {}) {
   global.fetch = jest.fn(async (url) => {
-    const u = String(url);
-    if (u.includes('api.anthropic.com')) return anthropicResponse(anthropicText);
+    if (isAnthropic(url)) return anthropic ? anthropic() : answered(anthropicText);
     // Fresh Response per call (a Response body can only be read once).
     return image ? image() : imageResponse();
   });
@@ -80,6 +74,14 @@ describe('POST /api/ai/analyze-pet', () => {
     process.env.AI_IMAGE_HOST_ALLOWLIST = ALLOWED_HOST;
     process.env.ANTHROPIC_API_KEY = 'test-key';
     delete process.env.BUNNY_CDN_URL;
+    // The SDK sends to Anthropic's own address unless this names another.
+    delete process.env.ANTHROPIC_BASE_URL;
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    jest.useRealTimers();
   });
 
   describe('(a) SSRF host allowlist - must reject non-allowlisted URLs WITHOUT fetching', () => {
@@ -201,6 +203,101 @@ describe('POST /api/ai/analyze-pet', () => {
       });
       // Two fetches: image, then Anthropic.
       expect(global.fetch).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  // The call runs on the current Claude Haiku. What that model needs from a request and how its answers differ
+  // from the model before it are in app/lib/ai/haiku.js.
+  describe('the current Haiku', () => {
+    const ask = () => POST(req({ imageUrl: ALLOWED_IMAGE_URL }));
+
+    test('is asked through the SDK with room to think, a low effort, and nothing it turns away', async () => {
+      wireFetch();
+      await ask();
+      const [sent] = sentToAnthropic(global.fetch);
+      expect(sent.url).toBe('https://api.anthropic.com/v1/messages');
+      // The key goes where the SDK puts it, and the version is the SDK's own, not one pinned here.
+      expect(sent.headers.get('authorization')).toBe('Bearer test-key');
+      expect(sent.headers.get('anthropic-version')).toBe('2026-10-21');
+      expectFitsCurrentHaiku(sent.body, { max_tokens: 2000, effort: 'low' });
+      expect(sent.body.messages).toHaveLength(1);
+      const [photo, words] = sent.body.messages[0].content;
+      // The photo itself, as the image host served it: 2,048 bytes of JPEG.
+      expect(photo).toEqual({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: Buffer.alloc(2048).toString('base64') } });
+      expect(words.type).toBe('text');
+      expect(words.text).toContain('Analyze this pet photo. Return ONLY valid JSON with these fields:');
+      expect(words.text).toContain('Return ONLY the JSON, no other text.');
+    });
+
+    test('an answer that begins with thinking is read from its text, wherever the text comes', async () => {
+      // Thinking, part of the JSON, more thinking, the rest of it. The model before this one put all of its words
+      // in the first block, which is where this route used to look.
+      wireFetch({
+        anthropic: () =>
+          answeredWith([
+            { type: 'thinking', thinking: '', signature: 'sig' },
+            { type: 'text', text: '{"species":"cat","colors":["gray"],' },
+            { type: 'thinking', thinking: '', signature: 'sig' },
+            { type: 'text', text: '"size":"","confidence":0.8,"isIndoor":true}' },
+          ]),
+      });
+      const res = await ask();
+      expect(await res.json()).toEqual({ species: 'CAT', colors: ['gray'], size: '', confidence: 0.8, isIndoor: true });
+    });
+
+    test('a photo the model declines fails soft, and what it wrote before declining is not used', async () => {
+      wireFetch({ anthropic: () => declined('general_harms', thought('{"species":"dog","colors":["brown"],"size":"LARGE","confidence":0.9,"isIndoor":null}')) });
+      const res = await ask();
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ species: 'OTHER', colors: [], size: '', confidence: 0, isIndoor: null });
+      expect(console.error).toHaveBeenCalledWith('analyze-pet: no answer to read:', 'the model declined (general_harms)');
+    });
+
+    test('an answer that ran out while the model was thinking fails soft too', async () => {
+      wireFetch({ anthropic: () => ranOut() });
+      const res = await ask();
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ species: 'OTHER', colors: [], size: '', confidence: 0, isIndoor: null });
+    });
+
+    test('a request the API turns away is a 502, and it is not sent a second time', async () => {
+      wireFetch({ anthropic: () => turnedAway(529) });
+      const res = await ask();
+      expect(res.status).toBe(502);
+      expect(await res.json()).toEqual({ error: 'AI analysis failed' });
+      expect(sentToAnthropic(global.fetch)).toHaveLength(1);
+    });
+
+    test('no answer at all is a 504, and it is not sent a second time', async () => {
+      wireFetch({
+        anthropic: () => {
+          throw new TypeError('fetch failed');
+        },
+      });
+      const res = await ask();
+      expect(res.status).toBe(504);
+      expect(sentToAnthropic(global.fetch)).toHaveLength(1);
+    });
+
+    test('an answer that has not come in 20 seconds is given up on', async () => {
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate', 'performance', 'hrtime', 'Date'] });
+      global.fetch = jest.fn((url, init) => {
+        if (!isAnthropic(url)) return Promise.resolve(imageResponse());
+        // Never answers: it ends only when the caller gives up on it.
+        return new Promise((_, reject) => {
+          init.signal.addEventListener('abort', () => reject(Object.assign(new Error('This operation was aborted'), { name: 'AbortError' })));
+        });
+      });
+      let settled = false;
+      const pending = ask().then((res) => {
+        settled = true;
+        return res;
+      });
+      await jest.advanceTimersByTimeAsync(19000);
+      expect(sentToAnthropic(global.fetch)).toHaveLength(1);
+      expect(settled).toBe(false);
+      await jest.advanceTimersByTimeAsync(1500);
+      expect((await pending).status).toBe(504);
     });
   });
 

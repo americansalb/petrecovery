@@ -29,11 +29,23 @@
 import prisma from '@/app/lib/prisma';
 import { checkGlobalLimitAsync } from '@/app/lib/rateLimit';
 import { normalizeState } from '@/app/lib/usStates';
+import { HAIKU_MODEL, haiku, statusOf } from '@/app/lib/ai/haiku';
 
 const SPECIES_WORD = { DOG: 'dog', CAT: 'cat', BIRD: 'bird', RABBIT: 'rabbit', OTHER: 'pet' };
 // The server-side search loop (a few searches + ranking) takes longer than a
 // plain completion; the admin route caps at maxDuration 30.
 const SWEEP_TIMEOUT_MS = 25000;
+/**
+ * Room for the model to think between its searches and then write the list. Its thinking counts toward this, and
+ * this model counts the same words as about a third more tokens than the one before it. It is a ceiling, not a
+ * cost: an answer is billed for what it used.
+ */
+const SWEEP_MAX_TOKENS = 6000;
+/**
+ * How hard the model thinks, and the model's own default. Anthropic's guide for this model says that at the low
+ * level it is more likely to skip a search, and searching is all this call is for.
+ */
+const SWEEP_EFFORT = 'medium';
 const MAX_GROUPS = 8;
 const MAX_SEARCHES_PER_SWEEP = 4;
 const CATEGORIES = ['LOST_PET', 'COMMUNITY'];
@@ -245,8 +257,7 @@ function parseKeepList(content) {
  *  button. Returns the serveable groups (admin-REMOVED ones already dropped)
  *  plus how many raw candidates the search surfaced. */
 export async function sweepArea(city, rawState, geo = null) {
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) return { ok: false, reason: 'ANTHROPIC_API_KEY is not configured', groups: [], candidates: 0 };
+  if (!process.env.ANTHROPIC_API_KEY) return { ok: false, reason: 'ANTHROPIC_API_KEY is not configured', groups: [], candidates: 0 };
   if (!city) return { ok: false, reason: 'City is required', groups: [], candidates: 0 };
   const state = normalizeState(rawState);
 
@@ -261,60 +272,56 @@ export async function sweepArea(city, rawState, geo = null) {
     // Limiter down: proceed; the 30-day cache already bounds sweep volume.
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), SWEEP_TIMEOUT_MS);
   let data;
   try {
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      signal: controller.signal,
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': key,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify({
-        model: 'claude-haiku-4-5-20251001',
-        max_tokens: 2000,
-        tools: [
-          {
-            type: 'web_search_20250305',
-            name: 'web_search',
-            max_uses: MAX_SEARCHES_PER_SWEEP,
-            allowed_domains: ['facebook.com', 'www.facebook.com'],
-          },
-        ],
-        system:
-          'You find public Facebook groups where an owner can post a lost-pet case for a given area. ' +
-          'Search the web with queries like "site:facebook.com/groups <city> lost found pets" and ' +
-          '"site:facebook.com/groups <city> community" (try the city alone and with its state). ' +
-          'Keep two kinds of groups, with DIFFERENT geographic bars: ' +
-          'lost_pet groups (lost-and-found or pet groups) may serve the town, its immediate ' +
-          'neighbors, or its county/region, since dedicated lost-pet groups are usually county-wide ' +
-          'and their members live everywhere in it. ' +
-          'community groups (town chatter, community boards, neighborhood groups) must be for the ' +
-          'town itself or a directly adjacent community only; a general group for a town even a few ' +
-          'miles away is noise, so when in doubt leave it out. ' +
-          'Drop groups for unrelated areas and generic national groups. Clean each kept name ' +
-          '(no "| Facebook" suffixes). Order lost_pet groups first, then community, most local ' +
-          `first, maximum ${MAX_GROUPS}. Only include URLs that appeared in your search results. ` +
-          'For each kept group also report the area it serves, judged from its name and listing: ' +
-          '"coverage" is a short label ("Kane County, IL" or "Algonquin, LITH, Huntley, Dundee") ' +
-          'and "cities" lists the individual towns it names or clearly implies (empty if unclear). ' +
-          'Reply with ONLY this JSON, nothing else: ' +
-          '{"keep": [{"name": "...", "url": "...", "category": "lost_pet" | "community", ' +
-          '"coverage": "...", "cities": ["..."]}]}',
-        messages: [{ role: 'user', content: `Area: ${city}, ${state}` }],
-      }),
+    // Asked once and within the time limit. Nothing is sent that the model turns away: no temperature, top_p or
+    // top_k, and the conversation ends on our own message.
+    data = await haiku(SWEEP_TIMEOUT_MS).messages.create({
+      model: HAIKU_MODEL,
+      max_tokens: SWEEP_MAX_TOKENS,
+      output_config: { effort: SWEEP_EFFORT },
+      tools: [
+        {
+          type: 'web_search_20250305',
+          name: 'web_search',
+          max_uses: MAX_SEARCHES_PER_SWEEP,
+          allowed_domains: ['facebook.com', 'www.facebook.com'],
+        },
+      ],
+      system:
+        'You find public Facebook groups where an owner can post a lost-pet case for a given area. ' +
+        'Search the web with queries like "site:facebook.com/groups <city> lost found pets" and ' +
+        '"site:facebook.com/groups <city> community" (try the city alone and with its state). ' +
+        'Keep two kinds of groups, with DIFFERENT geographic bars: ' +
+        'lost_pet groups (lost-and-found or pet groups) may serve the town, its immediate ' +
+        'neighbors, or its county/region, since dedicated lost-pet groups are usually county-wide ' +
+        'and their members live everywhere in it. ' +
+        'community groups (town chatter, community boards, neighborhood groups) must be for the ' +
+        'town itself or a directly adjacent community only; a general group for a town even a few ' +
+        'miles away is noise, so when in doubt leave it out. ' +
+        'Drop groups for unrelated areas and generic national groups. Clean each kept name ' +
+        '(no "| Facebook" suffixes). Order lost_pet groups first, then community, most local ' +
+        `first, maximum ${MAX_GROUPS}. Only include URLs that appeared in your search results. ` +
+        'For each kept group also report the area it serves, judged from its name and listing: ' +
+        '"coverage" is a short label ("Kane County, IL" or "Algonquin, LITH, Huntley, Dundee") ' +
+        'and "cities" lists the individual towns it names or clearly implies (empty if unclear). ' +
+        'Reply with ONLY this JSON, nothing else: ' +
+        '{"keep": [{"name": "...", "url": "...", "category": "lost_pet" | "community", ' +
+        '"coverage": "...", "cities": ["..."]}]}',
+      messages: [{ role: 'user', content: `Area: ${city}, ${state}` }],
     });
-    if (!res.ok) {
-      return { ok: false, reason: `Search request failed (${res.status})`, groups: [], candidates: 0 };
-    }
-    data = await res.json();
-  } catch {
+  } catch (error) {
+    const status = statusOf(error);
+    // No status: no answer came at all (it timed out, or the connection was lost).
+    if (status) return { ok: false, reason: `Search request failed (${status})`, groups: [], candidates: 0 };
     return { ok: false, reason: 'Search timed out', groups: [], candidates: 0 };
-  } finally {
-    clearTimeout(timer);
+  }
+
+  // Whether the model declined is read before anything it wrote or found. What comes with a declined answer is
+  // unfinished, so none of it is kept and nothing is written to the directory.
+  if (data.stop_reason === 'refusal') {
+    console.error('[share_targets] the model declined a search:', data.stop_details?.category || 'no category');
+    return { ok: false, reason: 'Search was declined', groups: [], candidates: 0 };
   }
 
   const groupCandidates = candidatesFromSearchResults(data.content);

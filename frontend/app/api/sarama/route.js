@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { withRateLimitAsync, checkGlobalLimitAsync, rateLimitResponse } from '@/app/lib/rateLimit';
+import { HAIKU_MODEL, haiku, readAnswer, statusOf } from '@/app/lib/ai/haiku';
 
 /**
  * Sarama AI Guide - Anthropic Claude Haiku Integration
@@ -9,8 +10,44 @@ import { withRateLimitAsync, checkGlobalLimitAsync, rateLimitResponse } from '@/
  * - companion: Open-ended support after report is created (future)
  */
 
-const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages';
-const MODEL = 'claude-haiku-4-5-20251001';
+/**
+ * Room for the model to think and then say two or three sentences with their quick replies. Its thinking counts
+ * toward this, and an answer that runs out before its first word is no answer. It is a ceiling, not a cost: an
+ * answer is billed for what it used.
+ */
+const MAX_TOKENS = 2000;
+/**
+ * How hard the model thinks, and the model's own default. A person reads these words, and this is the level
+ * Anthropic's guide for the model gives for keeping its working out of what it says.
+ */
+const EFFORT = 'medium';
+/** How long one answer may take. The call had no limit of its own before it went through the SDK, whose own is ten minutes. */
+const TIMEOUT_MS = 25000;
+/**
+ * The most text one request may send to the model: her instructions and the whole conversation, in characters. A
+ * report takes a dozen short turns, about 5,000. This model reads five times more text in one request than the one
+ * before it and this route is open to anyone, so the ceiling keeps what one request can cost below what it could
+ * cost before.
+ */
+const MAX_CHARS = 60000;
+
+/** What she says when the model gave her nothing to say. Her own words, written here. */
+const NO_ANSWER = {
+  // The second sentence is the one her instructions already give her for anything off the subject.
+  declined: "I can't answer that one. Let's get your alert posted first so people can start looking.",
+  empty: 'I could not finish that answer. Tell me again in a few words.',
+};
+
+/**
+ * The conversation so far, as the model may be given it: what the person said and what Sarama said, as text.
+ * Anything else in the list is left out. This model takes a "system" turn inside a conversation as the site's own
+ * instruction, where the one before it turned such a request away, and anyone can call this route.
+ */
+function turnsFrom(history) {
+  return (Array.isArray(history) ? history : [])
+    .filter((turn) => turn && (turn.role === 'user' || turn.role === 'assistant') && typeof turn.content === 'string' && turn.content.trim())
+    .map((turn) => ({ role: turn.role, content: turn.content }));
+}
 
 // Wizard mode system prompt - focused on fast report creation
 const WIZARD_SYSTEM_PROMPT = `You are Sarama, a compassionate dog guide helping someone report their lost pet on ReunitePets.org. Your mission is to collect the required information to create their alert AS FAST AS POSSIBLE - every minute counts!
@@ -116,7 +153,7 @@ export async function POST(request) {
       collectedData = {},
     } = body;
 
-    if (!message) {
+    if (typeof message !== 'string' || !message.trim()) {
       return NextResponse.json(
         { error: 'Message is required' },
         { status: 400 }
@@ -183,42 +220,46 @@ export async function POST(request) {
       systemPrompt = `You are Sarama, a helpful guide on ReunitePets.org. Help the user with their questions about finding their lost pet.`;
     }
 
-    // Build messages array for Anthropic format
-    const messages = [
-      ...conversationHistory.map(msg => ({
-        role: msg.role,
-        content: msg.content
-      })),
-      { role: 'user', content: message }
-    ];
+    // The conversation for the model: the turns so far, then what the person just said. It always ends on the
+    // person's words: this model turns away a conversation that ends on words put in its own mouth.
+    const messages = [...turnsFrom(conversationHistory), { role: 'user', content: message }];
 
-    // Call Anthropic API
-    const response = await fetch(ANTHROPIC_API_URL, {
-      method: 'POST',
-      headers: {
-        'x-api-key': apiKey,
-        'Content-Type': 'application/json',
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify({
-        model: MODEL,
-        max_tokens: 500,
-        system: systemPrompt,
-        messages,
-      }),
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      console.error('Anthropic API error:', response.status, errorData);
+    const chars = systemPrompt.length + messages.reduce((sum, turn) => sum + turn.content.length, 0);
+    if (chars > MAX_CHARS) {
       return NextResponse.json(
-        { error: 'Failed to get response from Sarama', details: errorData },
-        { status: response.status }
+        { error: 'That is too much to send at once. Say it in fewer words.', code: 'TOO_LONG' },
+        { status: 413 }
       );
     }
 
-    const data = await response.json();
-    const assistantMessage = data.content?.[0]?.text || '';
+    // Ask the model: once, with room to think (see MAX_TOKENS), and with nothing it turns away. No temperature,
+    // top_p or top_k.
+    let answer;
+    try {
+      answer = await haiku(TIMEOUT_MS).messages.create({
+        model: HAIKU_MODEL,
+        max_tokens: MAX_TOKENS,
+        output_config: { effort: EFFORT },
+        system: systemPrompt,
+        messages,
+      });
+    } catch (error) {
+      const status = statusOf(error);
+      // No status: no answer came at all, and the handler's own catch says so below.
+      if (!status) throw error;
+      const errorData = error.error ?? {};
+      console.error('Anthropic API error:', status, errorData);
+      return NextResponse.json(
+        { error: 'Failed to get response from Sarama', details: errorData },
+        { status }
+      );
+    }
+
+    // Whether the model declined is read before anything it wrote, and its words are its text blocks: an answer
+    // can begin with its thinking.
+    const read = readAnswer(answer);
+    if (read.declined) console.warn('Sarama: the model declined a message:', read.category || 'no category');
+    const assistantMessage = read.text;
 
     // Parse quick replies from the response
     let quickReplies = [];
@@ -253,11 +294,12 @@ export async function POST(request) {
     const newData = extractDataFromConversation(message, collectedData);
 
     return NextResponse.json({
-      message: cleanMessage,
+      // An answer with no words at all is said in her own: an empty bubble tells the person nothing.
+      message: read.declined ? NO_ANSWER.declined : assistantMessage ? cleanMessage : NO_ANSWER.empty,
       quickReplies,
       wizardComplete,
       extractedData: wizardComplete ? extractedData : newData,
-      usage: data.usage,
+      usage: answer.usage,
     });
 
   } catch (error) {
