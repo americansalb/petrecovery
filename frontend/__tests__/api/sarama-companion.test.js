@@ -378,8 +378,19 @@ describe('the page', () => {
 
   test('has her box on an open search for a lost pet, on a computer and on a phone', () => {
     const page = read('app/cases/[caseNumber]/CasePageClient.js');
-    expect(page).toContain("{open && status.key === 'lost' && <AskSarama caseNumber={caseRefNumber} name={name} dark />}");
-    expect(page).toContain("{open && status.key === 'lost' && <AskSarama caseNumber={caseRefNumber} name={name} />}");
+    expect(page).toContain("{open && status.key === 'lost' && !ownSearch && <AskSarama caseNumber={caseRefNumber} name={name} dark />}");
+    expect(page).toContain("{open && status.key === 'lost' && !ownSearch && <AskSarama caseNumber={caseRefNumber} name={name} />}");
+  });
+
+  test('for whoever runs the search the box is inside her own card, where the canvas drew it', () => {
+    // Founder, 2026-12-27: "where can they see their AI companion that helps them through every step?" On the
+    // page of someone running a search she has a card, with the step she would take next, and the box is in it.
+    const desk = read('app/cases/[caseNumber]/components/OwnerDesk.js');
+    expect(desk).toContain('<AskSarama caseNumber={caseNumber} name={name} inside className="border-t border-midnight-200 pt-3" />');
+    const box = read('app/components/AskSarama.js');
+    expect(box).toMatch(/inside = false/);
+    // Still nothing for someone with no limit: the card is hers without it.
+    expect(box).toContain("if (status !== 'authenticated' || !allowance?.on || !caseNumber) return null;");
   });
 
   test('stores no question and no answer: the ledger has counts and a cost', () => {

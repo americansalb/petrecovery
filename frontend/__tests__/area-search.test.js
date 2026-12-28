@@ -15,6 +15,14 @@
  * be simple with option for more info", "i just need quick access to my
  * controls and see my location etc".
  *
+ * The main action was a button until 2026-12-28. Of every one drawn he
+ * said "you keep making the same types of buttons with different colors,
+ * and I think you need to get out of that mindset of button", and he
+ * picked the slide, and the owner's search on this page, with "Build one
+ * page". So an area is taken by sliding and said to be searched by
+ * sliding, and the pet's owner searches here like anyone
+ * (__tests__/one-page.test.js holds the owner's page).
+ *
  * Like the other source-reading tests, this fails the moment a way to help
  * leaves the page again, a step the search asks of everyone is dropped, or
  * a person's place goes anywhere but their own screen. The words are held
@@ -42,39 +50,59 @@ const shell = read(`${TABS}/ForceShell.js`);
 const part = (source, from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from) + 1));
 
 describe('helping search never leaves the page', () => {
-  test('the main button of a lost pet opens the search here, on a computer and on a phone', () => {
-    expect(page).toMatch(/<AreaButton flow=\{flow\} name=\{name\} fallbackHref=\{missionHref\} \/>\}\s*\{stepCard\(true\)\}/);
-    expect(page).toMatch(/<AreaButton id=\{SEARCH_ID\} flow=\{flow\} name=\{seenName\} fallbackHref=\{missionHref\} size="md" align="start" dark=\{false\} \/>/);
+  test('the main action of a lost pet is on this page, on a computer and on a phone', () => {
+    expect(page).toMatch(/\{!seeing\.open && <AreaButton flow=\{flow\} name=\{name\} fallbackHref=\{missionHref\} ownerName=\{contactName \|\| 'the owner'\} \/>\}\s*\{stepCard\(true\)\}/);
+    expect(page).toMatch(/\{!seeing\.open && <AreaButton id=\{SEARCH_ID\} flow=\{flow\} name=\{seenName\} fallbackHref=\{missionHref\} size="md" head=\{false\} dark=\{false\} ownerName=\{callWho\} \/>\}/);
     // On a phone a step of the search rides first in the sheet, under the map.
     expect(page).toMatch(/\{stepCard\(false\)\}\s*\{top\}/);
     // No button that says "Help search" is a link to the search screen any more.
     expect(code(page)).not.toMatch(/<Lit href=\{missionHref\}[^>]*>\s*<span className="truncate">Help search/);
   });
 
-  test('where there is ground to give it is a button, and it names the area to search next', () => {
+  test('where there is ground to give it is a slide: it names the area to search next and takes it', () => {
     const button = part(steps, 'export function AreaButton(', '/** One area:');
-    expect(button).toMatch(/<Lit id=\{id\} onClick=\{\(\) => flow\.open\(\)\} size=\{size\} align=\{align\} tone=\{tone\}>\s*<span className=\{`rf-words \$\{align === 'start' \? 'text-left' : 'text-center'\}`\}>\{next \? searchLabel\(next\) : `Help search for \$\{name\}`\}<\/span>/);
-    // The search screen is the way only where this page has no search to run: no ground yet, or the pet's owner.
-    expect(button).toMatch(/if \(!flow\.on \|\| \(flow\.ready && !flow\.has\)\) \{\s*return \(\s*<Lit href=\{fallbackHref\}/);
+    expect(button).toMatch(/<Slide id=\{id\} idle=\{slideLabel\(next\)\} done=\{heldLabel\(next\)\} tone="teal" dark=\{dark\} size=\{size\} onDone=\{\(\) => flow\.go\(next\.key\)\} busy=\{flow\.going\} \/>/);
+    // The search screen is the way only where this page has no search to run: a search with no ground to give.
+    expect(button).toMatch(/if \(!flow\.on \|\| \(flow\.ready && !flow\.has\)\) \{\s*return \(\s*<Ghost href=\{fallbackHref\} tint="plain" size="lg" dark=\{dark\}>/);
     expect(button.match(/href=/g)).toHaveLength(1);
-    // Yellow on the navy card, navy on the white sheet.
-    expect(button).toMatch(/const tone = dark \? 'sun' : 'ink';/);
+    // Not a button, and never a yellow one ("get out of that mindset of button").
+    expect(button).not.toMatch(/<Lit /);
+    expect(code(steps)).not.toMatch(/'sun'|"sun"|bg-flash-/);
+    // While the areas are on their way the slide's place is held, so the card does not change shape under a finger.
+    expect(button).toMatch(/if \(flow\.reading\) \{\s*return \(\s*<p role="status"/);
+    expect(hook).toMatch(/reading: Boolean\(on && caseId && started && !board && !failed\),/);
   });
 
-  test('"Help search" on the force\'s page opens the pet in place with its search started', () => {
-    expect(shell).toMatch(/\(caseNumber, \{ search = '', seen = false \} = \{\}\) => \{/);
+  test('the search on the force\'s page opens the pet in place with its search started', () => {
+    expect(shell).toMatch(/\(caseNumber, \{ search = '', seen = false, take = false \} = \{\}\) => \{/);
     expect(shell).toMatch(/const url = `\$\{petPath\(caseNumber\)\}\$\{seen \? '\?seen=1' : search \? `\?search=\$\{encodeURIComponent\(search\)\}` : ''\}`;/);
     // The pet's page reads it from the address, so a link someone was sent opens the search too.
-    expect(page).toMatch(/const asked = searchAsked\(window\.location\.search\);\s*if \(asked\) openArea\(asked\.key\);/);
+    expect(page).toMatch(/const asked = searchAsked\(window\.location\.search\);\s*if \(!asked\) return;\s*if \(asked\.key && takeAsked\(caseNumber\)\) goArea\.current\(asked\.key, \{ unwarned: true \}\);\s*else openArea\(asked\.key\);/);
     // An area tapped on the force's own map opens its pet with that area's card.
     expect(tab).toMatch(/const tapArea = \(key, caseId\) => \{\s*const pet = pets\.find\(\(p\) => p\.id === caseId\);\s*if \(pet\) openPet\(pet\.caseNumber, \{ search: key \}\);/);
     expect(tab).toMatch(/onArea=\{inPet \? view\.onArea \|\| null : tapArea\}/);
   });
 
+  test('the slide on the force\'s card takes the area on the pet\'s page, and a link never does', () => {
+    // The card is gone by the time the area is taken, so its slide never stays "done": the pet's page says how it went.
+    expect(tab).toMatch(/const take = \(\) => \{\s*onOpen\(pet\.caseNumber, \{ search: next\.key, take: true \}\);\s*return false;\s*\};/);
+    expect(tab).toMatch(/<Slide href=\{`\$\{petPath\(pet\.caseNumber\)\}\?search=\$\{encodeURIComponent\(next\.key\)\}`\} idle=\{compact \? slideLabelShort\(next\) : slideLabel\(next\)\} size=\{compact \? 'md' : 'lg'\} onDone=\{take\} \/>/);
+    // That it was slid is kept in the tab's memory for a few seconds and read once. It is never in the address,
+    // which is what gets copied and sent: a link opens the area's card and takes nothing for whoever opens it.
+    expect(shell).toMatch(/if \(take && search\) askTake\(caseNumber\);/);
+    const context = read(`${TABS}/forceContext.js`);
+    expect(context).toMatch(/const TAKE_KEPT_MS = 15000;\s*let take = null;/);
+    expect(context).toMatch(/export function takeAsked\(caseNumber\) \{\s*const mine = take && take\.caseNumber === caseNumber && Date\.now\(\) - take\.at < TAKE_KEPT_MS;\s*if \(mine \|\| \(take && Date\.now\(\) - take\.at >= TAKE_KEPT_MS\)\) take = null;\s*return Boolean\(mine\);/);
+    expect(code(context)).not.toMatch(/localStorage|sessionStorage|document\.cookie|location\.search/);
+    expect(code(shell)).not.toMatch(/[?&]take=/);
+    expect(code(page)).not.toMatch(/[?&]take=|get\('take'\)/);
+    expect(code(read('app/lib/areaSearch.js'))).not.toMatch(/get\('take'\)/);
+  });
+
   test('an area on the map or in the list opens its card: "like I can click here"', () => {
     expect(map).toMatch(/if \(tap\) \{\s*shape\.on\('click', \(e\) => \{\s*L\.DomEvent\.stopPropagation\(e\);\s*tap\(area\.key, search\.caseId\);/);
     expect(page).toMatch(/const pickArea = hasGround && flow\.has && !flow\.held && !flow\.just && !seeing\.open \? openArea : null;/);
-    expect(page).toMatch(/<SearchCard search=\{search\} name=\{name\} onPick=\{pickArea\} trail=\{flow\.trail\} \/>/);
+    expect(page).toMatch(/<SearchCard search=\{search\} name=\{name\} onPick=\{pickArea\} trail=\{isOwner \? null : flow\.trail\} bare=\{ownSearch\} \/>/);
     expect(page).toMatch(/<button type="button" onClick=\{\(\) => onPick\(area\.key\)\}/);
     // The map marks the area to search next, the one whose card is open and the one this person took.
     expect(page).toMatch(/next: plainPage \? flow\.next\?\.key \|\| null : null,/);
@@ -86,8 +114,9 @@ describe('helping search never leaves the page', () => {
   test('"How you can help" stays on the page too', () => {
     expect(page).toMatch(/searchHref=\{missionHref\}\s*onSearch=\{searchHere\}/);
     const help = read(`${PET}/components/HowToHelp.js`);
-    expect(help).toMatch(/\{lost && onSearch && \(\s*<button type="button" onClick=\{\(\) => onSearch\(\)\}/);
-    expect(help).toMatch(/\{lost && !onSearch && \(\s*<Link\s+href=\{searchHref\}/);
+    // (`bare`: the page of someone running the search, whose way to search is that page's slide.)
+    expect(help).toMatch(/\{lost && onSearch && !bare && \(\s*<button type="button" onClick=\{\(\) => onSearch\(\)\}/);
+    expect(help).toMatch(/\{lost && !onSearch && !bare && \(\s*<Link\s+href=\{searchHref\}/);
     const intake = read(`${PET}/components/HelpIntake.js`);
     expect(intake).toMatch(/if \(way === 'foot' && onSearch\) \{\s*onSearch\(\);\s*return;\s*\}/);
     expect(intake).toMatch(/if \(claimed && onSearch\) onSearch\(\{ taken: true \}\);\s*else if \(claimed\) router\.push\(missionHref\);/);
@@ -107,20 +136,35 @@ describe('helping search never leaves the page', () => {
   test('a search nobody has opened is not set out by someone looking at its page', () => {
     // The first read of a board makes the search's areas and asks the map server, once, for its streets and what
     // stands in them. A visitor or a crawler reading a pet's page must not start that: it waits for someone to ask.
-    expect(page).toMatch(/started: canSearch && Boolean\(\(room\?\.search \|\| ground\?\.searches\?\.find\(\(s\) => s\.caseId === c\.id\)\)\?\.started\),/);
+    expect(page).toMatch(/const groundStarted = canSearch && Boolean\(\(room\?\.search \|\| ground\?\.searches\?\.find\(\(s\) => s\.caseId === c\.id\)\)\?\.started\);/);
+    // The one person whose page reads it at once is its owner: this page is where they run the search, as the
+    // search screen was, and who the owner is comes from the page's data (their account or the owner's key).
+    expect(page).toMatch(/started: ownSearch \|\| groundStarted,/);
+    expect(page).toMatch(/const ownSearch = canSearch && c\.viewerIsOwner === true;/);
     expect(hook).toMatch(/if \(on && caseId && started && !readAt\.current\) load\(\);/);
     // Asking to search reads it, and the page then reads its ground again to draw the areas.
     expect(hook).toMatch(/if \(!readAt\.current\) \{\s*load\(\)\.then\(\(data\) => \{\s*if \(data\) changed\.current\?\.\(\);/);
     // Nothing else reads a board that has not been read: not the page coming back to the front, not signing in.
     expect(hook).toMatch(/document\.visibilityState === 'visible' && readAt\.current && Date\.now\(\) - readAt\.current > AGAIN_MS/);
     expect(hook).toMatch(/if \(on && caseId && readAt\.current\) load\(\);/);
-    // Until then the button asks for help by the pet's name, and still opens the search here.
-    expect(steps).toMatch(/\{next \? searchLabel\(next\) : `Help search for \$\{name\}`\}/);
+    // Until then there is no area to slide for: a plain pill asks for help by the pet's name and opens the search here.
+    expect(steps).toMatch(/if \(!next\) \{\s*return \(\s*<Ghost id=\{id\} onClick=\{\(\) => flow\.open\(\)\} tint="plain" size="lg" dark=\{dark\}>\s*<span className="truncate">Help search for \{name\}<\/span>/);
+    // The slide reads a board that was not read yet, and tells the page so its map draws the areas.
+    expect(hook).toMatch(/if \(!data\) \{\s*data = await load\(\);[\s\S]{0,460}if \(data\) changed\.current\?\.\(\);/);
   });
 
-  test('the owner\'s desk is still the search screen: this page runs no search for the pet\'s owner', () => {
-    expect(page).toMatch(/const canSearch = ready && caseStatus\(c\)\.key === 'lost' && c\.lastSeenLatitude != null && c\.lastSeenLongitude != null && c\.viewerIsOwner !== true;/);
-    expect(page).toMatch(/<Lit href=\{missionHref\}>\s*<span className="truncate">\{shortName \? `Open \$\{shortName\}'s search` : 'Open the search'\}<\/span>/);
+  test('the pet\'s owner searches here like anyone: their page is not a link to another screen', () => {
+    // Founder, 2026-12-27, as the owner of the live test pets: "I click on open Tiffany's search, and then it
+    // takes me to another page ... I should be able to do everything I need to from this as a rescuer, from
+    // this page". Until 2026-12-28 the owner was left out of the search here.
+    expect(page).toMatch(/const canSearch = ready && caseStatus\(c\)\.key === 'lost' && c\.lastSeenLatitude != null && c\.lastSeenLongitude != null;/);
+    const own = part(page, '  if (ownSearch) {\n    // Their own pet', '  } else if (open && isOwner) {');
+    expect(own).toMatch(/<AreaButton flow=\{flow\} name=\{name\} fallbackHref=\{missionHref\} \/>\s*\{stepCard\(true\)\}\s*\{plainPage && ownerLinks\(true\)\}/);
+    expect(own).not.toMatch(/<Lit href=\{missionHref\}|Open the search/);
+    // "Open Max's search" is left only where this page has no search to run: a report with no place on the map.
+    expect(page).toMatch(/\} else if \(open && isOwner\) \{\s*\/\/ The owner of a report with no search on this page/);
+    // What the search screen has that this page does not yet is one quiet link, under everything else.
+    expect(page).toMatch(/const deskLink = ownSearch \? \(\s*<a href=\{missionHref\} className="flex min-h-\[52px\] shrink-0 items-center gap-3 rounded-2xl bg-white px-4 py-2 ring-1 ring-midnight-200">/);
   });
 });
 
@@ -163,7 +207,8 @@ describe('what the search asks of everyone is still asked', () => {
     expect(hook).toMatch(/body: JSON\.stringify\(\{ version: waiver\?\.version \|\| undefined, adult: true, caseId \}\)/);
     expect(hook).toMatch(/action: 'JOIN', deviceId: deviceKey\(\), name: first \|\| undefined, waiverAccepted: true, waiverVersion: waiver\?\.version \|\| null, adult: true/);
     // Nobody is given an area without it: the tick comes first, and the server refuses an area to anyone it has not seen agree.
-    expect(hook).toMatch(/if \(!viewer\?\.waiver\) \{\s*setStage\('join'\);\s*return;\s*\}/);
+    expect(hook).toMatch(/if \(!data\.viewer\?\.waiver\) \{\s*setStage\('join'\);\s*return false;\s*\}/);
+    expect(hook).toMatch(/if \(result\.code === 'NOT_JOINED' \|\| result\.code === 'WAIVER_NOT_ACCEPTED'\) \{\s*setStage\('join'\);\s*return false;\s*\}/);
     expect(hook).toMatch(/if \(result\.code === 'NOT_JOINED' \|\| result\.code === 'WAIVER_NOT_ACCEPTED'\) return setStage\('join'\);/);
   });
 
@@ -181,18 +226,59 @@ describe('what the search asks of everyone is still asked', () => {
     // their first area, as on the search screen. The search's picture says whether they have, and a read that
     // fails shows the step again rather than passing over it.
     expect(hook).toMatch(/const res = await send\(`\$\{url\}\/picture`, \{ headers: headers\(\), cache: 'no-store' \}\);\s*if \(!res \|\| !res\.ok\) return false;\s*const data = await readJson\(res\);\s*return Boolean\(data\?\.viewer\?\.trained\);/);
-    expect(hook).toMatch(/const trained = await readTrained\(\);\s*setBusy\(false\);\s*if \(!trained\) \{\s*setStage\('before'\);\s*return;\s*\}\s*trainedHere\.current = true;\s*await claim\(picked\);/);
+    expect(hook).toMatch(/if \(!\(await readTrained\(\)\)\) \{\s*setStage\('before'\);\s*return false;\s*\}\s*trainedHere\.current = true;\s*const result = await change\(\{ unit: 'area', id: area\.id, action: 'claim' \}\);/);
+    // Its own button gives them the area they slid for.
+    expect(hook).toMatch(/if \(picked && canTake\(picked\)\) return claim\(picked\);/);
     // The board never reads the training (search-screen-rules.test.js), so it can never refuse an area for it.
     expect(read('app/api/mission/[missionId]/board/route.js')).not.toMatch(/trained/);
   });
 
-  test('the card that gives an area names what the map shows in it, above the button, and says nothing where the map shows nothing', () => {
+  test('the slide takes an area only after the tick and "Before you go out", in that order', () => {
+    const go = part(hook, 'const go = useCallback(', "/** The slide on an area's own card");
+    const order = ['if (!data.viewer?.waiver) {', 'if (!(await readTrained())) {', "action: 'claim'"].map((words) => go.indexOf(words));
+    for (const at of order) expect(at).toBeGreaterThan(0);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // Each of those steps ends the slide without the area: it answers true only once the area is theirs.
+    expect(go.match(/return true;/g)).toHaveLength(1);
+    expect(go).toMatch(/setStage\('look'\);\s*return true;\s*\} finally \{\s*setGoing\(false\);/);
+    // And a slide stays done only on exactly `true`: an area that could not be taken never reads as taken.
+    const kit = read(`${TABS}/kit.js`);
+    expect(kit).toMatch(/if \(alive\.current\) setPhase\(ok === true \? 'done' : 'idle'\);/);
+    expect(kit).toMatch(/try \{\s*ok = await onDone\?\.\(\);\s*\} catch \{\s*ok = false;\s*\}/);
+  });
+
+  test('the card that gives an area names what the map shows in it, above the slide, and says nothing where the map shows nothing', () => {
     expect(area).toMatch(/const caution = cautionLines\(area\);/);
     expect(area.indexOf('<Caution lines={caution} t={t} />')).toBeGreaterThan(0);
-    expect(area.indexOf('<Caution lines={caution} t={t} />')).toBeLessThan(area.indexOf('{takeLabel(area)}'));
+    expect(area.indexOf('<Caution lines={caution} t={t} />')).toBeLessThan(area.indexOf('<Slide idle={slideLabel(area)}'));
+    expect(area.indexOf('<Slide idle={slideLabel(area)}')).toBeGreaterThan(0);
+    // The page's own slide gives an area too, and says it above itself.
+    const button = part(steps, 'export function AreaButton(', '/** One area:');
+    expect(button.indexOf('<Caution lines={cautionLines(next)} t={t} />')).toBeGreaterThan(0);
+    expect(button.indexOf('<Caution lines={cautionLines(next)} t={t} />')).toBeLessThan(button.indexOf('<Slide id={id}'));
     expect(steps).toMatch(/function Caution\(\{ lines, t \}\) \{\s*if \(!lines\.length\) return null;/);
     // No standing caution, no disclaimer, and never a word that ground is safe.
     expect(code(steps)).not.toMatch(/\bis safe\b|\bsafe to\b|no hazards|at your own risk|disclaimer/i);
+  });
+
+  test('an area taken from the force\'s card is given by the card that says it is theirs, which says the caution in the open', () => {
+    // The force's card keeps one height on a computer, and a caution is never cut or shortened to fit. So that
+    // card has none, its slide says so to the pet's page, and the card that then gives the area says it above
+    // its own slide instead of under More.
+    expect(tab).not.toMatch(/<Caution|cautionLines/);
+    expect(page).toMatch(/if \(asked\.key && takeAsked\(caseNumber\)\) goArea\.current\(asked\.key, \{ unwarned: true \}\);/);
+    expect(hook).toMatch(/async \(key = null, \{ unwarned: quiet = false \} = \{\}\) => \{/);
+    expect(hook).toMatch(/setUnwarned\(quiet && area \? area\.key : null\);/);
+    const taken = part(steps, 'function TakenStep(', '/**\n * After the slide');
+    expect(taken).toMatch(/const told = caution\.length > 0 && flow\.unwarned === area\.key;/);
+    const open = taken.indexOf('{told && <Caution lines={caution} t={t} />}');
+    expect(open).toBeGreaterThan(0);
+    expect(open).toBeLessThan(taken.indexOf('<Slide idle={SEARCHED_SLIDE}'));
+    // Said once: under More only when it was not said in the open.
+    expect(taken).toMatch(/\{!told && <Caution lines=\{caution\} t=\{t\} \/>\}/);
+    // The page's own slides said it before the area was taken, so they ask for nothing more.
+    expect(steps).toMatch(/onDone=\{\(\) => flow\.go\(next\.key\)\}/);
+    expect(hook).toMatch(/const take = useCallback\(\(\) => \(picked && canTake\(picked\) \? go\(picked\.key\) : Promise\.resolve\(false\)\), \[picked, go\]\);/);
   });
 
   test('where to look is the site\'s brief, word for word: the card writes no advice of its own', () => {
@@ -203,7 +289,7 @@ describe('what the search asks of everyone is still asked', () => {
 
   test('the debrief is asked after every search: how much of it, and what could not be reached', () => {
     expect(hook).toMatch(/const result = await change\(\{ unit: 'area', id: held\.id, action: 'searched' \}\);/);
-    expect(hook).toMatch(/return setJust\(done\);/);
+    expect(hook).toMatch(/setStage\('look'\);\s*setJust\(done\);\s*return true;/);
     expect(hook).toMatch(/const step = just \? 'debrief' : held \? 'taken' : stage;/);
     expect(debrief).toMatch(/How much of it did you cover\?/);
     expect(debrief).toMatch(/\{COVER_CHOICES\.map\(\(\[value, label\]\) => \(/);
@@ -220,21 +306,26 @@ describe('what the search asks of everyone is still asked', () => {
 });
 
 describe('out on an area: two controls, and the rest under More', () => {
-  const taken = part(steps, 'function TakenStep(', '/**\n * After "I searched it"');
+  const taken = part(steps, 'function TakenStep(', '/**\n * After the slide');
   const [top, more] = taken.split('<div id="rf-area-more"');
 
   test('the two controls are on the card', () => {
     expect(top).toMatch(/I&apos;ve seen \{seenName\}/);
-    expect(top).toMatch(/<Lit onClick=\{flow\.searched\}[^>]*>\s*I searched it\s*<\/Lit>/);
-    expect(top.match(/<Lit /g)).toHaveLength(1);
+    // "I searched it" is a slide too, in the green a search is drawn in.
+    expect(top).toMatch(/<Slide idle=\{SEARCHED_SLIDE\} done=\{SEARCHED_DONE\} tone="green" dark=\{dark\} size="md" onDone=\{flow\.searched\} disabled=\{flow\.busy\} \/>/);
+    expect(top.match(/<Slide /g)).toHaveLength(1);
     expect(top.match(/<Ghost /g)).toHaveLength(1);
+    expect(top).not.toMatch(/<Lit /);
   });
 
   test('everything else is one tap away and out of the way', () => {
-    for (const words of ['<Caution', 'Call {callWho}', 'Flyer', 'I can&apos;t go after all', '{look}', '{never}']) {
+    for (const words of ['Call {callWho}', 'Flyer', 'I can&apos;t go after all', '{look}', '{never}']) {
       expect(top).not.toContain(words);
       expect(more).toContain(words);
     }
+    // The caution is under More unless this card is the one that gave the area (the test above).
+    expect(more).toContain('{!told && <Caution lines={caution} t={t} />}');
+    expect(top.match(/<Caution/g)).toHaveLength(1);
     expect(top).toMatch(/aria-expanded=\{more\} aria-controls="rf-area-more"/);
     // Closed means not shown. The `hidden` attribute does not close a block whose class sets its display, and
     // on 2026-12-27 everything under More showed while it was closed.
@@ -254,19 +345,37 @@ describe('out on an area: two controls, and the rest under More', () => {
   });
 });
 
-describe('the main button\'s words are never cut', () => {
-  // Seen at 375px on 2026-12-27: the force's card read "Go to where Whiskers was s...". The button names the area
-  // to search, so its words take a second line inside the same button before they are cut.
-  test('on the pet\'s page and on the force\'s card the words can wrap, and the button keeps its height', () => {
-    const css = read(`${TABS}/force.css`);
-    const rule = css.slice(css.indexOf('.rf-beam .rf-words {'), css.indexOf('}', css.indexOf('.rf-beam .rf-words {')));
-    for (const line of ['white-space: normal;', '-webkit-line-clamp: 2;', 'display: -webkit-box;', 'overflow: hidden;', 'line-height: 1.15;']) expect(rule).toContain(line);
-    const tab = read(`${TABS}/PetsTab.js`);
-    expect(tab).toMatch(/<span className=\{`rf-words \$\{compact \? 'text-left' : 'text-center'\}`\}>\{next \? searchLabel\(next\) : `Help search for \$\{pet\.name\}`\}<\/span>/);
-    expect(code(tab)).not.toMatch(/<span className="truncate">\{next \? searchLabel/);
-    expect(code(steps)).not.toMatch(/<span className="truncate">\{next \? searchLabel/);
-    // Two lines of the button's type fit its height: 2 x 17px x 1.15 is under 54px, 2 x 16px x 1.15 under 52px.
-    expect(read(`${TABS}/kit.js`)).toMatch(/lg: 'h-\[54px\] rounded-\[14px\] px-\[18px\] text-\[17px\]',\s*md: 'h-\[52px\] rounded-\[14px\] px-\[18px\] text-base',/);
+describe('the main action\'s words are never cut', () => {
+  // Seen at 375px on 2026-12-27: the force's card read "Go to where Whiskers was s...". The main action names
+  // the area to search, so its words take a second line before they are cut.
+  const css = read(`${TABS}/force.css`);
+  // A rule by the selector that starts its line: `.rf-slide-words {` is also the end of a longer selector.
+  const ruleOf = (selector) => css.slice(css.indexOf(`\n${selector} {`), css.indexOf('}', css.indexOf(`\n${selector} {`)));
+
+  test('a slide\'s words wrap onto a second line, clear of the thumb and of the arrows', () => {
+    const words = ruleOf('.rf-slide-words > span');
+    for (const line of ['display: -webkit-box;', 'overflow: hidden;', '-webkit-line-clamp: 2;', 'text-wrap: balance;']) expect(words).toContain(line);
+    // Clear of the thumb on the left and of the arrows on the right: a line that just fit ran into both
+    // ("Slide to go to where Perfy was seen", the force's card, 2026-12-28).
+    expect(ruleOf('.rf-slide-words')).toContain('padding: 0 52px 0 calc(var(--h) + 6px);');
+    // Two lines of its type fit the track at every size: 2 x 15px x 1.15 is under 44px.
+    expect(ruleOf('.rf-slide-words')).toContain('font-size: 15px;');
+    expect(ruleOf('.rf-slide-words')).toContain('line-height: 1.15;');
+    expect(ruleOf('.rf-slide.is-sm')).toContain('--h: 44px;');
+  });
+
+  test('a short track gives the arrows\' room to the words, and the phone\'s deck says a sighting\'s circle shortly', () => {
+    // A card of the phone's deck on a 320px phone has a track of 222px: three and four lines under a
+    // two-line clamp, until the arrows went and the words got shorter.
+    expect(css).toMatch(/\.rf-slide \{\s*container-type: inline-size;\s*\}\s*@container \(max-width: 300px\) \{\s*\.rf-slide > \.rf-slide-chev \{\s*display: none;\s*\}\s*\.rf-slide > \.rf-slide-words:not\(\.is-done\) \{\s*padding-right: 16px;\s*\}\s*\}/);
+    expect(tab).toMatch(/idle=\{compact \? slideLabelShort\(next\) : slideLabel\(next\)\}/);
+    expect(code(tab)).not.toMatch(/<span className="truncate">\{next \? /);
+    expect(code(steps)).not.toMatch(/<span className="truncate">\{next \? /);
+  });
+
+  test('the pill that stands in where there is nothing to slide for keeps its words on one line it can hold', () => {
+    // "Help search for Max" before a search has its areas, "See the found dog": short, and the slide's height.
+    expect(read(`${TABS}/kit.js`)).toMatch(/const cls = `rf-ghost is-\$\{tint\} \$\{dark \? 'is-dark' : 'is-light'\} \$\{size === 'lg' \? 'is-pill h-12 px-5' : 'h-11 px-4'\} text-\[15px\] \$\{className\}`;/);
   });
 });
 
@@ -278,18 +387,27 @@ describe('the game came with the search onto the pet\'s page', () => {
 
   test('the debrief card shows the prints the search left, and one more once it is answered', () => {
     expect(debriefStep).toMatch(/const paws = pawsLeft\(flow\.just\);/);
-    expect(debriefStep).toMatch(/<PawRow count=\{paws\.search\} words=\{`paw prints on \$\{name\}'s search`\} dark=\{dark\} \/>/);
-    expect(debriefStep).toMatch(/\{covered && <PawRow count=\{paws\.debrief\} words="paw print for telling us how it went" dark=\{dark\} \/>\}/);
+    expect(debriefStep).toMatch(/\{!own && <PawRow count=\{paws\.search\} words=\{`paw prints on \$\{name\}'s search`\} dark=\{dark\} \/>\}/);
+    expect(debriefStep).toMatch(/\{covered && !own && <PawRow count=\{paws\.debrief\} words="paw print for telling us how it went" dark=\{dark\} \/>\}/);
     // The one print is for the debrief, not for its answer: it does not depend on which answer was given.
     expect(debriefStep).not.toMatch(/covered === 'ALL' &&[^\n]*PawRow|PawRow[^\n]*covered ===/);
     expect(steps).toMatch(/function PawRow\(\{ count, words, dark \}\) \{\s*if \(!\(count > 0\)\) return null;/);
-    expect(steps).toMatch(/<DebriefStep key=\{flow\.just\.id\} flow=\{flow\} t=\{t\} dark=\{dark\} name=\{name\} \/>/);
+    expect(steps).toMatch(/<DebriefStep key=\{flow\.just\.id\} flow=\{flow\} t=\{t\} dark=\{dark\} name=\{name\} own=\{own\} \/>/);
+  });
+
+  test('to whoever runs the search nothing cheers: their pet is missing', () => {
+    // CLAUDE.md, "Sarama guides": "To the person running the search she is calm and nothing cheers". The owner
+    // searches here since 2026-12-28, so their debrief has no prints and no thanks, and their page no count.
+    expect(debriefStep).toMatch(/\{!own && <p className=\{`text-\[15px\] font-medium leading-\[21px\] \$\{t\.body\}`\}>Thank you\.<\/p>\}/);
+    expect(debriefStep).toMatch(/\{own \? 'Noted\.' : 'Noted\. Thank you\.'\}/);
+    expect(page).toMatch(/trail=\{isOwner \? null : flow\.trail\}/);
+    expect(page).toMatch(/own=\{isOwner\}/);
   });
 
   test('the prints are the board\'s own count: the page works none out and keeps none', () => {
     expect(hook).toMatch(/trail: board\?\.trail \|\| null,/);
     expect(code(hook)).not.toMatch(/pawsFor|trailOf|localStorage|sessionStorage/);
-    expect(page).toMatch(/<SearchCard search=\{search\} name=\{name\} onPick=\{pickArea\} trail=\{flow\.trail\} \/>/);
+    expect(page).toMatch(/<SearchCard search=\{search\} name=\{name\} onPick=\{pickArea\} trail=\{isOwner \? null : flow\.trail\} bare=\{ownSearch\} \/>/);
     expect(page).toMatch(/const mine = myTrailLine\(trail, name\);\s*const team = teamTrailLine\(trail\);/);
     expect(page).toMatch(/\{mine && <p className="text-sm font-bold leading-5 text-midnight-900">\{mine\}<\/p>\}/);
   });

@@ -4,16 +4,17 @@
  *
  * Founder, 2026-12-27: "It feels too much like I'm going onto a different
  * platform when I begin searching for a single pet", "I don't even know how
- * to mark it as search ... It should be simple". So the main button names
- * the area to search next, and an area's card says how it stands in one
- * line. What these hold: the area offered is the search's own next one,
+ * to mark it as search ... It should be simple". So the main action names
+ * the area to search next (a slide since 2026-12-28, "Build one page"), and
+ * an area's card says how it stands in one line. What these hold: the area offered is the search's own next one,
  * nothing is called searched without when, nobody is said to be anywhere,
  * and a caution appears only where the map shows something.
  */
 import {
   COVER_CHOICES, ME_NEAR_M, ME_VIEW_M, areaByKey, areaLine, canTake, cautionLines, fullLine, heldArea, inOrder, mineLine, minutesLine,
-  nextArea, placeToSearch, searchAsked, searchLabel, takeLabel, whereLine,
+  nextArea, placeToSearch, searchAsked, searchLabel, whereLine,
   pawsLeft, myTrailLine, teamTrailLine, searchLabelShort,
+  SEARCHED_DONE, SEARCHED_SLIDE, askedLine, heldLabel, slideLabel, slideLabelShort, wordHead,
 } from '@/app/lib/areaSearch';
 import { RING, rankAreas } from '@/app/lib/searchCircle';
 
@@ -67,17 +68,36 @@ describe('which area', () => {
   });
 });
 
-describe('what the buttons say', () => {
-  test('the main button names the ground it leads to', () => {
+describe('what the main action says', () => {
+  test('it names the ground it leads to', () => {
     expect(searchLabel(area())).toBe('Search the south side');
     expect(searchLabel(area({ name: 'The middle' }))).toBe('Search the middle');
     expect(searchLabel(area({ ring: RING.SEEN, name: 'Where Max was seen' }))).toBe('Go to where Max was seen');
     expect(searchLabel(null)).toBe('');
   });
 
-  test('the button that takes an area says so in the first person', () => {
-    expect(takeLabel(area())).toBe("I'll search the south side");
-    expect(takeLabel(area({ ring: RING.SEEN, name: 'Where Max was seen' }))).toBe("I'll go to where Max was seen");
+  test('the slide that takes an area says what sliding does, and names the same ground', () => {
+    expect(slideLabel(area())).toBe('Slide to search the south side');
+    expect(slideLabel(area({ name: 'The middle' }))).toBe('Slide to search the middle');
+    expect(slideLabel(area({ ring: RING.SEEN, name: 'Where Max was seen' }))).toBe('Slide to go to where Max was seen');
+    expect(slideLabel(null)).toBe('');
+    // Where there is room for few words (a card of the phone's deck), a sighting's circle is said shortly.
+    expect(slideLabelShort(area({ ring: RING.SEEN, name: 'Where Princess Peach was seen' }))).toBe('Slide to go to the sighting');
+    expect(slideLabelShort(area())).toBe('Slide to search the south side');
+    expect(slideLabelShort(null)).toBe('');
+  });
+
+  test('once it is across it says whose the area is, and never where anyone is', () => {
+    expect(heldLabel(area())).toBe('You have the south side');
+    expect(heldLabel(area({ ring: RING.SEEN, name: 'Where Max was seen' }))).toBe('The sighting is yours');
+    expect(heldLabel(null)).toBe('');
+    for (const words of [heldLabel(area()), heldLabel(area({ ring: RING.SEEN, name: 'Where Max was seen' }))]) expect(words).not.toMatch(/\b(there|here|out|on your way)\b/i);
+  });
+
+  test('the slide that says an area was searched thanks nobody: the pet\'s owner slides it too', () => {
+    expect(SEARCHED_SLIDE).toBe('Slide when you have searched it');
+    expect(SEARCHED_DONE).toBe('Down as searched');
+    expect(SEARCHED_DONE).not.toMatch(/thank|great|well done|nice/i);
   });
 
   test('the debrief offers what the search keeps', () => {
@@ -162,7 +182,29 @@ describe('the one caution a card carries', () => {
   });
 });
 
-describe('the button\'s words where there is room for few', () => {
+describe('a word from the people running the search', () => {
+  // They ask someone for an area, and write to them, from the pet's page since 2026-12-28 (founder: "how I can
+  // delegate tasks"). The page of the person asked says it by the slide that takes the area.
+  test('an area asked of this person says who asked, and what for', () => {
+    expect(askedLine(area({ askedOfMe: true, askedBy: 'Avery' }))).toBe('Avery asked you to search it.');
+    expect(askedLine(area({ ring: RING.SEEN, name: 'Where Max was seen', askedOfMe: true, askedBy: 'Avery' }))).toBe('Avery asked you to go there.');
+    // Where the board gives no name, nobody is named.
+    expect(askedLine(area({ askedOfMe: true }))).toBe('The people running the search asked you to search it.');
+    // Nothing for an area asked of somebody else, or of nobody.
+    expect(askedLine(area())).toBe('');
+    expect(askedLine(area({ askedBy: 'Avery' }))).toBe('');
+    expect(askedLine(null)).toBe('');
+  });
+
+  test('a word is headed by whose it is and how long ago, and their own answer by "You"', () => {
+    expect(wordHead({ from: 'Avery', at: ago(12) }, NOW)).toBe('Avery, 12 minutes ago');
+    expect(wordHead({ mine: true, from: 'Sarah', at: ago(5) }, NOW)).toBe('You, 5 minutes ago');
+    expect(wordHead({ at: ago(5) }, NOW)).toBe('The people running the search, 5 minutes ago');
+    expect(wordHead(null, NOW)).toBe('');
+  });
+});
+
+describe('the main action\'s words where there is room for few', () => {
   test('a sighting\'s circle is "Go to the sighting" whatever the pet is called, and an area keeps its name', () => {
     expect(searchLabelShort({ ring: RING.SEEN, name: 'Where Princess Peach was seen' })).toBe('Go to the sighting');
     expect(searchLabelShort({ ring: RING.SIDE, name: 'South side' })).toBe('Search the south side');

@@ -60,7 +60,14 @@ export function placedWords(where, { name = 'the pet', unpicked = false } = {}) 
   return { placed: true, title, hint: 'Drag the pin, or tap the map again, to move it.' };
 }
 
-/** What a sighting sends, said under the button. Someone signed in is recorded as themselves, and the card says so. */
+/**
+ * What the slide that sends a sighting says: "Slide to send to Avery". The
+ * send was a button, "Send to Avery", until the main action of a search
+ * became a slide (founder, 2026-12-28, "Build one page").
+ */
+export const sendSlide = (ownerName = 'the owner') => `Slide to send to ${ownerName}`;
+
+/** What a sighting sends, said under the slide that sends it. Someone signed in is recorded as themselves, and the card says so. */
 export function whatIsSent(signedIn = false) {
   return signedIn ? 'It sends the place and the time, in your name. Not your number.' : 'It sends the place and the time. Not your name or number.';
 }

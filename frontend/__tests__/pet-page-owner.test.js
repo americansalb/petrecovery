@@ -31,6 +31,17 @@ test('the owner is not offered a helper\'s job on their own pet, and keeps the w
   expect(screen.getByText('Search on the map').closest('a').getAttribute('href')).toBe('/mission-control?mission=AUS-2026-0042');
 });
 
+test('someone running the search from this page has it under a line of its own: no second heading, and no link to another screen', () => {
+  // Founder, 2026-12-27: "it takes me to another page ... I should be able to do everything I need to from this
+  // as a rescuer, from this page". Their way to search is the page's own slide, so this section offers none.
+  render(<HowToHelp {...props} isOwner bare />);
+  expect(screen.queryByText('How you can help')).toBeNull();
+  expect(screen.queryByText('How can you help Pip?')).toBeNull();
+  expect(screen.queryByText('Search on the map')).toBeNull();
+  expect(document.querySelector('a[href^="/mission-control"]')).toBeNull();
+  expect(screen.getByRole('region', { name: 'How people can help' })).toBeTruthy();
+});
+
 test('the pet\'s page says who the owner is when it draws the help section', () => {
   const page = fs.readFileSync(path.join(__dirname, '..', 'app', 'cases', '[caseNumber]', 'CasePageClient.js'), 'utf8');
   const help = page.slice(page.indexOf('<HowToHelp'), page.indexOf('/>', page.indexOf('<HowToHelp')));

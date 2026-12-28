@@ -87,7 +87,9 @@ describe('the pet\'s page says what the search screen does', () => {
   test('the sheet writes no advice of its own: how to behave near the pet is the owner\'s answer, shown on the page', () => {
     expect(code(sheet)).not.toMatch(/<li>|Don&apos;t chase|which way|Take a photo/);
     // The page shows the owner's own answer for a lost pet ("If you see Max").
-    expect(page).toMatch(/c\.finderGuide && \(\s*<FinderGuide name=\{name\} guide=\{c\.finderGuide\}/);
+    expect(page).toMatch(/c\.finderGuide && !ownSearch && \(\s*<FinderGuide name=\{name\} guide=\{c\.finderGuide\}/);
+    // To whoever runs the search it is their own words, with the way to change them ("If someone sees Max").
+    expect(page).toMatch(/<OwnerSees name=\{name\} guide=\{c\.finderGuide\} phone=\{phone\} onChange=\{openReport\} \/>/);
   });
 
   test('someone with no account who says "on foot" lands on the join card, and is not asked again', () => {

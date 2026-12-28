@@ -12,12 +12,26 @@
  * search screen, and this browser keeps who it joined as the same way
  * (app/mission-control/lib/identity.js): joined there, known here.
  *
- * The steps: `look` (the page as it was, the main button naming the area
- * to search next), `area` (one area's card), `join` (the tick, asked for
- * the waiver as it reads today), `before` (Before you go out, which
- * follows the tick and is never skipped), `taken` (out on an area) and
- * `debrief` (after "I searched it"). The server refuses an area to anyone
- * who has not agreed, whatever this file does.
+ * The steps: `look` (the page as it was, the slide naming the area to
+ * search next), `area` (one area's card), `join` (the tick, asked for the
+ * waiver as it reads today), `before` (Before you go out, which follows
+ * the tick and is never skipped), `taken` (out on an area) and `debrief`
+ * (after the slide that says it was searched). The server refuses an area
+ * to anyone who has not agreed, whatever this file does.
+ *
+ * The slide takes the area it names (`go`): for someone who has agreed and
+ * read "Before you go out" the area is theirs when the thumb is across,
+ * and anyone else is shown the step they are at, which gives them the same
+ * area when they finish it.
+ *
+ * The owner searches here like anyone. Founder, 2026-12-27, of the
+ * owner's "Open Tiffany's search": "it takes me to another page ... I
+ * should be able to do everything I need to from this as a rescuer, from
+ * this page", and of the drawing that put it here, on 2026-12-28: "Build
+ * one page". Until then this was switched off for the owner. The server
+ * already takes the owner as someone who has agreed, and does not ask
+ * them to read the training to look for their own pet
+ * (app/lib/searcher.js, app/lib/searchPicture.js).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { deviceKey, readVolunteer, saveVolunteer, volunteerHeaders } from '@/app/mission-control/lib/identity';
@@ -28,6 +42,8 @@ const NO_SIGNAL = 'No connection just now. Check your signal and try again.';
 const FAILED = 'That did not go through. Try again in a moment.';
 /** The board is read again when the page comes back to the front, at most this often. */
 const AGAIN_MS = 15000;
+/** Someone out on an area has what was written to them read again this often, while the page is in front of them. */
+const WORDS_EVERY_MS = 30000;
 
 async function send(url, init) {
   try {
@@ -45,9 +61,8 @@ async function readJson(res) {
 }
 
 /**
- * `on`: the pet is lost, has a place, and the person looking is not its
- * owner (the owner runs the search from its own screen). `onChanged`: the
- * page reads its ground again, so the map shows what was just done.
+ * `on`: the pet is lost and has a place. `onChanged`: the page reads its
+ * ground again, so the map shows what was just done.
  *
  * `started`: the search already has its areas. The board is then read when
  * the page opens, so the main button can name the area to search next. A
@@ -62,8 +77,15 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
   const [pickedKey, setPickedKey] = useState(null);
   const [just, setJust] = useState(null); // the area just searched, for its debrief: { id, name, minutes, short }
   const [busy, setBusy] = useState(false);
+  // An area is being taken by the slide: the page stays as it is until it is known how that went.
+  const [going, setGoing] = useState(false);
   const [problem, setProblem] = useState('');
+  const [unwarned, setUnwarned] = useState(null);
   const [waiver, setWaiver] = useState(null);
+  // What the people running the search wrote to this person, and what they wrote back.
+  const [said, setSaid] = useState({ ref: null, words: [] });
+  // What this screen has already said it showed: the ask, and each word written to them.
+  const shown = useRef({ ask: false, words: new Set() });
   const volunteer = useRef(null);
   // They pressed "I understand" on this page. The record of it is written if it can be, and nothing waits on that.
   const trainedHere = useRef(false);
@@ -80,7 +102,7 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
 
   const headers = useCallback((extra = {}) => ({ ...extra, ...volunteerHeaders(volunteer.current) }), []);
 
-  const load = useCallback(async () => {
+  const read = useCallback(async () => {
     if (!caseId || !caseNumber) return null;
     readAt.current = Date.now();
     turns.current += 1;
@@ -97,17 +119,27 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
     setGot({ ref: caseId, board: data, failed: false });
     return data;
   }, [caseId, caseNumber, headers]);
+  // The read in flight, so that something waiting on the board can wait for the newest one.
+  const reading = useRef(null);
+  const load = useCallback(() => {
+    const run = read();
+    reading.current = run;
+    return run;
+  }, [read]);
 
   // A pet's search starts clean from the pet before it.
   useEffect(() => {
     setStage('look');
     setPickedKey(null);
+    setUnwarned(null);
     setJust(null);
     setProblem('');
     setBusy(false);
+    setGoing(false);
     readAt.current = 0;
     turns.current += 1;
     trainedHere.current = false;
+    shown.current = { ask: false, words: new Set() };
     if (!on || !caseId) return;
     volunteer.current = readVolunteer({ caseId, caseNumber });
   }, [on, caseId, caseNumber]);
@@ -202,26 +234,123 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
   }, [url, headers]);
 
   /**
-   * "I'll search the south side": the tick first for someone who has not agreed, "Before you go out" for
-   * someone who agreed without it (on joining the patrol, or before it was shown), then the area is theirs.
+   * The slide: the area it names is taken, after what the search asks of everyone. `key` is the area (the one
+   * to search next where none is named). Someone who has not agreed is shown the tick, and someone who agreed
+   * without "Before you go out" (on joining the patrol, or before it was shown) is shown that: each ends by
+   * giving them this area. The page stays as it is while this runs, and it answers `true` once the area is
+   * theirs. Where it cannot be taken, the area's own card says why.
+   *
+   * `unwarned`: the slide was on a card that does not say what the map shows in the area (the force's own
+   * card, which keeps one height). The card that then says the area is theirs says it, in the open.
    */
-  const take = useCallback(async () => {
-    if (busy || !picked || !canTake(picked)) return;
-    setProblem('');
-    if (!viewer?.waiver) {
-      setStage('join');
-      return;
-    }
-    setBusy(true);
-    const trained = await readTrained();
-    setBusy(false);
-    if (!trained) {
-      setStage('before');
-      return;
-    }
-    trainedHere.current = true;
-    await claim(picked);
-  }, [busy, picked, viewer, claim, readTrained]);
+  const go = useCallback(
+    async (key = null, { unwarned: quiet = false } = {}) => {
+      if (busy || going) return false;
+      setProblem('');
+      setGoing(true);
+      try {
+        let data = board;
+        if (!data) {
+          data = await load();
+          // A newer read took this one's place (the page came back to the front, someone signed in): its answer.
+          if (!data && reading.current) data = await reading.current;
+          // A search nobody had opened: this read set out its areas, and the page reads its ground again to draw them.
+          if (data) changed.current?.();
+        }
+        const list = data?.unit === 'area' ? data.areas || [] : [];
+        const area = (typeof key === 'string' && areaByKey(list, key)) || nextArea(list);
+        // The area stays the one they asked for through the steps before it, whatever is searched meanwhile.
+        setPickedKey(area?.key || (typeof key === 'string' ? key : null));
+        setUnwarned(quiet && area ? area.key : null);
+        if (!data?.open || !area || !canTake(area)) {
+          setStage('area');
+          return false;
+        }
+        if (!data.viewer?.waiver) {
+          setStage('join');
+          return false;
+        }
+        if (!(await readTrained())) {
+          setStage('before');
+          return false;
+        }
+        trainedHere.current = true;
+        const result = await change({ unit: 'area', id: area.id, action: 'claim' });
+        // Not joined, or the waiver changed since they agreed: the tick, for the text as it reads today.
+        if (result.code === 'NOT_JOINED' || result.code === 'WAIVER_NOT_ACCEPTED') {
+          setStage('join');
+          return false;
+        }
+        if (result.error) {
+          setProblem(result.error);
+          setStage('area');
+          return false;
+        }
+        setStage('look');
+        return true;
+      } finally {
+        setGoing(false);
+      }
+    },
+    [busy, going, board, load, readTrained, change]
+  );
+
+  /** The slide on an area's own card: that area. */
+  const take = useCallback(() => (picked && canTake(picked) ? go(picked.key) : Promise.resolve(false)), [picked, go]);
+
+  /* ------------------- A word between this person and the people running the search ------------------- */
+
+  // Someone on the search who does not run it: the people who run it can write to them and ask them for an
+  // area, from the pet's page since 2026-12-28 (./OwnerDesk.js), so their page shows it and can answer. The
+  // search's picture carries the words, as it does for the search screen (GET .../picture, `words`). Only
+  // someone who has agreed to the waiver can be on a search, so nobody else's page asks.
+  const joined = Boolean(viewer && !viewer.isOwner && viewer.waiver);
+  const holding = Boolean(held);
+  const readWords = useCallback(async () => {
+    if (!caseId) return;
+    const res = await send(`${url}/picture`, { headers: headers(), cache: 'no-store' });
+    if (!res || !res.ok) return;
+    const data = await readJson(res);
+    setSaid({ ref: caseId, words: Array.isArray(data.words) ? data.words : [] });
+  }, [caseId, url, headers]);
+  useEffect(() => {
+    if (!on || !caseId || !joined) return undefined;
+    readWords();
+    if (!holding) return undefined;
+    const timer = setInterval(() => document.visibilityState === 'visible' && readWords(), WORDS_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [on, caseId, joined, holding, readWords]);
+
+  /** Their word back. It takes someone who is on the search; the server says so to anyone who is not. */
+  const reply = useCallback(
+    async (text) => {
+      const res = await send(`${url}/message`, { method: 'POST', headers: headers({ 'Content-Type': 'application/json' }), body: JSON.stringify({ text }) });
+      if (!res) return { error: NO_SIGNAL };
+      const data = await readJson(res);
+      if (!res.ok) return { error: data.error || FAILED };
+      await readWords();
+      return { ok: true };
+    },
+    [url, headers, readWords]
+  );
+  /**
+   * This screen has shown them the words written to them, or the area asked of them. The people running the
+   * search read that as "seen", so it is said by the screen that showed it, once, and never inferred from a read.
+   */
+  const sawWords = useCallback(
+    (ids = []) => {
+      const fresh = ids.filter((id) => id && !shown.current.words.has(id));
+      if (!fresh.length) return;
+      fresh.forEach((id) => shown.current.words.add(id));
+      send(`${url}/message`, { method: 'PATCH', headers: headers({ 'Content-Type': 'application/json' }), body: JSON.stringify({ words: fresh }) });
+    },
+    [url, headers]
+  );
+  const sawAsk = useCallback(() => {
+    if (shown.current.ask) return;
+    shown.current.ask = true;
+    send(`${url}/message`, { method: 'PATCH', headers: headers({ 'Content-Type': 'application/json' }), body: JSON.stringify({ ask: true }) });
+  }, [url, headers]);
 
   // The waiver is fetched when the tick is shown: its version goes with the agreement.
   useEffect(() => {
@@ -294,21 +423,35 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
     else setStage('look');
   }, [busy, held, change]);
 
+  /** Asked for an area, and cannot: the people running the search are told, and the area is anyone's again. */
+  const cannot = useCallback(async () => {
+    if (busy) return;
+    setBusy(true);
+    setProblem('');
+    const result = await change({ unit: 'area', action: 'cannot' });
+    setBusy(false);
+    if (result.error) setProblem(result.error);
+  }, [busy, change]);
+
   /** "I searched it": the search is recorded, and the debrief is asked. */
   const searched = useCallback(async () => {
-    if (busy || !held) return;
+    if (busy || !held) return false;
     const done = { id: held.id, name: held.name, minutes: held.minutes, short: false };
     setBusy(true);
     setProblem('');
     const result = await change({ unit: 'area', id: held.id, action: 'searched' });
     setBusy(false);
-    if (result.error) return setProblem(result.error);
+    if (result.error) {
+      setProblem(result.error);
+      return false;
+    }
     // The record of the search just made, newest first. One far shorter than the area takes counts for next to
     // nothing on the map (searchStrength), so the card says so: the area would otherwise stay white with no word why.
     const now = result.board?.areas?.find((a) => a.id === done.id) || null;
     done.short = Boolean(now && isShortSearch(now.history?.[0], now));
     setStage('look');
-    return setJust(done);
+    setJust(done);
+    return true;
   }, [busy, held, change]);
 
   /** The debrief on the search just made: how much of the area was covered and what could not be reached. */
@@ -322,10 +465,20 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
   return {
     on: Boolean(on),
     ready: Boolean(board),
+    // The areas are being read without anyone having asked: a search that has them, or its owner's own.
+    reading: Boolean(on && caseId && started && !board && !failed),
     failed,
     has,
     areas,
     viewer,
+    // Everyone on this search, for the people who see names: whoever runs it, and a force looking for the pet.
+    people: board?.people || null,
+    // What was written to this person by the people running the search, and their answers, oldest first.
+    words: mine && said.ref === caseId ? said.words : [],
+    reply,
+    sawWords,
+    sawAsk,
+    cannot,
     // The paw prints on this search, the team's and the reader's own, as the board counts them (app/lib/trail.js).
     trail: board?.trail || null,
     guest: !signedIn,
@@ -335,12 +488,16 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
     pickedKey: picked?.key || null,
     step,
     just,
+    // The area whose caution has not been said yet: its card says it in the open (AreaSteps.js, TakenStep).
+    unwarned,
     busy,
+    going,
     problem,
     waiver,
     open,
     close,
     back,
+    go,
     take,
     agree,
     setOff,

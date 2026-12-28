@@ -9,10 +9,12 @@
  * seen (the place from the report, never only the town), the newest
  * sighting as one line that jumps to the map, and the page's buttons.
  *
- * OwnerTop, for the owner: the photo small, how the search stands in plain
- * words (how long, who was alerted, sightings, how many areas are taken and
- * searched), the newest sighting, and the owner's one row of buttons. Their
- * tools follow it.
+ * OwnerTop, for the owner of a report with no search on this page (a found
+ * pet's, or a lost pet's with no place on the map): the photo small, how
+ * things stand in plain words, the newest sighting, and the owner's one
+ * row of buttons. Their tools follow it. The owner of a search has
+ * PhoneTop like anyone, marked "Your pet" (`chip`), with the search's own
+ * slide and their team under it (founder, 2026-12-28, "Build one page").
  *
  * Computers keep the page's own card (../CasePageClient.js).
  *
@@ -141,15 +143,22 @@ export function LatestSighting({ s, mapHref = '#pet-map' }) {
   );
 }
 
-export default function PhoneTop({ c, title, alt, badge, statusKey, looks, lines, sighting, actionsId, children, compact = false }) {
+export default function PhoneTop({ c, title, alt, badge, statusKey, looks, lines, sighting, actionsId, children, compact = false, chip = '', seen = null }) {
   if (compact) {
     return (
       <header>
         <div className="flex items-center gap-3">
           <Small src={c.petPhotoUrl} alt={alt} species={c.petSpecies} statusKey={statusKey} />
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-[22px] font-bold leading-7 tracking-tight text-midnight-900">{title}</h1>
+            <div className="flex items-center gap-2">
+              <h1 className="min-w-0 truncate text-[22px] font-bold leading-7 tracking-tight text-midnight-900">{title}</h1>
+              {/* Whose page this is, for the person running the search: "Your pet". */}
+              {chip && <span className="shrink-0 whitespace-nowrap rounded-full bg-midnight-900 px-2.5 py-0.5 text-xs font-bold leading-[18px] text-white">{chip}</span>}
+            </div>
             {looks && <p className="truncate text-sm leading-5 text-midnight-600">{looks}</p>}
+            {/* The newest sighting in one line, for the person running the search: their sheet keeps its room for
+                the slide and their team, so it has no box of its own. Orange while the search still follows it. */}
+            {seen && <p className={`truncate text-sm font-bold leading-5 ${seen.fresh ? 'text-orange-700' : 'text-midnight-800'}`}>{seen.text}</p>}
             {/* The status in words where the photo carries no stamp: a pet home, a search closed. */}
             {statusKey !== 'lost' && statusKey !== 'found' && (
               <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-midnight-700">
@@ -159,14 +168,16 @@ export default function PhoneTop({ c, title, alt, badge, statusKey, looks, lines
             )}
           </div>
         </div>
-        <ul className="mt-2 space-y-1">
-          {lines.map((line) => (
-            <li key={line.text} className="flex items-start gap-2 text-[15px] leading-snug text-midnight-800">
-              <line.icon size={17} className="mt-0.5 shrink-0 text-midnight-400" aria-hidden="true" />
-              <span className="min-w-0 break-words">{line.text}</span>
-            </li>
-          ))}
-        </ul>
+        {lines.length > 0 && (
+          <ul className="mt-2 space-y-1">
+            {lines.map((line) => (
+              <li key={line.text} className="flex items-start gap-2 text-[15px] leading-snug text-midnight-800">
+                <line.icon size={17} className="mt-0.5 shrink-0 text-midnight-400" aria-hidden="true" />
+                <span className="min-w-0 break-words">{line.text}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         {sighting && (
           <div className="mt-2.5">
             <LatestSighting s={sighting} />

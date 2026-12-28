@@ -13,6 +13,10 @@
  * server's (app/lib/sarama/companion.js, app/lib/sarama/budget.js). The
  * questions and answers live in this box while the page is open and are
  * stored nowhere.
+ *
+ * `inside`: it stands in Sarama's own card, on the page of someone running
+ * a search (app/cases/[caseNumber]/components/OwnerDesk.js), where she is
+ * already drawn: the box then has no frame and no second picture of her.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
@@ -45,7 +49,7 @@ const LOOK = {
 const money = (cents) => `$${(Math.max(0, Number(cents) || 0) / 100).toFixed(2)}`;
 const CANNOT = 'Sarama could not answer just now. Ask again in a minute.';
 
-export default function AskSarama({ caseNumber, name, dark = false, className = '' }) {
+export default function AskSarama({ caseNumber, name, dark = false, inside = false, className = '' }) {
   const [allowance, setAllowance] = useState(null);
   const [turns, setTurns] = useState([]);
   const [text, setText] = useState('');
@@ -108,10 +112,10 @@ export default function AskSarama({ caseNumber, name, dark = false, className = 
   };
 
   return (
-    <section aria-label="Ask Sarama" className={`flex flex-col gap-2.5 rounded-2xl border p-3 ${t.box} ${className}`}>
+    <section aria-label="Ask Sarama" className={`flex flex-col gap-2.5 ${inside ? '' : `rounded-2xl border p-3 ${t.box}`} ${className}`}>
       <div className="flex items-center gap-2.5">
-        <SaramaPose pose={busy ? 'sniff' : 'ask'} size={36} still />
-        <h2 className={`min-w-0 flex-1 text-[15px] font-bold leading-5 ${t.head}`}>Ask Sarama</h2>
+        {!inside && <SaramaPose pose={busy ? 'sniff' : 'ask'} size={36} still />}
+        <h2 className={`min-w-0 flex-1 font-bold ${inside ? 'text-[13px] leading-[18px]' : 'text-[15px] leading-5'} ${t.head}`}>Ask Sarama</h2>
         <p className={`shrink-0 text-xs font-semibold ${t.soft}`}>
           {money(allowance.leftCents)} left of {money(allowance.limitCents)}
         </p>

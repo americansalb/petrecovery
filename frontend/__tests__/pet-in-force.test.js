@@ -164,14 +164,37 @@ describe('nothing a pet\'s page had is gone', () => {
   test.each([
     ['the owner\'s tools', /<OwnerPanel \{\.\.\.ownerPanelProps\}/],
     ['what the owner wants a finder to know', /<(IfYouSee|FinderGuide)\b/],
-    ['how the search stands', /\{searchCard\}/],
-    ['what happened', /\{activity\}/],
+    ['how the search stands', /(\{|&& )searchCard\}/],
+    ['what happened', /(\{|&& )activity\}/],
     ['the flyers', /\{kit\}/],
     ['the case number', /Case \{caseRefNumber\}/],
     ['the spot in Google Maps', /Open the spot in Google Maps/],
   ])('%s, on a phone and on a computer', (_, pattern) => {
     expect(phone).toMatch(pattern);
     expect(computer).toMatch(pattern);
+  });
+
+  test('the page of someone running the search folds all of it under one line each, and takes none of it away', () => {
+    // Founder, 2026-12-27: "I don't want to necessarily remove features. I want to make sure that things are
+    // clean". So their page leads with the slide, Sarama, the plan and the team, and everything the owner's
+    // page had is under it: a line that opens in place, never a link to another screen.
+    const folds = pet.slice(pet.indexOf('const ownerFolds = ownSearch ? ('), pet.indexOf('// What the search screen has that this page does not yet'));
+    for (const [label, body] of [['The search, area by area', '{searchCard}'], ['What happened', '{activity}'], ['How people can help', '{help}']]) {
+      expect(folds).toContain(`<Fold label="${label}"`);
+      expect(folds).toContain(body);
+    }
+    expect(pet).toMatch(/<Fold id=\{REPORT_ID\} label="Your report"[^>]*>\s*<OwnerPanel \{\.\.\.ownerPanelProps\} reunitedButton=\{false\} bare tell=\{false\} \/>/);
+    expect(pet).toMatch(/const ownerSees = ownSearch \? <OwnerSees name=\{name\} guide=\{c\.finderGuide\} phone=\{phone\} onChange=\{openReport\} \/> : null;/);
+    expect(pet).toMatch(/<Fold label=\{`About \$\{name\}`\} note=\{descriptor \|\| whereText\}>/);
+    // Both screens carry them.
+    expect(phone).toMatch(/\{ownSearch \? \(\s*<>\s*\{ownerSees\}\s*\{ownerReport\}\s*\{ownerFolds\}\s*<\/>/);
+    expect(computer).toMatch(/\{ownerSees\}\s*\{ownerReport\}/);
+    expect(computer).toMatch(/\{ownerDesk\(false\)\}\s*\{ownerFolds\}\s*\{deskLink\}/);
+    // A fold is the browser's own disclosure: it opens with a tap, a click or a key, and a search in the page finds what is in it.
+    expect(pet).toMatch(/function Fold\(\{ id = undefined, label, note = '', children \}\) \{\s*return \(\s*<details id=\{id\}/);
+    // The word to everyone is on the team's card, so the panel under "Your report" leaves its own out: once on the page.
+    expect(read(`${PET}/components/OwnerPanel.js`)).toMatch(/\{tell && \(\s*<form/);
+    expect(read(`${PET}/components/OwnerDesk.js`)).toMatch(/<WriteBox label="Tell everyone helping"/);
   });
 
   test('the ways to help, the search party, the force\'s needs and adding one', () => {
@@ -188,11 +211,11 @@ describe('nothing a pet\'s page had is gone', () => {
   });
 
   test('the buttons of each kind of page: lost, found, home, closed, and the owner\'s', () => {
-    // "Help search" is the search's own button now, and opens the search on this page (area-search.test.js).
+    // "Help search" stands where a search has no area to name yet, and opens the search on this page (area-search.test.js).
     expect(read(`${PET}/components/AreaSteps.js`)).toContain('Help search for {name}');
     expect(pet).toMatch(/<AreaButton flow=\{flow\} name=\{name\} fallbackHref=\{missionHref\} \/>/);
     for (const words of ['I&apos;ve seen {name}', 'Call the finder', 'Message the finder', 'Share the good news', 'This search has closed.', 'See pets still missing', 'Share this page', 'Share the link', 'Mark as reunited']) expect(pet).toContain(words);
-    // The owner's desk is the search screen, and a search with no ground to give falls back to it.
+    // A search with no ground to give falls back to the search screen, which also has what this page does not yet.
     expect(pet).toMatch(/const missionHref = `\/mission-control\?mission=\$\{encodeURIComponent\(caseRefNumber\)\}`;/);
     // A phone pins two bars of buttons: a lost pet's, and a found pet's call button once the card's own is off the screen.
     expect(phone.match(/<StickyActions watchId=\{ACTIONS_ID\} compact>/g)).toHaveLength(1);

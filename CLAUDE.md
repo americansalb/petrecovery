@@ -94,23 +94,48 @@ the Pets tab). He asked for it to "feel like an EXPERIENCE"; the canvas is
 it "Oh wow, now we are talking!", then "start replacing the rescue forces
 with this design, I love it". The map is the page, and what a member can do
 today floats over it (`frontend/app/rescue-forces/[id]/(tabs)/PetsTab.js`,
-`docs/APP_MAP.md`). Its main button
-(`frontend/app/rescue-forces/[id]/(tabs)/kit.js`, `force.css`) has been
-three things. A flat yellow slab, which he called "clip-art looking" beside
-the rest ("it should look more.. Interactive/futuristic"). Dark glass with
-a lit edge, lit harder at his word ("I like the button but make it more
-highlighted"), of which he then said, using the built page on 2026-12-27:
-"a little too highlighted. It's hard to read almost. I like the tracking
-of the mouse and all that", and "the arrow still looks like clip art". So
-it is solid with depth now, yellow on a navy card and navy on white, its
-words plain on it, a light that follows the pointer, and no arrow. He was
-shown it on the canvas as A, beside a navy one with a yellow rim as B, and
-had not picked between them when it was built: if he picks B, it is a
-change to `.rf-beam` alone. Nothing glows behind a button's words, and no
-icon sits in a coloured disc on the main button. That is this page's;
-Report Pet in the top bar and the phone's Report button are the design
-system's and were not changed. Enforced by
-`frontend/__tests__/force-today.test.js`.
+`docs/APP_MAP.md`). The main action of a search on these pages
+(`frontend/app/rescue-forces/[id]/(tabs)/kit.js`, `force.css`) was a
+button four times and is not one now. A flat yellow slab, which he called
+"clip-art looking" beside the rest ("it should look more..
+Interactive/futuristic"). Dark glass with a lit edge, lit harder at his
+word ("I like the button but make it more highlighted"), of which he then
+said, using the built page on 2026-12-27: "a little too highlighted. It's
+hard to read almost. I like the tracking of the mouse and all that", and
+"the arrow still looks like clip art". Solid with depth, yellow on the
+navy card, of which he said on the live page that evening: "now the clip
+art yellow thing is back. I don't know why you keep using this clip art
+yellow design. Adding a little highlight thing doesn't fix it". And of
+every button then drawn: "you keep making the same types of buttons with
+different colors, and I think you need to get out of that mindset of
+button".
+
+So it is a slide (`Slide`): a track and a thumb, drawn on the canvas
+beside two other kinds of control and picked with "Build one page" on
+2026-12-28. Sliding it takes an area (teal), says the area was searched
+(green) or sends a sighting (orange), the colour each has on the map.
+
+- A tap, a click, Enter and Space run the thumb across too: nobody is
+  stopped by a gesture they cannot make. It stays across only when the
+  thing was done, so an area that could not be taken never reads as taken.
+- Its words are never cut. They wrap to a second line, and a narrow slide
+  drops its arrows before its words.
+- A step's own confirmation ("I agree", "I understand. Give me my area",
+  "Call the finder") is a plain button, white on navy and navy on white,
+  lit only under a pointer (`Lit`). A main action with nothing to slide
+  for is a quiet pill ("See the found dog", "Help search for Max" before
+  a search has its areas).
+- No main action is filled yellow in any form, nothing glows behind a
+  control's words, and no icon sits in a coloured disc on one. When he
+  turns a control down, change its kind, not its colour.
+
+That is these pages'; Report Pet in the top bar and the phone's Report
+button are the design system's and were not changed. Yellow fills are
+still on older panels of these pages that were not redrawn (the job
+picker's "Give me a job", a need's "I will do it" and a search party's
+"I am going", the found-pet reporter's panel, the panel that joins a
+force, the members' sheet): each is a change to show him first.
+Enforced by `frontend/__tests__/force-today.test.js`.
 
 A pet's page is that same page flown in to the pet. Founder, 2026-12-27:
 "the rescue forces page and the individual pet page have to be integrated
@@ -136,8 +161,8 @@ screen, and which pet is open is the address:
 - Everything the pet's page had is in it, and the owner's number is always
   digits (eight of ten people in the 2026-11-09 walks looked for the digits
   and found an icon). A member's way to a lost pet's search is still one
-  tap: the main button on its card and the search button on its row, and
-  the search they open is on the pet's page (below).
+  step: the slide on its card and the search button on its row, and the
+  search they open is on the pet's page (below).
 
 Enforced by `frontend/__tests__/pet-in-force.test.js` and
 `frontend/__tests__/pet-page-phone.test.js`.
@@ -188,8 +213,9 @@ drawn").
   longest ago. The area is the one the search's own order gives next
   (`next` in `frontend/app/lib/forceGround.js`), so a row opens the card
   it names, on the pet's page.
-- The card's main button names that area too ("Search the south side"),
-  and says "Help search for Max" only where the search has no areas yet.
+- The card's slide names that area too ("Slide to search the south
+  side"). Where the search has no areas yet there is nothing to slide
+  for, and a quiet pill says "Help search for Max".
 
 Enforced by `frontend/__tests__/lib/force-around.test.js`,
 `frontend/__tests__/lib/near-names.test.js`,
@@ -210,16 +236,21 @@ this is a bit too cluttered", "when actively sarchign it needs to be
 simple with option for more info", "i just need quick access to my
 controls and see my location etc". So:
 
-- The main button of a lost pet names the area to search next ("Search the
-  south side") and opens its card in place; an area tapped on the map, or
-  its row in "The search for Max", does the same. The main button on the
-  force's page opens the pet in place with that card (`?search=1` in the
-  address, which a link someone was sent carries too).
+- The slide of a lost pet names the area to search next ("Slide to search
+  the south side") and takes it. Someone who has not agreed is shown the
+  tick first, and someone who agreed without "Before you go out" is shown
+  that: each ends by giving them the area. An area tapped on the map, or
+  its row in "The search for Max", opens that area's card in place, with
+  its own slide.
+- The slide on the force's page opens the pet in place and takes the area
+  there. That it was slid is kept in memory for a moment and never put in
+  the address (`askTake` in `forceContext.js`): `?search=<area>` in a link
+  someone was sent opens the card and takes nothing.
 - An area's card is its name, how it stands, what the map shows in it,
-  and one button. Where it is and where to look are folded under it.
-- Someone out on an area has two controls, "I've seen Max" and "I searched
-  it". The caution, where to look, the owner's number, the flyer and "I
-  can't go after all" are under More.
+  and one slide. Where it is and where to look are folded under it.
+- Someone out on an area has two controls: the green slide, "Slide when
+  you have searched it", and "I've seen Max". Where to look, the owner's
+  number, the flyer and "I can't go after all" are under More.
 - It is the search's own board (`/api/mission/[id]/board`), so an area
   taken here is taken on the search screen too, and someone who joined
   there is known here (`frontend/app/lib/areaSearch.js`,
@@ -230,16 +261,20 @@ controls and see my location etc". So:
   out" after it with one button (and before the first area of anyone who
   agreed without it, which the search's picture says: the board never
   reads the training), the one caution from the map on the card that
-  gives an area, and the debrief after "I searched it". The rules
-  below on the waiver, on danger and on "searched" hold on this card as
-  they do on the search screen.
+  gives an area, and the debrief after the green slide. The caution is
+  above the slide that takes the area. The force's own card keeps one
+  height and has no room for it, so when the slide was there the card
+  that says the area is theirs says the caution in the open, not under
+  More (`unwarned` in `useAreaSearch.js`). The rules below on the waiver,
+  on danger and on "searched" hold on this card as they do on the search
+  screen.
 - Looking at a pet's page starts nothing. A search that has its areas is
   read when the page opens, to name the area to search next. A search
   nobody has opened is set out by its first read (its areas are made, and
   the map server is asked once for its streets), so that read waits for
   someone to ask to search: a visitor or a crawler must not start it.
-- The owner's desk is still the search screen (`/mission-control`). Do not
-  add a new link from a helper's button to `/mission-control`.
+- Whoever runs the search runs it from this page too (below). Do not add
+  a new link from a helper's button to `/mission-control`.
 - On a phone the pinned bar carries both things to do, for everyone: the
   area to search next and "I've seen". Before 2026-12-27 someone not signed
   in was given "I've seen" alone, and on a first screen it lay across the
@@ -248,7 +283,7 @@ controls and see my location etc". So:
   the sighting"). Built without a drawing and shown to him as a before and
   after picture: what he thinks of it was not known when this was written.
 
-"Join to help" is "Join the force", and quiet beside the main button: he
+"Join to help" is "Join the force", and quiet beside the main action: he
 could not tell the two apart ("Now, how do I help? Do I join that, or do I
 click the help button"). Enforced by `frontend/__tests__/area-search.test.js`
 and `frontend/__tests__/lib/area-search.test.js`.
@@ -267,9 +302,10 @@ not known when this was written.
   the phone's own reading can be the place, when its owner asks for it
   ("Use where I am"), held to the search's rule on a rough one. A street
   can be typed instead. A computer's position is never asked for.
-- When is the search screen's four choices. One button sends it, to the
-  route that screen's form sends to, and the card says what goes: the
-  place and the time, never a number.
+- When is the search screen's four choices. One slide sends it, in a
+  sighting's orange, to the route that screen's form sends to, and the
+  card says what goes: the place and the time, never a number. The slide
+  cannot be worked until there is a place.
 - A street is named by its street, never by a house number. What the
   owner did about a sighting is said as what they did and when ("Avery
   said they are going, at 3:45 pm"), never as where they are.
@@ -281,6 +317,82 @@ not known when this was written.
 
 Enforced by `frontend/__tests__/sighting-in-page.test.js` and
 `frontend/__tests__/lib/sighting-words.test.js`.
+
+Whoever runs a search runs it from the pet's page. Founder, 2026-12-27,
+having tapped a pet on his force's page and then "Open Tiffany's search":
+"it takes me to another page. I feel like I mentioned this multiple times
+that I don't want to have to go to another page. I should be able to do
+everything I need to from this as a rescuer, from this page." The site
+knows him as the owner of the live test pets, and the search on a pet's
+page was switched off for its owner, so he had never been shown it. Of the
+page then drawn for an owner: "I want to know if I'm able to communicate
+with other people that are in the search actively right now. I want to
+know who is my total search team, who is active right now, how I can
+delegate tasks", "I'm not that big of a fan of the phone layout", and
+"Where can they see all of the tasks that may be necessary? Where can they
+get suggestions on what to do next? And where can they see their AI
+companion that helps them through every step?" And of all of it: "a
+cluttered design is a poor design ... I don't want to necessarily remove
+features. I want to make sure that things are clean, they're elegant, and
+they're intuitive, and the eyes are guided in the right direction". He
+picked the drawing on the canvas ("one page. Nothing opens another
+screen") with "Build one page" on 2026-12-28. So:
+
+- The owner of a lost pet with a place on the map has the page everyone
+  has, marked "Your pet", with the same slide (`ownSearch` in
+  `CasePageClient.js`). Who the owner is comes with the page's data, which
+  the server decides from their account or the owner's key.
+- Beside the slide are three things
+  (`frontend/app/cases/[caseNumber]/components/OwnerDesk.js`,
+  `useSearchDesk.js`, every sentence in `frontend/app/lib/searchDesk.js`).
+  Sarama, with the one thing she would do next and the button that does
+  it. The plan, one line that opens to every task in the plan's order for
+  the animal, with what the site made for each. "Your team": who has an
+  area now and when they took it, everyone else one tap under, a word to
+  one person, a word to everyone, and asking a person to search the area
+  that needs someone. On a phone they are two lines of the sheet,
+  Sarama's and the team's, each opening in place.
+- One thing in front, the rest folded, nothing taken away. Their report,
+  the search area by area, what happened and how people can help are one
+  line each that opens in place. Count the cards and the buttons on a
+  screen before showing it, and fold before he has to ask.
+- These are the search's own routes (`/api/mission/[id]/plan`, `picture`,
+  `board`, `message`, `/api/missions/[id]/notes`). No route was added, and
+  each still decides for itself who is asking. A visitor's page asks for
+  none of it.
+- "Tell everyone helping" is the owner's update, shown on the pet's page
+  to anyone who opens it, and the box says so before it is sent. A word
+  to one person is read by that person and whoever runs the search.
+- Nobody on the team is said to be anywhere and nobody is put on the map:
+  "Have an area now", "Took the north side 12 minutes ago". The search
+  screen's older words for the same people are not brought here.
+- "Has seen the ask" is said about a person, so the page of the person
+  asked says it only when the ask was in front of them: the tab they are
+  looking at, the ask on the screen, and nothing lying over it
+  (`frontend/app/cases/[caseNumber]/components/useShown.js`). On a phone's
+  first screen the ask lies under the pinned bar, inside the screen's
+  edges, and that is not seen. The words written to a person are held to
+  the same.
+- The owner takes an area as the search has always let them, without the
+  tick or "Before you go out": those are asked of the people helping.
+  Nothing cheers for them: no paw prints, and no thanks on the debrief.
+- "I've seen" is off for the owner. The route a sighting goes to tells
+  the owner, and theirs would be sent to themself.
+- The search screen (`/mission-control`) was not changed, and is one
+  quiet line at the foot of their page for what this page does not do
+  yet: putting an area first, widening the search, the photo from above.
+  The emailed owner's link, the strip under the bar and the bell of a
+  person asked for an area still open the search screen. Whether they
+  should open the pet's page is his to say, and he had not been asked
+  when this was written.
+- The owner of a report this page cannot search (a found pet's, a lost
+  pet with no place on the map) keeps the older page, and its "Open Max's
+  search".
+
+Enforced by `frontend/__tests__/one-page.test.js`,
+`frontend/__tests__/lib/search-desk.test.js`,
+`frontend/__tests__/shown-on-screen.test.js` and
+`frontend/__tests__/pet-page-phone.test.js`.
 
 ### Nobody is said to be somewhere unless the site is tracking them
 
@@ -302,7 +414,11 @@ Mission Control's own words from before this rule
 A pet's page follows the rule too: an area was searched or taken so long
 ago, people are counted by the areas they took, and what the owner last
 said they were doing is given as what they said and when ("Avery, 2 hours
-ago: going out to search").
+ago: going out to search"). So does the team on the page of whoever runs
+the search (`frontend/app/lib/searchDesk.js`): "who is active right now"
+is who has an area now, and a person's line is what they did and when
+("Took the north side 12 minutes ago", "Asked for the south side 4
+minutes ago. Has seen the ask").
 
 One dot on a map is a person, and it is the reader's own. Founder,
 2026-12-27, of the screen someone has while they are out on an area: "i
@@ -424,8 +540,10 @@ sits under a card's own heading, and appears only where she says
 something the card does not (founder, 2026-11-17, on the phone:
 "saRama keeps getting in the way"): never a greeting, never what the
 heading or the map already says, not on joining or "Before you go out". Her
-lines are all in `frontend/app/mission-control/lib/sarama.js`, and the ones
-she says on a Rescue Force's page in `frontend/app/lib/forceGuide.js`: short,
+lines are all in `frontend/app/mission-control/lib/sarama.js`, the ones
+she says on a Rescue Force's page in `frontend/app/lib/forceGuide.js`, and
+the ones she says to whoever runs a search from the pet's page in
+`frontend/app/lib/searchDesk.js`: short,
 warm and plain, no puns, no promise that a search works, nobody hurried. What
 she says must be useful (founder, 2026-11-13: "seems like you designed her
 to get in the way ... make the text actually useful and teaches people
@@ -499,10 +617,10 @@ open lost pet's page has a box to ask her
 - These are instructions to a model, and a model can break them. The tests
   hold what she is told and what the limit does, not what she answers: read
   her answers on the live site before giving a limit to members.
-- The box is on the pet's own card on a computer and in the sheet on a
-  phone. It was built without a drawing of its own: the canvas drew it
-  inside Sarama's card on the one page that was not built when this was
-  written, and that is where it belongs once that page is.
+- For whoever runs the search the box is inside Sarama's card on their
+  page (`OwnerDesk.js`), where the canvas drew it. For anyone else who
+  has a limit it is on the pet's own card on a computer and in the sheet
+  on a phone, which was built without a drawing of its own.
 
 Enforced by `frontend/__tests__/lib/sarama-budget.test.js`,
 `frontend/__tests__/lib/sarama-companion.test.js` and

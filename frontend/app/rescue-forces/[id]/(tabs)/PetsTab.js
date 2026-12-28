@@ -8,7 +8,9 @@
  * with this design, I love it").
  *
  *  - The pet that needs people most, with what is known about its search
- *    in one sentence and one lit button (app/lib/forceToday.js chooses it).
+ *    in one sentence and one thing to do, a slide that takes the area to
+ *    search next (app/lib/forceToday.js chooses the pet; ./kit.js has why
+ *    it is a slide and no longer a button).
  *  - Every pet, with the Lost, Found and Reunited filters the map follows.
  *  - What is needed, the next search party and the latest from the
  *    discussion, each with its one action, so nothing waits behind a tab.
@@ -28,7 +30,7 @@
  * page have to be integrated into a single thing. It has to be a seamless
  * experience. They have to be like a part of one"). "The whole area", the
  * force's name and the browser's Back fly out again. A member's way to a
- * lost pet's search is still one tap: the lit button on its card, and the
+ * lost pet's search is still one gesture: the slide on its card, and the
  * search button on its row. Pointing at a row or a pin on a computer shows
  * that pet on the card and the map first.
  *
@@ -41,8 +43,8 @@
  * the area that most needs someone, with one button that opens it on the
  * pet's page ("where recommended searches are"). And the forces around
  * this one, on the map, with ours in the yellow line ("since pets don't
- * respect boundaries ... we should show all of them"). The card's main
- * button names the area too, where the search has one to give: "Search
+ * respect boundaries ... we should show all of them"). The card's slide
+ * names the area too, where the search has one to give: "Slide to search
  * the south side", not "Help search".
  */
 
@@ -55,13 +57,13 @@ import { SpeciesIcon } from '@/app/components/icons/SpeciesIcons';
 import { SaramaPose } from '@/app/mission-control/components/Sarama';
 import { PET_COLOR, PET_TEXT } from '@/app/lib/petColors';
 import { speciesLabel } from '@/app/lib/species';
-import { searchLabel } from '@/app/lib/areaSearch';
+import { slideLabel, slideLabelShort } from '@/app/lib/areaSearch';
 import { usePetView } from '@/app/cases/[caseNumber]/CasePageClient';
 import { useForce, petPath, plainClick } from './forceContext';
 import { ForceIdentity, ForceTabs, JoinButton } from './ForceShell';
 import Stage from './Stage';
 import { DutyPill } from './Duty';
-import { Ghost, Key, Line, Lit } from './kit';
+import { Ghost, Key, Line, Slide } from './kit';
 
 const ForceMap = nextDynamic(() => import('./ForceMap'), {
   ssr: false,
@@ -133,14 +135,19 @@ function PetCard({ pet, card, lead, next = null, count = '', compact = false, st
       onOpen(pet.caseNumber);
     }
   };
-  // The same, with its search started: the area to search next. `next` is that area where the search already
-  // has its areas (app/lib/forceGround.js); a search nobody has opened is set out when the pet's page is asked.
-  const toSearch = next?.key || '1';
+  // The same, with its search started. `next` is the area to search next where the search already has its
+  // areas (app/lib/forceGround.js); a search nobody has opened is set out when the pet's page is asked.
   const search = (e) => {
     if (plainClick(e)) {
       e.preventDefault();
-      onOpen(pet.caseNumber, { search: toSearch });
+      onOpen(pet.caseNumber, { search: '1' });
     }
+  };
+  // The slide: the pet opens in place and takes the area it names. This card is gone by then, so the slide is
+  // never left saying an area was taken: the pet's page says how it went.
+  const take = () => {
+    onOpen(pet.caseNumber, { search: next.key, take: true });
+    return false;
   };
   // And with a sighting started: where and when, on the pet's own page.
   const seen = (e) => {
@@ -201,19 +208,28 @@ function PetCard({ pet, card, lead, next = null, count = '', compact = false, st
       <div className={`flex flex-col gap-2 ${steady ? 'mt-auto' : ''}`}>
         {lost ? (
           <>
-            {/* The search is on the pet's own page, here: the pet opens in place with the area to search next. */}
-            <Lit href={`${petPath(pet.caseNumber)}?search=${encodeURIComponent(toSearch)}`} onClick={search} size={compact ? 'md' : 'lg'} align={compact ? 'start' : 'center'}>
-              {/* Never cut: on a narrow phone "Go to where Whiskers was seen" takes a second line (force.css, .rf-words). */}
-              <span className={`rf-words ${compact ? 'text-left' : 'text-center'}`}>{next ? searchLabel(next) : `Help search for ${pet.name}`}</span>
-            </Lit>
+            {/* The main action is a slide (kit.js has why). The search is on the pet's own page, here: the pet
+                opens in place and the area the slide names is taken there, after the tick and "Before you go
+                out" for anyone who has not been through them. What the map shows in the area is said on the
+                card that gives it, the pet's own (AreaSteps.js, `unwarned`): this card keeps one height on a
+                computer, and a caution is never cut to fit. Its words are never cut (force.css): a card of
+                the phone's deck says a sighting's circle shortly, as the phone's bar does. */}
+            {next ? (
+              <Slide href={`${petPath(pet.caseNumber)}?search=${encodeURIComponent(next.key)}`} idle={compact ? slideLabelShort(next) : slideLabel(next)} size={compact ? 'md' : 'lg'} onDone={take} />
+            ) : (
+              // A search nobody has opened has no area to name yet: the pet's page sets it out when it is asked.
+              <Ghost href={`${petPath(pet.caseNumber)}?search=1`} onClick={search} tint="plain" size="lg">
+                <span className="truncate">Help search for {pet.name}</span>
+              </Ghost>
+            )}
             <Ghost href={`${petPath(pet.caseNumber)}?seen=1`} onClick={seen} tint="seen" icon={<Eye className="h-[18px] w-[18px] text-orange-400" aria-hidden="true" />}>
               <span className="truncate">I&apos;ve seen {pet.name}</span>
             </Ghost>
           </>
         ) : (
-          <Lit href={petPath(pet.caseNumber)} onClick={open} size={compact ? 'md' : 'lg'} align={compact ? 'start' : 'center'}>
-            {found ? `See the found ${animal(pet)}` : `See ${pet.name}'s page`}
-          </Lit>
+          <Ghost href={petPath(pet.caseNumber)} onClick={open} tint="plain" size="lg">
+            <span className="truncate">{found ? `See the found ${animal(pet)}` : `See ${pet.name}'s page`}</span>
+          </Ghost>
         )}
       </div>
     </article>
