@@ -23,7 +23,9 @@ const MAX_EDGE = 2000; // px - plenty for flyers, cards, and AI analysis
  * Shrink an oversized photo in the browser: decode, cap the long edge, and
  * re-encode as JPEG, stepping quality down until it fits the target. Returns
  * the original file untouched when it is already small, or when the browser
- * cannot decode it (the server backstop still applies).
+ * cannot decode it. A photo sent as it is still carries the place it was
+ * taken, and the server takes that out before it stores one
+ * (app/lib/barePhoto.js).
  *
  * `redraw`: always draw it again, or give null. A photo as a phone saves it
  * can carry the exact spot it was taken in the file itself. A "Seen" post

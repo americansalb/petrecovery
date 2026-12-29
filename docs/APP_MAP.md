@@ -583,7 +583,7 @@ All under middleware `ADMIN_ROUTES` gate (`/api/admin` requires ADMIN JWT via `g
 
 | Route | Methods | Purpose | Auth |
 |---|---|---|---|
-| `upload/route.js` | POST, DELETE | Image upload to **Bunny.net Storage/CDN** (contexts: pet/sighting/chat); DELETE checks ownership via case/pet or admin | session + lib rate limit |
+| `upload/route.js` | POST, DELETE | Image upload to **Bunny.net Storage/CDN** (contexts: pet/sighting/chat). Stores the picture alone, at most 2000 px, never the file as sent: a phone's photo carries the place it was taken (`app/lib/barePhoto.js`, held by `__tests__/api/upload-photo-location.test.js`); DELETE checks ownership via case/pet or admin | session + lib rate limit |
 
 ### AI
 
