@@ -40,7 +40,7 @@
  * who came from one is here too: directions to the place, which also tell
  * the person who saw the pet that the owner is coming.
  */
-import { RING, inWords, needsSearch } from '@/app/lib/searchCircle';
+import { RING, distanceWords, inWords, needsSearch, unitsForZone } from '@/app/lib/searchCircle';
 import { timeAgo } from '@/app/lib/caseLabels';
 import { clockWords, directionsTo } from '@/app/lib/sightingWords';
 import { CHECK_EVERY_HOURS, KEPT_KINDS, dueCheck, nextStep } from '@/app/lib/searchPlan';
@@ -446,4 +446,50 @@ export function actLabel(act) {
 export function askedWords(name, area) {
   if (!area) return `You asked ${name}.`;
   return isSeen(area) ? `You asked ${name} to go to the sighting.` : `You asked ${name} to search ${inWords(area.name)}.`;
+}
+
+/* ------------------------------ Steering the ground ------------------------------ */
+
+/**
+ * What whoever runs a search can do to one area, for its card: send the
+ * next helpers there first or put it back in its place, put it down as
+ * searched for someone who searched it without the site, or ask for
+ * another look. The board's own verbs (app/lib/searchZones.js,
+ * ZONE_STEER_ACTIONS), each offered only where the board would take it.
+ * The circle round a sighting has one person: with someone on it, or asked
+ * to go, nobody else is sent.
+ */
+export function areaActs(area) {
+  if (!area) return [];
+  const sighting = area.ring === RING.SEEN;
+  const out = (area.on || 0) > 0;
+  const spokenFor = sighting && (out || Boolean(area.going) || (area.asked || []).some((a) => a.holds));
+  const acts = [];
+  if (area.first) acts.push({ do: 'normal', label: 'Put it back in its place in the order', note: 'Helpers are sent here first, until it is searched.' });
+  else if (!spokenFor) acts.push({ do: 'first', label: 'Send the next helpers here first', note: 'Whoever offers to search next is given this area, until it is searched.' });
+  if (!out) {
+    if (area.searchCount > 0 && !area.again) acts.push({ do: 'again', label: 'Ask for another look', note: 'The area goes back in the order to be searched.' });
+    else acts.push({ do: 'walked', label: sighting ? 'Mark it as checked' : 'Mark it as searched', note: `For someone who ${sighting ? 'went there' : 'searched it'} without the site. It counts from now.` });
+  }
+  return acts;
+}
+
+/** The record of an area, as its card says it is there: "Searched 3 times", or '' before the first. */
+export function recordTitle(count) {
+  if (!count) return '';
+  return count === 1 ? 'The search of this area' : `The last ${count} searches of this area`;
+}
+
+/**
+ * The ring of ground a search can still take in: { line, label }, or null
+ * once it has. `circle` is the board's ({ edge, wide, widened }, in
+ * metres). Said before it is done: nothing makes a search smaller again.
+ */
+export function widerWords(circle, name = 'the pet', timeZone) {
+  if (!circle || circle.widened || !(circle.wide > circle.edge)) return null;
+  const units = unitsForZone(timeZone);
+  return {
+    line: `8 more areas, out to ${distanceWords(circle.wide, units)} from where ${name} was lost. They are not part of the search yet, and a search that is widened stays wide.`,
+    label: `Widen to ${distanceWords(circle.wide, units)}`,
+  };
 }

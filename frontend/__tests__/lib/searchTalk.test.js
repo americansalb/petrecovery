@@ -90,10 +90,10 @@ describe('sendWord: who may write to whom', () => {
     expect(prisma.notification.create.mock.calls[0][0].data.title).toBe('Avery, about the search for Max');
   });
 
-  test('a word about a report the pet\'s page does not run opens the search screen, as before', async () => {
-    // A found pet's reporter and the people helping them still meet on the search screen.
+  test('a word about a found pet opens its page, and one about no pet the search screen', async () => {
+    // The search screen has one card for a found pet ("There is no search to join"), and it leads to this page.
     await sendWord({ caseId: CASE, pet: { ...PET, reportType: 'FOUND' }, searcher: LEAD, to: MIKE, text: 'Is the dog still with you?', now: NOW });
-    expect(prisma.notification.create.mock.calls[0][0].data.actionUrl).toBe('/mission-control?mission=AUS-2026-0001');
+    expect(prisma.notification.create.mock.calls[0][0].data.actionUrl).toBe('/cases/AUS-2026-0001');
     // And with no pet read at all, the search screen by the search's own id.
     prisma.notification.create.mockClear();
     await sendWord({ caseId: CASE, pet: null, searcher: LEAD, to: MIKE, text: 'Hello.', now: NOW });

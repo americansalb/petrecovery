@@ -6,7 +6,8 @@
  * It covers the whole screen (app/report/layout.js), so the way out is
  * pinned at its top and never scrolls away: for a lost pet, one yellow
  * button to the pet's search, where the owner can search and see who is
- * looking, and the pet's page beside it (founder, 2026-11-17, on a phone:
+ * looking. That is the pet's own page since 2026-12-29 ("make it 100%"),
+ * so there is one button and not two (founder, 2026-11-17, on a phone:
  * "Terrible UX over the phone wow"; the page was nearly four screens long
  * with its only way out at the bottom).
  *
@@ -145,21 +146,26 @@ function useShareLink(caseNumber) {
 
 /**
  * The way out, pinned at the top of the screen: it does not scroll with the page. A lost pet's search is the
- * yellow button, the pet's page the second. A found report has its page, and no search.
+ * yellow button. It is run on the pet's page, so that button is the way to both. A report whose search is run
+ * elsewhere (`searchUrl`, from the create route: app/lib/searchHome.js) keeps its page as a second button. A
+ * found report has its page, and no search.
  */
-function Exits({ lost, name, caseNumber }) {
+function Exits({ lost, name, caseNumber, searchUrl = '' }) {
   const page = `/cases/${encodeURIComponent(caseNumber)}`;
+  const search = searchUrl || page;
   return (
     <nav aria-label="Where to go from here" className="shrink-0 border-b border-midnight-800 bg-midnight-900 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-8">
       <div className="mx-auto flex max-w-6xl gap-2.5">
         {lost ? (
           <>
-            <Link href={`/mission-control?mission=${encodeURIComponent(caseNumber)}`} className={`${FLASH} min-w-0 flex-[3] text-center leading-tight lg:flex-none lg:px-6`}>
+            <Link href={search} className={`${FLASH} min-w-0 flex-[3] text-center leading-tight lg:flex-none lg:px-6`}>
               Go to {name}&apos;s search
             </Link>
-            <Link href={page} className={`${ON_DARK} min-w-0 flex-[2] lg:flex-none`}>
-              Open {name}&apos;s page
-            </Link>
+            {search !== page && (
+              <Link href={page} className={`${ON_DARK} min-w-0 flex-[2] lg:flex-none`}>
+                Open {name}&apos;s page
+              </Link>
+            )}
           </>
         ) : (
           <Link href={page} className={`${ON_DARK} flex-1 lg:flex-none`}>
@@ -692,6 +698,7 @@ function FoundBody({ word, matches, isLoggedIn, link, replyNote }) {
 export default function SuccessScreen({
   variant = 'lost',
   caseNumber,
+  searchUrl, // where a lost pet's search is run, from the create response
   petName,
   species,
   isLoggedIn = false,
@@ -760,7 +767,7 @@ export default function SuccessScreen({
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-midnight-900">
       {/* Pinned: the page scrolls under it, so the way out is always on the screen. */}
-      <Exits lost={lost} name={name} caseNumber={caseNumber} />
+      <Exits lost={lost} name={name} caseNumber={caseNumber} searchUrl={searchUrl} />
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-midnight-50 animate-slide-up">
         <Header variant={variant} title={lost ? `${name}'s report is live.` : 'Thank you. The report is live.'} lines={lines} link={lost ? null : link} />
         <div className="mx-auto max-w-6xl space-y-4 px-4 py-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-8 lg:space-y-5 lg:py-7">

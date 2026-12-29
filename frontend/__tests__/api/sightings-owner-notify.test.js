@@ -102,7 +102,7 @@ describe('the older sighting route', () => {
 });
 
 describe('the page that sent to it', () => {
-  const open = async (query, findFirst = jest.fn(async () => ({ caseNumber: 'AUS-2026-0001' }))) => {
+  const open = async (query, findFirst = jest.fn(async () => ({ caseNumber: 'AUS-2026-0001', status: 'ACTIVE', resolution: null, reportType: 'LOST', lastSeenLatitude: 30.2, lastSeenLongitude: -97.7 }))) => {
     jest.resetModules();
     jest.doMock('@/app/lib/prisma', () => ({ __esModule: true, default: { case: { findFirst } } }));
     jest.doMock('@/app/lib/config', () => ({ __esModule: true, getBaseUrl: () => 'https://www.reunitepets.org' }));
@@ -115,13 +115,13 @@ describe('the page that sent to it', () => {
     const { res, findFirst } = await open('?alertId=cmw6n56y5005jf3ibf6fr90j2');
     expect(res.status).toBe(302);
     // The site's address, never the host the request happened to arrive on.
-    expect(res.headers.get('location')).toBe('https://www.reunitepets.org/mission-control?mission=AUS-2026-0001&action=sighting');
-    expect(findFirst.mock.calls[0][0]).toEqual({ where: { id: 'cmw6n56y5005jf3ibf6fr90j2' }, select: { caseNumber: true } });
+    expect(res.headers.get('location')).toBe('https://www.reunitepets.org/cases/AUS-2026-0001?seen=1');
+    expect(findFirst.mock.calls[0][0].where).toEqual({ id: 'cmw6n56y5005jf3ibf6fr90j2' });
   });
 
   test('a pet named by its number is found by its number', async () => {
     const { res, findFirst } = await open('?alertId=AUS-2026-0001');
-    expect(res.headers.get('location')).toContain('/mission-control?mission=AUS-2026-0001&action=sighting');
+    expect(res.headers.get('location')).toContain('/cases/AUS-2026-0001?seen=1');
     expect(findFirst.mock.calls[0][0].where).toEqual({ caseNumber: 'AUS-2026-0001' });
   });
 

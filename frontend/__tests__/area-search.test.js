@@ -176,8 +176,8 @@ describe('helping search never leaves the page', () => {
     expect(own).not.toMatch(/<Lit href=\{missionHref\}|Open the search/);
     // "Open Max's search" is left only where this page has no search to run: a report with no place on the map.
     expect(page).toMatch(/\} else if \(open && isOwner\) \{\s*\/\/ The owner of a report with no search on this page/);
-    // What the search screen has that this page does not yet is one quiet link, under everything else.
-    expect(page).toMatch(/const deskLink = ownSearch \? \(\s*<a href=\{missionHref\} className="flex min-h-\[52px\] shrink-0 items-center gap-3 rounded-2xl bg-white px-4 py-2 ring-1 ring-midnight-200">/);
+    // Nothing is left that the owner needs the search screen for (owner-controls.test.js).
+    expect(page).not.toMatch(/deskLink/);
   });
 });
 

@@ -548,6 +548,8 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
     sawWords,
     sawAsk,
     cannot,
+    // The circle the areas are cut from ({ edge, wide, widened }), which whoever runs the search can widen.
+    circle: board?.circle || null,
     // The paw prints on this search, the team's and the reader's own, as the board counts them (app/lib/trail.js).
     trail: board?.trail || null,
     guest: !signedIn,

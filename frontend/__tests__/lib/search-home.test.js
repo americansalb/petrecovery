@@ -83,16 +83,37 @@ describe('the address of a search', () => {
     expect(talkAsked('?seen=1&talk=1')).toBe(true);
     for (const not of ['', '?', '?talk=0', '?talk=true', '?talk=', '?search=1', '?talking=1', undefined]) expect(talkAsked(not)).toBe(false);
     // The search screen has no such address.
-    expect(searchHome({ ...MAX, reportType: 'FOUND' }, { talk: true })).toBe('/mission-control?mission=AUS-2026-0001');
+    expect(searchHome({ ...MAX, lastSeenLatitude: null }, { talk: true })).toBe('/mission-control?mission=AUS-2026-0001');
   });
 
-  test('any other report opens the search screen, as it did', () => {
-    expect(searchHome({ ...MAX, reportType: 'FOUND' })).toBe('/mission-control?mission=AUS-2026-0001');
-    expect(searchHome({ ...MAX, status: 'REUNITED' })).toBe('/mission-control?mission=AUS-2026-0001');
-    expect(searchHome({ ...MAX, status: 'CLOSED_OTHER' })).toBe('/mission-control?mission=AUS-2026-0001');
+  test('for someone who saw the pet, the page opens on the card that sends it', () => {
+    expect(searchHome(MAX, { seen: true })).toBe('/cases/AUS-2026-0001?seen=1');
+    for (const none of [false, undefined, null]) expect(searchHome(MAX, { seen: none })).toBe('/cases/AUS-2026-0001');
+    // The page reads it (CasePageClient.js), and so does the force's own "I've seen".
+    expect(read('app/cases/[caseNumber]/CasePageClient.js')).toMatch(/get\('seen'\) !== '1'\) return;/);
+    // Where the search screen has the form, its own address for it.
+    expect(searchHome({ ...MAX, lastSeenLatitude: null }, { seen: true })).toBe('/mission-control?mission=AUS-2026-0001&action=sighting');
+  });
+
+  test('a found pet, or a search that is over, is its page: the search screen had one card for these and it led here', () => {
+    const over = [{ ...MAX, reportType: 'FOUND' }, { ...MAX, status: 'REUNITED' }, { ...MAX, status: 'CLOSED_OTHER' }, { ...MAX, status: 'REUNITED', lastSeenLatitude: null }];
+    for (const pet of over) {
+      expect(runsOnPetPage(pet)).toBe(false);
+      // There is no area, no talk and no sighting to open: the page as it stands.
+      for (const about of [{}, { area: 'side-w' }, { talk: true }, { seen: true }]) expect(searchHome(pet, about)).toBe('/cases/AUS-2026-0001');
+    }
+    const screen = read('app/mission-control/SearchScreen.js');
+    expect(screen).toMatch(/There is no search to join\. Its page says how to claim it\./);
+    expect(screen).toMatch(/if \(!picture\.open\) \{[\s\S]{0,300}<Home picture=\{picture\}[^>]*petHref=\{petHref\}/);
+  });
+
+  test('an old report with no place on the map is the one that opens the search screen', () => {
     expect(searchHome({ ...MAX, lastSeenLatitude: null })).toBe('/mission-control?mission=AUS-2026-0001');
-    // The search screen has no card to open by an address: an area is left off.
-    expect(searchHome({ ...MAX, reportType: 'FOUND' }, { area: 'side-w' })).toBe('/mission-control?mission=AUS-2026-0001');
+    expect(searchHome({ ...MAX, lastSeenLongitude: null })).toBe('/mission-control?mission=AUS-2026-0001');
+    // It has no card to open by an address: an area is left off.
+    expect(searchHome({ ...MAX, lastSeenLatitude: null }, { area: 'side-w' })).toBe('/mission-control?mission=AUS-2026-0001');
+    // A new report is refused without one.
+    expect(read('app/api/reports/create/route.js')).toMatch(/lastSeenLatitude: center\[0\],\n\s*lastSeenLongitude: center\[1\],/);
   });
 
   test('a report with no number is found by its id, on the search screen', () => {
@@ -124,6 +145,14 @@ describe('what the site sends about a search goes where the search is run', () =
     ['the report form\'s refusal of a second search', 'app/api/reports/create/route.js', /openUrl: searchHome\(mine\),[\s\S]*openUrl: searchHome\(open\),/],
     ['the strip under the top bar', 'app/lib/ownerStrip.js', /return petPage\(caseNumber\);/],
     ['the dashboard\'s "Open search"', 'app/dashboard/page.js', /href=\{petPage\(p\.caseNumber\)\}/],
+    // Founder, 2026-12-29, of the ones below: "make it 100%".
+    ['the share link people join a search from', 'app/join/[missionId]/page.js', /href=\{pet \? searchHome\(pet, \{ seen \}\) : searchScreen\(params\.missionId\)\}/],
+    ['the flyer\'s "I saw this pet" link', 'app/sightings/report/route.js', /\$\{base\}\$\{searchHome\(pet, \{ seen: true \}\)\}/],
+    ['the last screen of the report form', 'app/api/reports/create/route.js', /searchUrl: searchHome\(report\),/],
+    ['the buttons on a force\'s post about a pet', 'app/api/rescue-forces/[id]/posts/route.js', /links: \{ map: searchHome\(pet\), search: searchHome\(pet, \{ area: '1' \}\), seen: searchHome\(pet, \{ seen: true \}\) \},/],
+    ['the notice of a freed street', 'app/api/mission/[missionId]/board/route.js', /kind: WAKE_KINDS\.BLOCK_FREE,[\s\S]{0,260}url: searchHome\(pet\),/],
+    ['the notice of a freed square', 'app/api/mission/[missionId]/grid/cell/route.js', /kind: WAKE_KINDS\.BLOCK_FREE,[\s\S]{0,260}url: searchHome\(pet \|\| \{ id: missionId \}\),/],
+    ['the older sightings route\'s email and push', 'app/api/missions/[missionId]/sightings/route.js', /const missionUrl = `\$\{baseUrl\}\$\{searchHome\(missionData\)\}`;/],
   ])('%s', (_what, file, how) => {
     const source = read(file);
     expect(source).toMatch(/from '@\/app\/lib\/searchHome';/);
@@ -138,7 +167,17 @@ describe('what the site sends about a search goes where the search is run', () =
     const witness = read('app/lib/witness.js');
     const message = read('app/api/mission/[missionId]/message/route.js');
     const board = read('app/api/mission/[missionId]/board/route.js');
+    const join = read('app/join/[missionId]/page.js');
+    const flyer = read('app/sightings/report/route.js');
+    const posts = read('app/api/rescue-forces/[id]/posts/route.js');
+    const square = read('app/api/mission/[missionId]/grid/cell/route.js');
+    const older = read('app/api/missions/[missionId]/sightings/route.js');
     for (const field of needed) {
+      expect(join).toMatch(new RegExp(`select: \\{ id: true,[^}]*\\b${field}: true`));
+      expect(flyer).toMatch(new RegExp(`select: \\{ caseNumber: true,[^}]*\\b${field}: true`));
+      expect(square).toMatch(new RegExp(`select: \\{ id: true, petName: true,[^}]*\\b${field}: true`));
+      expect(posts).toMatch(new RegExp(`\\b${field}: true,`));
+      expect(older).toMatch(new RegExp(`\\b${field}: true,`));
       expect(own).toMatch(new RegExp(`select: \\{[^}]*\\b${field}: true`));
       expect(held).toMatch(new RegExp(`select: \\{[^}]*\\b${field}: true`));
       expect(report).toMatch(new RegExp(`select: \\{ caseNumber: true, petName: true,[^}]*\\b${field}: true`));
@@ -165,16 +204,8 @@ describe('the links that still open the search screen are known, each for its re
   // files that build one are listed here, and a new one fails this test until it is decided.
   const ALLOWED = {
     'app/lib/searchHome.js': 'the rule itself: reports the pet\'s page does not run',
-    'app/cases/[caseNumber]/CasePageClient.js': 'the quiet line at the foot of the owner\'s page, and "Open Max\'s search" on the older page of a report this page cannot search',
-    'app/join/[missionId]/JoinRedirect.js': 'the share link people join a search from',
-    'app/join/[missionId]/page.js': 'the same link, described',
-    'app/sightings/report/route.js': 'the flyer\'s "I saw this pet" link',
-    'app/components/report/SuccessScreen.js': 'the last screen of the report form',
-    'app/rescue-forces/[id]/(tabs)/discussion/DiscussionPost.js': 'the map link on a force\'s post about a pet',
-    'app/api/mission/[missionId]/board/route.js': 'a street freed on a search that still has streets, from before areas',
-    'app/api/mission/[missionId]/grid/cell/route.js': 'a square freed on a search that still has a grid, from before areas',
-    'app/api/missions/[missionId]/sightings/route.js': 'the older sightings route\'s email',
-    'app/dashboard/page.js': 'the banner of a search session that was started on the search screen',
+    'app/cases/[caseNumber]/CasePageClient.js': '"Open Max\'s search" and the like, on the older page of a report with no place on the map',
+    'app/dashboard/page.js': 'the banner of a walk that is being recorded on the search screen, which only that screen can stop',
   };
 
   const walk = (dir, out = []) => {
@@ -207,11 +238,7 @@ describe('the links that still open the search screen are known, each for its re
     for (const file of ['app/api/mission/[missionId]/own/route.js', 'app/lib/witness.js', 'app/lib/searchTalk.js', 'app/lib/ownerStrip.js', 'app/api/owner/open-search/route.js', 'app/api/reports/create/route.js']) {
       expect(read(file)).not.toMatch(/mission-control\?/);
     }
-    // The board route keeps one, for a freed street. The ask's bell is not it.
-    const board = read('app/api/mission/[missionId]/board/route.js');
-    expect(board.match(/mission-control\?mission=/g)).toHaveLength(1);
-    expect(board).toMatch(/kind: WAKE_KINDS\.BLOCK_FREE,[\s\S]{0,260}url: `\/mission-control\?mission=/);
-    // And the dashboard keeps one, for the banner of a session started there.
+    // The dashboard keeps one, for the banner of a walk being recorded there.
     expect(read('app/dashboard/page.js').match(/mission-control\?mission=/g)).toHaveLength(1);
   });
 });

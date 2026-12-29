@@ -31,11 +31,16 @@ const read = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
 describe('the page after posting', () => {
   const screen = read('app/components/report/SuccessScreen.js');
 
-  test('the way out is pinned at the top: the search first, the pet\'s page beside it', () => {
+  test('the way out is pinned at the top: one button, to the pet\'s page, where the search is run', () => {
     const exits = screen.slice(screen.indexOf('function Exits('), screen.indexOf('/** The link to the pet\'s page'));
-    expect(exits).toMatch(/href=\{`\/mission-control\?mission=\$\{encodeURIComponent\(caseNumber\)\}`\} className=\{`\$\{FLASH\}/);
+    // Founder, 2026-12-29: "make it 100%". The search is run on the pet's page, so the two buttons that were here
+    // would open one address. The second is left for a report whose search is run elsewhere.
+    expect(exits).toMatch(/const search = searchUrl \|\| page;/);
+    expect(exits).toMatch(/href=\{search\} className=\{`\$\{FLASH\}/);
     expect(exits).toMatch(/Go to \{name\}&apos;s search/);
-    expect(exits).toMatch(/Open \{name\}&apos;s page/);
+    expect(exits).toMatch(/\{search !== page && \([\s\S]{0,160}Open \{name\}&apos;s page/);
+    expect(screen).not.toMatch(/mission-control\?/);
+    expect(read('app/report/new/page.js')).toMatch(/searchUrl=\{result\.searchUrl\}/);
     // Outside the part that scrolls, so it never scrolls away.
     const page = screen.slice(screen.indexOf('<Exits lost={lost}'));
     expect(page.indexOf('<Exits')).toBeLessThan(page.indexOf('overflow-y-auto'));

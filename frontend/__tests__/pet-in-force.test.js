@@ -180,7 +180,7 @@ describe('nothing a pet\'s page had is gone', () => {
     // Founder, 2026-12-27: "I don't want to necessarily remove features. I want to make sure that things are
     // clean". So their page leads with the slide, Sarama, the plan and the team, and everything the owner's
     // page had is under it: a line that opens in place, never a link to another screen.
-    const folds = pet.slice(pet.indexOf('const ownerFolds = ownSearch ? ('), pet.indexOf('// What the search screen has that this page does not yet'));
+    const folds = pet.slice(pet.indexOf('const ownerFolds = ownSearch ? ('), pet.indexOf('const ownerDesk = (isNarrow)'));
     for (const [label, body] of [['The search, area by area', '{searchCard}'], ['What happened', '{activity}'], ['How people can help', '{help}']]) {
       expect(folds).toContain(`<Fold label="${label}"`);
       expect(folds).toContain(body);
@@ -191,7 +191,7 @@ describe('nothing a pet\'s page had is gone', () => {
     // Both screens carry them.
     expect(phone).toMatch(/\{ownSearch \? \(\s*<>\s*\{ownerSees\}\s*\{ownerReport\}\s*\{ownerFolds\}\s*<\/>/);
     expect(computer).toMatch(/\{ownerSees\}\s*\{ownerReport\}/);
-    expect(computer).toMatch(/\{ownerDesk\(false\)\}\s*\{ownerFolds\}\s*\{deskLink\}/);
+    expect(computer).toMatch(/\{ownerDesk\(false\)\}\s*\{ownerFolds\}/);
     // A fold is the browser's own disclosure: it opens with a tap, a click or a key, and a search in the page finds what is in it.
     expect(pet).toMatch(/function Fold\(\{ id = undefined, label, note = '', children \}\) \{\s*return \(\s*<details id=\{id\}/);
     // The word to everyone is on the team's card, so the panel under "Your report" leaves its own out: once on the page.

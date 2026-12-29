@@ -297,7 +297,7 @@ export async function PATCH(request, { params }) {
             kind: WAKE_KINDS.BLOCK_FREE,
             title: `${result.title} is free again`,
             body: `Nobody is walking it for ${pet.petName || 'the pet'}. Take it if you are near.`,
-            url: `/mission-control?mission=${encodeURIComponent(pet.caseNumber || pet.id)}`,
+            url: searchHome(pet),
             data: { caseId: pet.id, unit, id: result.item.id },
           });
         })

@@ -502,6 +502,7 @@ export default function ReportLostPet() {
         <SuccessScreen
           variant={VARIANT}
           caseNumber={result.caseNumber}
+          searchUrl={result.searchUrl}
           petName={result.petName || petName}
           photoMissing={photos.length === 0}
           isLoggedIn={isLoggedIn}

@@ -23,6 +23,7 @@ import { broadcast } from '@/app/lib/sse/missionStream';
 import { cellLabel, CLAIM_TTL_MS } from '@/app/lib/searchGrid';
 import { forcesOf } from '@/app/lib/forceFeed';
 import { wakeForces, WAKE_KINDS } from '@/app/lib/wake';
+import { searchHome } from '@/app/lib/searchHome';
 import { logEvent } from '@/lib/logging';
 import crypto from 'crypto';
 import { withRateLimitAsync, rateLimitResponse } from '@/app/lib/rateLimit';
@@ -158,18 +159,18 @@ export async function PATCH(request, { params }) {
         );
       }
       // A freed block next to the trail is worth waking the members on
-      // duty for; the tap lands on the map with this block selected.
+      // duty for; the tap opens where the search is run (app/lib/searchHome.js).
       forcesOf(missionId)
         .then(async (forceIds) => {
           if (!forceIds.length) return;
-          const pet = await prisma.case.findUnique({ where: { id: missionId }, select: { petName: true, caseNumber: true } });
+          const pet = await prisma.case.findUnique({ where: { id: missionId }, select: { id: true, petName: true, caseNumber: true, status: true, resolution: true, reportType: true, lastSeenLatitude: true, lastSeenLongitude: true } });
           await wakeForces({
             forceIds,
             exceptUserId: userId,
             kind: WAKE_KINDS.BLOCK_FREE,
             title: `${label} is free again`,
             body: `Nobody is walking it for ${pet?.petName || 'the pet'}. Claim it if you are near.`,
-            url: `/mission-control?mission=${encodeURIComponent(pet?.caseNumber || missionId)}&cell=${encodeURIComponent(cellId)}`,
+            url: searchHome(pet || { id: missionId }),
             data: { caseId: missionId, cellId },
           });
         })

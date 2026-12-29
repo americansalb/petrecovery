@@ -56,10 +56,10 @@
  * can see their own place on the map, from their own browser and for
  * their eyes only (./components/useMyPlace.js). The main action is a slide
  * (app/rescue-forces/[id]/(tabs)/kit.js has the why): teal takes an area,
- * green says it was searched, orange sends a sighting. What the search
- * screen still has that this page does not (sending people to an area
- * first, widening the search, the photo from above) is one quiet link away
- * for the owner.
+ * green says it was searched, orange sends a sighting. What an owner did on
+ * the search screen alone (sending people to an area first, widening the
+ * search, the photo from above) is here since 2026-12-29, folded into the
+ * part of the page it belongs to (./components/SearchControls.js).
  *
  * A sighting is sent from here too (founder, 2026-12-27: "Sighting in
  * page"). "I've seen Max" opens a card in the same place: a tap on the
@@ -82,7 +82,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   ChevronDown, ChevronLeft, ChevronRight, MapPin, Clock, Eye, Phone, Share2, Printer, Building2,
-  PawPrint, ExternalLink, MessageCircle, Map as MapIcon, Bell, Users, Footprints, HeartHandshake, Shield, LocateFixed,
+  PawPrint, ExternalLink, MessageCircle, Map as MapIcon, Bell, Users, Footprints, HeartHandshake, Shield, LocateFixed, Image as ImageIcon,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui';
@@ -119,6 +119,7 @@ import FinderGuide, { IfYouSee } from './components/FinderGuide';
 import PhoneTop, { OwnerTop, OWNER_TILE } from './components/PhoneTop';
 import { AreaButton, AreaCard, SAID_ID } from './components/AreaSteps';
 import { SeenCard, SEEN_SEND_ID } from './components/SeenSteps';
+import { Shows, Wider } from './components/SearchControls';
 import useAreaSearch from './components/useAreaSearch';
 import useMyPlace from './components/useMyPlace';
 import useSearchView from './components/useSearchView';
@@ -593,6 +594,8 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
   };
   const closeSheet = useCallback(() => setSheet(null), []);
   const onKitChange = useCallback((empty) => setKitReady(!empty), []);
+  // The pet whose map is shown as the photo from above, if one is.
+  const [aerial, setAerial] = useState(null);
 
   /* --------------------------- Searching, on this page --------------------------- */
 
@@ -648,7 +651,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
 
   // What its owner runs it with: the plan for the animal, the words between them and the team, and asking a
   // person to search an area (./components/useSearchDesk.js). Every route decides for itself who is asking.
-  const desk = useSearchDesk({ caseId: ownSearch ? c.id : null, caseNumber: ownSearch ? c.missionNumber || caseNumber : '', on: ownSearch, reloadBoard: reloadFlow, onTold: refreshPet });
+  const desk = useSearchDesk({ caseId: ownSearch ? c.id : null, caseNumber: ownSearch ? c.missionNumber || caseNumber : '', on: ownSearch, reloadBoard: reloadFlow, onTold: refreshPet, onGround: loadRoom });
   // The sighting that leads their page while it is news to them: the search screen's own rule (app/lib/searchDesk.js).
   const deskNews = ownSearch ? newsSighting(desk.seen?.sightings || [], Date.now()) : null;
 
@@ -1194,7 +1197,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
         onKit={screen ? toKit : null}
         onSeen={isOwner ? null : openSeen}
         place={myDot}
-        searchHref={missionHref}
+        desk={ownSearch ? desk : null}
       />
     );
   // The page as it stands, with no card of the search or of a sighting in front of it.
@@ -1308,26 +1311,18 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
     <>
       <Fold label="The search, area by area" note={groundWords(search) || 'No area has been searched yet'}>
         {searchCard}
+        <Wider flow={flow} desk={desk} name={name} species={c.petSpecies} />
       </Fold>
       <Fold label="What happened" note={[sightings.length ? `${sightings.length} ${sightings.length === 1 ? 'sighting' : 'sightings'} reported` : 'No sightings reported yet', alertedWords].filter(Boolean).join(' · ')}>
         {/* How many neighbors were told comes with the page's data for the owner alone. */}
         {alertedWords && <p className="px-2 pb-3 text-sm font-semibold leading-5 text-midnight-800">{alertedWords}.</p>}
+        <Shows desk={desk} last={hasCoords ? { lat, lng } : null} name={name} />
         {activity}
       </Fold>
       <Fold label="How people can help" note={force ? `${force.name} is looking for ${name}` : 'Share the page, check shelters, print a flyer'}>
         {help}
       </Fold>
     </>
-  ) : null;
-  // What the search screen has that this page does not yet: one quiet link, never the main thing to do.
-  const deskLink = ownSearch ? (
-    <a href={missionHref} className="flex min-h-[52px] shrink-0 items-center gap-3 rounded-2xl bg-white px-4 py-2 ring-1 ring-midnight-200">
-      <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-bold leading-5 text-midnight-900">The search screen</span>
-        <span className="block text-[12.5px] font-medium leading-[17px] text-midnight-500">Put an area first, widen the search, see the photo from above</span>
-      </span>
-      <ChevronRight className="h-[18px] w-[18px] shrink-0 text-midnight-500" aria-hidden="true" />
-    </a>
   ) : null;
   const ownerDesk = (isNarrow) => <OwnerDesk desk={desk} flow={flow} name={name} caseNumber={caseRefNumber} onShare={share} updates={updates} narrow={isNarrow} talk={talk} />;
 
@@ -1370,14 +1365,33 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
         // Their own place, read by their own browser and drawn for them (useMyPlace.js). It goes to the map and nowhere else.
         me: flow.step === 'taken' ? myPlace.place : null,
         placing,
+        // The photo from above in place of the drawn map, for whoever runs the search (`fromAbove`).
+        aerial: aerial === c.id,
         pin: placing && seeing.where ? { lat: seeing.where.lat, lng: seeing.where.lng, by: seeing.where.from } : null,
       }
     : null;
   // The pet as a pin, for a stage with no force's pets to draw.
   const pin = hasCoords && open ? { id: c.id, caseNumber: caseRefNumber, name: title, species: c.petSpecies || null, status: status.key, when: caseTimeline(c), photo: c.petPhotoUrl || null, lat, lng } : null;
+  // For whoever runs the search: the ground as the photo from above shows it, yards and creek banks and all.
+  // Under the button that shows their own place, where that is on the map.
+  const fromAbove = ownSearch && (
+    <button
+      type="button"
+      onClick={() => setAerial((on) => (on === c.id ? null : c.id))}
+      aria-pressed={aerial === c.id}
+      aria-label="The photo from above"
+      title={aerial === c.id ? 'Show the map' : 'Show the photo from above'}
+      className={`${PILL} absolute right-2.5 z-[1000] w-10 justify-center gap-1.5 lg:right-4 lg:w-auto lg:pl-3 lg:pr-3.5 ${flow.step === 'taken' ? 'top-[110px] lg:top-[64px]' : 'top-[60px] lg:top-4'} ${screen ? '' : 'xl:right-[372px]'}`}
+    >
+      {aerial === c.id ? <MapIcon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" /> : <ImageIcon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />}
+      {/* A phone's map has no room for the words beside the round of the search. */}
+      <span className="hidden lg:inline">{aerial === c.id ? 'Map' : 'From above'}</span>
+    </button>
+  );
   const over = (
     <>
       {overFor({ share, backHref, backLabel: 'Lost & Found', locate: flow.step === 'taken' ? myDot : null })}
+      {fromAbove}
       {out && !atView && (
         // Out on an area, with the pet's page asked for: the way back to the map and their controls alone.
         <button type="button" onClick={enterView} className={`${PILL} absolute left-2.5 top-[60px] z-[1000] gap-1.5 pl-3 pr-3.5 ${around ? 'lg:left-[416px] lg:top-4' : 'lg:left-[416px] lg:top-[68px]'}`}>
@@ -1403,6 +1417,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
       over: (
         <>
           {viewOut(Name)}
+          {fromAbove}
           {flow.step === 'taken' && (
             <button
               type="button"
@@ -1704,7 +1719,6 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
               come on another (founder, 2026-12-27: "what if I'm searching for Tiffany, let's say, and I find
               monkey?"). */}
           {(!ownerView || ownSearch) && others}
-          {deskLink}
 
           <p className="pt-2 text-center text-sm text-midnight-500">Case {caseRefNumber}</p>
         </div>
@@ -1888,7 +1902,6 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
         {hot && deskNews?.id !== hot.id && <HotSighting s={hot} />}
         {ownerDesk(false)}
         {ownerFolds}
-        {deskLink}
         <p className="rounded-xl bg-white/90 px-3 py-2 text-center text-[13px] leading-[19px] text-midnight-600">Case {caseRefNumber}</p>
       </div>
     ) : (

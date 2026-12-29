@@ -10,6 +10,7 @@ import { placeName } from '@/app/lib/needOptions';
 import { kindOf, petLine } from '@/app/lib/forceFeed';
 import { wakeForces, WAKE_KINDS } from '@/app/lib/wake';
 import { partyWhen } from '@/app/lib/partyWhen';
+import { searchHome } from '@/app/lib/searchHome';
 
 const PAGE = 20;
 // A case number in an older automatic post's text ("Case #AUS-2026-HXEN47").
@@ -191,6 +192,9 @@ export async function GET(request, { params }) {
               petColor: true,
               petPhotoUrl: true,
               lastSeenAddress: true,
+              // With the status and the type, what says where the search is run (app/lib/searchHome.js).
+              lastSeenLatitude: true,
+              lastSeenLongitude: true,
               lastSeenAt: true,
               resolvedAt: true,
             },
@@ -267,6 +271,8 @@ export async function GET(request, { params }) {
               near: placeName(pet.lastSeenAddress),
               since: pet.lastSeenAt || null,
               home: pet.resolvedAt || null,
+              // Where the post's buttons go: the pet's own page, opened on what each one says.
+              links: { map: searchHome(pet), search: searchHome(pet, { area: '1' }), seen: searchHome(pet, { seen: true }) },
             }
           : null,
         // The force's automatic post about the pet, or null for a member's own.

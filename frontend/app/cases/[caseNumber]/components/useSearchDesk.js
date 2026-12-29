@@ -14,7 +14,9 @@
  *   GET   /api/mission/[id]/plan      the plan for the animal and its tasks
  *   GET   /api/mission/[id]/picture   the words between the team and whoever runs the search, and the sightings
  *   POST  /api/mission/[id]/answer    the owner opened a sighting, or is going to it: the person who sent it reads that
- *   PATCH /api/mission/[id]/board     ask a person to search an area, or take the ask back
+ *   PATCH /api/mission/[id]/board     ask a person to search an area, or take the ask back; send the next helpers
+ *                                     to an area first, put it down as searched, ask for another look at it, and
+ *                                     widen the search
  *   POST  /api/mission/[id]/message   a word to one person
  *   POST  /api/missions/[id]/notes    a word to everyone, shown on the pet's page
  *   POST, PATCH /api/mission/[id]/plan   set a task up, keep one
@@ -47,6 +49,11 @@ const ASK_WORDS = {
   NO_PERSON: 'That person is not on this search any more.',
   NOT_ALLOWED: 'Only the person running this search can ask.',
 };
+/** The same for steering the ground. */
+const STEER_WORDS = {
+  SOMEONE_ON_IT: 'Someone has that area now. They say so when they have searched it.',
+  NOT_ALLOWED: 'Only the person running this search can do that.',
+};
 
 async function call(url, init) {
   let res;
@@ -64,8 +71,9 @@ const json = (method, body) => ({ method, headers: { 'Content-Type': 'applicatio
 /**
  * `on`: the person looking runs this search, and it is open. `onTold`: the
  * page reads the pet again, so a word to everyone shows in "What happened".
+ * `onGround`: the page reads its ground again, so the map draws what changed.
  */
-export default function useSearchDesk({ caseId = null, caseNumber = '', on = false, reloadBoard = null, onTold = null }) {
+export default function useSearchDesk({ caseId = null, caseNumber = '', on = false, reloadBoard = null, onTold = null, onGround = null }) {
   const [got, setGot] = useState({ ref: null, plan: null, talk: null, seen: null });
   const [busy, setBusy] = useState('');
   const [problem, setProblem] = useState('');
@@ -74,6 +82,8 @@ export default function useSearchDesk({ caseId = null, caseNumber = '', on = fal
   board.current = reloadBoard;
   const told = useRef(onTold);
   told.current = onTold;
+  const ground = useRef(onGround);
+  ground.current = onGround;
 
   const live = on && caseId && caseNumber;
   const mine = live && got.ref === caseId;
@@ -152,6 +162,23 @@ export default function useSearchDesk({ caseId = null, caseNumber = '', on = fal
   /** Take an ask back. */
   const unask = useCallback((handle) => act(`ask-${handle}`, () => call(`${url}/board`, json('PATCH', { unit: 'area', action: 'unask', person: handle })), () => board.current?.()), [act, url]);
 
+  /** One of the board's verbs on the ground (app/lib/searchDesk.js, areaActs), then the areas and the map read again. */
+  const steer = useCallback(
+    (action, area = null) =>
+      act(
+        `ground-${action}`,
+        async () => {
+          const res = await call(`${url}/board`, json('PATCH', { unit: 'area', action, ...(area ? { id: area.id } : {}) }));
+          return res.error ? { error: STEER_WORDS[res.code] || res.error } : res;
+        },
+        async () => {
+          await board.current?.();
+          await ground.current?.();
+        }
+      ),
+    [act, url]
+  );
+
   /** A word to one person on the team. */
   const write = useCallback((handle, text) => act(`write-${handle}`, () => call(`${url}/message`, json('POST', { text, to: handle })), readTalk), [act, url, readTalk]);
   /** A word to everyone helping. It is shown on the pet's page, to anyone who opens it. */
@@ -188,6 +215,7 @@ export default function useSearchDesk({ caseId = null, caseNumber = '', on = fal
     clear: useCallback(() => setProblem(''), []),
     ask,
     unask,
+    steer,
     write,
     tell,
     setUp,
