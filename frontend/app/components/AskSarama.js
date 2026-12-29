@@ -21,7 +21,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { Send } from 'lucide-react';
-import { SaramaPose } from '@/app/mission-control/components/Sarama';
+import SaramaFace from '@/app/components/SaramaFace';
 
 const LOOK = {
   dark: {
@@ -114,7 +114,7 @@ export default function AskSarama({ caseNumber, name, dark = false, inside = fal
   return (
     <section aria-label="Ask Sarama" className={`flex flex-col gap-2.5 ${inside ? '' : `rounded-2xl border p-3 ${t.box}`} ${className}`}>
       <div className="flex items-center gap-2.5">
-        {!inside && <SaramaPose pose={busy ? 'sniff' : 'ask'} size={36} still />}
+        {!inside && <SaramaFace size={36} />}
         <h2 className={`min-w-0 flex-1 font-bold ${inside ? 'text-[13px] leading-[18px]' : 'text-[15px] leading-5'} ${t.head}`}>Ask Sarama</h2>
         <p className={`shrink-0 text-xs font-semibold ${t.soft}`}>
           {money(allowance.leftCents)} left of {money(allowance.limitCents)}

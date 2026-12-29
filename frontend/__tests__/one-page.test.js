@@ -211,9 +211,11 @@ describe('the search screen', () => {
     expect(phone).toMatch(/\{deskLink\}/);
   });
 
-  test('lends this page Sarama\'s picture and nothing else, and its older words for people are not said here', () => {
+  test('lends this page nothing, and its older words for people are not said here', () => {
+    // Until 2026-12-29 the page borrowed that screen's drawing of Sarama. He said of it: "Sarama is not same
+    // as logo seems like another dog". She is the logo's own picture here now (app/components/SaramaFace.js).
     const from = (source) => [...source.matchAll(/from '(@\/app\/mission-control\/[^']+)'/g)].map((m) => m[1]);
-    expect(from(deskSource)).toEqual(['@/app/mission-control/components/Sarama']);
+    expect(from(deskSource)).toEqual([]);
     expect(from(hook)).toEqual([]);
     expect(from(words)).toEqual([]);
     // That screen's older words for the people on a search are its own, and are not said here.
@@ -940,9 +942,10 @@ describe('her words and the plan\'s are written in one place each, never in the 
     expect(code(words)).not.toMatch(/\b(chase|call (his|her|their|its) name|look low|treats?|bedding|bait|lure|most (pets|dogs|cats))\b/i);
   });
 
-  test('she is drawn small, in the pose for what she is doing', () => {
-    expect(deskSource).toMatch(/<SaramaPose pose=\{tip\?\.pose \|\| 'sit'\} size=\{36\} \/>/);
-    expect(deskSource).toMatch(/<SaramaPose pose=\{tip\?\.pose \|\| 'sit'\} size=\{36\} still \/>/);
+  test('she is drawn small, as the logo draws her', () => {
+    expect(deskSource.match(/<SaramaFace size=\{36\} \/>/g)).toHaveLength(2);
+    expect(deskSource).not.toMatch(/SaramaPose/);
+    // Her lines still name a pose each, for the search screen's drawing of her.
     const poses = [...words.matchAll(/pose: '([a-z]+)'/g)].map((m) => m[1]);
     expect(poses.length).toBeGreaterThan(3);
     for (const pose of poses) expect(SARAMA_POSES).toContain(pose);
