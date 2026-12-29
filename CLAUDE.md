@@ -437,15 +437,25 @@ screen") with "Build one page" on 2026-12-28. So:
   Nothing cheers for them: no paw prints, and no thanks on the debrief.
 - "I've seen" is off for the owner. The route a sighting goes to tells
   the owner, and theirs would be sent to themself.
-- The search screen (`/mission-control`) was not changed, and is one
-  quiet line at the foot of their page for what this page does not do
-  yet: putting an area first, widening the search, the photo from above.
-  What is sent to them about their search opens this page (next).
+- Nothing they do is left on the search screen. Until 2026-12-29 one quiet
+  line at the foot of their page led there, for putting an area first,
+  widening the search and the photo from above. Founder, that day, told
+  what still led to that screen: "make it 100%". So each is folded into
+  the part of the page it belongs to
+  (`frontend/app/cases/[caseNumber]/components/SearchControls.js`): in an
+  area's card, "Send helpers here, or mark it searched" and the record of
+  its searches; under the list of areas, the ring the search can still
+  take in, another look at every area, and what a study found; over "What
+  happened", what the sightings have in common; in the plan, the site's
+  advice for the pet. The photo from above is a button on the map, an icon
+  alone on a phone. The search screen itself (`/mission-control`) was not
+  changed. What is sent to them about their search opens this page (next).
 - The owner of a report this page cannot search (a found pet's, a lost
   pet with no place on the map) keeps the older page, and its "Open Max's
   search".
 
 Enforced by `frontend/__tests__/one-page.test.js`,
+`frontend/__tests__/owner-controls.test.js`,
 `frontend/__tests__/lib/search-desk.test.js`,
 `frontend/__tests__/shown-on-screen.test.js` and
 `frontend/__tests__/pet-page-phone.test.js`.
@@ -513,11 +523,11 @@ everything that sends someone to a search asks it (`searchHome` in
   the share link, the flyer's link and "I've seen Max" on a post open the
   sighting's card, `?seen=1`), and so do the older notices. The report
   form's last screen has one button, because the search and the pet's page
-  are one address. Two links to the search screen are left and named in
-  the test: the quiet line at the foot of the owner's page, for what that
-  page does not do yet, and the dashboard's banner of a walk being
-  recorded there, which only that screen can stop. A new link to a search
-  is built with `searchHome`, never written out.
+  are one address. Two ways to the search screen are left and named in
+  the test: the page of an old report with no place on the map, and the
+  dashboard's banner of a walk being recorded there, which only that
+  screen can stop. A new link to a search is built with `searchHome`,
+  never written out.
 
 Enforced by `frontend/__tests__/lib/search-home.test.js`,
 `frontend/__tests__/one-page.test.js`,

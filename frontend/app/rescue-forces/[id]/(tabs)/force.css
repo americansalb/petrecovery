@@ -1031,6 +1031,15 @@
 .rf-ground-label.is-area.is-held {
   color: #115e59;
 }
+/* Over the photo from above the ground is dark: the same words in white, with a dark edge. */
+.force-map.is-aerial .rf-ground-label.is-area {
+  color: #ffffff;
+  text-shadow:
+    0 0 3px #0f172a,
+    0 0 3px #0f172a,
+    0 0 6px #0f172a,
+    0 1px 2px #0f172a;
+}
 /* On a phone a side has room for when it was searched and no more: the sheet under the map names each side. */
 @media (max-width: 1023px) {
   .rf-ground-label.is-area {

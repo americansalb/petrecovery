@@ -114,7 +114,7 @@ describe('the owner is someone who can search, from this page', () => {
   test('beside it: Sarama, the plan and the team, then everything else one line each', () => {
     // A recent sighting is the first thing her card says (below), so its own card above hers is there only until
     // the search's picture is read.
-    expect(page).toMatch(/right: ownSearch \? \([\s\S]{0,700}\{hot && deskNews\?\.id !== hot\.id && <HotSighting s=\{hot\} \/>\}\s*\{ownerDesk\(false\)\}\s*\{ownerFolds\}\s*\{deskLink\}/);
+    expect(page).toMatch(/right: ownSearch \? \([\s\S]{0,700}\{hot && deskNews\?\.id !== hot\.id && <HotSighting s=\{hot\} \/>\}\s*\{ownerDesk\(false\)\}\s*\{ownerFolds\}/);
     expect(page).toMatch(/const ownerDesk = \(isNarrow\) => <OwnerDesk desk=\{desk\} flow=\{flow\} name=\{name\} caseNumber=\{caseRefNumber\} onShare=\{share\} updates=\{updates\} narrow=\{isNarrow\} talk=\{talk\} \/>;/);
     // Share, the flyers and the day the pet is home are quiet links by the slide.
     const links = page.slice(page.indexOf('const ownerLinks = (dark) => {'), page.indexOf('const alertedCount'));
@@ -163,7 +163,7 @@ describe('the owner is someone who can search, from this page', () => {
 
 describe('what the page asks the server for', () => {
   test('nothing of the desk for anyone but the person running the search', () => {
-    expect(page).toMatch(/const desk = useSearchDesk\(\{ caseId: ownSearch \? c\.id : null, caseNumber: ownSearch \? c\.missionNumber \|\| caseNumber : '', on: ownSearch, reloadBoard: reloadFlow, onTold: refreshPet \}\);/);
+    expect(page).toMatch(/const desk = useSearchDesk\(\{ caseId: ownSearch \? c\.id : null, caseNumber: ownSearch \? c\.missionNumber \|\| caseNumber : '', on: ownSearch, reloadBoard: reloadFlow, onTold: refreshPet, onGround: loadRoom \}\);/);
     expect(hook).toMatch(/const live = on && caseId && caseNumber;/);
     expect(hook).toMatch(/if \(!live\) return undefined;\s*readPlan\(\);\s*readTalk\(\);/);
     expect(hook).toMatch(/plan: mine \? got\.plan : null,\s*talk: mine \? got\.talk : null,/);
@@ -200,15 +200,11 @@ describe('what the page asks the server for', () => {
 });
 
 describe('the search screen', () => {
-  test('is one quiet link under everything, for what this page does not do yet', () => {
-    const link = page.slice(page.indexOf('const deskLink = ownSearch ? ('), page.indexOf('const ownerDesk = (isNarrow)'));
-    expect(link).toMatch(/<a href=\{missionHref\} className="flex min-h-\[52px\] shrink-0 items-center gap-3 rounded-2xl bg-white px-4 py-2 ring-1 ring-midnight-200">/);
-    expect(link).toContain('The search screen');
-    expect(link).toContain('Put an area first, widen the search, see the photo from above');
-    expect(link).not.toMatch(/<Lit|<Slide|rf-beam|flash/);
-    // On a phone it is the last thing in the sheet.
-    const phone = page.slice(page.indexOf('if (narrow) {'), page.indexOf('--- Computers ---'));
-    expect(phone).toMatch(/\{deskLink\}/);
+  test('is not linked from their page any more: what only it did is here (owner-controls.test.js)', () => {
+    // Founder, 2026-12-29, told that one quiet line still led there: "make it 100%".
+    expect(page).not.toMatch(/deskLink|>The search screen</);
+    // What is left of the link is for a report this page has no ground for: an old one with no place on the map.
+    for (const line of page.split('\n').filter((l) => /href=\{missionHref\}/.test(l))) expect(line).not.toMatch(/ownSearch/);
   });
 
   test('lends this page nothing, and its older words for people are not said here', () => {
@@ -369,7 +365,7 @@ describe('Sarama, the plan and the team, on a computer', () => {
     fireEvent.click(screen.getByRole('button', { name: /more with no area now/ }));
     expect(document.body.textContent).not.toMatch(/\bis (there|here|out|walking|searching|at|on)\b|\bout (looking|walking|now)\b|\bright now\b|\bon (their|the) way\b|\blocation\b/i);
     // A person is a letter in a circle on a list. The owner's part of the page puts nobody on the map.
-    expect(code(deskSource)).not.toMatch(/ForceMap|leaflet|Marker|\blat\b|\blng\b|latitude|longitude|geolocation/i);
+    expect(code(deskSource)).not.toMatch(/ForceMap|leaflet|L\.marker|<Marker|\blat\b|\blng\b|latitude|longitude|geolocation/i);
     expect(code(words)).not.toMatch(/\blat\b|\blng\b|latitude|longitude|geolocation/i);
   });
 
@@ -672,7 +668,7 @@ describe('the pet was seen: the way there is on their page', () => {
     const line = screen.getByText('ReunitePets advice.').closest('p');
     expect(line.textContent).toBe(`ReunitePets advice. ${first}`);
     // The screen writes none of its own.
-    expect(deskSource).toMatch(/adviceFor\(\{ petSpecies: seen\.pet\?\.species, escapeScenario: seen\.pet\?\.howOut, petDescription: seen\.pet\?\.description, lastSeenAt: seen\.lostAt \}\)\.mistakes\[0\]\?\.full/);
+    expect(deskSource).toMatch(/adviceFor\(\{ petSpecies: seen\.pet\?\.species, escapeScenario: seen\.pet\?\.howOut, petDescription: seen\.pet\?\.description, lastSeenAt: seen\.lostAt \}\) : null\), \[seen\]\);\s*const advice = \(news && siteAdvice\?\.mistakes\[0\]\?\.full\) \|\| '';/);
   });
 
   test('"Directions" tells the person who saw the pet that the owner is going, and tells them once', async () => {

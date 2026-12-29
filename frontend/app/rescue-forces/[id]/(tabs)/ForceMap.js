@@ -71,7 +71,7 @@
  * string it is given as HTML). The dial is numbers only.
  */
 
-import { TILE_URL, tileLayerOptions } from '@/app/lib/maps/tiles';
+import { SATELLITE_ATTRIBUTION, SATELLITE_LABELS_URL, SATELLITE_URL, TILE_MAX_ZOOM, TILE_URL, tileLayerOptions } from '@/app/lib/maps/tiles';
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -481,6 +481,7 @@ const PHONE_FIT = 2.08;
  * `pet`: the pet whose page is open, or null:
  * { id, lat, lng, near (fly in close: a search still open), sightings: [{ id, at, lat, lng, address }],
  *   mark ({ next, picked, mine }: areas' keys), me ({ lat, lng, accuracy }: the reader's own place),
+ *   aerial (the photo from above in place of the drawn map),
  *   placing (a sighting's place is being put on the map), pin ({ lat, lng, by }: where it is so far, and
  *   whether it was put by hand on the map, 'map', or came from a typed street or the phone's own reading) }.
  * `onArea(key, caseId)`: an area of the search that is drawn was tapped.
@@ -685,6 +686,23 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
     // Built once; pins, ground and light follow below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // The photo from above, over the drawn map while it is asked for, with the roads written on it.
+  const aerial = Boolean(pet?.aerial);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !aerial) return undefined;
+    const layers = [
+      L.tileLayer(SATELLITE_URL, { maxZoom: TILE_MAX_ZOOM, attribution: SATELLITE_ATTRIBUTION, zIndex: 2 }),
+      L.tileLayer(SATELLITE_LABELS_URL, { maxZoom: TILE_MAX_ZOOM, zIndex: 3 }),
+    ].map((layer) => layer.addTo(map));
+    const box = containerRef.current;
+    box?.classList.add('is-aerial');
+    return () => {
+      layers.forEach((layer) => layer.remove());
+      box?.classList.remove('is-aerial');
+    };
+  }, [aerial]);
 
   // The pins, each lost pet's with the dial of its search. Pets on one spot are one pin with a count.
   useEffect(() => {

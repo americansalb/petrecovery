@@ -204,7 +204,7 @@ describe('the links that still open the search screen are known, each for its re
   // files that build one are listed here, and a new one fails this test until it is decided.
   const ALLOWED = {
     'app/lib/searchHome.js': 'the rule itself: reports the pet\'s page does not run',
-    'app/cases/[caseNumber]/CasePageClient.js': 'the quiet line at the foot of the owner\'s page, and "Open Max\'s search" on the older page of a report this page cannot search',
+    'app/cases/[caseNumber]/CasePageClient.js': '"Open Max\'s search" and the like, on the older page of a report with no place on the map',
     'app/dashboard/page.js': 'the banner of a walk that is being recorded on the search screen, which only that screen can stop',
   };
 

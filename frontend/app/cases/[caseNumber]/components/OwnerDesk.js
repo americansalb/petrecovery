@@ -428,7 +428,7 @@ function Step({ step, open, onToggle, form, setForm, desk, now }) {
 }
 
 /** The plan, open: how this search is run, every step in its order, and a task of the person's own. */
-function PlanBody({ data, steps, desk, stepOpen, setStepOpen, form, setForm, now }) {
+function PlanBody({ data, steps, desk, stepOpen, setStepOpen, form, setForm, now, advice = null }) {
   const other = (data.kinds || []).find((k) => k.kind === 'OTHER') || null;
   const hasOther = steps.some((s) => s.kind === 'OTHER');
   return (
@@ -440,6 +440,24 @@ function PlanBody({ data, steps, desk, stepOpen, setStepOpen, form, setForm, now
         ))}
       </ol>
       {data.plan?.footNote && <p className={SOFT}>{data.plan.footNote}</p>}
+      {/* The advice engine's steps for this pet at this stage, word for word, under the line that says whose they are. */}
+      {advice?.steps.length > 0 && (
+        <details className="group rounded-xl bg-midnight-50">
+          <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 px-3 text-[13px] font-bold leading-[18px] text-midnight-900 [&::-webkit-details-marker]:hidden">
+            {advice.source}
+            <ChevronDown className="h-4 w-4 shrink-0 text-midnight-500 transition-transform group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <div className={`${SOFT} flex flex-col gap-1.5 px-3 pb-3`}>
+            {[...advice.steps, ...advice.more].map((s) => (
+              <p key={s.full}>{s.full}</p>
+            ))}
+            {advice.mistakes.length > 0 && <p className="pt-1 font-bold text-midnight-900">What to avoid</p>}
+            {advice.mistakes.map((m) => (
+              <p key={m.full}>{m.full}</p>
+            ))}
+          </div>
+        </details>
+      )}
       {other &&
         !hasOther &&
         (form === 'OTHER' ? (
@@ -673,10 +691,8 @@ export default function OwnerDesk({ desk, flow, name, caseNumber, onShare, updat
   const seen = desk.seen;
   const news = useMemo(() => newsSighting(seen?.sightings || [], now), [seen, now]);
   // What the advice engine says first to someone going to their pet, word for word (the search screen's owner card has the same line).
-  const advice = useMemo(
-    () => (news && seen ? adviceFor({ petSpecies: seen.pet?.species, escapeScenario: seen.pet?.howOut, petDescription: seen.pet?.description, lastSeenAt: seen.lostAt }).mistakes[0]?.full || '' : ''),
-    [news, seen]
-  );
+  const siteAdvice = useMemo(() => (seen ? adviceFor({ petSpecies: seen.pet?.species, escapeScenario: seen.pet?.howOut, petDescription: seen.pet?.description, lastSeenAt: seen.lostAt }) : null), [seen]);
+  const advice = (news && siteAdvice?.mistakes[0]?.full) || '';
   const tips = useMemo(
     () => deskTips({ name, next, areas: flow.areas, people, kinds, tasks, talk: desk.talk, news, advice, timeZone: seen?.timeZone, now }),
     [name, next, flow.areas, people, kinds, tasks, desk.talk, news, advice, seen, now]
@@ -754,7 +770,7 @@ export default function OwnerDesk({ desk, flow, name, caseNumber, onShare, updat
       Reading how the search stands.
     </p>
   );
-  const planPart = desk.plan ? <PlanBody data={desk.plan} steps={steps} desk={desk} stepOpen={stepOpen} setStepOpen={setStepOpen} form={form} setForm={setForm} now={now} /> : null;
+  const planPart = desk.plan ? <PlanBody data={desk.plan} steps={steps} desk={desk} stepOpen={stepOpen} setStepOpen={setStepOpen} form={form} setForm={setForm} now={now} advice={siteAdvice} /> : null;
   const teamPart = people ? (
     <TeamBody team={team} held={flow.held} next={next} lines={lines} desk={desk} now={now} name={name} writeTo={writeTo} setWriteTo={setWriteTo} onAsk={(p) => askPerson(p, next)} onUnask={unaskPerson} all={all} setAll={setAll} said={said} talkRef={talkBox} />
   ) : (
