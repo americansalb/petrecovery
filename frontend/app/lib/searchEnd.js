@@ -65,15 +65,18 @@ export async function forceMembersOf(caseId) {
 /**
  * What each person is told. `helped` is whether they helped on the search
  * themselves (they are thanked) or are in a force looking for the pet.
+ * `byOwner` is false when an admin closed it: the owner is only said to have
+ * closed a search they closed.
  */
-export function endNotice(pet, status, { helped }) {
+export function endNotice(pet, status, { helped, byOwner = true }) {
   const name = known(pet?.petName) || 'The pet';
   const owner = known(String(pet?.ownerName || '').trim().split(/\s+/)[0]) || 'The owner';
   const thanks = helped ? ' Thank you for helping.' : '';
   if (status === 'REUNITED') {
     return { title: `${name} is home`, message: `${name} is back with the family and the search is over.${thanks}` };
   }
-  return { title: `The search for ${name} has ended`, message: `${owner} closed the search for ${name}.${thanks}` };
+  const closed = byOwner ? `${owner} closed the search for ${name}.` : `The search for ${name} was closed.`;
+  return { title: `The search for ${name} has ended`, message: `${closed}${thanks}` };
 }
 
 /**
@@ -94,8 +97,9 @@ export async function endSearch({ pet, status, actorId = null, now = Date.now() 
   const helpers = [...helping].filter((id) => !skip.has(id));
   const others = [...members].filter((id) => !skip.has(id) && !helping.has(id));
   const kind = status === 'REUNITED' ? 'HOME' : 'CLOSED';
+  const byOwner = !actorId || actorId === pet.reporterId;
   const base = { type: 'CASE_UPDATE', data: { caseId, caseNumber: pet.caseNumber || null, kind }, actionUrl: pet.caseNumber ? `/cases/${pet.caseNumber}` : null };
-  if (helpers.length) await createBulkNotifications(helpers, { ...base, ...endNotice(pet, status, { helped: true }) });
-  if (others.length) await createBulkNotifications(others, { ...base, ...endNotice(pet, status, { helped: false }) });
+  if (helpers.length) await createBulkNotifications(helpers, { ...base, ...endNotice(pet, status, { helped: true, byOwner }) });
+  if (others.length) await createBulkNotifications(others, { ...base, ...endNotice(pet, status, { helped: false, byOwner }) });
   return { closed, helpers: helpers.length, members: others.length };
 }

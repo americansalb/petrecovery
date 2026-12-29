@@ -172,6 +172,16 @@ describe('the search is closed, or not over', () => {
     expect(prisma.searchZoneVisit.updateMany.mock.calls[0][0].data.outcome).toBe('ENDED');
   });
 
+  test('closed by an admin, nobody is told the owner closed it', async () => {
+    getServerSession.mockResolvedValue({ user: { id: 'u-admin', role: 'ADMIN' } });
+    await post({ status: 'CLOSED_OTHER', resolutionNotes: 'The owner called.' });
+    const byUser = told();
+    expect(byUser['u-david'].message).toBe('The search for Pip was closed. Thank you for helping.');
+    expect(byUser['u-fay'].message).toBe('The search for Pip was closed.');
+    // The page the admin does it on says the owner is not told (app/admin/missions/[missionId]/page.js).
+    expect(byUser['u-avery']).toBeUndefined();
+  });
+
   test('a status change that does not end the search tells nobody and closes nothing', async () => {
     const res = await post({ status: 'SIGHTING_REPORTED' });
     expect(res.status).toBeLessThan(300);

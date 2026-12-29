@@ -60,3 +60,15 @@ export const OPEN_CASE_STATUSES = Object.freeze(['ACTIVE', 'IN_PROGRESS', 'SIGHT
 export function isCaseOpen(status) {
   return OPEN_CASE_STATUSES.includes(status);
 }
+
+/**
+ * A status change leaves a line in the report's updates (POST
+ * /api/missions/[missionId]/status): "Status changed from ACTIVE to
+ * CLOSED_OTHER. Notes: <the reason>". This reads one back as { from, to,
+ * reason }, or null for something a person wrote. The reason is for whoever
+ * runs the report, so the public page leaves these lines out.
+ */
+export function readStatusLine(content) {
+  const m = /^Status changed from (\w+) to (\w+)(?:\. Notes: ([\s\S]*))?$/.exec(String(content || '').trim());
+  return m ? { from: m[1], to: m[2], reason: m[3] || '' } : null;
+}

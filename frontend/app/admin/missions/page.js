@@ -169,8 +169,8 @@ export default function AdminMissionsPage() {
     }
   };
 
-  // A row opens the pet's own page. The editor at /admin/missions/[missionId] reads a report its route no longer sends
-  // that way, and shows an error.
+  // A row opens the pet's own page. Edit, beside Delete, opens the report for an admin (/admin/missions/[missionId]):
+  // its status with a reason, its notes and its Rescue Forces.
   const openReport = (caseItem) => router.push('/cases/' + encodeURIComponent(caseItem.missionNumber));
 
   // Single mission delete handler
@@ -766,6 +766,26 @@ export default function AdminMissionsPage() {
                         {caseItem.updatesCount || 0}
                       </td>
                       <td style={{ ...cellStyle, textAlign: 'center', position: 'sticky', right: 0, background: 'white', padding: '1rem 0.75rem' }} onClick={(e) => e.stopPropagation()}>
+                        <Link
+                          href={'/admin/missions/' + encodeURIComponent(caseItem.id)}
+                          aria-label={`Edit ${caseItem.missionNumber}`}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            marginBottom: '0.375rem',
+                            padding: '0.375rem 0.75rem',
+                            background: 'white',
+                            color: '#0f172a',
+                            border: '1px solid #94a3b8',
+                            borderRadius: '6px',
+                            fontSize: '0.75rem',
+                            fontWeight: '600',
+                            textDecoration: 'none',
+                          }}
+                        >
+                          Edit
+                        </Link>
                         <button
                           onClick={() => {
                             if (window.confirm(`Are you sure you want to delete mission ${caseItem.missionNumber}? This cannot be undone.`)) {
@@ -774,6 +794,7 @@ export default function AdminMissionsPage() {
                           }}
                           disabled={deletingId === caseItem.id}
                           style={{
+                            width: '100%',
                             padding: '0.375rem 0.75rem',
                             background: deletingId === caseItem.id ? '#fca5a5' : '#fee2e2',
                             color: '#dc2626',

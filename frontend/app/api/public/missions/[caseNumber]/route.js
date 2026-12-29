@@ -13,6 +13,7 @@
 import { parsePlace } from '@/app/lib/placeLabel';
 import { publicDetails, finderGuide } from '@/app/lib/caseDetails';
 import { casePhone } from '@/app/lib/caseLabels';
+import { readStatusLine } from '@/app/lib/caseStatus';
 import { zoneFor } from '@/app/lib/caseZone';
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
@@ -255,9 +256,10 @@ export async function GET(request, { params }) {
             : s.reportedBy.firstName)
       })),
       sightingsCount: missionData.sightings?.length || 0,
-      // Updates for timeline: the owner's own, newest ten
+      // Updates for timeline: the owner's own, newest ten. Not the line a status change leaves: it carries the
+      // reason they gave, which is not public, and the page says the pet is home in its own words.
       updates: (missionData.updates || [])
-        .filter((u) => u.authorId && u.authorId === missionData.reporterId)
+        .filter((u) => u.authorId && u.authorId === missionData.reporterId && !readStatusLine(u.content))
         .slice(0, 10)
         .map(({ authorId, ...update }) => update)
     };

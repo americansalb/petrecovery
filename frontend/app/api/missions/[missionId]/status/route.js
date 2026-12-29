@@ -134,19 +134,17 @@ export async function POST(request, { params }) {
       updatedAt: new Date(),
     };
 
-    // Handle resolution for terminal statuses
+    // How it ended belongs to the status it ended with. An outcome left over from before would win over the new
+    // status (caseStatus in app/lib/caseLabels.js): a report put back to open still read "Reunited" everywhere.
     if (status === 'REUNITED' || status === 'CLOSED_OTHER') {
       updateData.resolvedAt = new Date();
-
-      if (resolution && validResolutions.includes(resolution)) {
-        updateData.resolution = resolution;
-      } else if (status === 'REUNITED') {
-        updateData.resolution = 'REUNITED';
-      }
-
-      if (resolutionNotes) {
-        updateData.resolutionNotes = resolutionNotes;
-      }
+      if (validResolutions.includes(resolution)) updateData.resolution = resolution;
+      else updateData.resolution = status === 'REUNITED' ? 'REUNITED' : null;
+      updateData.resolutionNotes = resolutionNotes || null;
+    } else {
+      updateData.resolvedAt = null;
+      updateData.resolution = null;
+      updateData.resolutionNotes = null;
     }
 
     // Update case and create status change note in transaction

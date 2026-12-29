@@ -133,6 +133,13 @@ describe("the pet's page data says who the owner is, by Mission Control's rule",
     expect((await pageData(`rp_owner_case-1=${mine.key}`)).body.viewerIsOwner).toBe(true);
   });
 
+  test('the reason an owner gave for a status change is not on the page, and what they told everyone is', async () => {
+    const line = (id, content) => ({ id, content, createdAt: new Date(), isPinned: false, authorId: 'guest-account' });
+    prisma.case.findUnique.mockResolvedValue({ ...PET, updates: [line('u-1', 'Status changed from ACTIVE to CLOSED_OTHER. Notes: not for the neighbors'), line('u-2', 'She answers to a whistle.')] });
+    expect((await pageData('')).body.updates.map((u) => u.id)).toEqual(['u-2']);
+    expect((await pageData(`rp_owner_case-1=${mine.key}`)).body.updates.map((u) => u.id)).toEqual(['u-2']);
+  });
+
   test('how many neighbors were alerted goes to the owner alone', async () => {
     prisma.alert = { count: jest.fn().mockResolvedValue(12) };
     try {

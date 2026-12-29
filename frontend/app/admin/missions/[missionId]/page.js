@@ -1,806 +1,293 @@
 'use client';
 
 /**
- * Admin Case Detail Page
- * Phase 13-14: Lost Pet Missions MVP (TASK-C03-A)
+ * One report, for an admin: what it says, its status, the Rescue Forces on
+ * it, and the notes kept with it.
  *
- * Shows complete case details with notes timeline and status update controls
+ * It reads the report as GET /api/missions/[missionId] sends it: the row
+ * itself, with `reporter`, `updates` and `assignments`. The page had fallen
+ * behind that route and showed an error for every report, so
+ * __tests__/admin-report-page.test.js draws it from the real routes.
+ *
+ * There is no coordinator here: a report has no field for one, and
+ * assign-coordinator answers 410. Whoever runs the search is its owner.
  */
 
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
-import { useRouter } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { isAdmin } from '@/app/lib/permissions';
+import { CASE_STATUSES, caseStatusColors, caseStatusLabel, isCaseOpen, readStatusLine } from '@/app/lib/caseStatus';
+import { known } from '@/app/lib/caseLabels';
+import { speciesLabel } from '@/app/lib/species';
+import { UPDATE_MAX } from '@/app/lib/searchText';
 
-export default function CaseDetailPage({ params }) {
-  const { data: session, status } = useSession();
+const FIELD = 'w-full rounded-lg border border-midnight-300 bg-white px-3 py-2 text-sm text-midnight-900 disabled:opacity-50';
+const SOLID = 'rounded-lg bg-midnight-900 px-4 py-2 text-sm font-semibold text-white hover:bg-midnight-700 disabled:opacity-40';
+const OUTLINE = 'rounded-lg border border-midnight-300 bg-white px-3 py-1.5 text-sm font-semibold text-midnight-900 hover:bg-midnight-50 disabled:opacity-40';
+
+// A force that is no longer looking keeps its place on the report until it is taken off.
+const NOT_LOOKING = { COMPLETED: 'finished', WITHDRAWN: 'withdrew' };
+
+const when = (date) => (date ? new Date(date).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) : '');
+const fullName = (person) => [person?.firstName, person?.lastName].filter(Boolean).join(' ');
+
+/** Asks one of the site's routes. Gives back its answer, or throws what it said was wrong. */
+async function ask(url, method = 'GET', body) {
+  const res = await fetch(url, body ? { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { method });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message || data.error || 'That did not work. Try again in a moment.');
+  return data;
+}
+
+export default function AdminReportPage() {
+  const { data: session, status: signedIn } = useSession();
   const router = useRouter();
+  const { missionId } = useParams();
+  const admin = signedIn === 'authenticated' && isAdmin(session);
 
-  // Case data
-  const [missionData, setMissionData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [report, setReport] = useState(null);
   const [error, setError] = useState(null);
-  const [legalError, setLegalError] = useState(null);
+  const [forces, setForces] = useState([]);
+  const [forcesError, setForcesError] = useState(null);
 
-  // Status update state
   const [newStatus, setNewStatus] = useState('');
-  const [statusReason, setStatusReason] = useState('');
-  const [updatingStatus, setUpdatingStatus] = useState(false);
-  const [statusUpdateError, setStatusUpdateError] = useState(null);
+  const [reason, setReason] = useState('');
+  const [note, setNote] = useState('');
+  const [forceId, setForceId] = useState('');
+  const [busy, setBusy] = useState(null); // which part is saving: 'status', 'note' or 'force'
+  const [said, setSaid] = useState({}); // what each part last said: { status: { ok, text } }
 
-  // Note state
-  const [noteContent, setNoteContent] = useState('');
-  const [addingNote, setAddingNote] = useState(false);
-  const [noteError, setNoteError] = useState(null);
-
-  // Assignment state (Phase 22-24: TASK-R05)
-  const [availableCoordinators, setAvailableCoordinators] = useState([]);
-  const [availableSquads, setAvailableSquads] = useState([]);
-  const [assigningCoordinator, setAssigningCoordinator] = useState(false);
-  const [assigningSquad, setAssigningSquad] = useState(false);
-  const [assignmentMessage, setAssignmentMessage] = useState(null); // { type: 'success' | 'error', text: '...' }
-
-  // Auth check and redirect
   useEffect(() => {
-    if (status === 'unauthenticated') {
-      router.push('/login?callbackUrl=' + encodeURIComponent('/admin/missions/' + params.id));
-    } else if (status === 'authenticated' && !isAdmin(session)) {
-      router.push('/dashboard');
-    }
-  }, [status, session, router, params.id]);
+    if (signedIn === 'unauthenticated') router.push('/login?callbackUrl=' + encodeURIComponent('/admin/missions/' + missionId));
+    else if (signedIn === 'authenticated' && !admin) router.push('/dashboard');
+  }, [signedIn, admin, router, missionId]);
 
-  // Fetch case data
+  const load = useCallback(async () => {
+    const data = await ask('/api/missions/' + encodeURIComponent(missionId));
+    setReport(data);
+    setNewStatus(data.status);
+  }, [missionId]);
+
   useEffect(() => {
-    if (status === 'authenticated' && isAdmin(session)) {
-      fetchMission();
-    }
-  }, [status, session, params.id]);
+    if (!admin) return;
+    load().catch((err) => setError(err.message));
+    ask('/api/admin/rescue-forces')
+      .then((data) => setForces(data.squads.filter((force) => force.isActive)))
+      .catch((err) => setForcesError(err.message));
+  }, [admin, load]);
 
-  // Fetch assignment options (Phase 22-24: TASK-R05)
-  useEffect(() => {
-    if (status === 'authenticated' && isAdmin(session)) {
-      fetchAssignmentOptions();
-    }
-  }, [status, session]);
-
-  const fetchAssignmentOptions = async () => {
+  // One change at a time: save it, read the report again, and say how it went beside the button that did it.
+  const act = async (part, save, done) => {
+    setBusy(part);
+    setSaid((s) => ({ ...s, [part]: null }));
     try {
-      // Fetch available coordinators (ADMIN/MODERATOR users)
-      const usersResponse = await fetch('/api/users');
-      if (usersResponse.ok) {
-        const usersData = await usersResponse.json();
-        const staffUsers = usersData.users.filter(u =>
-          u.role === 'ADMIN' || u.role === 'MODERATOR'
-        );
-        setAvailableCoordinators(staffUsers);
-      }
-
-      // Fetch active squads
-      const squadsResponse = await fetch('/api/squads');
-      if (squadsResponse.ok) {
-        const squadsData = await squadsResponse.json();
-        const activeSquads = squadsData.squads.filter(s => s.isActive);
-        setAvailableSquads(activeSquads);
-      }
+      await save();
+      await load();
+      setSaid((s) => ({ ...s, [part]: { ok: true, text: done } }));
     } catch (err) {
-      console.error('Failed to fetch assignment options:', err);
-    }
-  };
-
-  const fetchMission = async () => {
-    setLoading(true);
-    setError(null);
-    setLegalError(null);
-
-    try {
-      const response = await fetch('/api/missions/' + params.id);
-      const data = await response.json();
-
-      if (!response.ok) {
-        if (response.status === 403 && data.code === 'WAIVER_NOT_ACCEPTED') {
-          setLegalError({
-            message: data.message,
-            redirectTo: data.redirectTo
-          });
-          return;
-        }
-        if (response.status === 404) {
-          setError('Mission not found');
-          return;
-        }
-        throw new Error(data.error || 'Failed to fetch case');
-      }
-
-      setMissionData(data.case);
-      setNewStatus(data.case.status);
-    } catch (err) {
-      setError(err.message);
+      setSaid((s) => ({ ...s, [part]: { ok: false, text: err.message } }));
     } finally {
-      setLoading(false);
+      setBusy(null);
     }
   };
 
-  const handleStatusUpdate = async () => {
-    if (!newStatus || newStatus === missionData.status) return;
-
-    setUpdatingStatus(true);
-    setStatusUpdateError(null);
-    try {
-      const response = await fetch('/api/missions/' + params.id + '/status', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          status: newStatus,
-          statusReason: statusReason.trim() || null
-        })
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        if (response.status === 403 && data.code === 'WAIVER_NOT_ACCEPTED') {
-          setLegalError({
-            message: data.message,
-            redirectTo: data.redirectTo
-          });
-          return;
-        }
-        throw new Error(data.error || 'Failed to update status');
-      }
-
-      setStatusReason('');
-      await fetchMission();
-    } catch (err) {
-      setStatusUpdateError(err.message);
-    } finally {
-      setUpdatingStatus(false);
-    }
-  };
-
-  const handleAddNote = async (e) => {
-    e.preventDefault();
-    if (!noteContent.trim()) return;
-
-    setAddingNote(true);
-    setNoteError(null);
-    try {
-      const response = await fetch('/api/missions/' + params.id + '/notes', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: noteContent.trim() })
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        if (response.status === 403 && data.code === 'WAIVER_NOT_ACCEPTED') {
-          setLegalError({
-            message: data.message,
-            redirectTo: data.redirectTo
-          });
-          return;
-        }
-        throw new Error(data.error || 'Failed to add note');
-      }
-
-      setNoteContent('');
-      await fetchMission();
-    } catch (err) {
-      setNoteError(err.message);
-    } finally {
-      setAddingNote(false);
-    }
-  };
-
-  // Phase 22-24: TASK-R05 - Assignment handlers
-  const handleCoordinatorAssignment = async (coordinatorId) => {
-    setAssigningCoordinator(true);
-    setAssignmentMessage(null);
-
-    try {
-      const response = await fetch('/api/missions/' + params.id + '/assign-coordinator', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ coordinatorId })
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || data.error || 'Failed to assign coordinator');
-      }
-
-      setAssignmentMessage({ type: 'success', text: data.message });
-      await fetchMission();
-      setTimeout(() => setAssignmentMessage(null), 3000);
-    } catch (err) {
-      setAssignmentMessage({ type: 'error', text: err.message });
-      setTimeout(() => setAssignmentMessage(null), 5000);
-    } finally {
-      setAssigningCoordinator(false);
-    }
-  };
-
-  const handleSquadAssignment = async (squadId) => {
-    setAssigningSquad(true);
-    setAssignmentMessage(null);
-
-    try {
-      const response = await fetch('/api/missions/' + params.id + '/assign-squad', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ squadId })
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || data.error || 'Failed to assign rescue force');
-      }
-
-      setAssignmentMessage({ type: 'success', text: data.message });
-      await fetchMission();
-      setTimeout(() => setAssignmentMessage(null), 3000);
-    } catch (err) {
-      setAssignmentMessage({ type: 'error', text: err.message });
-      setTimeout(() => setAssignmentMessage(null), 5000);
-    } finally {
-      setAssigningSquad(false);
-    }
-  };
-
-  if (loading) {
-    return (
-      <div style={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: '#f9fafb'
-      }}>
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: '2rem', marginBottom: '1rem' }}>📋</div>
-          <div style={{ color: '#64748b' }}>Loading case...</div>
-        </div>
-      </div>
-    );
-  }
+  const back = <Link href="/admin/missions" className={`${OUTLINE} inline-flex items-center`}>Back to the list</Link>;
 
   if (error) {
     return (
-      <div style={{ minHeight: '100vh', background: '#f9fafb', padding: '2rem' }}>
-        <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
-          <button
-            onClick={() => router.push('/admin/missions')}
-            style={{
-              padding: '0.5rem 1rem',
-              background: 'white',
-              border: '1px solid #d1d5db',
-              borderRadius: '6px',
-              cursor: 'pointer',
-              marginBottom: '1rem'
-            }}
-          >
-            ← Back to Cases
-          </button>
-          <div style={{
-            padding: '2rem',
-            background: '#fee2e2',
-            border: '1px solid #ef4444',
-            borderRadius: '12px',
-            color: '#991b1b'
-          }}>
-            Error: {error}
-          </div>
-        </div>
-      </div>
+      <Page>
+        {back}
+        <p role="alert" className="mt-4 rounded-xl border border-red-300 bg-red-50 p-6 text-red-800">This report could not be opened: {error}</p>
+      </Page>
     );
   }
+  if (!report) return <Page><p className="py-24 text-center text-midnight-600">Loading the report...</p></Page>;
 
-  if (!missionData) {
-    return null;
-  }
+  const api = '/api/missions/' + encodeURIComponent(report.id);
+  const petName = known(report.petName) || (report.reportType === 'FOUND' ? 'Found pet' : 'No name given');
+  const colors = caseStatusColors(report.status);
+  const onIt = report.assignments.filter((a) => a.rescueSquad);
+  const canAdd = forces.filter((force) => !onIt.some((a) => a.rescueSquad.id === force.id));
 
-  const statusColors = {
-    'OPEN': { bg: '#dbeafe', color: '#1e40af' },
-    'ACTIVE_SEARCH': { bg: '#fef3c7', color: '#92400e' },
-    'RESOLVED': { bg: '#d1fae5', color: '#065f46' },
-    'CLOSED_OTHER': { bg: '#e5e7eb', color: '#374151' }
+  const saveStatus = () =>
+    act('status', async () => {
+      await ask(`${api}/status`, 'POST', { status: newStatus, resolutionNotes: reason.trim() || undefined });
+      setReason('');
+    }, `The status is now ${caseStatusLabel(newStatus)}.`);
+
+  const saveNote = (e) => {
+    e.preventDefault();
+    act('note', async () => {
+      await ask(`${api}/notes`, 'POST', { content: note.trim() });
+      setNote('');
+    }, 'Note added.');
   };
-  const statusColor = statusColors[missionData.status] || statusColors['OPEN'];
+
+  const addForce = () => {
+    const force = canAdd.find((f) => f.id === forceId);
+    act('force', async () => {
+      await ask(`${api}/assign-squad`, 'POST', { squadId: forceId });
+      setForceId('');
+    }, `${force.name} is on this report.`);
+  };
+
+  // The route takes every force off when it is not told which, so it is always told.
+  const takeOff = ({ id, name }) => {
+    if (!window.confirm(`Take ${name} off this report? What its members logged through the force for this pet (sign-ups, areas, sightings and messages) is deleted with it. This cannot be undone.`)) return;
+    act('force', () => ask(`${api}/assign-squad`, 'DELETE', { squadId: id }), `${name} is off this report.`);
+  };
 
   return (
-    <div style={{ minHeight: '100vh', background: '#f9fafb', padding: '2rem' }}>
-      <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
-        {/* Back Button */}
-        <button
-          onClick={() => router.push('/admin/missions')}
-          style={{
-            padding: '0.5rem 1rem',
-            background: 'white',
-            border: '1px solid #d1d5db',
-            borderRadius: '6px',
-            cursor: 'pointer',
-            marginBottom: '1rem'
-          }}
-        >
-          ← Back to Cases
-        </button>
+    <Page>
+      <div className="flex flex-wrap gap-2">
+        {back}
+        <Link href={'/cases/' + encodeURIComponent(report.caseNumber)} className={`${OUTLINE} inline-flex items-center`}>Open the pet&apos;s page</Link>
+      </div>
 
-        {/* Header */}
-        <div style={{ marginBottom: '2rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
-            <h1 style={{ fontSize: '2rem', fontWeight: '700', color: '#111827', margin: 0 }}>
-              {missionData.missionNumber}
-              <span style={{
-                fontSize: '0.75rem',
-                padding: '0.125rem 0.5rem',
-                backgroundColor: '#fee2e2',
-                color: '#991b1b',
-                borderRadius: '0.25rem',
-                fontWeight: '600',
-                marginLeft: '0.5rem'
-              }}>
-                🔒 ADMIN ONLY
-              </span>
-            </h1>
-            <span style={{
-              padding: '0.5rem 1rem',
-              background: statusColor.bg,
-              color: statusColor.color,
-              borderRadius: '12px',
-              fontSize: '0.875rem',
-              fontWeight: '600'
-            }}>
-              {missionData.status.replace('_', ' ')}
-            </span>
-            {missionData.isUrgent && (
-              <span style={{
-                padding: '0.5rem 1rem',
-                background: '#fee2e2',
-                color: '#991b1b',
-                borderRadius: '12px',
-                fontSize: '0.875rem',
-                fontWeight: '600'
-              }}>
-                ⚠️ URGENT
-              </span>
-            )}
-          </div>
-          <p style={{ color: '#6b7280', margin: 0 }}>
-            {missionData.city}, {missionData.state}
-          </p>
+      <header className="mb-6 mt-5">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-bold text-midnight-900 sm:text-3xl">{petName}</h1>
+          <span className="rounded-full border px-3 py-1 text-sm font-semibold" style={{ background: colors.bg, borderColor: colors.border, color: colors.text }}>
+            {caseStatusLabel(report.status)}
+          </span>
+          {report.priority === 'URGENT' && <span className="rounded-full border border-red-600 px-3 py-1 text-sm font-semibold text-red-800">Urgent</span>}
+        </div>
+        <p className="mt-1 text-midnight-600">
+          {report.caseNumber} · {report.reportType === 'FOUND' ? 'Found' : 'Lost'} {speciesLabel(report.petSpecies).toLowerCase()} · {report.lastSeenAddress}
+        </p>
+      </header>
+
+      <div className="grid gap-5 lg:grid-cols-3">
+        <div className="space-y-5 lg:order-2">
+          <Section title="Status">
+            <label htmlFor="report-status" className="mb-1 block text-sm font-semibold text-midnight-700">Change it to</label>
+            <select id="report-status" value={newStatus} onChange={(e) => setNewStatus(e.target.value)} disabled={busy === 'status'} className={FIELD}>
+              {CASE_STATUSES.map((s) => <option key={s} value={s}>{caseStatusLabel(s)}</option>)}
+            </select>
+            <label htmlFor="report-reason" className="mb-1 mt-3 block text-sm font-semibold text-midnight-700">Reason (optional)</label>
+            <textarea id="report-reason" rows={2} maxLength={UPDATE_MAX} value={reason} onChange={(e) => setReason(e.target.value)} disabled={busy === 'status'} className={FIELD} />
+            <p className="mb-3 mt-1 text-sm text-midnight-600">
+              The reason is kept in the notes. It is not on the pet&apos;s page.
+              {newStatus !== report.status && !isCaseOpen(newStatus) && ' The people who helped and the members of its Rescue Forces get a notice that the search is over. The owner does not.'}
+            </p>
+            <button type="button" onClick={saveStatus} disabled={busy === 'status' || newStatus === report.status} className={`${SOLID} w-full`}>
+              {busy === 'status' ? 'Saving...' : 'Save status'}
+            </button>
+            <Said {...said.status} />
+          </Section>
+
+          <Section title="Rescue Forces">
+            {onIt.length === 0 && <p className="text-sm text-midnight-600">No Rescue Force is on this report.</p>}
+            <ul className="divide-y divide-midnight-200">
+              {onIt.map(({ id, status, rescueSquad: force }) => (
+                <li key={id} className="flex items-center justify-between gap-3 py-2">
+                  <span className="min-w-0 text-sm text-midnight-900">
+                    <Link href={'/rescue-forces/' + force.id} className="font-semibold underline">{force.name}</Link>
+                    <span className="block text-midnight-600">
+                      {[force.city, force.state].filter(Boolean).join(', ')}{NOT_LOOKING[status] ? ` (${NOT_LOOKING[status]})` : ''}
+                    </span>
+                  </span>
+                  <button type="button" onClick={() => takeOff(force)} disabled={busy === 'force'} aria-label={`Take ${force.name} off this report`} className={`${OUTLINE} shrink-0`}>Take off</button>
+                </li>
+              ))}
+            </ul>
+            <label htmlFor="report-force" className="mb-1 mt-3 block text-sm font-semibold text-midnight-700">Add a Rescue Force</label>
+            <select id="report-force" value={forceId} onChange={(e) => setForceId(e.target.value)} disabled={busy === 'force' || canAdd.length === 0} className={FIELD}>
+              <option value="">{canAdd.length ? 'Pick one' : 'No other active force'}</option>
+              {canAdd.map((force) => <option key={force.id} value={force.id}>{force.name} ({force.city}, {force.state})</option>)}
+            </select>
+            <button type="button" onClick={addForce} disabled={busy === 'force' || !forceId} className={`${SOLID} mt-3 w-full`}>
+              {busy === 'force' ? 'Saving...' : 'Add this force'}
+            </button>
+            <Said {...said.force} />
+            {forcesError && <Said ok={false} text={`The list of Rescue Forces did not load: ${forcesError}`} />}
+          </Section>
         </div>
 
-        {/* Legal Error Banner */}
-        {legalError && (
-          <div style={{
-            padding: '1.5rem',
-            background: '#fef3c7',
-            border: '2px solid #fbbf24',
-            borderRadius: '12px',
-            marginBottom: '2rem'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1rem' }}>
-              <span style={{ fontSize: '1.5rem' }}>⚠️</span>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: '700', color: '#92400e', marginBottom: '0.25rem' }}>
-                  Legal Agreement Required
-                </div>
-                <div style={{ color: '#b45309', fontSize: '0.95rem' }}>
-                  {legalError.message}
-                </div>
-              </div>
-            </div>
-            <button
-              onClick={() => router.push(legalError.redirectTo)}
-              style={{
-                padding: '0.75rem 1.5rem',
-                background: '#10b981',
-                color: 'white',
-                border: 'none',
-                borderRadius: '8px',
-                fontWeight: '700',
-                cursor: 'pointer'
-              }}
-            >
-              Review & Accept Now →
-            </button>
-          </div>
-        )}
+        <div className="space-y-5 lg:order-1 lg:col-span-2">
+          <Section title="The report">
+            <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+              <Field label="Breed" value={known(report.petBreed)} />
+              <Field label="Color" value={known(report.petColor)} />
+              <Field label="Last seen" value={report.lastSeenAddress} />
+              <Field label="When" value={when(report.lastSeenAt)} />
+              <Field label="Contact name" value={report.ownerName} />
+              <Field label="Contact phone" value={report.ownerPhone} />
+              <Field label="Contact email" value={report.ownerEmail} />
+              <Field label="Reported by" value={[fullName(report.reporter), report.reporter?.email].filter(Boolean).join(', ')} />
+              <Field label="Reported" value={when(report.createdAt)} />
+              <Field label="Last changed" value={when(report.updatedAt)} />
+              <Field label="Description" value={report.petDescription} wide />
+            </dl>
+          </Section>
 
-        {/* Main Content Grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '2rem' }}>
-          {/* Left Column */}
-          <div>
-            {/* Pet Information */}
-            <Section title="Pet Information">
-              <Field label="Name" value={missionData.petName || '-'} />
-              <Field label="Species" value={missionData.petSpecies} />
-              <Field label="Breed" value={missionData.petBreed || '-'} />
-              <Field label="Color" value={missionData.petColor || '-'} />
-              <Field label="Description" value={missionData.petDescription || '-'} />
-            </Section>
-
-            {/* Last Seen Location */}
-            <Section title="Last Seen Location">
-              <Field label="City" value={missionData.city} />
-              <Field label="State" value={missionData.state} />
-              <Field label="ZIP Code" value={missionData.zipCode || '-'} />
-              <Field label="Landmark" value={missionData.lastSeenLandmark || '-'} />
-              <Field
-                label="Last Seen At"
-                value={missionData.lastSeenAt ? new Date(missionData.lastSeenAt).toLocaleString() : '-'}
-              />
-            </Section>
-
-            {/* Contact Information */}
-            <Section title="Contact Information">
-              <Field label="Name" value={missionData.contactName || '-'} />
-              <Field label="Phone" value={missionData.contactPhone || '-'} />
-              <Field label="Email" value={missionData.contactEmail || '-'} />
-            </Section>
-
-            {/* Case Notes */}
-            <Section title="Case Notes">
-              {/* Add Note Form */}
-              <form method="post" onSubmit={handleAddNote} style={{ marginBottom: '1.5rem' }}>
-                <textarea
-                  value={noteContent}
-                  onChange={(e) => setNoteContent(e.target.value)}
-                  placeholder="Add a note to this case..."
-                  rows={3}
-                  disabled={addingNote}
-                  style={{
-                    width: '100%',
-                    padding: '0.75rem',
-                    border: '1px solid #d1d5db',
-                    borderRadius: '6px',
-                    fontSize: '0.875rem',
-                    marginBottom: '0.5rem',
-                    resize: 'vertical'
-                  }}
-                />
-                {noteError && (
-                  <div style={{
-                    padding: '0.75rem',
-                    background: '#fef2f2',
-                    border: '1px solid #fecaca',
-                    borderRadius: '6px',
-                    color: '#dc2626',
-                    fontSize: '0.875rem',
-                    marginBottom: '0.5rem'
-                  }}>
-                    Error: {noteError}
-                  </div>
-                )}
-                <button
-                  type="submit"
-                  disabled={addingNote || !noteContent.trim()}
-                  style={{
-                    padding: '0.5rem 1rem',
-                    background: '#10b981',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '6px',
-                    fontSize: '0.875rem',
-                    fontWeight: '600',
-                    cursor: 'pointer',
-                    opacity: (addingNote || !noteContent.trim()) ? 0.5 : 1
-                  }}
-                >
-                  {addingNote ? 'Adding...' : 'Add Note'}
-                </button>
-              </form>
-
-              {/* Notes List */}
-              <div>
-                {missionData.notes && missionData.notes.length > 0 ? (
-                  missionData.notes.map((note) => {
-                    const typeColors = {
-                      'STATUS_CHANGE': { bg: '#fef3c7', color: '#92400e', label: 'Status Change' },
-                      'NOTE': { bg: '#e0e7ff', color: '#3730a3', label: 'Note' }
-                    };
-                    const typeColor = typeColors[note.type] || typeColors['NOTE'];
-
-                    return (
-                      <div key={note.id} style={{
-                        padding: '1rem',
-                        background: '#f9fafb',
-                        borderRadius: '8px',
-                        borderLeft: '3px solid ' + typeColor.color,
-                        marginBottom: '0.75rem'
-                      }}>
-                        <div style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.5rem',
-                          marginBottom: '0.5rem',
-                          flexWrap: 'wrap'
-                        }}>
-                          <span style={{
-                            padding: '0.25rem 0.5rem',
-                            background: typeColor.bg,
-                            color: typeColor.color,
-                            borderRadius: '4px',
-                            fontSize: '0.75rem',
-                            fontWeight: '600'
-                          }}>
-                            {typeColor.label}
-                          </span>
-                          <span style={{ fontSize: '0.875rem', color: '#6b7280' }}>
-                            {note.author.firstName} {note.author.lastName || ''}
-                          </span>
-                          <span style={{ fontSize: '0.875rem', color: '#9ca3af' }}>
-                            • {new Date(note.createdAt).toLocaleString()}
-                          </span>
-                        </div>
-                        <div style={{ fontSize: '0.875rem', color: '#374151' }}>
-                          {note.content}
-                        </div>
-                      </div>
-                    );
-                  })
-                ) : (
-                  <div style={{
-                    color: '#9ca3af',
-                    textAlign: 'center',
-                    padding: '2rem 1rem',
-                    background: '#f9fafb',
-                    borderRadius: '8px'
-                  }}>
-                    No notes yet. Add the first note above.
-                  </div>
-                )}
-              </div>
-            </Section>
-          </div>
-
-          {/* Right Column */}
-          <div>
-            {/* Status Update Controls */}
-            <Section title="Update Status">
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{
-                  display: 'block',
-                  fontSize: '0.875rem',
-                  fontWeight: '600',
-                  color: '#374151',
-                  marginBottom: '0.5rem'
-                }}>
-                  New Status
-                </label>
-                <select
-                  value={newStatus}
-                  onChange={(e) => setNewStatus(e.target.value)}
-                  disabled={updatingStatus}
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem',
-                    border: '1px solid #d1d5db',
-                    borderRadius: '6px',
-                    fontSize: '0.875rem'
-                  }}
-                >
-                  <option value="OPEN">Open</option>
-                  <option value="ACTIVE_SEARCH">Active Search</option>
-                  <option value="RESOLVED">Resolved</option>
-                  <option value="CLOSED_OTHER">Closed (Other)</option>
-                </select>
-              </div>
-
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{
-                  display: 'block',
-                  fontSize: '0.875rem',
-                  fontWeight: '600',
-                  color: '#374151',
-                  marginBottom: '0.5rem'
-                }}>
-                  Reason (optional)
-                </label>
-                <textarea
-                  value={statusReason}
-                  onChange={(e) => setStatusReason(e.target.value)}
-                  placeholder="Reason for status change..."
-                  rows={3}
-                  disabled={updatingStatus}
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem',
-                    border: '1px solid #d1d5db',
-                    borderRadius: '6px',
-                    fontSize: '0.875rem',
-                    resize: 'vertical'
-                  }}
-                />
-              </div>
-
-              {statusUpdateError && (
-                <div style={{
-                  padding: '0.75rem',
-                  background: '#fef2f2',
-                  border: '1px solid #fecaca',
-                  borderRadius: '6px',
-                  color: '#dc2626',
-                  fontSize: '0.875rem',
-                  marginBottom: '1rem'
-                }}>
-                  Error: {statusUpdateError}
-                </div>
-              )}
-
-              <button
-                onClick={handleStatusUpdate}
-                disabled={updatingStatus || newStatus === missionData.status}
-                style={{
-                  width: '100%',
-                  padding: '0.75rem',
-                  background: '#10b981',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '6px',
-                  fontWeight: '600',
-                  cursor: 'pointer',
-                  opacity: (updatingStatus || newStatus === missionData.status) ? 0.5 : 1
-                }}
-              >
-                {updatingStatus ? 'Updating...' : 'Update Status'}
-              </button>
-            </Section>
-
-            {/* Phase 22-24: TASK-R05 - Assignment Controls */}
-            <Section title="Case Assignment">
-              {/* Success/Error Messages */}
-              {assignmentMessage && (
-                <div style={{
-                  padding: '0.75rem',
-                  borderRadius: '6px',
-                  marginBottom: '1rem',
-                  background: assignmentMessage.type === 'success' ? '#d1fae5' : '#fee2e2',
-                  color: assignmentMessage.type === 'success' ? '#065f46' : '#991b1b',
-                  fontSize: '0.875rem'
-                }}>
-                  {assignmentMessage.text}
-                </div>
-              )}
-
-              {/* Coordinator Assignment */}
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{
-                  display: 'block',
-                  fontSize: '0.875rem',
-                  fontWeight: '600',
-                  color: '#374151',
-                  marginBottom: '0.5rem'
-                }}>
-                  Coordinator
-                </label>
-                <select
-                  value={missionData.coordinatorId || ''}
-                  onChange={(e) => handleCoordinatorAssignment(e.target.value || null)}
-                  disabled={assigningCoordinator}
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem',
-                    border: '1px solid #d1d5db',
-                    borderRadius: '6px',
-                    fontSize: '0.875rem',
-                    opacity: assigningCoordinator ? 0.5 : 1
-                  }}
-                >
-                  <option value="">Unassigned</option>
-                  {availableCoordinators.map(user => (
-                    <option key={user.id} value={user.id}>
-                      {user.firstName} {user.lastName || ''} ({user.role})
-                    </option>
-                  ))}
-                </select>
-                {assigningCoordinator && (
-                  <div style={{ fontSize: '0.75rem', color: '#6b7280', marginTop: '0.25rem' }}>
-                    Updating...
-                  </div>
-                )}
-              </div>
-
-              {/* Squad Assignment */}
-              <div>
-                <label style={{
-                  display: 'block',
-                  fontSize: '0.875rem',
-                  fontWeight: '600',
-                  color: '#374151',
-                  marginBottom: '0.5rem'
-                }}>
-                  Owning Squad
-                </label>
-                <select
-                  value={missionData.squadId || ''}
-                  onChange={(e) => handleSquadAssignment(e.target.value || null)}
-                  disabled={assigningSquad}
-                  style={{
-                    width: '100%',
-                    padding: '0.5rem',
-                    border: '1px solid #d1d5db',
-                    borderRadius: '6px',
-                    fontSize: '0.875rem',
-                    opacity: assigningSquad ? 0.5 : 1
-                  }}
-                >
-                  <option value="">No rescue force</option>
-                  {availableSquads.map(squad => (
-                    <option key={squad.id} value={squad.id}>
-                      {squad.name} ({squad.city}, {squad.state})
-                    </option>
-                  ))}
-                </select>
-                {assigningSquad && (
-                  <div style={{ fontSize: '0.75rem', color: '#6b7280', marginTop: '0.25rem' }}>
-                    Updating...
-                  </div>
-                )}
-              </div>
-            </Section>
-
-            {/* Case Metadata */}
-            <Section title="Case Details">
-              <Field label="Created" value={new Date(missionData.createdAt).toLocaleString()} />
-              <Field label="Updated" value={new Date(missionData.updatedAt).toLocaleString()} />
-              <Field
-                label="Created By"
-                value={(missionData.createdBy.firstName || '') + ' ' + (missionData.createdBy.lastName || '')}
-              />
-              {missionData.createdBy.email && (
-                <Field label="Email" value={missionData.createdBy.email} />
-              )}
-            </Section>
-          </div>
+          <Section title="Notes">
+            <form method="post" onSubmit={saveNote}>
+              <label htmlFor="report-note" className="mb-1 block text-sm font-semibold text-midnight-700">Add a note</label>
+              <textarea id="report-note" rows={3} maxLength={UPDATE_MAX} value={note} onChange={(e) => setNote(e.target.value)} disabled={busy === 'note'} className={FIELD} />
+              <p className="mb-3 mt-1 text-sm text-midnight-600">
+                {report.viewer?.isOwner
+                  ? 'You are the owner on this report, so a note you add is shown on the pet\'s page as the owner\'s update.'
+                  : 'A note is kept with the report. It is not on the pet\'s page.'}
+              </p>
+              <button type="submit" disabled={busy === 'note' || !note.trim()} className={SOLID}>{busy === 'note' ? 'Saving...' : 'Add note'}</button>
+              <Said {...said.note} />
+            </form>
+            <ul className="mt-5 divide-y divide-midnight-200 border-t border-midnight-200">
+              {report.updates.map((u) => <Note key={u.id} update={u} />)}
+              {report.updates.length === 0 && <li className="py-4 text-sm text-midnight-600">No notes yet.</li>}
+            </ul>
+          </Section>
         </div>
       </div>
+    </Page>
+  );
+}
+
+function Page({ children }) {
+  return (
+    <div className="min-h-screen bg-white px-4 py-6 sm:px-6">
+      <div className="mx-auto max-w-6xl">{children}</div>
     </div>
   );
 }
 
-// Helper Components
 function Section({ title, children }) {
   return (
-    <div style={{
-      background: 'white',
-      padding: '1.5rem',
-      borderRadius: '12px',
-      border: '1px solid #e5e7eb',
-      marginBottom: '1.5rem'
-    }}>
-      <h2 style={{
-        fontSize: '1.125rem',
-        fontWeight: '700',
-        color: '#111827',
-        marginBottom: '1rem',
-        marginTop: 0
-      }}>
-        {title}
-      </h2>
+    <section className="rounded-xl border border-midnight-200 bg-white p-5">
+      <h2 className="mb-3 text-lg font-bold text-midnight-900">{title}</h2>
       {children}
+    </section>
+  );
+}
+
+function Field({ label, value, wide = false }) {
+  return (
+    <div className={wide ? 'sm:col-span-2' : undefined}>
+      <dt className="text-sm text-midnight-600">{label}</dt>
+      <dd className="break-words text-sm font-medium text-midnight-900">{value || 'Not given'}</dd>
     </div>
   );
 }
 
-function Field({ label, value }) {
+/** What a part of the page last said, beside the button that did it. */
+function Said({ ok, text }) {
+  if (!text) return null;
+  return <p role={ok ? 'status' : 'alert'} className={`mt-3 text-sm font-medium ${ok ? 'text-emerald-800' : 'text-red-700'}`}>{text}</p>;
+}
+
+function Note({ update }) {
+  const change = readStatusLine(update.content);
   return (
-    <div style={{ marginBottom: '0.75rem' }}>
-      <div style={{
-        fontSize: '0.75rem',
-        fontWeight: '600',
-        color: '#6b7280',
-        textTransform: 'uppercase',
-        letterSpacing: '0.05em',
-        marginBottom: '0.25rem'
-      }}>
-        {label}
-      </div>
-      <div style={{ fontSize: '0.875rem', color: '#111827' }}>
-        {value}
-      </div>
-    </div>
+    <li className="py-3 text-sm">
+      <p className="text-midnight-600">{fullName(update.author) || 'Someone'}, {when(update.createdAt)}</p>
+      <p className="mt-0.5 whitespace-pre-line break-words text-midnight-900">
+        {change
+          ? <><strong className="font-semibold">Status changed from {caseStatusLabel(change.from)} to {caseStatusLabel(change.to)}.</strong>{change.reason ? ` ${change.reason}` : ''}</>
+          : update.content}
+      </p>
+    </li>
   );
 }
