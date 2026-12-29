@@ -261,6 +261,18 @@ controls and see my location etc". So:
   there. That it was slid is kept in memory for a moment and never put in
   the address (`askTake` in `forceContext.js`): `?search=<area>` in a link
   someone was sent opens the card and takes nothing.
+- A slide gives the area it names, or none. Found on 2026-12-28 while
+  driving the page: the force's page named the circle round a sighting the
+  search no longer had, and the pet's page, not finding it, took the next
+  area instead. So the force's page keeps a sighting's circle by the
+  search's own rule (`freshOf` and `circleSightings` in
+  `frontend/app/lib/searchZones.js`). And where the search does not have
+  the area a slide, a tap or a link named, nothing is taken: the card of
+  the area to search next opens and says so in one line ("That sighting is
+  no longer part of this search."). Only the search as it stands now says
+  an area is gone: a page that has been open a while asks it again first,
+  so the circle of a sighting sent since is found and taken. Built without
+  a drawing, as a fix.
 - An area's card is its name, how it stands, what the map shows in it,
   and one slide. Where it is and where to look are folded under it.
 - Someone out on an area has two controls: the green slide, "Slide when
@@ -300,8 +312,9 @@ controls and see my location etc". So:
 
 "Join to help" is "Join the force", and quiet beside the main action: he
 could not tell the two apart ("Now, how do I help? Do I join that, or do I
-click the help button"). Enforced by `frontend/__tests__/area-search.test.js`
-and `frontend/__tests__/lib/area-search.test.js`.
+click the help button"). Enforced by `frontend/__tests__/area-search.test.js`,
+`frontend/__tests__/lib/area-search.test.js` and
+`frontend/__tests__/slide-gives-its-area.test.js`.
 
 A sighting is sent from the pet's page too. Asked on 2026-12-27 what to
 build next, he answered "Sighting in page": until then "I've seen Max"

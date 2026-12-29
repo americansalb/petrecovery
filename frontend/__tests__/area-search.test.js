@@ -143,14 +143,22 @@ describe('helping search never leaves the page', () => {
     expect(page).toMatch(/const ownSearch = canSearch && c\.viewerIsOwner === true;/);
     expect(hook).toMatch(/if \(on && caseId && started && !readAt\.current\) load\(\);/);
     // Asking to search reads it, and the page then reads its ground again to draw the areas.
-    expect(hook).toMatch(/if \(!readAt\.current\) \{\s*load\(\)\.then\(\(data\) => \{\s*if \(data\) changed\.current\?\.\(\);/);
+    const opener = hook.slice(hook.indexOf('const open = useCallback('), hook.indexOf('const close = useCallback('));
+    expect(opener).toMatch(/const first = !readAt\.current;/);
+    expect(opener).toMatch(/if \(!data\) data = await readNow\(\);/);
+    expect(opener).toMatch(/if \(first \|\| \(there && have\)\) changed\.current\?\.\(\);/);
+    // A card opened on a board that was read reads nothing more, unless it is for an area that board does not
+    // have: the search is then asked whether it has it now (__tests__/slide-gives-its-area.test.js).
+    expect(opener).toMatch(/if \(!first && \(!asked \|\| asking\.current === asked \|\| areaByKey\(areasOf\(have\), asked\)\)\) return;/);
     // Nothing else reads a board that has not been read: not the page coming back to the front, not signing in.
     expect(hook).toMatch(/document\.visibilityState === 'visible' && readAt\.current && Date\.now\(\) - readAt\.current > AGAIN_MS/);
     expect(hook).toMatch(/if \(on && caseId && readAt\.current\) load\(\);/);
     // Until then there is no area to slide for: a plain pill asks for help by the pet's name and opens the search here.
     expect(steps).toMatch(/if \(!next\) \{\s*return \(\s*<Ghost id=\{id\} onClick=\{\(\) => flow\.open\(\)\} tint="plain" size="lg" dark=\{dark\}>\s*<span className="truncate">Help search for \{name\}<\/span>/);
     // The slide reads a board that was not read yet, and tells the page so its map draws the areas.
-    expect(hook).toMatch(/if \(!data\) \{\s*data = await load\(\);[\s\S]{0,460}if \(data\) changed\.current\?\.\(\);/);
+    expect(hook).toMatch(/if \(!data\) \{\s*data = await readNow\(\);[\s\S]{0,460}if \(data\) changed\.current\?\.\(\);/);
+    // `readNow` is the board's read, with the answer of a newer read where one took its place.
+    expect(hook).toMatch(/const readNow = useCallback\(async \(\) => \{\s*let data = await load\(\);/);
   });
 
   test('the pet\'s owner searches here like anyone: their page is not a link to another screen', () => {

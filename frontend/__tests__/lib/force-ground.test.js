@@ -262,6 +262,68 @@ describe('the area a search would give the next person', () => {
   });
 });
 
+describe('a sighting\'s circle is on this ground only while the search\'s board has it', () => {
+  // Found on 2026-12-28, driving the page: with more sightings than the board keeps circles for, the force's page
+  // named a circle the board had dropped ("Slide to go to the sighting"), and the pet's page, not finding it,
+  // gave the person another area. The page keeps a circle by the board's own rule now: the newest few fresh
+  // sightings near the search (app/lib/searchZones.js, `freshOf` and `circleSightings`), or one someone has.
+  const NEAR = { lat: 30.272, lng: -97.738 };
+  const circleRow = (id, at = NEAR) => ({ ...rows(MAX.id)[0], id: `${MAX.id}-seen-${id}`, key: `seen-${id}`, name: 'Where Max was seen', ring: RING.SEEN, sightingId: id, fromMeters: 0, toMeters: 150, centerLatitude: at.lat, centerLongitude: at.lng, heartLatitude: at.lat, heartLongitude: at.lng });
+  const seenRow = (id, minutesAgo, more = {}) => ({ id, missionId: MAX.id, latitude: NEAR.lat, longitude: NEAR.lng, sightedAt: min(minutesAgo), address: '4100 Burnet Rd, Austin, TX', ownerGoingAt: null, ...more });
+  const circlesOf = (search) => search.areas.filter((a) => a.ring === RING.SEEN).map((a) => a.key).sort();
+
+  test('with more fresh sightings than the board keeps circles for, the oldest one\'s circle is not drawn or named', async () => {
+    // The owner has set off for each of the three newest, so each has its one person. Nobody has the fourth.
+    const going = { ownerGoingAt: min(2) };
+    const sightings = [seenRow('s4', 10, going), seenRow('s3', 20, going), seenRow('s2', 30, going), seenRow('s1', 40)];
+    given({ zones: [...rows(MAX.id), ...['s4', 's3', 's2', 's1'].map((id) => circleRow(id))], sightings });
+    const { searches } = await readForceGround([MAX], { now: NOW });
+    expect(circlesOf(searches[0])).toEqual(['seen-s2', 'seen-s3', 'seen-s4']);
+    // The area named is one the board would give: before, it was 'seen-s1', which the board does not have.
+    expect(searches[0].next).toMatchObject({ seen: false, line: 'Not searched yet' });
+    expect(searches[0].areas.map((a) => a.key)).toContain(searches[0].next.key);
+  });
+
+  test('a circle made for a sighting far from the search is not drawn or named', async () => {
+    // 6 km north: further than anyone is sent to a sighting (SEEN_CIRCLE_REACH_METERS, 5 km).
+    const far = { lat: CENTER.lat + 6000 / 111320, lng: CENTER.lng };
+    given({ zones: [...rows(MAX.id), circleRow('far', far)], sightings: [seenRow('far', 15, { latitude: far.lat, longitude: far.lng })] });
+    const { searches } = await readForceGround([MAX], { now: NOW });
+    expect(circlesOf(searches[0])).toEqual([]);
+    expect(searches[0].next.seen).toBe(false);
+    // It is still the pet's latest sighting, for the pin on the map.
+    expect(searches[0].seen).toMatchObject({ lat: far.lat, fresh: true });
+  });
+
+  test('a circle someone has stays drawn until they are done, as on the board', async () => {
+    const sightings = [seenRow('s4', 10), seenRow('s3', 20), seenRow('s2', 30), seenRow('s1', 40)];
+    const held = { ...circleRow('s1'), visits: [open('Dana', 12)] };
+    given({ zones: [...rows(MAX.id), circleRow('s4'), circleRow('s3'), circleRow('s2'), held], sightings });
+    const { searches } = await readForceGround([MAX], { withNames: true, now: NOW });
+    expect(circlesOf(searches[0])).toEqual(['seen-s1', 'seen-s2', 'seen-s3', 'seen-s4']);
+    expect(area(searches[0], 'seen-s1').taken).toBeTruthy();
+    // A circle is one person's, so the one that is taken is never the area named.
+    expect(searches[0].next.key).not.toBe('seen-s1');
+  });
+
+  test('a sighting with no place is on no map, and still counts as one the search has read', async () => {
+    given({ zones: rows(MAX.id), sightings: [seenRow('nowhere', 5, { latitude: null, longitude: null }), seenRow('s1', 40)] });
+    const { searches } = await readForceGround([MAX], { now: NOW });
+    expect(searches[0].seen).toMatchObject({ at: min(40).toISOString(), lat: NEAR.lat, fresh: true });
+  });
+
+  test('the rule is the board\'s own: this file keeps none of its own', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', '..', 'app/lib/forceGround.js'), 'utf8');
+    expect(src).toMatch(/import \{ zoneForBoard, circleSightings, freshOf \} from '@\/app\/lib\/searchZones';/);
+    expect(src).toMatch(/const freshForBoard = freshOf\(seenAll, now\);/);
+    expect(src).toMatch(/const circles = new Set\(circleSightings\(freshForBoard, center\)\.map\(\(s\) => s\.id\)\);/);
+    expect(src).toMatch(/\.filter\(\(row\) => row\.ring !== RING\.SEEN \|\| circles\.has\(row\.sightingId\) \|\| row\.visits\.length > 0\)/);
+    // No window, count or distance of its own for a sighting.
+    const code = src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    expect(code).not.toMatch(/SIGHTING_PRIORITY_WINDOW_MS|SEEN_CIRCLES_MAX|SEEN_CIRCLE_REACH_METERS|distanceMeters/);
+  });
+});
+
 describe('the page is public, so the read changes nothing', () => {
   test('no row is made, changed or removed', async () => {
     given({ zones: rows(MAX.id, { visits: { west: [open('Dana', 500)] } }) });

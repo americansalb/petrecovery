@@ -22,8 +22,7 @@
 import prisma from '@/app/lib/prisma';
 import { RING, heldFor, rankAreas, needsSearch } from '@/app/lib/searchCircle';
 import { areaLine } from '@/app/lib/areaSearch';
-import { SIGHTING_PRIORITY_WINDOW_MS } from '@/app/lib/searchGrid';
-import { zoneForBoard } from '@/app/lib/searchZones';
+import { zoneForBoard, circleSightings, freshOf } from '@/app/lib/searchZones';
 import { searchStrength, FADE_HOURS } from '@/app/mission-control/lib/ground';
 import { freshAreas, searchedLately, FRESH_HOURS } from '@/app/lib/trail';
 
@@ -152,33 +151,37 @@ export async function readForceGround(pets = [], { withNames = false, now = Date
     list.push(row);
     rowsByCase.set(row.caseId, list);
   }
+  // Every sighting the read gave, by pet, newest first. One with no place is on no map, and still counts
+  // towards the newest the search follows (`freshOf` drops it after taking the newest, as the board's read does).
   const seenByCase = new Map();
   for (const s of sightings || []) {
-    if (typeof s.latitude !== 'number' || typeof s.longitude !== 'number') continue;
     const list = seenByCase.get(s.missionId) || [];
     list.push(s);
     seenByCase.set(s.missionId, list);
   }
+  const placed = (s) => typeof s.latitude === 'number' && typeof s.longitude === 'number';
 
   let goalFresh = 0;
   let goalTotal = 0;
   const searches = drawn.map((pet) => {
     const seenAll = seenByCase.get(pet.id) || [];
-    const latest = seenAll[0] || null;
-    const freshSeen = new Set(seenAll.filter((s) => now - new Date(s.sightedAt).getTime() <= SIGHTING_PRIORITY_WINDOW_MS).map((s) => s.id));
+    const latest = seenAll.find(placed) || null;
+    // The fresh sightings as the board takes them, by the board's own function, so each area is as urgent here
+    // as on the search's own board. The reader is nobody in particular: a circle the owner has set off for has
+    // its one person (`ownerId` is only ever compared with the reader, who is null here).
+    const freshForBoard = freshOf(seenAll, now);
+    const freshSeen = new Set(freshForBoard.map((s) => s.id));
     const own = (rowsByCase.get(pet.id) || []).map((row) => ({ ...row, visits: (row.visits || []).filter((v) => stillHeld(v, row.minutes, now)) }));
-    const shown = own
-      // The outer ring is part of a search once it is widened, and a sighting's circle while the sighting is fresh or someone has it.
-      .filter((row) => row.ring !== RING.OUTER || widened.has(pet.id))
-      .filter((row) => row.ring !== RING.SEEN || freshSeen.has(row.sightingId) || row.visits.length > 0);
     const first = own.find((row) => row.ring !== RING.SEEN);
     const center = first ? { lat: first.centerLatitude, lng: first.centerLongitude } : { lat: pet.lat, lng: pet.lng };
-    // The fresh sightings as the board takes them, so each area is as urgent here as on the search's own board.
-    // The reader is nobody in particular: a circle the owner has set off for has its one person (`ownerId` is
-    // only ever compared with the reader, who is null here).
-    const freshForBoard = seenAll
-      .filter((s) => freshSeen.has(s.id))
-      .map((s) => ({ id: s.id, lat: s.latitude, lng: s.longitude, at: s.sightedAt, ownerGoingAt: s.ownerGoingAt || null }));
+    // The circles the board has, by the board's own rule: the newest few fresh sightings near the search. A
+    // circle of any other sighting is still a row of the table, and is not ground the board gives anyone, so the
+    // page must not name it on a slide (it did: "Slide to go to the sighting" of a circle the board had dropped).
+    const circles = new Set(circleSightings(freshForBoard, center).map((s) => s.id));
+    const shown = own
+      // The outer ring is part of a search once it is widened, and a sighting's circle while the board has it or someone has it.
+      .filter((row) => row.ring !== RING.OUTER || widened.has(pet.id))
+      .filter((row) => row.ring !== RING.SEEN || circles.has(row.sightingId) || row.visits.length > 0);
     const ctx = { withNames, ownerId: THE_OWNER, caseId: pet.id, name: pet.name, sightings: freshForBoard, origin: center, now, history };
     const boards = shown.map((row) => [zoneForBoard(row, ctx), row]);
     const up = rankAreas(boards.map(([board]) => board))[0] || null;

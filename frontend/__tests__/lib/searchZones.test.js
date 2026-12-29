@@ -34,7 +34,8 @@ import { ensureGrid } from '@/app/lib/searchBoard';
 import {
   ensureZones, sweepStaleVisits, zoneForBoard, readZones, openAreas, actOnZone, widenCircle, askZone, unaskZonePerson, cannotSearch,
   zoneAskWaitingFor, markZoneAskSeen, zoneSearchersSince, zoneGroundCovered, freshSightings, streetNames,
-  ZONE_ACTIONS, ZONE_STEER_ACTIONS, SEEN_CIRCLES_MAX, ASK_STALE_MS, ASK_NOTE_MAX, CANNOT_WORDS, LATE_MS, rankAreas,
+  ZONE_ACTIONS, ZONE_STEER_ACTIONS, SEEN_CIRCLES_MAX, FRESH_SIGHTINGS_MAX, ASK_STALE_MS, ASK_NOTE_MAX, CANNOT_WORDS, LATE_MS, rankAreas,
+  freshOf, circleSightings,
 } from '@/app/lib/searchZones';
 import { RING, CIRCLES, SEEN_CIRCLE_REACH_METERS, areasOf, seenArea, heartOf, minutesFor } from '@/app/lib/searchCircle';
 import { handleFor } from '@/app/lib/searchTeam';
@@ -304,6 +305,34 @@ describe('ensureZones: the areas are made on first use, and need no map server',
     expect(made.seenNear.map((x) => x.id)).toEqual(['s-near']);
   });
 
+  test('which sightings a search follows, and which of them have a circle, is one rule', () => {
+    // A Rescue Force's page draws a search's ground without reading its board (app/lib/forceGround.js), so the
+    // two ask the same two functions. When they each had their own, the page named a circle the board had dropped.
+    const rows = [
+      sighting({ id: 'new', sightedAt: ago(5), ownerGoingAt: ago(2) }),
+      sighting({ id: 'nowhere', sightedAt: ago(6), latitude: null }),
+      sighting({ id: 'far', sightedAt: ago(7), latitude: LOST.lat + 6000 / 111320 }),
+      sighting({ id: 'b', sightedAt: ago(8) }),
+      sighting({ id: 'c', sightedAt: ago(9) }),
+      sighting({ id: 'd', sightedAt: ago(10) }),
+      sighting({ id: 'old', sightedAt: new Date(NOW - 73 * 60 * 60 * 1000) }),
+    ];
+    const fresh = freshOf(rows, NOW);
+    // The last three days, with a place. A far one is still a sighting the search knows of.
+    expect(fresh.map((x) => x.id)).toEqual(['new', 'far', 'b', 'c', 'd']);
+    expect(fresh[0]).toEqual({ id: 'new', lat: sighting().latitude, lng: LOST.lng, at: ago(5), ownerGoingAt: ago(2) });
+    // Circles: the newest few that are near.
+    expect(circleSightings(fresh, LOST).map((x) => x.id)).toEqual(['new', 'b', 'c']);
+    expect(circleSightings(fresh, LOST)).toHaveLength(SEEN_CIRCLES_MAX);
+    expect(circleSightings([], LOST)).toEqual([]);
+    expect(circleSightings(null, LOST)).toEqual([]);
+    // The newest are taken first and one with no place is dropped after, which is the order the board's read has.
+    expect(FRESH_SIGHTINGS_MAX).toBe(20);
+    const placeless = Array.from({ length: FRESH_SIGHTINGS_MAX }, (_, i) => sighting({ id: `n${i}`, latitude: null, sightedAt: ago(i + 1) }));
+    expect(freshOf([...placeless, sighting({ id: 'late', sightedAt: ago(60) })], NOW)).toEqual([]);
+    expect(freshOf(null, NOW)).toEqual([]);
+  });
+
   test('a found pet, a report with no place, and a pet that is not there have no search to draw', async () => {
     for (const pet of [{ ...PET, reportType: 'FOUND' }, { ...PET, lastSeenLatitude: null }, null]) {
       prisma.case.findUnique.mockResolvedValue(pet);
@@ -424,6 +453,21 @@ describe('readZones: the board', () => {
     prisma.searchZone.findMany.mockResolvedValue(stored([row('seen-s1', { center: { lat: sighting().latitude, lng: sighting().longitude } })]));
     const seen = (await readZones(CASE, { now: NOW })).areas.find((a) => a.key === 'seen-s1');
     expect(seen.reach).toBe('Within 500 ft of where Max was seen, 1,000 ft south of where Max was lost');
+  });
+
+  test('a circle leaves the board when newer sightings take its place: the board keeps the newest few', async () => {
+    // Four fresh sightings near the search, each with a circle already made.
+    const four = ['s4', 's3', 's2', 's1'].map((id, i) => sighting({ id, sightedAt: ago(10 + i) }));
+    prisma.caseSighting.findMany.mockResolvedValue(four);
+    expect(await freshSightings(CASE, NOW)).toEqual(freshOf(four, NOW));
+    expect(prisma.caseSighting.findMany.mock.calls[0][0].take).toBe(FRESH_SIGHTINGS_MAX);
+    const circles = four.map((x) => row(`seen-${x.id}`, { center: { lat: x.latitude, lng: x.longitude } }));
+    prisma.searchZone.findMany.mockResolvedValue(stored(circles));
+    const seen = (areas) => areas.map((a) => a.key).filter((key) => key.startsWith('seen-')).sort();
+    expect(seen((await readZones(CASE, { now: NOW })).areas)).toEqual(['seen-s2', 'seen-s3', 'seen-s4']);
+    // Someone still on the oldest one keeps it on the board until they are done.
+    prisma.searchZone.findMany.mockResolvedValue(stored(circles.map((z) => (z.key === 'seen-s1' ? { ...z, visits: [on({ zoneId: z.id })] } : z))));
+    expect(seen((await readZones(CASE, { now: NOW })).areas)).toEqual(['seen-s1', 'seen-s2', 'seen-s3', 'seen-s4']);
   });
 
   test('a circle whose sighting is old leaves the board, unless someone is still there', async () => {
