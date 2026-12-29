@@ -1222,13 +1222,13 @@
   }
 }
 
-/* The page of an animal someone saw is midnight and flash yellow (founder, 2026-12-29: "our theme of
+/* The page of an animal someone saw has the site's own midnight and yellow (founder, 2026-12-29: "our theme of
    midghtnight blue and flashlight yelllow"). */
-.seen-night .rf-seen-dot {
+.seen-page .rf-seen-dot {
   background: #facc15;
   border-color: #0f172a;
 }
-.seen-night .rf-slide.is-orange {
+.seen-page .rf-slide.is-orange {
   --c0: #facc15;
   --c1: #fde047;
 }
