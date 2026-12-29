@@ -16,7 +16,19 @@
 
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { X } from 'lucide-react';
+import { ArrowRight, Eye, PawPrint, Search, X } from 'lucide-react';
+
+/*
+ * Three ways, three kinds of card (founder, 2026-12-29: "The different buttons
+ * should be diffenettiated in some way"): lost is solid yellow and found solid
+ * midnight, as the home page's two doors are, and seen has a broken line round
+ * it, as its pin on the map has, because nobody has the animal.
+ */
+const WAYS = [
+  { href: '/report/new', icon: Search, title: 'My pet is lost', body: 'Post the alert and get the flyer.', card: 'bg-flash-400 text-midnight-900', tile: 'bg-midnight-900 text-white', go: 'bg-midnight-900 text-white' },
+  { href: '/report/found', icon: PawPrint, title: 'I have a pet I found', body: 'It is with me.', card: 'bg-midnight-800 text-white', tile: 'bg-flash-400 text-midnight-900', go: 'bg-white text-midnight-900' },
+  { href: '/report/seen', icon: Eye, title: 'I saw one, it got away', body: 'Where and when. No name or number.', card: 'border-2 border-dashed border-flash-400 text-white', tile: 'border-2 border-flash-400 text-flash-400', go: 'border-2 border-flash-400 text-flash-400' },
+];
 
 export default function ReportChooser({ open, onClose }) {
   const firstRef = useRef(null);
@@ -36,55 +48,30 @@ export default function ReportChooser({ open, onClose }) {
   return (
     <div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-labelledby="report-chooser-title">
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-midnight-950/60" />
-      <div className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 shadow-2xl">
+      <div className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-midnight-950 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 text-white shadow-2xl ring-1 ring-white/10">
         <div className="flex items-center justify-between">
-          <h2 id="report-chooser-title" className="text-lg font-extrabold tracking-tight text-midnight-900">
+          <h2 id="report-chooser-title" className="text-xl font-extrabold tracking-tight">
             Which one happened?
           </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="flex h-10 w-10 items-center justify-center rounded-full text-midnight-500 hover:bg-midnight-100"
-          >
+          <button type="button" onClick={onClose} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-xl bg-midnight-800 text-white hover:bg-midnight-700">
             <X size={20} />
           </button>
         </div>
         <div className="mt-4 grid gap-3">
-          <Link
-            ref={firstRef}
-            href="/report/new"
-            onClick={onClose}
-            className="flex min-h-[72px] items-center gap-4 rounded-2xl border-2 border-midnight-200 bg-white px-5 py-4 no-underline hover:border-midnight-400"
-          >
-            <span className="rounded-md bg-red-600 px-2.5 py-1 text-xs font-black uppercase tracking-[0.18em] text-white">Lost</span>
-            <span className="min-w-0">
-              <span className="block text-lg font-extrabold leading-tight text-midnight-900">My pet is lost</span>
-              <span className="block text-sm text-midnight-500">Post the alert and get the flyer.</span>
-            </span>
-          </Link>
-          <Link
-            href="/report/found"
-            onClick={onClose}
-            className="flex min-h-[72px] items-center gap-4 rounded-2xl border-2 border-midnight-200 bg-white px-5 py-4 no-underline hover:border-midnight-400"
-          >
-            <span className="rounded-md bg-sky-600 px-2.5 py-1 text-xs font-black uppercase tracking-[0.18em] text-white">Found</span>
-            <span className="min-w-0">
-              <span className="block text-lg font-extrabold leading-tight text-midnight-900">I have a pet I found</span>
-              <span className="block text-sm text-midnight-500">It is with me. A photo and where I found it.</span>
-            </span>
-          </Link>
-          <Link
-            href="/report/seen"
-            onClick={onClose}
-            className="flex min-h-[72px] items-center gap-4 rounded-2xl border-2 border-midnight-200 bg-white px-5 py-4 no-underline hover:border-midnight-400"
-          >
-            <span className="rounded-md bg-orange-600 px-2.5 py-1 text-xs font-black uppercase tracking-[0.18em] text-white">Seen</span>
-            <span className="min-w-0">
-              <span className="block text-lg font-extrabold leading-tight text-midnight-900">I saw one, it got away</span>
-              <span className="block text-sm text-midnight-500">Where and when. No name or number.</span>
-            </span>
-          </Link>
+          {WAYS.map((w, i) => (
+            <Link key={w.href} ref={i === 0 ? firstRef : undefined} href={w.href} onClick={onClose} className={`flex min-h-[88px] items-center gap-4 rounded-[22px] p-4 no-underline ${w.card}`}>
+              <span className={`flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[15px] ${w.tile}`}>
+                <w.icon className="h-[26px] w-[26px]" strokeWidth={2.25} aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[18px] font-extrabold leading-6 tracking-tight">{w.title}</span>
+                <span className="mt-0.5 block text-[15px] leading-5 opacity-85">{w.body}</span>
+              </span>
+              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${w.go}`}>
+                <ArrowRight className="h-5 w-5" aria-hidden="true" />
+              </span>
+            </Link>
+          ))}
         </div>
       </div>
     </div>
