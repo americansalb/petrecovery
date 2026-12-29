@@ -825,6 +825,10 @@
   color: #047857;
 }
 /* A pet's pin when it is the one the card is about: a wider ring and a pulse in its color. */
+/* An animal someone saw and nobody has: the line round it is broken. */
+.force-map a.force-pet-pin.is-seen {
+  border-style: dashed;
+}
 .force-pet-wrap.is-selected a.force-pet-pin {
   box-shadow:
     0 0 0 3px #ffffff,

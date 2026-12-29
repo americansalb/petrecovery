@@ -240,9 +240,12 @@ function areaState(area, mine = false) {
   return 'not searched yet';
 }
 
+/** A pet's own page. An animal someone saw and does not have (`url`) has one of another kind: /seen/[id]. */
+const hrefOf = (pet) => pet.url || `/cases/${encodeURIComponent(pet.caseNumber)}`;
+
 function pinFor(pet, search) {
   const link = node('a', `force-pet-pin is-${pet.status}`);
-  link.href = `/cases/${encodeURIComponent(pet.caseNumber)}`;
+  link.href = hrefOf(pet);
   link.setAttribute('aria-label', `${pet.name}, ${pet.when}`);
   link.title = pet.name;
   link.style.borderColor = PET_COLOR[pet.status] || PET_COLOR.closed;
@@ -306,7 +309,7 @@ function listFor(members, open) {
   box.appendChild(node('div', 'rf-stack-title', `${members.length} pets here`));
   members.forEach((m) => {
     const row = node('a', 'rf-stack-row');
-    row.href = `/cases/${encodeURIComponent(m.caseNumber)}`;
+    row.href = hrefOf(m);
     if (m.photo) {
       const img = node('img');
       img.alt = '';
@@ -323,7 +326,7 @@ function listFor(members, open) {
     row.addEventListener('click', (e) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
-      open(m.caseNumber);
+      open(m);
     });
     box.appendChild(row);
   });
@@ -482,12 +485,13 @@ const PHONE_FIT = 2.08;
  * { id, lat, lng, near (fly in close: a search still open), sightings: [{ id, at, lat, lng, address }],
  *   mark ({ next, picked, mine }: areas' keys), me ({ lat, lng, accuracy }: the reader's own place),
  *   aerial (the photo from above in place of the drawn map),
+ *   ring (meters: the block a place that is given roughly lies in, drawn round it),
  *   placing (a sighting's place is being put on the map), pin ({ lat, lng, by }: where it is so far, and
  *   whether it was put by hand on the map, 'map', or came from a typed street or the phone's own reading) }.
  * `onArea(key, caseId)`: an area of the search that is drawn was tapped.
  * `onPlace({ lat, lng })`: while `pet.placing`, the map was tapped or the pin dragged there.
  */
-export default function ForceMap({ force = null, pets, shown, onOpen, wide = false, stage = false, ground = null, selected = null, onSelect = null, lit = false, focus = null, home = 0, follow = false, onClose = null, pet = null, onArea = null, onPlace = null, around = null, onForce = null }) {
+export default function ForceMap({ force = null, pets, shown, onOpen, wide = false, stage = false, ground = null, selected = null, onSelect = null, lit = false, focus = null, home = 0, follow = false, onClose = null, pet = null, onArea = null, onPlace = null, around = null, onForce = null, onUrl = null }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const pinsRef = useRef(null);
@@ -508,6 +512,7 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
   const meRef = useRef(null);
   const aroundRef = useRef(around);
   const toForceRef = useRef(onForce);
+  const urlRef = useRef(onUrl);
   // The marked area the map last moved for, and whether it went out past the pet's search to show it.
   const markedRef = useRef({ key: null, out: false });
   const wasPet = useRef(null);
@@ -522,6 +527,7 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
   areaRef.current = onArea;
   placeRef.current = onPlace;
   toForceRef.current = onForce;
+  urlRef.current = onUrl;
 
   const padding = () =>
     stage && petRef.current?.screen
@@ -538,6 +544,9 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
           // of the sheet. The pet's own pill is in the corner, beside the round of its search.
           { paddingTopLeft: [16, 60], paddingBottomRight: [16, petRef.current ? 44 : 116] }
         : { padding: wide ? [24, 24] : [10, 10] };
+
+  // A pet opens in place. A post of an animal someone saw is a page of its own.
+  const openPin = (p) => (p.url ? urlRef.current?.(p.url) : openRef.current(p.caseNumber));
 
   /** The pins that would cover each other at the zoom the map is at, gathered (app/lib/pinStacks.js). */
   const stacksNow = () => {
@@ -734,13 +743,13 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
       // phone the map is too small to hold a list under its own buttons: a tap opens the pet that leads the
       // stack, and the pet's own screen steps on to the next.
       if (many && wide) {
-        marker.bindPopup(listFor(members, (caseNumber) => {
+        marker.bindPopup(listFor(members, (m) => {
           map.closePopup();
-          openRef.current(caseNumber);
+          openPin(m);
           // A long list scrolls in its box, and the map moves to show it clear of the buttons over the map.
         }), { className: 'rf-stack-pop', closeButton: false, offset: [0, -16], minWidth: 220, maxWidth: 260, maxHeight: 236, autoPanPaddingTopLeft: [12, 64], autoPanPaddingBottomRight: [12, 28] });
       } else {
-        marker.on('click', () => openRef.current(head.caseNumber));
+        marker.on('click', () => openPin(head));
       }
       marker.on('mouseover', () => selectRef.current?.(head.id));
       members.forEach((m) => {
@@ -906,6 +915,14 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
     map.rfNear?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pet?.id, pet?.near]);
+
+  // Where the place is given to about a block and no closer (an animal someone saw, app/lib/seenAnimals.js).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !pet?.ring || pet.lat == null) return undefined;
+    const ring = L.circle([pet.lat, pet.lng], { radius: pet.ring, color: PET_COLOR.seen, weight: 2, fillColor: PET_COLOR.seen, fillOpacity: 0.12, interactive: false }).addTo(map);
+    return () => ring.remove();
+  }, [pet?.ring, pet?.lat, pet?.lng]);
 
   // Every place the open pet was seen. The newest, while the search still follows it, is drawn with the ground.
   useEffect(() => {

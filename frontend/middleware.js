@@ -120,6 +120,7 @@ const CAPTCHA_ROUTES = [
   '/api/missions',
   '/api/contact',
   '/api/reports',
+  '/api/seen',
 ];
 
 /**

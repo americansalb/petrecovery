@@ -24,13 +24,18 @@ const MAX_EDGE = 2000; // px - plenty for flyers, cards, and AI analysis
  * re-encode as JPEG, stepping quality down until it fits the target. Returns
  * the original file untouched when it is already small, or when the browser
  * cannot decode it (the server backstop still applies).
+ *
+ * `redraw`: always draw it again, or give null. A photo as a phone saves it
+ * can carry the exact spot it was taken in the file itself. A "Seen" post
+ * (app/report/seen) promises that nothing of the person who posts is shown,
+ * and drawing the picture again leaves everything but the picture behind.
  */
-async function compressImage(file) {
+export async function compressImage(file, { redraw = false } = {}) {
   const isPng = /png$/i.test(file.type);
   // WebP/GIF/HEIC always convert regardless of size: the server-side flyer
   // and social renderers can only decode JPEG/PNG, so anything else would
   // become a blank photo box on the generated posters.
-  const mustConvert = !/^image\/(jpeg|png)$/i.test(file.type);
+  const mustConvert = redraw || !/^image\/(jpeg|png)$/i.test(file.type);
   if (!mustConvert && file.size <= TARGET_BYTES && !isPng) return file;
   if (!mustConvert && isPng && file.size <= 1024 * 1024) return file;
   try {
@@ -51,11 +56,11 @@ async function compressImage(file) {
       best = blob;
       if (blob.size <= TARGET_BYTES) break;
     }
-    if (!best) return file;
+    if (!best) return redraw ? null : file;
     const name = file.name.replace(/\.[a-z0-9]+$/i, '') + '.jpg';
     return new File([best], name, { type: 'image/jpeg' });
   } catch {
-    return file; // undecodable in this browser - let the server decide
+    return redraw ? null : file; // undecodable in this browser - let the server decide
   }
 }
 

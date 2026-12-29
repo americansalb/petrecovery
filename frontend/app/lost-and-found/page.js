@@ -3,9 +3,10 @@
 /**
  * Lost & Found: every pet reported lost or found, and every reunion.
  *
- * One search box, species chips, three tabs (Lost / Found / Reunited), a
+ * One search box, species chips, four tabs (Lost / Found / Seen / Reunited), a
  * list or a map, and a URL that shares exactly what is on screen. Cards
- * and map pins describe a pet the same way (app/lib/caseLabels.js).
+ * and map pins describe a pet the same way (app/lib/caseLabels.js). Seen is
+ * animals someone saw and nobody has (GET /api/seen): a list, with no map.
  *
  * One request per change of question. Per-tab counts were left out on
  * purpose: they cost three more requests per filter change against a
@@ -21,6 +22,7 @@ import {
 
 import { Button } from '@/components/ui';
 import PetCard from './PetCard';
+import SeenCard from './SeenCard';
 
 const BrowseMap = dynamic(() => import('./BrowseMap'), {
   ssr: false,
@@ -30,6 +32,7 @@ const BrowseMap = dynamic(() => import('./BrowseMap'), {
 const TABS = [
   { id: 'lost', label: 'Lost', params: { type: 'LOST', status: 'LIVE' } },
   { id: 'found', label: 'Found', params: { type: 'FOUND', status: 'LIVE' } },
+  { id: 'seen', label: 'Seen', url: '/api/seen' },
   { id: 'reunited', label: 'Reunited', params: { type: 'ALL', status: 'REUNITED' } },
 ];
 
@@ -61,7 +64,8 @@ function LostAndFoundContent() {
   const [tab, setTab] = useState(TABS.some((t) => t.id === searchParams.get('tab')) ? searchParams.get('tab') : 'lost');
   const [species, setSpecies] = useState(searchParams.get('species') || '');
   const [q, setQ] = useState(searchParams.get('q') || '');
-  const [view, setView] = useState(searchParams.get('view') === 'map' ? 'map' : 'list');
+  const [picked, setView] = useState(searchParams.get('view') === 'map' ? 'map' : 'list');
+  const view = tab === 'seen' ? 'list' : picked;
   const [page, setPage] = useState(Math.max(parseInt(searchParams.get('page') || '1', 10) || 1, 1));
 
   const [debouncedQ, setDebouncedQ] = useState(q.trim());
@@ -91,8 +95,10 @@ function LostAndFoundContent() {
   useEffect(() => {
     let alive = true;
     const tabDef = TABS.find((t) => t.id === tab) || TABS[0];
+    // A new question never shows the last one's cards: the two kinds are not the same shape.
+    setCases([]);
     const params = new URLSearchParams({
-      ...tabDef.params,
+      ...(tabDef.params || {}),
       page: String(page),
       limit: view === 'map' ? '100' : String(PAGE_SIZE),
     });
@@ -101,14 +107,14 @@ function LostAndFoundContent() {
 
     setLoading(true);
     setFailed(false);
-    fetch(`/api/public/missions?${params}`)
+    fetch(`${tabDef.url || '/api/public/missions'}?${params}`)
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json();
       })
       .then((data) => {
         if (!alive) return;
-        setCases(data.cases || []);
+        setCases(data.seen || data.cases || []);
         setPagination(data.pagination || null);
       })
       .catch(() => {
@@ -134,6 +140,7 @@ function LostAndFoundContent() {
     // neighborhood: "0 pets missing" under a typo is not good news.
     if (debouncedQ) return `${plural(n, 'match', 'matches')} for “${debouncedQ}”`;
     if (tab === 'reunited') return `${plural(n, 'pet', 'pets')} back home`;
+    if (tab === 'seen') return `${plural(n, 'animal', 'animals')} seen in the last few days, not caught`;
     if (tab === 'found') return `${plural(n, 'found pet', 'found pets')} waiting for their owners`;
     return `${plural(n, 'pet', 'pets')} missing right now`;
   }, [loading, pagination, tab, debouncedQ]);
@@ -161,8 +168,8 @@ function LostAndFoundContent() {
           </div>
 
           <div className="mt-7 flex flex-col gap-3 lg:flex-row lg:items-center">
-            {/* Lost / Found / Reunited */}
-            <div role="tablist" aria-label="Which pets" className="grid grid-cols-3 rounded-xl bg-midnight-100 p-1 lg:w-80 lg:shrink-0">
+            {/* Lost / Found / Seen / Reunited */}
+            <div role="tablist" aria-label="Which pets" className="grid grid-cols-4 rounded-xl bg-midnight-100 p-1 lg:w-[25rem] lg:shrink-0">
               {TABS.map((t) => (
                 <button
                   key={t.id}
@@ -230,7 +237,7 @@ function LostAndFoundContent() {
       <main className="mx-auto max-w-6xl px-4 py-6">
         <div className="mb-4 flex items-center justify-between gap-3">
           <p className="min-h-[1.25rem] text-sm text-midnight-500" aria-live="polite">{resultLine}</p>
-          <div className="flex shrink-0 rounded-xl bg-midnight-100 p-1" role="group" aria-label="Show as">
+          <div className={`shrink-0 rounded-xl bg-midnight-100 p-1 ${tab === 'seen' ? 'hidden' : 'flex'}`} role="group" aria-label="Show as">
             {VIEWS.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
@@ -284,6 +291,12 @@ function LostAndFoundContent() {
               body="If you have found a pet, report it and we will compare it with the lost pets reported nearby."
               action={<Button href="/report/found" variant="primary">Report a found pet</Button>}
             />
+          ) : tab === 'seen' ? (
+            <EmptyState
+              title="No animals seen lately"
+              body="Saw one on its own and could not catch it? Post where and when. No name or number."
+              action={<Button href="/report/seen" variant="primary">Post an animal you saw</Button>}
+            />
           ) : tab === 'reunited' ? (
             <EmptyState title="No reunions yet" body="Pets that make it home are listed here." />
           ) : (
@@ -300,9 +313,7 @@ function LostAndFoundContent() {
         ) : (
           <>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
-              {cases.map((c) => (
-                <PetCard key={c.id} c={c} />
-              ))}
+              {cases.map((c) => (c.lastSeenAt && c.title ? <SeenCard key={c.id} animal={c} /> : <PetCard key={c.id} c={c} />))}
             </div>
 
             {pagination && pagination.totalPages > 1 && (

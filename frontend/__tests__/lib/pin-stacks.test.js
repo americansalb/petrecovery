@@ -72,7 +72,10 @@ describe('the map draws it that way', () => {
     expect(css).toMatch(/\.force-pet-count\s*\{/);
     expect(css).toMatch(/\.rf-stack-row\s*\{/);
     // A row is a link to the pet's page that opens it in place on a plain click.
-    expect(map).toMatch(/row\.href = `\/cases\/\$\{encodeURIComponent\(m\.caseNumber\)\}`;/);
+    // An animal someone saw and nobody has (`url`) is a page of its own (seen-animals.test.js).
+    expect(map).toMatch(/const hrefOf = \(pet\) => pet\.url \|\| `\/cases\/\$\{encodeURIComponent\(pet\.caseNumber\)\}`;/);
+    expect(map).toMatch(/row\.href = hrefOf\(m\);/);
+    expect(map).toMatch(/const openPin = \(p\) => \(p\.url \? urlRef\.current\?\.\(p\.url\) : openRef\.current\(p\.caseNumber\)\);/);
   });
 
   test('one search is drawn at a time: the open pet\'s, or the pet the card is about', () => {

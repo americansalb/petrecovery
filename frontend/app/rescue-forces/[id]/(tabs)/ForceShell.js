@@ -207,11 +207,11 @@ export function JoinButton({ size = 'lg', className = '' }) {
 }
 
 export default function ForceShell({ data, children }) {
-  const { force, members, pets, needsCount, viewer, onDuty = 0 } = data;
+  const { force, members, pets, seen = [], needsCount, viewer, onDuty = 0 } = data;
   const router = useRouter();
   const pathname = usePathname() || '';
   const wide = useWide();
-  const [shown, setShown] = useState(() => new Set(['lost', 'found']));
+  const [shown, setShown] = useState(() => new Set(['lost', 'found', 'seen']));
   const [sheet, setSheet] = useState(null); // members | join | member | share
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState('');
@@ -330,6 +330,7 @@ export default function ForceShell({ data, children }) {
     force,
     members,
     pets,
+    seen,
     needsCount,
     viewer,
     shown,

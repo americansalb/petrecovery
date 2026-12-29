@@ -26,6 +26,7 @@ import { looksLikeCoordinates } from '@/app/lib/maps/reverseLabel';
 import { parsePlace } from '@/app/lib/placeLabel';
 import { OPEN_NEED_STATUSES } from '@/app/lib/forceNeeds';
 import { forceUpkeepSoon } from '@/app/lib/forceUpkeep';
+import { seenAsPet, seenInForce } from '@/app/lib/seenAnimals';
 
 const OPEN_CASE_STATUSES = ['ACTIVE', 'IN_PROGRESS', 'SIGHTING_REPORTED'];
 const LIVE_ASSIGNMENT_STATUSES = ['ACCEPTED', 'ACTIVE', 'STANDBY'];
@@ -172,6 +173,9 @@ async function readForcePage(id) {
       ? { lat: force.centerLatitude, lng: force.centerLongitude }
       : areaCenter(area);
 
+  // Animals someone saw in the area and nobody has. Not the force's pets: no search, no owner, off the map in days.
+  const seen = center ? await seenInForce({ area, lat: center.lat, lng: center.lng, radiusMiles: force.radiusMiles || 5 }, { now }).catch(() => []) : [];
+
   return {
     force: {
       id: force.id,
@@ -189,6 +193,7 @@ async function readForcePage(id) {
     members: people,
     onDuty,
     pets,
+    seen: seen.map(seenAsPet),
     needsCount,
     viewer: {
       signedIn: Boolean(userId),
