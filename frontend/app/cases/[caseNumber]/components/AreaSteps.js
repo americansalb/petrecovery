@@ -448,7 +448,7 @@ function PlaceLine({ place, t }) {
  * `onSeen` null: no sighting to send from here. That is the pet's owner,
  * whose sighting would be sent to themself.
  */
-function TakenStep({ flow, t, dark, seenName, lines, own, ownerName, phone, callWho, kitReady, onSeen, place }) {
+function TakenStep({ flow, t, dark, seenName, lines, own, ownerName, phone, callWho, kitReady, onKit, onSeen, place }) {
   const [more, setMore] = useState(false);
   const area = flow.held;
   const caution = cautionLines(area);
@@ -504,12 +504,20 @@ function TakenStep({ flow, t, dark, seenName, lines, own, ownerName, phone, call
             <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums">{phone.display}</span>
           </a>
         )}
-        {kitReady && (
-          <a href="#share-kit" className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-3 text-sm font-bold ${t.quiet}`}>
-            <Printer className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-            Flyer
-          </a>
-        )}
+        {/* The flyers are a part of the pet's page. Where this card stands without the page under it (the search
+            view), the page is brought back opened on them: a link to a part that is not drawn goes nowhere. */}
+        {kitReady &&
+          (onKit ? (
+            <button type="button" onClick={onKit} className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-3 text-left text-sm font-bold ${t.quiet}`}>
+              <Printer className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+              Flyer
+            </button>
+          ) : (
+            <a href="#share-kit" className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-3 text-sm font-bold ${t.quiet}`}>
+              <Printer className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+              Flyer
+            </a>
+          ))}
         {/* A word to the people running the search, where none has been written yet: once one has, the answer line
             is above with it. The owner has nobody to write to here: their team is beside the map. */}
         {!own && !(flow.words || []).length && <AnswerLine label={`Write to ${ownerName}`} onSay={flow.reply} t={t} />}
@@ -624,15 +632,18 @@ function DebriefStep({ flow, t, dark, name, own }) {
  * details }). `place`: the person's own place on the map, from useMyPlace
  * ({ asked, shown, far, problem, start }). `own`: the reader is the pet's
  * owner, who is not told how to be with their own pet and has nobody to
- * call. `onSeen` null leaves "I've seen" out.
+ * call. `onSeen` null leaves "I've seen" out. `onKit`: given where the
+ * card stands without the pet's page under it (the search view), where the
+ * flyers' own link would go nowhere: the Flyer row then asks the caller to
+ * bring the page back opened on them.
  */
-export function AreaCard({ flow, name, seenName = name, pet, dark = false, own = false, ownerName = 'The owner', hasForce = false, phone = null, callWho = 'the owner', kitReady = false, onSeen = null, place = null, searchHref, className = '' }) {
+export function AreaCard({ flow, name, seenName = name, pet, dark = false, own = false, ownerName = 'The owner', hasForce = false, phone = null, callWho = 'the owner', kitReady = false, onKit = null, onSeen = null, place = null, searchHref, className = '' }) {
   if (!flow.on || flow.step === 'look') return null;
   const t = TONES[dark ? 'dark' : 'light'];
   const lines = briefFor({ way: 'foot', pet });
   let body;
   if (flow.step === 'debrief') body = <DebriefStep key={flow.just.id} flow={flow} t={t} dark={dark} name={name} own={own} />;
-  else if (flow.step === 'taken') body = <TakenStep flow={flow} t={t} dark={dark} seenName={seenName} lines={lines} own={own} ownerName={ownerName} phone={own ? null : phone} callWho={callWho} kitReady={kitReady} onSeen={onSeen} place={place} />;
+  else if (flow.step === 'taken') body = <TakenStep flow={flow} t={t} dark={dark} seenName={seenName} lines={lines} own={own} ownerName={ownerName} phone={own ? null : phone} callWho={callWho} kitReady={kitReady} onKit={onKit} onSeen={onSeen} place={place} />;
   else if (flow.step === 'join') body = <JoinStep flow={flow} t={t} dark={dark} name={name} ownerName={ownerName} hasForce={hasForce} />;
   else if (flow.step === 'before') body = <BeforeStep flow={flow} t={t} dark={dark} name={name} />;
   else body = <AreaStep key={flow.pickedKey || 'area'} flow={flow} t={t} dark={dark} lines={lines} own={own} searchHref={searchHref} />;

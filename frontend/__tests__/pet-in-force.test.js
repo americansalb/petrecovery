@@ -92,7 +92,9 @@ describe('one screen for the force and the pet', () => {
     expect(stage).toMatch(/key=\{`left-\$\{scene\}`\}/);
     // What just opened takes the keyboard's place, and the sighting line's "#pet-map" still has a map to go to.
     expect(stage).toMatch(/first\.current\?\.focus\(\{ preventScroll: true \}\);/);
-    expect(stage).toMatch(/<div id="pet-map" className="sticky top-16 /);
+    // Held under the universal navbar. The one other layout is the pet's search view, which covers the screen:
+    // its address is listed with the takeovers, so there is no bar to stay under (__tests__/search-view.test.js).
+    expect(stage).toMatch(/<div id="pet-map" className=\{screen \? 'absolute inset-0 isolate bg-midnight-100' : 'sticky top-16 /);
   });
 
   test('the map flies to the pet, draws its search whatever the zoom, and flies back out', () => {

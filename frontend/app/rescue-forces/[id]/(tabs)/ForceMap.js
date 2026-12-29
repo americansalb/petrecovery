@@ -339,8 +339,13 @@ function listFor(members, open) {
  * search next has a yellow edge, the one whose card is open is yellow, and
  * the one this person took is drawn as taken at once, before the page has
  * read the search again. `tap(key, caseId)`: an area that is tapped.
+ *
+ * `mark.screen`: this person is out on `mine` and the search has their whole
+ * screen. Their area leads; the rest of the ground is drawn quietly, green
+ * still by how lately it was searched, and no words are written on it.
  */
 function groundFor(search, group, named = false, { mark = null, tap = null } = {}) {
+  const screen = Boolean(mark?.screen);
   for (const area of search.areas) {
     const center = area.center || search.center;
     const seen = area.ring === RING.SEEN;
@@ -348,15 +353,22 @@ function groundFor(search, group, named = false, { mark = null, tap = null } = {
     const picked = Boolean(mark?.picked) && mark.picked === area.key;
     const next = Boolean(mark?.next) && mark.next === area.key;
     const fill = area.strength > 0 ? { fillColor: GREEN, fillOpacity: 0.16 + 0.5 * area.strength } : null;
+    const quiet = screen && !mine && !picked;
     const style = picked
       ? { color: PICKED, opacity: 1, weight: 3.5, fillColor: '#facc15', fillOpacity: 0.3 }
-      : area.taken || mine
-        ? { color: TAKEN, opacity: 1, weight: 3, dashArray: '8 5', fillColor: TAKEN, fillOpacity: 0.18, className: 'rf-taken' }
-        : next
-          ? { color: NEXT, opacity: 1, weight: 3, ...(fill || { fillColor: '#facc15', fillOpacity: 0.22 }), className: 'rf-next' }
-          : seen
-            ? { color: PET_COLOR.seen, opacity: 0.9, weight: 1.5, fillColor: PET_COLOR.seen, fillOpacity: 0.14 }
-            : { color: '#0f172a', opacity: named ? 0.6 : 0.4, weight: named ? 1.5 : 1, ...(fill || { fillColor: '#ffffff', fillOpacity: 0.5 }) };
+      : mine && screen
+        ? { color: TAKEN, opacity: 1, weight: 4, dashArray: '10 6', fillColor: TAKEN, fillOpacity: 0.2, className: 'rf-taken' }
+        : quiet
+          ? seen
+            ? { color: PET_COLOR.seen, opacity: 0.35, weight: 1, fill: false }
+            : { color: '#0f172a', opacity: 0.28, weight: 1, ...(fill ? { fillColor: GREEN, fillOpacity: fill.fillOpacity * 0.6 } : { fillColor: '#ffffff', fillOpacity: 0.25 }) }
+          : area.taken || mine
+            ? { color: TAKEN, opacity: 1, weight: 3, dashArray: '8 5', fillColor: TAKEN, fillOpacity: 0.18, className: 'rf-taken' }
+            : next
+              ? { color: NEXT, opacity: 1, weight: 3, ...(fill || { fillColor: '#facc15', fillOpacity: 0.22 }), className: 'rf-next' }
+              : seen
+                ? { color: PET_COLOR.seen, opacity: 0.9, weight: 1.5, fillColor: PET_COLOR.seen, fillOpacity: 0.14 }
+                : { color: '#0f172a', opacity: named ? 0.6 : 0.4, weight: named ? 1.5 : 1, ...(fill || { fillColor: '#ffffff', fillOpacity: 0.5 }) };
     const shape = L.polygon(outlineOf(area, center), { ...style, lineJoin: 'round' });
     // As a node of text, never a string: Leaflet reads a string as HTML, and the circle round a sighting is
     // named after the pet ("Where Max was seen"), in whatever its report called it.
@@ -374,7 +386,9 @@ function groundFor(search, group, named = false, { mark = null, tap = null } = {
     if (picked) group.rfPicked = { key: area.key, bounds: shape.getBounds() };
     if (mine) group.rfMine = { key: area.key, bounds: shape.getBounds() };
     group.addLayer(shape);
-    if (named && !seen && area.ring !== RING.MIDDLE) {
+    // With the search on the whole screen, words are only on their own area: colour says the rest (founder,
+    // 2026-12-28: "there are stil la lot of distrcting text"). On the page every area is named, as before.
+    if (named && !seen && area.ring !== RING.MIDDLE && (!screen || mine || picked)) {
       // The middle is under the pet's own pin; the panel beside the map says when it was searched.
       const heart = heartOf(area, center);
       const label = node('span', `rf-ground-label is-area ${area.taken || mine ? 'is-held' : area.strength > 0 ? 'is-green' : ''}`);
@@ -388,7 +402,9 @@ function groundFor(search, group, named = false, { mark = null, tap = null } = {
       // Kept with what places it: where the words stand depends on how large the search is on the screen.
       if (!group.rfLabels) group.rfLabels = [];
       group.rfLabels.push({ marker, el: label, center, heart, ring: area.ring, from: area.from, to: area.to, span: (((area.b - area.a) % 360) + 360) % 360 || 360 });
-    } else if (area.taken && !seen) {
+    } else if (area.taken && !seen && !quiet && area.ring !== RING.MIDDLE) {
+      // Never on the middle: its heart is the pet's own pin, and the pin lay across the words ("Tak ow", seen on
+      // the pet's page and in the search view, 2026-12-29). The middle's row in the panel says it is taken and when.
       const heart = heartOf(area, center);
       const label = node('span', 'rf-ground-label is-taken', takenWords(area));
       group.addLayer(L.marker([heart.lat, heart.lng], { icon: L.divIcon({ className: '', html: label, iconSize: [0, 0] }), interactive: false, keyboard: false }));
@@ -507,7 +523,13 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
   toForceRef.current = onForce;
 
   const padding = () =>
-    stage && wide
+    stage && petRef.current?.screen
+      ? // A search has the screen: one card, in the corner of a computer and at the foot of a phone.
+        wide
+        ? { paddingTopLeft: [424, 76], paddingBottomRight: [40, 40] }
+        : // The card's height as it stands on the screen (Stage.js marks it), never more than the map can spare.
+          { paddingTopLeft: [24, 64], paddingBottomRight: [24, Math.min((typeof document !== 'undefined' && document.querySelector('[data-rf-sheet]')?.offsetHeight) || 280, Math.round((typeof window !== 'undefined' ? window.innerHeight : 660) * 0.6))] }
+      : stage && wide
       ? // Room for the panels: one column on the left, and a second on the right when the window is wide enough for it.
         { paddingTopLeft: [424, 84], paddingBottomRight: [typeof window !== 'undefined' && window.innerWidth >= 1280 ? 380 : 24, 84] }
       : stage
@@ -814,7 +836,39 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
     }
     map.rfNear?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ground, shown, pet?.id, pet?.near, selected, pet?.mark?.next, pet?.mark?.picked, pet?.mark?.mine, Boolean(onArea)]);
+  }, [ground, shown, pet?.id, pet?.near, selected, pet?.mark?.next, pet?.mark?.picked, pet?.mark?.mine, Boolean(pet?.mark?.screen), Boolean(onArea)]);
+
+  // A search takes the whole screen, or gives it back: the map has a new size, and on a phone one finger now
+  // moves it, because there is no page under it to scroll. It goes to their own area, and back to the search.
+  // A phone that reads the tab again while its owner is out opens on the view before the search is read: the
+  // map goes to their area once it is known, and after that it is theirs to move.
+  const wasScreen = useRef(false);
+  const wentTo = useRef(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return undefined;
+    const on = Boolean(pet?.screen);
+    const turned = on !== wasScreen.current;
+    const found = on && Boolean(pet?.mark?.mine) && pet.mark.mine !== wentTo.current;
+    if (!on) wentTo.current = null;
+    if (!turned && !found) return undefined;
+    wasScreen.current = on;
+    if (turned && !wide && L.Browser.mobile) {
+      if (on) map.dragging.enable();
+      else map.dragging.disable();
+    }
+    // After the page has laid the new size out.
+    const settle = setTimeout(() => {
+      map.invalidateSize({ animate: false });
+      const mine = on ? groundRef.current?.rfMine : null;
+      if (mine) {
+        wentTo.current = mine.key;
+        map.flyToBounds(mine.bounds, { ...padding(), maxZoom: 18, duration: 0.6 });
+      } else if (turned && pet?.near && pet.lat != null) map.flyToBounds(petBounds(pet), { ...padding(), maxZoom: 17, duration: 0.6 });
+    }, 80);
+    return () => clearTimeout(settle);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [Boolean(pet?.screen), pet?.id, pet?.mark?.mine]);
 
   // The pet that is open: the map flies to it, and back out to the whole area when it closes.
   useEffect(() => {

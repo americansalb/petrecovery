@@ -121,6 +121,7 @@ import { AreaButton, AreaCard, SAID_ID } from './components/AreaSteps';
 import { SeenCard, SEEN_SEND_ID } from './components/SeenSteps';
 import useAreaSearch from './components/useAreaSearch';
 import useMyPlace from './components/useMyPlace';
+import useSearchView from './components/useSearchView';
 import useSearchDesk from './components/useSearchDesk';
 import useSighting from './components/useSighting';
 
@@ -608,6 +609,20 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
   });
   // Their own place on the map, while they are out on an area and only then.
   const myPlace = useMyPlace(flow.step === 'taken');
+  // Out on an area, the search has the whole screen: the map, the area, their own place and their controls. It
+  // is an address of its own, /cases/<caseNumber>/search, listed with the takeovers in app/lib/navChrome.js, so
+  // the bars step aside by the one rule they already follow (./components/useSearchView.js has his words and the
+  // rules). The address holds only for someone out on an area. Until the page knows (the pet, then the search's
+  // own board) the screen waits in the view; after that anyone else is on the pet's page.
+  const viewKnown = state !== 'loading' && (!canSearch || (room !== null && !flow.reading));
+  const searchView = useSearchView({ ready: flow.ready, step: flow.step, known: viewKnown });
+  const { atView, out } = searchView;
+  const enterView = searchView.enter;
+  const leaveView = searchView.leave;
+  const screen = searchView.on;
+  // The flyers are a part of the page, not of the view: asked for there, the page comes back opened on them.
+  const leaveToPart = searchView.leaveTo;
+  const toKit = useCallback(() => leaveToPart('share-kit'), [leaveToPart]);
   const openArea = flow.open;
   const reloadFlow = flow.reload;
   const flowReady = flow.ready;
@@ -829,7 +844,31 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
   const waiting = { on: Boolean(caseNumber), scene, title: brief?.name || '', map: briefMap, pin: null, search: null, right: null, outside: null, noPlace: false, problem: false };
 
   if (!caseNumber) return { ...waiting, on: false, left: null, over: null };
-  if (state === 'loading' || (state === 'ready' && !c)) return { ...waiting, left: <Skeleton brief={brief} />, over: overFor() };
+  // The search view's two parts. The way out (app/lib/navChrome.js: a takeover always carries one) is on the map
+  // from the view's first moment, and names where it goes. The card is the one thing over the map: at its foot
+  // on a phone, in its corner on a computer.
+  const viewOut = (name) => (
+    <button type="button" onClick={leaveView} className={`${PILL} absolute left-2.5 top-[max(10px,env(safe-area-inset-top))] z-[1000] max-w-[calc(100%-70px)] gap-0.5 pl-2 pr-3.5 lg:left-[416px] lg:top-4`}>
+      <ChevronLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
+      <span className="truncate">{name || 'The pet'}&apos;s page</span>
+    </button>
+  );
+  const viewCard = (inside) => (
+    <div className="flex flex-col gap-3 px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-2 lg:rounded-2xl lg:bg-midnight-900 lg:p-4 lg:shadow-[0_10px_15px_-3px_rgba(15,23,42,0.25)]">
+      <div className="mx-auto h-1 w-9 shrink-0 rounded-full bg-midnight-300 lg:hidden" aria-hidden="true" />
+      {inside}
+    </div>
+  );
+  // The page does not know yet whether this person has an area: the pet, then the search's own board.
+  const viewWaits = (
+    <p role="status" className="text-[15px] font-medium leading-[21px] text-midnight-600 lg:text-midnight-300">
+      Reading the areas of this search.
+    </p>
+  );
+  if (state === 'loading' || (state === 'ready' && !c)) {
+    if (atView) return { ...waiting, scene: `${scene}-search`, screen: true, left: viewCard(viewWaits), over: viewOut(brief?.name || '') };
+    return { ...waiting, left: <Skeleton brief={brief} />, over: overFor() };
+  }
   if (state === 'missing') {
     return {
       ...waiting,
@@ -1143,6 +1182,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
         phone={phone}
         callWho={contactName || 'the owner'}
         kitReady={kitReady}
+        onKit={screen ? toKit : null}
         onSeen={isOwner ? null : openSeen}
         place={myDot}
         searchHref={missionHref}
@@ -1326,8 +1366,68 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
     : null;
   // The pet as a pin, for a stage with no force's pets to draw.
   const pin = hasCoords && open ? { id: c.id, caseNumber: caseRefNumber, name: title, species: c.petSpecies || null, status: status.key, when: caseTimeline(c), photo: c.petPhotoUrl || null, lat, lng } : null;
-  const over = overFor({ share, backHref, backLabel: 'Lost & Found', locate: flow.step === 'taken' ? myDot : null });
+  const over = (
+    <>
+      {overFor({ share, backHref, backLabel: 'Lost & Found', locate: flow.step === 'taken' ? myDot : null })}
+      {out && !atView && (
+        // Out on an area, with the pet's page asked for: the way back to the map and their controls alone.
+        <button type="button" onClick={enterView} className={`${PILL} absolute left-2.5 top-[60px] z-[1000] gap-1.5 pl-3 pr-3.5 ${around ? 'lg:left-[416px] lg:top-4' : 'lg:left-[416px] lg:top-[68px]'}`}>
+          <MapIcon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+          Search view
+        </button>
+      )}
+    </>
+  );
   const shown = { on: true, scene, title, map, pin, search, over, noPlace: !hasCoords, problem: false, onArea: pickArea, onPlace: placing ? seeing.place : null };
+
+  /* ------------------------- Out on an area: the search has the screen ------------------------- */
+
+  if (screen && map) {
+    return {
+      ...shown,
+      // Its own scene, so the card takes the keyboard's place when the view opens, and the page does when it closes.
+      scene: `${scene}-search`,
+      // A sighting being put on the map: the card keeps low, so there is map to tap.
+      screen: placing ? 'low' : true,
+      // Told from the view's first moment, before the search is read: the map never writes every area's words here.
+      map: { ...map, screen: true, mark: { ...(map.mark || {}), screen: true } },
+      over: (
+        <>
+          {viewOut(Name)}
+          {flow.step === 'taken' && (
+            <button
+              type="button"
+              onClick={myDot.start}
+              aria-label="Show where I am on the map"
+              aria-pressed={myDot.shown}
+              title="Show where I am"
+              className={`${PILL} absolute right-2.5 top-[max(10px,env(safe-area-inset-top))] z-[1000] w-10 justify-center lg:right-4 lg:top-4 ${myDot.shown ? '!bg-blue-600 !text-white' : ''}`}
+            >
+              <LocateFixed className="h-[18px] w-[18px]" aria-hidden="true" />
+            </button>
+          )}
+        </>
+      ),
+      left: viewCard(
+        <>
+          {/* Who they are looking for, in one line: the face, the name, and what the pet looks like. The card of a
+              sighting names the pet itself. */}
+          {pin && !seeing.open && (
+            <div className="flex min-w-0 items-center gap-2.5">
+              <Face pet={pin} className="h-10 w-10 shrink-0 rounded-full border-[3px]" />
+              <p className="min-w-0 truncate text-[15px] font-bold leading-5 text-midnight-900 lg:text-white">
+                {title}
+                {descriptor && <span className="font-medium text-midnight-600 lg:text-midnight-300"> · {descriptor}</span>}
+              </p>
+            </div>
+          )}
+          {out ? stepCard(!narrow) : viewWaits}
+        </>
+      ),
+      right: null,
+      outside: sheets,
+    };
+  }
 
   /* ------------------------------ The phone's page ------------------------------ */
 
@@ -1816,6 +1916,7 @@ export default function CasePageClient() {
       <Stage
         alone
         scrollLeft
+        screen={view.screen || false}
         scene={view.scene}
         map={
           // The map waits until the pet's place is known, so it opens there instead of flying across the country.

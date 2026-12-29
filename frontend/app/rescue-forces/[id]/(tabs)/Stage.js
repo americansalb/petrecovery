@@ -20,11 +20,20 @@ import { useEffect, useRef } from 'react';
  *
  * `alone`: a pet no force has yet, with no force's row above the stage.
  *
+ * `screen`: someone is out on an area of this pet's search, and the search
+ * has the whole screen: the address is the pet's search view, which
+ * app/lib/navChrome.js lists with the takeovers, so there is no bar to stay
+ * under. The same map covers the screen edge to edge, and their one card
+ * stands at its foot on a phone and in its corner on a computer. The map is
+ * the same element as before, so nothing is loaded again. 'low': a sighting
+ * is being put on the map, and on a phone the card keeps to the lower half
+ * so there is map to tap.
+ *
  * When the panels change in place, the column starts at its top, and the
  * new panels take the keyboard's place on the page, so someone using a
  * screen reader or the Tab key lands in what just opened.
  */
-export default function Stage({ map, over = null, left, right = null, scene = 'force', alone = false, scrollLeft = false, leftClass = '' }) {
+export default function Stage({ map, over = null, left, right = null, scene = 'force', alone = false, scrollLeft = false, leftClass = '', screen = false }) {
   const panels = useRef(null);
   const first = useRef(null);
   const was = useRef(scene);
@@ -35,24 +44,33 @@ export default function Stage({ map, over = null, left, right = null, scene = 'f
     first.current?.focus({ preventScroll: true });
   }, [scene]);
   return (
-    <div className={`lg:relative lg:min-h-[600px] lg:overflow-hidden ${alone ? 'lg:h-[calc(100vh-65px)]' : 'lg:h-[calc(100vh-121px)]'}`}>
+    <div className={screen ? 'fixed inset-0 z-40 overflow-hidden bg-midnight-100' : `lg:relative lg:min-h-[600px] lg:overflow-hidden ${alone ? 'lg:h-[calc(100vh-65px)]' : 'lg:h-[calc(100vh-121px)]'}`}>
       {/* The map: the whole stage on a computer, held under the navbar on a phone while the sheet rides over it. */}
-      <div id="pet-map" className="sticky top-16 isolate h-[40vh] min-h-[290px] bg-midnight-100 lg:absolute lg:inset-0 lg:top-0 lg:h-auto lg:min-h-0">
+      <div id="pet-map" className={screen ? 'absolute inset-0 isolate bg-midnight-100' : 'sticky top-16 isolate h-[40vh] min-h-[290px] bg-midnight-100 lg:absolute lg:inset-0 lg:top-0 lg:h-auto lg:min-h-0'}>
         {map}
         {over}
       </div>
 
       {/* The panels: a sheet on a phone, one column on a narrow computer, left and right of the map on a wide one. */}
-      <div ref={panels} className="relative z-10 -mt-4 rounded-t-[20px] bg-white pb-28 shadow-[0_-6px_20px_rgba(15,23,42,0.16)] lg:absolute lg:bottom-4 lg:left-4 lg:top-4 lg:mt-0 lg:flex lg:w-[384px] lg:flex-col lg:gap-3 lg:overflow-y-auto lg:rounded-none lg:bg-transparent lg:pb-0 lg:shadow-none xl:static xl:contents">
+      <div
+        ref={panels}
+        // The map reads this card's height, to keep their area clear of it (ForceMap.js, padding).
+        data-rf-sheet={screen ? '' : undefined}
+        className={
+          screen
+            ? `rf-quiet-scroll absolute inset-x-0 bottom-0 z-10 overflow-y-auto overscroll-contain rounded-t-[20px] bg-white shadow-[0_-6px_20px_rgba(15,23,42,0.16)] lg:inset-x-auto lg:bottom-auto lg:left-4 lg:top-4 lg:max-h-[calc(100dvh-32px)] lg:w-[384px] lg:rounded-2xl lg:bg-transparent lg:shadow-none ${screen === 'low' ? 'max-h-[52dvh]' : 'max-h-[72dvh]'}`
+            : 'relative z-10 -mt-4 rounded-t-[20px] bg-white pb-28 shadow-[0_-6px_20px_rgba(15,23,42,0.16)] lg:absolute lg:bottom-4 lg:left-4 lg:top-4 lg:mt-0 lg:flex lg:w-[384px] lg:flex-col lg:gap-3 lg:overflow-y-auto lg:rounded-none lg:bg-transparent lg:pb-0 lg:shadow-none xl:static xl:contents'
+        }
+      >
         <div
           key={`left-${scene}`}
           ref={first}
           tabIndex={-1}
-          className={`rf-left rf-from-left rf-quiet-scroll flex flex-col gap-3 px-4 outline-none lg:px-0 xl:absolute xl:bottom-4 xl:left-4 xl:top-4 xl:z-10 xl:w-[384px] ${leftClass} ${scrollLeft ? 'xl:overflow-y-auto' : ''}`}
+          className={screen ? 'outline-none' : `rf-left rf-from-left rf-quiet-scroll flex flex-col gap-3 px-4 outline-none lg:px-0 xl:absolute xl:bottom-4 xl:left-4 xl:top-4 xl:z-10 xl:w-[384px] ${leftClass} ${scrollLeft ? 'xl:overflow-y-auto' : ''}`}
         >
           {left}
         </div>
-        {right && (
+        {!screen && right && (
           <div key={`right-${scene}`} className="rf-from-right rf-quiet-scroll mt-3 flex flex-col gap-3 px-4 lg:mt-0 lg:px-0 xl:absolute xl:bottom-4 xl:right-4 xl:top-4 xl:z-10 xl:w-[340px] xl:overflow-y-auto">
             {right}
           </div>

@@ -30,6 +30,24 @@ export function petInPath(pathname) {
 /** A pet's own address. */
 export const petPath = (caseNumber) => `${PET_PATH}${encodeURIComponent(caseNumber)}`;
 
+/**
+ * A pet's search view: its page while someone is out on an area of its
+ * search, with the whole screen. The address is the pet's with one more
+ * step, "/cases/AUS-2026-0001/search", so `petInPath` reads the pet from it
+ * as from the pet's page, and app/lib/navChrome.js lists it with the
+ * takeovers. The pet's page puts it in the address and takes it out
+ * (app/cases/[caseNumber]/components/useSearchView.js). No link is built
+ * to it: it holds only for someone who has an area, and a link opens on
+ * what it is about.
+ */
+const SEARCH_VIEW = 'search';
+export const searchViewPath = (caseNumber) => `${petPath(caseNumber)}/${SEARCH_VIEW}`;
+export function inSearchView(pathname) {
+  if (!pathname || !pathname.startsWith(PET_PATH)) return false;
+  const parts = pathname.slice(PET_PATH.length).split('/');
+  return parts.length === 2 && Boolean(parts[0]) && parts[1] === SEARCH_VIEW;
+}
+
 /** A click that should open in place: a plain one. With a modifier key the link opens in a new tab, as links do. */
 export const plainClick = (e) => !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 
