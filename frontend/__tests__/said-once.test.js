@@ -71,3 +71,37 @@ describe('the pet\'s card does not repeat the search\'s card', () => {
     expect(page).toMatch(/<Fold label="The search, area by area" note=\{groundWords\(search\) \|\| 'No area has been searched yet'\}>/);
   });
 });
+
+describe('beside the map, for someone helping: the search, then one line each', () => {
+  const page = read(`${PET}/CasePageClient.js`);
+
+  test('the other ways to help and what happened are folded, on a phone and on a computer', () => {
+    // On a laptop the right side was four screens long, with 21 buttons (founder, 2026-12-29: "cuttered page, lots
+    // of overlap seems unfocused"). Folded, never taken away: whoever runs the search has had it so since the 28th.
+    expect(page).toMatch(/const folded = canSearch && !isOwner;/);
+    expect(page).toMatch(/const helpFold = folded \? \(\s*<Fold label="Other ways to help"[^\n]*>\s*\{help\}\s*<\/Fold>\s*\) : \(\s*help\s*\);/);
+    expect(page).toMatch(/const happenedFold = folded \? \(\s*<Fold label="What happened" note=\{seenCount\}>\s*\{activity\}\s*<\/Fold>\s*\) : \(\s*activity\s*\);/);
+    expect(page.match(/happenedFold\}/g)).toHaveLength(2);
+    expect(page.match(/helpFold\}/g)).toHaveLength(2);
+    // Under a line that names it the part has no heading of its own, and no second way to the slide's search.
+    expect(page.match(/bare=\{ownSearch \|\| folded\}/g)).toHaveLength(2);
+  });
+
+  test('a page with no search to run (a found pet, a pet that is home) keeps them open: they are what it is for', () => {
+    expect(page).toMatch(/const canSearch = ready && runsOnPetPage\(c\);/);
+  });
+
+  test('the line says what someone is waiting on, and that comes first when it opens', () => {
+    expect(page).toMatch(/note=\{\[needed \? `\$\{needed\} needed` : '', room\?\.party \? 'A search party' : ''\]\.filter\(Boolean\)\.join\(' · '\) \|\| 'By car, from home, with gear'\}/);
+    const help = read(`${PET}/components/HowToHelp.js`);
+    const body = help.slice(help.indexOf('  return (\n    // `bare`'));
+    expect(body.indexOf('{party && (')).toBeLessThan(body.indexOf('{bare && intake}'));
+    expect(body.indexOf('{needs.length > 0 && (\n            <ul')).toBeLessThan(body.indexOf('{bare && intake}'));
+  });
+
+  test('"Give me a job" is not a yellow slab', () => {
+    const intake = read(`${PET}/components/HelpIntake.js`);
+    expect(intake).not.toMatch(/bg-flash-|border-flash-/);
+    expect(intake).toMatch(/const PRIMARY =\s*'[^']*bg-midnight-900[^']*text-white/);
+  });
+});

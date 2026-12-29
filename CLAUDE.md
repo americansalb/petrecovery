@@ -142,10 +142,10 @@ beside two other kinds of control and picked with "Build one page" on
 
 That is these pages'; Report Pet in the top bar and the phone's Report
 button are the design system's and were not changed. Yellow fills are
-still on older panels of these pages that were not redrawn (the job
-picker's "Give me a job", a need's "I will do it" and a search party's
-"I am going", the found-pet reporter's panel, the panel that joins a
-force, the members' sheet): each is a change to show him first.
+still on older panels of these pages that were not redrawn (a need's "I
+will do it" and a search party's "I am going", the found-pet reporter's
+panel, the panel that joins a force, the members' sheet): each is a
+change to show him first.
 Enforced by `frontend/__tests__/force-today.test.js`.
 
 A pet's page is that same page flown in to the pet. Founder, 2026-12-27:
@@ -262,9 +262,16 @@ left a strip of map and a pet's slide lay under the first screen. So:
 - Sarama is the dog in the logo (below).
 
 Shown to him as before and after pictures of the built page: what he
-thinks of it was not known when this was written. Still his to see first:
-the pet's page's right side ("How you can help" and what is under it) and
-the first screen of a helper's phone. Enforced by
+thinks of it was not known when this was written.
+
+The pet's page beside the map, for someone helping, is the search and then
+one line each: "Other ways to help" (it says what is needed and whether
+there is a search party, and those come first when it opens, then the job
+picker, adding a need and the ways that need no account) and "What
+happened". It was four screens long on a laptop, with 21 buttons, and the
+page of whoever runs the search was already folded this way. A page with
+no search to run keeps them open. "Give me a job" is navy, not yellow.
+Shown to him as before and after pictures. Enforced by
 `frontend/__tests__/force-today.test.js` and
 `frontend/__tests__/said-once.test.js`.
 

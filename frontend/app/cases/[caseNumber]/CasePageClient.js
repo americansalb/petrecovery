@@ -1235,6 +1235,9 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
     },
     onReunited: () => setSheet('home'),
   };
+  // Someone helping with a search this page runs: the slide and the areas are the page, and the other ways to help
+  // and what happened are one line each that opens in place, as on the page of whoever runs it.
+  const folded = canSearch && !isOwner;
   const help = open ? (
     <HowToHelp
       name={name}
@@ -1249,7 +1252,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
       ways={ways}
       onJoin={openJoin}
       onChanged={loadRoom}
-      bare={ownSearch}
+      bare={ownSearch || folded}
     />
   ) : null;
   const activity = (
@@ -1259,7 +1262,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
       done={room?.done || []}
       marks={marks}
       emptyText={open ? 'No sightings reported yet.' : 'No sightings were reported.'}
-      bare={ownSearch}
+      bare={ownSearch || folded}
     />
   );
   // The game is for the people helping: to whoever runs the search nothing cheers (CLAUDE.md, "Sarama guides").
@@ -1324,6 +1327,24 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
       </Fold>
     </>
   ) : null;
+  // The same two for someone helping. The line says what is in it: what the force needs first, since a person is
+  // waiting on that, then the ways that need no walking.
+  const seenCount = sightings.length ? `${sightings.length} ${sightings.length === 1 ? 'sighting' : 'sightings'} reported` : 'No sightings reported yet';
+  const needed = room?.needs?.length || 0;
+  const helpFold = folded ? (
+    <Fold label="Other ways to help" note={[needed ? `${needed} needed` : '', room?.party ? 'A search party' : ''].filter(Boolean).join(' · ') || 'By car, from home, with gear'}>
+      {help}
+    </Fold>
+  ) : (
+    help
+  );
+  const happenedFold = folded ? (
+    <Fold label="What happened" note={seenCount}>
+      {activity}
+    </Fold>
+  ) : (
+    activity
+  );
   const ownerDesk = (isNarrow) => <OwnerDesk desk={desk} flow={flow} name={name} caseNumber={caseRefNumber} onShare={share} updates={updates} narrow={isNarrow} talk={talk} />;
 
   const sheets = (
@@ -1705,9 +1726,9 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
 
           {/* The job picker, the search party and the force's needs: for people signed in. A visitor's ways
               to help are at the top. */}
-          {signedIn && !isOwner && help}
+          {signedIn && !isOwner && helpFold}
 
-          {!ownSearch && activity}
+          {!ownSearch && happenedFold}
           {kit}
           {directionsHref && open && (
             <a href={directionsHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center justify-center gap-1.5 text-sm font-semibold text-midnight-700">
@@ -1908,8 +1929,8 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
       <div className="rf-over-map flex flex-col gap-3">
         {hot && <HotSighting s={hot} />}
         {searchCard}
-        {help}
-        {activity}
+        {helpFold}
+        {happenedFold}
         <p className="rounded-xl bg-white/90 px-3 py-2 text-center text-[13px] leading-[19px] text-midnight-600">Case {caseRefNumber}</p>
       </div>
     ),

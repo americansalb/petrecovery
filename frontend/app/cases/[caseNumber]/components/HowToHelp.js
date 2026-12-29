@@ -97,6 +97,23 @@ export default function HowToHelp({ name, caseId, caseNumber, signedIn, isOwner 
     </>
   );
 
+  // A helper's job is for helpers: the owner has their own tools in the panel above (OwnerPanel). Under a line of
+  // the page (`bare`) it comes after the search party and what is needed, which that line names first.
+  const intake = lost && caseNumber && !isOwner ? (
+    <HelpIntake
+      name={name}
+      caseId={caseId}
+      caseNumber={caseNumber}
+      signedIn={signedIn}
+      member={member}
+      force={force}
+      missionHref={searchHref}
+      onSearch={onSearch}
+      onJoin={onJoin}
+      onChanged={onChanged}
+    />
+  ) : null;
+
   return (
     // `bare`: under a line of the page that already names it (the page of someone running a search): no heading
     // and no frame of its own, and no way to the search, which is that page's slide.
@@ -126,21 +143,7 @@ export default function HowToHelp({ name, caseId, caseNumber, signedIn, isOwner 
 
       {(lost || party || needs.length > 0) && (
         <div className="mt-4 space-y-3">
-          {/* A helper's job is for helpers: the owner has their own tools in the panel above (OwnerPanel). */}
-          {lost && caseNumber && !isOwner && (
-            <HelpIntake
-              name={name}
-              caseId={caseId}
-              caseNumber={caseNumber}
-              signedIn={signedIn}
-              member={member}
-              force={force}
-              missionHref={searchHref}
-              onSearch={onSearch}
-              onJoin={onJoin}
-              onChanged={onChanged}
-            />
-          )}
+          {!bare && intake}
           {/* On the pet's own page the search opens here, in place (`onSearch`). Someone running the search has
               the page's own slide for it (`bare`), and a report this page cannot search keeps the search screen. */}
           {lost && onSearch && !bare && (
@@ -184,6 +187,7 @@ export default function HowToHelp({ name, caseId, caseNumber, signedIn, isOwner 
             </ul>
           )}
 
+          {bare && intake}
           {canAdd && (
             <button
               type="button"
