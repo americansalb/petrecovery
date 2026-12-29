@@ -51,7 +51,7 @@ const WAY_BUTTON =
 const CHIP =
   'inline-flex h-10 min-h-0 items-center rounded-full border-2 px-3.5 text-sm font-bold transition max-md:h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-flash-400';
 const PRIMARY =
-  'inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-flash-400 px-5 text-base font-bold text-midnight-900 shadow-sm transition hover:bg-flash-500 disabled:opacity-60';
+  'inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-midnight-900 px-5 text-base font-bold text-white shadow-sm transition hover:bg-midnight-800 disabled:opacity-60';
 const QUIET =
   'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border-2 border-midnight-200 bg-white px-4 text-sm font-bold text-midnight-800 transition hover:border-midnight-300 disabled:opacity-60';
 
@@ -264,7 +264,7 @@ export default function HelpIntake({ name, caseId, caseNumber, signedIn, member,
       )}
 
       {stage === 'job' && job && (
-        <div className="mt-4 rounded-2xl border-2 border-flash-400 bg-white p-4">
+        <div className="mt-4 rounded-2xl border-2 border-midnight-900 bg-white p-4">
           <p className="text-xs font-extrabold uppercase tracking-wide text-midnight-500 max-md:text-sm">
             Your job · {wayLabel.toLowerCase()} · about {job.minutes} min
           </p>

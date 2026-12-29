@@ -129,7 +129,7 @@ describe("the phone's page", () => {
   });
 
   test('a visitor who is not signed in gets the two ways to help, and no job picker or force needs', () => {
-    expect(phoneBranch).toMatch(/\{signedIn && !isOwner && help\}/);
+    expect(phoneBranch).toMatch(/\{signedIn && !isOwner && helpFold\}/);
     // The search is here, in the sheet: the slide names the area to search next and takes it (area-search.test.js).
     expect(phoneBranch).toMatch(/\{!seeing\.open && <AreaButton id=\{SEARCH_ID\} flow=\{flow\} name=\{seenName\} fallbackHref=\{missionHref\} size="md" head=\{false\} dark=\{false\} ownerName=\{callWho\} \/>\}/);
     // "I've seen" opens the sighting's card here (sighting-in-page.test.js).

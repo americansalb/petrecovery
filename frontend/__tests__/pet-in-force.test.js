@@ -167,7 +167,7 @@ describe('nothing a pet\'s page had is gone', () => {
     ['the owner\'s tools', /<OwnerPanel \{\.\.\.ownerPanelProps\}/],
     ['what the owner wants a finder to know', /<(IfYouSee|FinderGuide)\b/],
     ['how the search stands', /(\{|&& )searchCard\}/],
-    ['what happened', /(\{|&& )activity\}/],
+    ['what happened', /(\{|&& )happenedFold\}/],
     ['the flyers', /\{kit\}/],
     ['the case number', /Case \{caseRefNumber\}/],
     ['the spot in Google Maps', /Open the spot in Google Maps/],
@@ -201,8 +201,9 @@ describe('nothing a pet\'s page had is gone', () => {
 
   test('the ways to help, the search party, the force\'s needs and adding one', () => {
     expect(pet).toMatch(/<HowToHelp\s+name=\{name\}/);
-    expect(phone).toMatch(/\{signedIn && !isOwner && help\}/);
-    expect(computer).toMatch(/\{help\}/);
+    // For someone helping they are one line that opens in place since 2026-12-29 (said-once.test.js).
+    expect(phone).toMatch(/\{signedIn && !isOwner && helpFold\}/);
+    expect(computer).toMatch(/\{searchCard\}\s*\{helpFold\}\s*\{happenedFold\}/);
     const help = read(`${PET}/components/HowToHelp.js`);
     for (const words of ['<HelpIntake', 'Search on the map', '<SearchPartyCard', '<NeedCard', 'Add a need', '<WaysToHelp', 'Already done']) expect(help).toContain(words);
   });
