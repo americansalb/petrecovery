@@ -1024,6 +1024,14 @@ its own built-in domain in `app/lib/geo/meta.js`. Enforced by
 
 ### Other conventions
 
+- A photo is stored with nothing in its file but the picture
+  (`stripPhoto` in `frontend/app/lib/photoMetadata.js`, called by
+  `POST /api/upload`, which every form's photo goes through). A phone
+  writes the exact spot into the file, and a pet's photo is mostly taken
+  at home. It is done without decoding the photo, because the server has
+  512 MB. A new way to store a person's photo calls it too. Enforced by
+  `frontend/__tests__/lib/photo-metadata.test.js` and
+  `frontend/__tests__/api/upload-photo.test.js`.
 - Tests: `cd frontend && npm test` (Jest, node env). CI runs on `pet_main`.
 - Merge policy (founder instruction, 2026-08-31: "always merge"): when a
   branch's work is complete and CI is green, merge its pull request into
