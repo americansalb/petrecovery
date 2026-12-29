@@ -98,6 +98,9 @@ const TAKEN = '#0f766e';
 const NEXT = '#ca8a04';
 const PICKED = '#a16207';
 
+/** A pin's color is what the pet is (app/lib/petColors.js). `tint`: the one animal of its own page, where there is nothing to tell it from. */
+const pinColor = (pet) => pet.tint || PET_COLOR[pet.status] || PET_COLOR.closed;
+
 /** A circle as a ring of [lat, lng], for a force with no town outline. */
 function circleRing(lat, lng, miles, steps = 72) {
   const dLat = miles / 69;
@@ -248,7 +251,7 @@ function pinFor(pet, search) {
   link.href = hrefOf(pet);
   link.setAttribute('aria-label', `${pet.name}, ${pet.when}`);
   link.title = pet.name;
-  link.style.borderColor = PET_COLOR[pet.status] || PET_COLOR.closed;
+  link.style.borderColor = pinColor(pet);
   if (pet.photo) {
     const img = node('img');
     img.alt = '';
@@ -266,7 +269,7 @@ function pinFor(pet, search) {
     if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) e.preventDefault();
   });
   const wrap = node('div', 'force-pet-wrap');
-  wrap.style.setProperty('--rf-pin', PET_COLOR[pet.status] || PET_COLOR.closed);
+  wrap.style.setProperty('--rf-pin', pinColor(pet));
   if (search?.areas?.length) wrap.appendChild(dialFor(search));
   wrap.appendChild(link);
   if (pet.status === 'home') wrap.appendChild(node('span', 'force-pet-check'));
@@ -920,9 +923,9 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !pet?.ring || pet.lat == null) return undefined;
-    const ring = L.circle([pet.lat, pet.lng], { radius: pet.ring, color: PET_COLOR.seen, weight: 2, fillColor: PET_COLOR.seen, fillOpacity: 0.12, interactive: false }).addTo(map);
+    const ring = L.circle([pet.lat, pet.lng], { radius: pet.ring, color: pet.tint || PET_COLOR.seen, weight: 2, fillColor: pet.tint || PET_COLOR.seen, fillOpacity: 0.16, interactive: false }).addTo(map);
     return () => ring.remove();
-  }, [pet?.ring, pet?.lat, pet?.lng]);
+  }, [pet?.ring, pet?.tint, pet?.lat, pet?.lng]);
 
   // Every place the open pet was seen. The newest, while the search still follows it, is drawn with the ground.
   useEffect(() => {

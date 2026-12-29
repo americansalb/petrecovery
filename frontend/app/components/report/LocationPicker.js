@@ -180,7 +180,7 @@ export default function LocationPicker({
   onLocateOffer, // (offered) whenever whether "Use my location" can be offered changes, for the screen's own button
   onQuery, // (text) what is typed in the search box; '' once a place is picked or the pin is put another way
 }) {
-  const mapHex = variant === 'found' ? '#10b981' : variant === 'seen' ? '#ea580c' : '#ef4444';
+  const mapHex = variant === 'found' ? '#10b981' : variant === 'seen' ? '#facc15' : '#ef4444';
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -323,7 +323,7 @@ export default function LocationPicker({
     }
     const markerIcon = L.divIcon({
       className: 'custom-marker',
-      html: `<div style="width:32px;height:32px;background:${mapHex};border-radius:9999px;border:4px solid white;box-shadow:0 2px 8px rgba(15,23,42,0.35);display:flex;align-items:center;justify-content:center;"><div style="width:8px;height:8px;background:white;border-radius:9999px;"></div></div>`,
+      html: `<div style="width:32px;height:32px;background:${mapHex};border-radius:9999px;border:4px solid ${variant === 'seen' ? '#0f172a' : 'white'};box-shadow:0 2px 8px rgba(15,23,42,0.35);display:flex;align-items:center;justify-content:center;"><div style="width:8px;height:8px;background:${variant === 'seen' ? '#0f172a' : 'white'};border-radius:9999px;"></div></div>`,
       iconSize: [32, 32],
       iconAnchor: [16, 16],
     });
@@ -667,9 +667,9 @@ export default function LocationPicker({
         <div className="shrink-0 flex items-center gap-3 p-3.5 rounded-2xl bg-midnight-50 border border-midnight-100">
           <span
             className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
-            style={{ background: `${mapHex}1a` }}
+            style={{ background: variant === 'seen' ? mapHex : `${mapHex}1a` }}
           >
-            <MapPin size={16} style={{ color: mapHex }} />
+            <MapPin size={16} style={{ color: variant === 'seen' ? '#0f172a' : mapHex }} />
           </span>
           <p className="text-sm text-midnight-700 truncate">
             {value.address && !looksLikeCoordinates(value.address)

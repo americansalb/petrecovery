@@ -616,7 +616,7 @@ He picked the drawing (four phone screens) with "Build Seen". So:
   saw one, it got away"), in the phone's sheet, the top bar's menu, the
   phone's menu and the footer.
 - `/report/seen` is one screen: a photo, the kind and colors, where, when,
-  and one slide. Never add a name, a number, an email or a note to it. The
+  and one button. Never add a name, a number, an email or a note to it. The
   photo is drawn again in the browser before it is sent (`redraw` in
   `frontend/app/components/report/PhotoStep.js`), because a phone's file
   can carry the exact spot it was taken.
@@ -638,6 +638,28 @@ He picked the drawing (four phone screens) with "Build Seen". So:
   (`/seen/[id]`), an orange pin with a broken line on the force's map, a
   "Seen" filter there while there is one, and a tab in Lost & Found. It
   comes off the map three days after it was last seen.
+
+Its screens are midnight blue and flash yellow. Founder, the same day, of
+the first ones (white, with orange tags and slides): "why you changing the
+deisgn from whats on the gome page", "i am saying that is not in our theme
+of midghtnight blue and flashlight yelllow". He picked the redrawn ones with
+"Build midnight look", then: "The different buttons should be
+diffenettiated in some way". So:
+
+- A new screen of the pet site is drawn in those two colors with white
+  words, and held beside the home page before he is shown it.
+- Buttons on one screen differ by kind, not by words alone. On the phone's
+  Report sheet lost is solid yellow, found solid midnight (the home page's
+  two doors) and seen has a broken yellow line, as its pin has. On the form
+  solid yellow is only the button that posts: an answer that was picked has
+  a yellow edge and a check, and the kinds are cards, the colors round
+  swatches, the times one bar. On the post the three things to do are a
+  slide, an outline and a white button.
+- Where lost, found and seen are on one map or in one list, each keeps its
+  color (`frontend/app/lib/petColors.js`): red, blue and orange are how they
+  are told apart. An animal's own page has nothing to tell it from, so its
+  pin is yellow there (`tint`, in `ForceMap.js`), and so is its slide. The
+  slide of a search is still never yellow.
 
 Built past the drawing, and said in the pull request: the slide on its page
 adds a sight at the same place, just now ("Slide if you saw it here too"),
