@@ -5,7 +5,6 @@ import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { Home, Search, PawPrint, Plus, Shield } from 'lucide-react';
 import { hidesBottomNav } from '@/app/lib/navChrome';
-import { useTakeover } from '@/app/lib/takeover';
 import ReportChooser from './ReportChooser';
 
 /**
@@ -43,7 +42,6 @@ const RIGHT_TABS = [
 
 export default function GlobalBottomNav() {
   const pathname = usePathname();
-  const takeover = useTakeover();
   const leftItems = LEFT_TABS;
   const rightItems = RIGHT_TABS;
   // The "+" asks lost or found before either wizard opens (ReportChooser).
@@ -53,7 +51,7 @@ export default function GlobalBottomNav() {
   // Shared chrome policy (app/lib/navChrome.js): hidden only inside
   // immersive takeovers and focused flows whose own fixed bars would
   // collide with this one. Everywhere else this bar is always present.
-  if (hidesBottomNav(pathname) || takeover) return null;
+  if (hidesBottomNav(pathname)) return null;
 
   const renderItem = (item) => {
     const isActive = item.match

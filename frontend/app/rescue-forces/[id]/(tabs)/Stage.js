@@ -21,10 +21,13 @@ import { useEffect, useRef } from 'react';
  * `alone`: a pet no force has yet, with no force's row above the stage.
  *
  * `screen`: someone is out on an area of this pet's search, and the search
- * has the whole screen (app/lib/takeover.js). The same map covers it edge
- * to edge, and their one card stands at its foot on a phone and in its
- * corner on a computer. The map is the same element as before, so nothing
- * is loaded again.
+ * has the whole screen: the address is the pet's search view, which
+ * app/lib/navChrome.js lists with the takeovers, so there is no bar to stay
+ * under. The same map covers the screen edge to edge, and their one card
+ * stands at its foot on a phone and in its corner on a computer. The map is
+ * the same element as before, so nothing is loaded again. 'low': a sighting
+ * is being put on the map, and on a phone the card keeps to the lower half
+ * so there is map to tap.
  *
  * When the panels change in place, the column starts at its top, and the
  * new panels take the keyboard's place on the page, so someone using a
@@ -51,9 +54,11 @@ export default function Stage({ map, over = null, left, right = null, scene = 'f
       {/* The panels: a sheet on a phone, one column on a narrow computer, left and right of the map on a wide one. */}
       <div
         ref={panels}
+        // The map reads this card's height, to keep their area clear of it (ForceMap.js, padding).
+        data-rf-sheet={screen ? '' : undefined}
         className={
           screen
-            ? 'rf-quiet-scroll absolute inset-x-0 bottom-0 z-10 max-h-[72dvh] overflow-y-auto rounded-t-[20px] bg-white shadow-[0_-6px_20px_rgba(15,23,42,0.16)] lg:inset-x-auto lg:bottom-auto lg:left-4 lg:top-4 lg:max-h-[calc(100dvh-32px)] lg:w-[384px] lg:rounded-2xl lg:bg-transparent lg:shadow-none'
+            ? `rf-quiet-scroll absolute inset-x-0 bottom-0 z-10 overflow-y-auto overscroll-contain rounded-t-[20px] bg-white shadow-[0_-6px_20px_rgba(15,23,42,0.16)] lg:inset-x-auto lg:bottom-auto lg:left-4 lg:top-4 lg:max-h-[calc(100dvh-32px)] lg:w-[384px] lg:rounded-2xl lg:bg-transparent lg:shadow-none ${screen === 'low' ? 'max-h-[52dvh]' : 'max-h-[72dvh]'}`
             : 'relative z-10 -mt-4 rounded-t-[20px] bg-white pb-28 shadow-[0_-6px_20px_rgba(15,23,42,0.16)] lg:absolute lg:bottom-4 lg:left-4 lg:top-4 lg:mt-0 lg:flex lg:w-[384px] lg:flex-col lg:gap-3 lg:overflow-y-auto lg:rounded-none lg:bg-transparent lg:pb-0 lg:shadow-none xl:static xl:contents'
         }
       >

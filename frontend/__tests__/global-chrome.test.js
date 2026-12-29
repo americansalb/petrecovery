@@ -36,6 +36,7 @@ const path = require('path');
 
 const {
   IMMERSIVE_ROUTES,
+  IMMERSIVE_VIEWS,
   isImmersiveRoute,
   hidesBottomNav,
 } = require('@/app/lib/navChrome');
@@ -94,6 +95,30 @@ describe('route-chrome policy (app/lib/navChrome.js)', () => {
     // The two cards with no map (a sighting being sent, and sent) carry their own arrow back, on a phone and on a desk.
     expect(screen).toMatch(/aria-label="Back to the map"/);
     expect(desk).toMatch(/<ArrowLeft size=\{18\} aria-hidden="true" \/> Back to the map/);
+  });
+
+  test("a pet's search view is an immersive takeover, and the pet's page is not (founder, 2026-12-28)", () => {
+    // Of the pet's page with every panel on it: "there are stil la lot of distrcting text is this the immersigve
+    // sarch view"; of the view shown to him for it, "Build search view". While someone is out on an area the
+    // map is the screen. It is one view of the pet's page, so it is matched against the whole address.
+    expect(isImmersiveRoute('/cases/AUS-2026-0001/search')).toBe(true);
+    expect(hidesBottomNav('/cases/AUS-2026-0001/search')).toBe(true);
+    for (const route of ['/cases', '/cases/AUS-2026-0001', '/cases/AUS-2026-0001/search/more', '/cases/AUS-2026-0001/searching', '/cases/search', '/search']) {
+      expect({ route, immersive: isImmersiveRoute(route) }).toEqual({ route, immersive: false });
+    }
+    expect(hidesBottomNav('/cases/AUS-2026-0001')).toBe(false);
+  });
+
+  test("the search view ships a visible way back out, which is what buys the takeover", () => {
+    const fs = require('fs');
+    const path = require('path');
+    const root = path.resolve(__dirname, '..');
+    const page = fs.readFileSync(path.join(root, 'app/cases/[caseNumber]/CasePageClient.js'), 'utf8');
+    // A pill on the map that names the pet's page, there while the pet is still being read and after.
+    expect(page).toMatch(/const viewOut = \(name\) => \(\s*<button type="button" onClick=\{leaveView\}/);
+    expect(page).toMatch(/\{name \|\| 'The pet'\}&apos;s page/);
+    expect(page.match(/viewOut\(/g).length).toBeGreaterThanOrEqual(2);
+    // __tests__/search-view.test.js holds the rest: who has the view, and how it opens and closes.
   });
 
   test('the Rasuwa letter tool is an immersive takeover (crisis page, non-pet audience)', () => {
@@ -305,6 +330,10 @@ describe('nav components defer to the shared policy', () => {
       '/rasuwa',
     ]);
     expect(IMMERSIVE_ROUTES).toEqual(['/mission-control', '/my-shelter', '/rasuwa', ...IMMERSIVE_GAME_ROUTES]);
+    // A takeover that is one view of a page is listed apart, matched against the whole address so the page it
+    // is a view of keeps the bar. There is one: a pet's search view. Its page file draws no chrome of its own,
+    // so it is not in IMMERSIVE_DIRS and stays under the checks below.
+    expect(IMMERSIVE_VIEWS.map(String)).toEqual([String(/^\/cases\/[^/]+\/search$/)]);
   });
 });
 

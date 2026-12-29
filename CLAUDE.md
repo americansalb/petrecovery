@@ -43,6 +43,15 @@ route must ship a visible way back out. That list lives in ONE place:
 `frontend/app/lib/navChrome.js`. Full policy: `docs/APP_MAP.md` §8.2.
 Enforced by `frontend/__tests__/global-chrome.test.js`.
 
+One takeover is a view of a page and not a section of the site: a pet's
+search view, `/cases/<caseNumber>/search` (founder, 2026-12-29: "Build
+search view"; "Out on an area, the map is the screen", below). It is
+matched against the whole address (`IMMERSIVE_VIEWS`, in the same file),
+so the pet's page itself keeps the bar. Its way back out is the pill on
+the map that names the pet's page, and the browser's Back. A takeover is
+still an address on that list and nothing else: never a switch that a
+page flips to hide the bar.
+
 One approved exception sits UNDER the bar, never in it. Founder,
 2026-11-17, saying yes to: "show a slim '<Pet>'s search' banner under
 the top bar on every page, only in the browser that reported it. ...
@@ -187,8 +196,12 @@ wider than one: on the live page of 2026-12-27 a phone's east side read
 behind are put away and the count stays on the pin (`stackParts`, and
 `foldStacks` in `ForceMap.js`); with room, as on a computer, nothing
 changes. Built without a drawing, as a fix to words that could not be
-read. Enforced by `frontend/__tests__/lib/pin-stacks.test.js` and
-`frontend/__tests__/lib/ground-labels.test.js`.
+read. The middle of a search carries no words on the map at all: its
+heart is the pet's own pin, and on 2026-12-29 the pin lay across "Taken
+just now" and left "Tak ow". The middle's row in "The search for Max"
+says it is taken and how long ago. Enforced by `frontend/__tests__/lib/pin-stacks.test.js`,
+`frontend/__tests__/lib/ground-labels.test.js` and
+`frontend/__tests__/search-view.test.js`.
 
 The forces around a force are on its map, and the page says where to
 search next. Founder, 2026-12-27: "we should be showing adjacent rescue
@@ -458,6 +471,67 @@ Enforced by `frontend/__tests__/lib/search-home.test.js`,
 `frontend/__tests__/lib/search-desk.test.js`,
 `frontend/__tests__/owner-search-strip.test.js` and
 `frontend/__tests__/api/mission-own.test.js`.
+
+Out on an area, the map is the screen. Founder, 2026-12-28, of the pet's
+page with every panel still on it: "i dont understand there are stil la
+lot of distrcting text is this the immersigve sarch view". There was no
+such view. He was shown one as before and after pictures, of a phone and
+of a computer, and picked it on 2026-12-29 with "Build search view". So:
+
+- Taking an area on a pet's page makes the map the whole screen. One card
+  is left over it, at the foot of a phone's screen and in the corner of a
+  computer's: the pet in one line, then the page's own card for someone
+  out on an area (the area, the green slide, "I've seen Max", More), and
+  after the green slide the debrief. No step was written for the view and
+  none is left out of it: the tick, "Before you go out" and the caution
+  come before it, on the page, as they did.
+- The site's bars step aside, which the navbar rule allows only inside a
+  takeover on its one list. So the view is an address,
+  `/cases/<caseNumber>/search`, on that list (`IMMERSIVE_VIEWS` in
+  `frontend/app/lib/navChrome.js`), and nothing else decides whether a
+  bar is drawn: the top bar, the phone's tab bar, the footer and the
+  owner's strip read the list as they always did and do not know the view
+  exists. The preview he was shown kept a switch of its own beside the
+  list. The build has none.
+- The way out is a pill on the map that names the pet's page ("Max's
+  page"), there from the view's first moment. The browser's Back is the
+  same way out: the page puts the address in place with
+  `history.pushState`, so nothing is loaded and the map is the same map.
+  Saying the area was searched (once the debrief is answered) and giving
+  the area back end the view too.
+- The pet's page outside the view is as it was: every panel, and every
+  area's words on its map. Cutting the text of the page itself is a
+  change to show him first.
+- On the view's map the words are on the reader's own area and nowhere
+  else. The rest of the ground is drawn quietly, still green by how
+  lately it was searched. The map goes to their area. On a phone one
+  finger moves it, because there is no page under it to scroll.
+- The address holds only for someone out on an area. Anyone else who
+  opens it (a link someone copied, an area since searched) is put on the
+  pet's page, with its bars, as soon as the page has read the search.
+  Nothing links to the address and `searchHome` never builds it. Its link
+  preview is the pet's own, with the pet's page as its canonical address,
+  and it is kept out of search engines.
+- A page opened by someone who already has an area stays the page, with a
+  "Search view" pill on its map: a link opens on what it is about
+  (above).
+- A row of the card that leads to a part of the pet's page brings the
+  page back opened on that part. Under More that is "Flyer" (`leaveTo`).
+  In the view a link to a part of the page would go nowhere.
+- Built without a drawing of their own: the "Search view" pill, a
+  sighting's card kept to the lower half of a phone's screen so there is
+  map to tap, the one line shown while the search is read ("Reading the
+  areas of this search."), and how quietly the other ground is drawn.
+  What he thinks of the built view was not known when this was written.
+
+When the view opens and closes is one hook,
+`frontend/app/cases/[caseNumber]/components/useSearchView.js`. The address
+is answered by `frontend/app/cases/[caseNumber]/search/page.js` with the
+pet's page, which decides who has the view. `Stage.js` and `ForceMap.js`
+draw it (`screen`). Enforced by `frontend/__tests__/search-view.test.js`,
+`frontend/__tests__/global-chrome.test.js`,
+`frontend/__tests__/pet-in-force.test.js` and
+`frontend/__tests__/owner-search-strip.test.js`.
 
 ### Nobody is said to be somewhere unless the site is tracking them
 

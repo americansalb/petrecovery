@@ -386,10 +386,9 @@ function groundFor(search, group, named = false, { mark = null, tap = null } = {
     if (picked) group.rfPicked = { key: area.key, bounds: shape.getBounds() };
     if (mine) group.rfMine = { key: area.key, bounds: shape.getBounds() };
     group.addLayer(shape);
-    // Words go where the eye should go: the area to search next, the one that is open, their own. Colour says
-    // the rest, and the list beside the map names every area with how it stands (founder, 2026-12-28: "there
-    // are stil la lot of distrcting text").
-    if (named && !seen && area.ring !== RING.MIDDLE && (mine || picked || next)) {
+    // With the search on the whole screen, words are only on their own area: colour says the rest (founder,
+    // 2026-12-28: "there are stil la lot of distrcting text"). On the page every area is named, as before.
+    if (named && !seen && area.ring !== RING.MIDDLE && (!screen || mine || picked)) {
       // The middle is under the pet's own pin; the panel beside the map says when it was searched.
       const heart = heartOf(area, center);
       const label = node('span', `rf-ground-label is-area ${area.taken || mine ? 'is-held' : area.strength > 0 ? 'is-green' : ''}`);
@@ -403,7 +402,9 @@ function groundFor(search, group, named = false, { mark = null, tap = null } = {
       // Kept with what places it: where the words stand depends on how large the search is on the screen.
       if (!group.rfLabels) group.rfLabels = [];
       group.rfLabels.push({ marker, el: label, center, heart, ring: area.ring, from: area.from, to: area.to, span: (((area.b - area.a) % 360) + 360) % 360 || 360 });
-    } else if (area.taken && !seen && !quiet) {
+    } else if (area.taken && !seen && !quiet && area.ring !== RING.MIDDLE) {
+      // Never on the middle: its heart is the pet's own pin, and the pin lay across the words ("Tak ow", seen on
+      // the pet's page and in the search view, 2026-12-29). The middle's row in the panel says it is taken and when.
       const heart = heartOf(area, center);
       const label = node('span', 'rf-ground-label is-taken', takenWords(area));
       group.addLayer(L.marker([heart.lat, heart.lng], { icon: L.divIcon({ className: '', html: label, iconSize: [0, 0] }), interactive: false, keyboard: false }));
@@ -526,7 +527,8 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
       ? // A search has the screen: one card, in the corner of a computer and at the foot of a phone.
         wide
         ? { paddingTopLeft: [424, 76], paddingBottomRight: [40, 40] }
-        : { paddingTopLeft: [24, 64], paddingBottomRight: [24, (typeof document !== 'undefined' && document.querySelector('[data-rf-card]')?.offsetHeight) || 280] }
+        : // The card's height as it stands on the screen (Stage.js marks it), never more than the map can spare.
+          { paddingTopLeft: [24, 64], paddingBottomRight: [24, Math.min((typeof document !== 'undefined' && document.querySelector('[data-rf-sheet]')?.offsetHeight) || 280, Math.round((typeof window !== 'undefined' ? window.innerHeight : 660) * 0.6))] }
       : stage && wide
       ? // Room for the panels: one column on the left, and a second on the right when the window is wide enough for it.
         { paddingTopLeft: [424, 84], paddingBottomRight: [typeof window !== 'undefined' && window.innerWidth >= 1280 ? 380 : 24, 84] }
@@ -838,26 +840,35 @@ export default function ForceMap({ force = null, pets, shown, onOpen, wide = fal
 
   // A search takes the whole screen, or gives it back: the map has a new size, and on a phone one finger now
   // moves it, because there is no page under it to scroll. It goes to their own area, and back to the search.
+  // A phone that reads the tab again while its owner is out opens on the view before the search is read: the
+  // map goes to their area once it is known, and after that it is theirs to move.
   const wasScreen = useRef(false);
+  const wentTo = useRef(null);
   useEffect(() => {
     const map = mapRef.current;
+    if (!map) return undefined;
     const on = Boolean(pet?.screen);
-    if (!map || on === wasScreen.current) return undefined;
+    const turned = on !== wasScreen.current;
+    const found = on && Boolean(pet?.mark?.mine) && pet.mark.mine !== wentTo.current;
+    if (!on) wentTo.current = null;
+    if (!turned && !found) return undefined;
     wasScreen.current = on;
-    if (!wide && L.Browser.mobile) {
+    if (turned && !wide && L.Browser.mobile) {
       if (on) map.dragging.enable();
       else map.dragging.disable();
     }
     // After the page has laid the new size out.
     const settle = setTimeout(() => {
       map.invalidateSize({ animate: false });
-      const mine = groundRef.current?.rfMine;
-      if (on && mine) map.flyToBounds(mine.bounds, { ...padding(), maxZoom: 18, duration: 0.6 });
-      else if (pet?.near && pet.lat != null) map.flyToBounds(petBounds(pet), { ...padding(), maxZoom: 17, duration: 0.6 });
+      const mine = on ? groundRef.current?.rfMine : null;
+      if (mine) {
+        wentTo.current = mine.key;
+        map.flyToBounds(mine.bounds, { ...padding(), maxZoom: 18, duration: 0.6 });
+      } else if (turned && pet?.near && pet.lat != null) map.flyToBounds(petBounds(pet), { ...padding(), maxZoom: 17, duration: 0.6 });
     }, 80);
     return () => clearTimeout(settle);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [Boolean(pet?.screen), pet?.id]);
+  }, [Boolean(pet?.screen), pet?.id, pet?.mark?.mine]);
 
   // The pet that is open: the map flies to it, and back out to the whole area when it closes.
   useEffect(() => {

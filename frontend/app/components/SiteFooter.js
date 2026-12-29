@@ -17,7 +17,6 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { isImmersiveRoute } from '@/app/lib/navChrome';
-import { useTakeover } from '@/app/lib/takeover';
 import { SUPPORT_EMAIL } from '@/app/lib/brand';
 
 const DO_LINKS = [
@@ -37,8 +36,7 @@ const EXPLORE_LINKS = [
 
 export default function SiteFooter() {
   const pathname = usePathname();
-  const takeover = useTakeover();
-  if (isImmersiveRoute(pathname) || takeover) return null;
+  if (isImmersiveRoute(pathname)) return null;
 
   return (
     <footer className="bg-midnight-950 border-t border-midnight-800">

@@ -197,6 +197,19 @@ test('not drawn inside a takeover, which has its own way back; asked again on th
   expect(view.container.innerHTML).toBe('');
 });
 
+test("not drawn in a pet's search view, where the map has the whole screen, and back on the page behind it", async () => {
+  // An owner known by their key, out on an area of another pet's search in the same town.
+  answers({ open: RUFUS }, { open: RUFUS });
+  const view = await visit('/cases/AUS-2026-0001');
+  expect(view.container.textContent).toContain("Rufus's search");
+  state.pathname = '/cases/AUS-2026-0001/search';
+  await act(async () => view.rerender(<OwnerSearchStrip />));
+  expect(view.container.innerHTML).toBe('');
+  state.pathname = '/cases/AUS-2026-0001';
+  await act(async () => view.rerender(<OwnerSearchStrip />));
+  expect(view.container.textContent).toContain("Rufus's search");
+});
+
 test('a page load on the report form asks nothing until the visitor leaves it, then shows the search just made', async () => {
   answers({ open: RUFUS });
   const view = await visit('/report/new');
