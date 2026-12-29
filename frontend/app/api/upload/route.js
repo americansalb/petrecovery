@@ -6,6 +6,7 @@ import { logEvent } from '@/lib/logging';
 import prisma from '@/app/lib/prisma';
 import { isAdmin } from '@/app/lib/authz';
 import crypto from 'crypto';
+import { stripPhoto } from '@/app/lib/photoMetadata';
 
 /**
  * POST /api/upload
@@ -208,6 +209,25 @@ export async function POST(request) {
       );
     }
 
+    // A phone writes where a photo was taken into the file. Nothing but the picture is stored
+    // (app/lib/photoMetadata.js), and a file that cannot be made sure of is not.
+    const picture = stripPhoto(buffer, file.type);
+    if (!picture) {
+      await logEvent({
+        event_type: 'upload.unreadable',
+        correlation_id: correlationId,
+        resource_type: 'upload',
+        action: 'create',
+        result: 'failure',
+        error_code: 'UNREADABLE_PHOTO',
+        metadata: { file_type: file.type, size: file.size, user_id: userId || 'anonymous' }
+      });
+      return NextResponse.json(
+        { error: 'That photo could not be read. Try another one, or a screenshot of it.' },
+        { status: 400 }
+      );
+    }
+
     // Generate unique filename (no user input in path)
     const timestamp = Date.now();
     const randomId = crypto.randomBytes(8).toString('hex');
@@ -227,7 +247,7 @@ export async function POST(request) {
         'AccessKey': BUNNY_API_KEY,
         'Content-Type': file.type,
       },
-      body: buffer,
+      body: picture,
     });
 
     if (!uploadResponse.ok) {
