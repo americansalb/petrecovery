@@ -5,6 +5,7 @@ import { withRateLimit, RateLimitPresets, rateLimitResponse } from '@/app/lib/ra
 import { logEvent } from '@/lib/logging';
 import prisma from '@/app/lib/prisma';
 import { isAdmin } from '@/app/lib/authz';
+import { barePhoto, PhotoError } from '@/app/lib/barePhoto';
 import crypto from 'crypto';
 
 /**
@@ -16,6 +17,9 @@ import crypto from 'crypto';
  * Accepts multipart/form-data with:
  * - file: The image file
  * - context: Where the image will be used (pet, sighting, chat)
+ *
+ * What is stored is the picture alone, never the file as it was sent: a
+ * phone's photo carries the place it was taken (app/lib/barePhoto.js).
  *
  * Returns:
  * - url: Public CDN URL for the uploaded image
@@ -45,6 +49,13 @@ const MAGIC_BYTES = {
   'image/png': [0x89, 0x50, 0x4E, 0x47],
   'image/gif': [0x47, 0x49, 0x46],
   'image/webp': null, // WebP has RIFF header, handled separately
+};
+
+// What someone is told when their photo was not stored (barePhoto.js).
+const PHOTO_ERRORS = {
+  UNREADABLE: ['That photo could not be opened.', 400],
+  TOO_LARGE: ['That photo is too large. A smaller copy will work.', 400],
+  UNAVAILABLE: ["Photos can't be saved right now.", 503],
 };
 
 // Valid context values (whitelist)
@@ -208,6 +219,26 @@ export async function POST(request) {
       );
     }
 
+    let photo;
+    try {
+      photo = await barePhoto(buffer, file.type);
+    } catch (error) {
+      if (!(error instanceof PhotoError)) throw error;
+      console.error(`[UPLOAD] ${error.message}`);
+      await logEvent({
+        event_type: 'upload.photo_not_stored',
+        correlation_id: correlationId,
+        resource_type: 'upload',
+        action: 'create',
+        result: 'failure',
+        error_code: error.code,
+        error_message: error.message,
+        metadata: { file_type: file.type, file_size: file.size, user_id: userId || 'anonymous' }
+      });
+      const [message, status] = PHOTO_ERRORS[error.code];
+      return NextResponse.json({ error: message }, { status });
+    }
+
     // Generate unique filename (no user input in path)
     const timestamp = Date.now();
     const randomId = crypto.randomBytes(8).toString('hex');
@@ -227,7 +258,7 @@ export async function POST(request) {
         'AccessKey': BUNNY_API_KEY,
         'Content-Type': file.type,
       },
-      body: buffer,
+      body: photo,
     });
 
     if (!uploadResponse.ok) {
@@ -266,7 +297,7 @@ export async function POST(request) {
       result: 'success',
       metadata: {
         filename,
-        size: file.size,
+        size: photo.length,
         type: file.type,
         context: sanitizedContext,
         user_id: userId || 'anonymous',
@@ -277,7 +308,7 @@ export async function POST(request) {
     return NextResponse.json({
       url: cdnUrl,
       filename,
-      size: file.size,
+      size: photo.length,
       type: file.type,
     });
   } catch (error) {
