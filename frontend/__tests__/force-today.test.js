@@ -157,7 +157,7 @@ describe('where to search next and the forces around, on the page', () => {
   test('the page reads both with the day, and hands them to the card and the map', () => {
     expect(today).toMatch(/readForcesAround\(data\.force\),/);
     expect(today).toMatch(/next: whereNext\(lost, ground, \{ now \}\),\s*around,/);
-    expect(tab).toMatch(/<GoalCard goal=\{today\.ground\.goal\} hours=\{today\.freshHours\} prints=\{today\.prints\} \/>\s*<NextCard rows=\{today\.next\} onOpen=\{openPet\} \/>\s*<NeedsCard/);
+    expect(tab).toMatch(/<GoalCard goal=\{today\.ground\.goal\} hours=\{today\.freshHours\} prints=\{today\.prints\} \/>\s*<NextCard rows=\{today\.next\} onOpen=\{openPet\} \/>/);
     expect(tab).toMatch(/around=\{today\.around\}\s*onForce=\{toForce\}/);
   });
 
@@ -220,7 +220,7 @@ describe('where to search next and the forces around, on the page', () => {
   test('a phone lists the forces around under the map: its map is too small to hold their names', () => {
     expect(map).toMatch(/if \(!map \|\| !stage \|\| !wide \|\| !force \|\| list\.length === 0\) return undefined;/);
     expect(tab).toMatch(/<AroundRow around=\{today\.around\} className="lg:hidden" \/>/);
-    const row = tab.slice(tab.indexOf('function AroundRow'), tab.indexOf('function NeedsCard'));
+    const row = tab.slice(tab.indexOf('function AroundRow'), tab.indexOf('function PartyCard'));
     expect(row).toMatch(/href=\{`\/rescue-forces\/\$\{encodeURIComponent\(n\.id\)\}`\}/);
     expect(row).toMatch(/min-h-\[44px\]/);
     expect(row).toMatch(/\{n\.lost > 0 \? `\$\{n\.lost\} lost` : 'No pets lost'\}/);
@@ -521,10 +521,42 @@ describe('nothing the page had is gone', () => {
   });
 
   test('the needs, the search party and the discussion act through the routes they always did', () => {
-    expect(tab).toMatch(/`\/api\/rescue-forces\/\$\{force\.id\}\/needs\/\$\{need\.id\}`, \{ action \}/);
+    // The search party is on the Pets tab. What is needed and the discussion are their own tabs, and since
+    // 2026-12-29 they are said there alone (below): the same routes, one place each.
+    const needs = read(`${TABS}/needs/NeedsTab.js`);
+    const composer = read(`${TABS}/discussion/Composer.js`);
+    expect(needs).toMatch(/fetch\(`\/api\/rescue-forces\/\$\{force\.id\}\/needs\/\$\{need\.id\}`, \{/);
+    expect(needs).toMatch(/body: JSON\.stringify\(\{ action \}\)/);
     expect(tab).toMatch(/`\/api\/rescue-forces\/\$\{force\.id\}\/posts\/\$\{party\.id\}\/going`, \{ going: !going \}/);
-    expect(tab).toMatch(/`\/api\/rescue-forces\/\$\{force\.id\}\/posts`, \{ content: text\.trim\(\), caseId: null \}/);
-    for (const words of ['I will do it', 'Done', "I can&apos;t after all", 'I am going', 'You are going', 'Write something to the group']) expect(tab).toContain(words);
+    expect(composer).toMatch(/send\(`\/api\/rescue-forces\/\$\{forceId\}\/posts`, \{ content: content\.trim\(\), imageUrl, caseId: petId \|\| null \}\)/);
+    for (const words of ['I am going', 'You are going']) expect(tab).toContain(words);
+    expect(needs).toContain('I will do it');
+    expect(composer).toContain('Write something to the group');
+  });
+
+  test('what is needed and the discussion are said once, by their tabs, and where to search next is one line', () => {
+    // Founder, 2026-12-27: "at the top I see needs and discussion" beside the cards of the same name, and
+    // 2026-12-29, of the page as it then stood: "I still see needs, disccusionm cuttered page, lots of overlap".
+    expect(tab).not.toMatch(/function NeedsCard|function TalkCard|<NeedsCard|<TalkCard|Help needed right now|Join to read it/);
+    expect(shell).toMatch(/Needs/);
+    expect(shell).toMatch(/Discussion/);
+    const right = tab.slice(tab.indexOf('const forceRight = ('), tab.indexOf('// One stage for the force and for a pet'));
+    expect(right.match(/<[A-Z][A-Za-z]+/g)).toEqual(['<GoalCard', '<NextCard', '<PartyCard', '<AroundRow']);
+    // The card the page leads with already names the first area to search, so the rest is one line until asked for.
+    const next = tab.slice(tab.indexOf('function NextCard'), tab.indexOf('function AroundRow'));
+    expect(next).toMatch(/const \[open, setOpen\] = useState\(false\);/);
+    expect(next).toMatch(/aria-expanded=\{open\} aria-controls="rf-next-rows"/);
+    expect(next).toMatch(/\{open && \(\s*<div id="rf-next-rows"/);
+  });
+
+  test('the card says how a search stands once: where Sarama speaks under it, she says it', () => {
+    const card = tab.slice(tab.indexOf('function PetCard('), tab.indexOf('function PetRow('));
+    expect(card).toMatch(/const spoken = Boolean\(lost && card\?\.guide && !compact\);/);
+    expect(card).toMatch(/\{lost && card\?\.facts && !spoken && </);
+    expect(card).toMatch(/\{spoken && \(/);
+    // The count is still on the pet's own row of the list under the card.
+    const row = tab.slice(tab.indexOf('function PetRow('), tab.indexOf('function GoalCard('));
+    expect(row).toMatch(/`\$\{card\.searched\} of \$\{card\.total\} searched in 12 h\.`/);
   });
 
   test('what only a member may read stays a member\'s: where a party meets, and the discussion', () => {
@@ -563,7 +595,7 @@ describe('house rules', () => {
     const tab = read(`${TABS}/PetsTab.js`);
     const css = read(`${TABS}/force.css`);
     expect(tab).toMatch(/<div className="rf-hero-slot shrink-0">\s*<PetCard [^>]*\bsteady\b[^>]*className="lg:h-full" \/>/);
-    expect(css).toMatch(/@media \(min-width: 1024px\) \{\s*\.rf-hero-slot \{\s*height: 442px;\s*flex: none;/);
+    expect(css).toMatch(/@media \(min-width: 1024px\) \{\s*\.rf-hero-slot \{\s*height: 404px;\s*flex: none;/);
     // Its lines are kept to a few and its buttons sit at the foot, so every pet fits the room kept for it.
     const card = tab.slice(tab.indexOf('function PetCard('), tab.indexOf('function PetRow('));
     expect(card.match(/steady \? 'line-clamp-2' : ''/g)).toHaveLength(3);

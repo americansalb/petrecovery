@@ -52,9 +52,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import nextDynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Check, ChevronLeft, ChevronRight, Eye, Loader2, Lock, Map as MapIcon, MapPin, Maximize2, PawPrint, Plus, Send, Share2, Shield } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, Eye, Map as MapIcon, MapPin, Maximize2, PawPrint, Plus, Share2, Shield } from 'lucide-react';
 import { SpeciesIcon } from '@/app/components/icons/SpeciesIcons';
-import { SaramaPose } from '@/app/mission-control/components/Sarama';
+import SaramaFace from '@/app/components/SaramaFace';
 import { PET_COLOR, PET_TEXT } from '@/app/lib/petColors';
 import { speciesLabel } from '@/app/lib/species';
 import { slideLabel, slideLabelShort } from '@/app/lib/areaSearch';
@@ -63,7 +63,7 @@ import { useForce, petPath, plainClick } from './forceContext';
 import { ForceIdentity, ForceTabs, JoinButton } from './ForceShell';
 import Stage from './Stage';
 import { DutyPill } from './Duty';
-import { Ghost, Key, Line, Slide } from './kit';
+import { Ghost, Line, Slide } from './kit';
 
 const ForceMap = nextDynamic(() => import('./ForceMap'), {
   ssr: false,
@@ -156,6 +156,9 @@ function PetCard({ pet, card, lead, next = null, count = '', compact = false, st
       onOpen(pet.caseNumber, { seen: true });
     }
   };
+  // How the search stands is said once (founder, 2026-12-29: "lots of overlap seems unfocused"). Where Sarama
+  // speaks under these lines she says it, and the count is on the pet's own row of the list below the card.
+  const spoken = Boolean(lost && card?.guide && !compact);
   return (
     <article className={`flex flex-col gap-3 rounded-2xl bg-midnight-900 p-4 shadow-[0_10px_15px_-3px_rgba(15,23,42,0.25)] ${className}`}>
       <div className="flex items-center justify-between gap-3">
@@ -188,7 +191,7 @@ function PetCard({ pet, card, lead, next = null, count = '', compact = false, st
           </p>
           {lost && <p className={`text-[15px] font-bold leading-[21px] ${card?.seenFresh ? 'text-orange-300' : 'text-white'} ${steady ? 'line-clamp-2' : ''}`}>{card?.seen || 'No sightings yet'}</p>}
           {found && <p className="text-[15px] font-bold leading-[21px] text-sky-300">Someone found this {animal(pet)} and reported it.</p>}
-          {lost && card?.facts && <p className={`text-[13px] font-medium leading-[19px] text-midnight-200 ${steady ? 'line-clamp-2' : ''}`}>{compact ? shortFacts(card) : card.facts}</p>}
+          {lost && card?.facts && !spoken && <p className={`text-[13px] font-medium leading-[19px] text-midnight-200 ${steady ? 'line-clamp-2' : ''}`}>{compact ? shortFacts(card) : card.facts}</p>}
           {found && <p className="text-[13px] font-medium leading-[19px] text-midnight-200">Is it one of the pets this force is looking for?</p>}
           {onShow && (
             <button type="button" onClick={onShow} className="flex min-h-0 min-w-0 items-center gap-1 self-start text-left text-[13px] font-bold leading-[19px] text-midnight-100 underline underline-offset-2 hover:text-white">
@@ -199,9 +202,9 @@ function PetCard({ pet, card, lead, next = null, count = '', compact = false, st
         </div>
       </div>
       {/* On a phone she is left off the card (founder, 2026-11-17, on the phone: "saRama keeps getting in the way"). */}
-      {lost && card?.guide && !compact && (
+      {spoken && (
         <div className="flex items-center gap-2.5 rounded-xl bg-midnight-800 py-1.5 pl-2 pr-3">
-          <SaramaPose pose={card.guide.pose} size={44} />
+          <SaramaFace size={40} />
           <p className={`text-sm font-medium leading-5 text-white ${steady ? 'line-clamp-3' : ''}`}>{card.guide.say}</p>
         </div>
       )}
@@ -341,36 +344,47 @@ function GoalCard({ goal, hours, prints = null }) {
  * with the area in it, so it opens in a new tab too.
  */
 function NextCard({ rows, onOpen }) {
+  const [open, setOpen] = useState(false);
   if (!rows?.length) return null;
   return (
-    <section className={`${CARD} flex flex-col gap-2.5 p-4`} aria-label="Where to search next">
-      <h2 className={`${EYEBROW} text-midnight-600`}>Where to search next</h2>
-      {rows.map((row) => {
-        const how = row.key || '1';
-        return (
-          <div key={row.id} className="flex items-center gap-2.5">
-            <PetPhoto pet={row} className="h-10 w-10 rounded-[10px]" icon={20} />
-            <div className="min-w-0 flex-1">
-              {/* The area is what the row is for: its name takes a second line before it is cut. */}
-              <p className="line-clamp-2 break-words text-[15px] font-bold leading-5 text-midnight-900">{row.title}</p>
-              <p className="line-clamp-2 text-[13px] font-medium leading-[18px] text-midnight-600">{row.note}</p>
-            </div>
-            <Line
-              href={`${petPath(row.caseNumber)}?search=${encodeURIComponent(how)}`}
-              onClick={(e) => {
-                if (plainClick(e)) {
-                  e.preventDefault();
-                  onOpen(row.caseNumber, { search: how });
-                }
-              }}
-              aria-label={`${row.go ? 'Go to' : 'Search'}: ${row.title}`}
-              className="!h-[34px] min-h-0 shrink-0 !px-3 !text-[13px]"
-            >
-              {row.go ? 'Go' : 'Search'}
-            </Line>
-          </div>
-        );
-      })}
+    <section className={`${CARD} flex flex-col p-1.5`} aria-label="Where to search next">
+      {/* One line until it is asked for (founder, 2026-12-29: "cluttered page, lots of overlap"): the card
+          the page leads with already names the first of these areas, and its slide takes it. */}
+      <button type="button" onClick={() => setOpen((was) => !was)} aria-expanded={open} aria-controls="rf-next-rows" className="flex min-h-[44px] w-full min-w-0 items-center gap-2 rounded-xl px-2.5 text-left hover:bg-midnight-50">
+        <h2 className={`${EYEBROW} min-w-0 flex-1 text-midnight-600`}>Where to search next</h2>
+        <span className="shrink-0 text-[13px] font-bold tabular-nums leading-[19px] text-midnight-900">{rows.length}</span>
+        <ChevronDown className={`h-[18px] w-[18px] shrink-0 text-midnight-500 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+      {open && (
+        <div id="rf-next-rows" className="flex flex-col gap-2.5 px-2.5 pb-2.5 pt-1">
+          {rows.map((row) => {
+            const how = row.key || '1';
+            return (
+              <div key={row.id} className="flex items-center gap-2.5">
+                <PetPhoto pet={row} className="h-10 w-10 rounded-[10px]" icon={20} />
+                <div className="min-w-0 flex-1">
+                  {/* The area is what the row is for: its name takes a second line before it is cut. */}
+                  <p className="line-clamp-2 break-words text-[15px] font-bold leading-5 text-midnight-900">{row.title}</p>
+                  <p className="line-clamp-2 text-[13px] font-medium leading-[18px] text-midnight-600">{row.note}</p>
+                </div>
+                <Line
+                  href={`${petPath(row.caseNumber)}?search=${encodeURIComponent(how)}`}
+                  onClick={(e) => {
+                    if (plainClick(e)) {
+                      e.preventDefault();
+                      onOpen(row.caseNumber, { search: how });
+                    }
+                  }}
+                  aria-label={`${row.go ? 'Go to' : 'Search'}: ${row.title}`}
+                  className="!h-[34px] min-h-0 shrink-0 !px-3 !text-[13px]"
+                >
+                  {row.go ? 'Go' : 'Search'}
+                </Line>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }
@@ -405,91 +419,6 @@ function AroundRow({ around, className = '' }) {
           </li>
         ))}
       </ul>
-    </section>
-  );
-}
-
-/** What is needed, with its one button: "I will do it", then "Done" or "I can't after all". */
-function NeedsCard({ needs, more }) {
-  const { force, viewer, join } = useForce();
-  const router = useRouter();
-  const [busy, setBusy] = useState('');
-  const [error, setError] = useState('');
-  const base = `/rescue-forces/${force.id}/needs`;
-
-  async function act(need, action) {
-    if (!viewer.isMember) {
-      join();
-      return;
-    }
-    setBusy(`${need.id}:${action}`);
-    setError('');
-    try {
-      await send(`/api/rescue-forces/${force.id}/needs/${need.id}`, { action });
-      router.refresh();
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy('');
-    }
-  }
-
-  return (
-    <section className={`${CARD} flex flex-col gap-2.5 p-4`} aria-label="Help needed right now">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className={`${EYEBROW} text-midnight-600`}>Help needed right now</h2>
-        <Link href={base} className="min-h-0 min-w-0 text-[13px] font-bold text-midnight-900 underline underline-offset-2">
-          {more > 0 ? `All needs (${needs.length + more})` : 'All needs'}
-        </Link>
-      </div>
-      {needs.length === 0 && <p className="text-sm leading-5 text-midnight-600">Nothing is needed right now.</p>}
-      {needs.map((n, i) => {
-        const who = n.taken === 0 ? (n.peopleNeeded === 1 ? 'Nobody on it yet' : `Nobody yet, ${n.peopleNeeded} needed`) : `${n.taken} of ${n.peopleNeeded} people`;
-        const full = n.taken >= n.peopleNeeded;
-        return (
-          <div key={n.id} className={`flex flex-col gap-2.5 ${i ? 'border-t border-midnight-200 pt-2.5' : ''}`}>
-            <div className="flex items-start gap-3">
-              {n.pet ? <PetPhoto pet={n.pet} className="h-11 w-11 rounded-lg" icon={22} /> : <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-midnight-100 text-midnight-500"><PawPrint className="h-5 w-5" aria-hidden="true" /></span>}
-              <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-bold leading-[21px] text-midnight-900">{n.title}</p>
-                <p className="text-[13px] font-medium leading-[19px] text-midnight-600">{[n.pet ? n.pet.name : 'The whole force', n.asked, n.byOwner ? 'The owner asked' : null].filter(Boolean).join('. ')}.</p>
-              </div>
-            </div>
-            {n.mine === 'on' ? (
-              <>
-                <p className="text-[13px] font-bold leading-[19px] text-midnight-900">You are on it. Tap Done when you finish.</p>
-                <div className="flex gap-2">
-                  <Key onClick={() => act(n, 'done')} disabled={Boolean(busy)} className="flex-1" cap={<Check className="h-3.5 w-3.5" strokeWidth={2.8} aria-hidden="true" />}>
-                    Done
-                  </Key>
-                  <Line onClick={() => act(n, 'drop')} disabled={Boolean(busy)} className="flex-1 !px-2 !text-sm">
-                    I can&apos;t after all
-                  </Line>
-                </div>
-              </>
-            ) : n.mine === 'done' ? (
-              <p className="flex min-h-[44px] items-center gap-2 text-sm font-bold text-emerald-700">
-                <Check className="h-[18px] w-[18px]" strokeWidth={3} aria-hidden="true" />
-                You did this one.
-              </p>
-            ) : (
-              <div className="flex items-center gap-3">
-                <span className="flex-1 text-[13px] font-semibold leading-[19px] text-midnight-600">{full ? 'Enough people are on it.' : who}</span>
-                {!full && (
-                  <Key onClick={() => act(n, 'take')} disabled={Boolean(busy)}>
-                    {busy === `${n.id}:take` ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}I will do it
-                  </Key>
-                )}
-              </div>
-            )}
-          </div>
-        );
-      })}
-      {error && (
-        <p role="alert" className="text-sm font-semibold text-red-700">
-          {error}
-        </p>
-      )}
     </section>
   );
 }
@@ -560,94 +489,6 @@ function PartyCard({ party }) {
   );
 }
 
-const POST_DOT = { LOST: 'bg-red-600', FOUND: 'bg-sky-600', SIGHTING: 'bg-orange-600', HOME: 'bg-emerald-600' };
-
-/** The latest from the discussion and a line to add to it; for someone who is not a member, the way in. */
-function TalkCard({ posts }) {
-  const { force, viewer, join } = useForce();
-  const router = useRouter();
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const base = `/rescue-forces/${force.id}/discussion`;
-
-  async function submit(e) {
-    e.preventDefault();
-    if (!text.trim() || busy) return;
-    setBusy(true);
-    setError('');
-    try {
-      await send(`/api/rescue-forces/${force.id}/posts`, { content: text.trim(), caseId: null });
-      setText('');
-      router.refresh();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (!posts) {
-    return (
-      <section className={`${CARD} flex flex-col gap-2.5 p-4`} aria-label="Discussion">
-        <h2 className={`${EYEBROW} flex items-center gap-1.5 text-midnight-600`}>
-          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-          Discussion
-        </h2>
-        <p className="text-sm leading-5 text-midnight-600">Members plan searches and share what they find here.</p>
-        <Line onClick={join}>Join to read it</Line>
-      </section>
-    );
-  }
-  return (
-    <section className={`${CARD} flex flex-col gap-2.5 p-4`} aria-label="Discussion">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className={`${EYEBROW} text-midnight-600`}>Discussion</h2>
-        <Link href={base} className="min-h-0 min-w-0 text-[13px] font-bold text-midnight-900 underline underline-offset-2">
-          Open
-        </Link>
-      </div>
-      {posts.length === 0 && <p className="text-sm leading-5 text-midnight-600">Nobody has written yet.</p>}
-      {posts.map((p) => (
-        <Link key={p.id} href={base} className="flex min-h-0 items-baseline gap-2.5">
-          <span className={`h-2 w-2 shrink-0 rounded-full ${POST_DOT[p.kind] || 'bg-midnight-300'}`} aria-hidden="true" />
-          <span className="min-w-0 flex-1 text-sm leading-5 text-midnight-900">
-            {p.by ? (
-              <>
-                <b>{p.by}:</b> {p.text}
-              </>
-            ) : (
-              <b>{p.text}</b>
-            )}
-          </span>
-          <span className="shrink-0 text-[13px] font-medium text-midnight-500">{p.ago}</span>
-        </Link>
-      ))}
-      {viewer.isMember && (
-        <form method="post" onSubmit={submit} className="flex h-11 items-center gap-2 rounded-xl border border-midnight-300 bg-white pl-3 pr-1.5 focus-within:border-flash-500">
-          <input
-            type="text"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Write something to the group"
-            aria-label="Write something to the group"
-            maxLength={2000}
-            className="min-w-0 flex-1 !border-0 bg-transparent !p-0 text-base text-midnight-900 !shadow-none !outline-none !ring-0 placeholder:text-midnight-400"
-          />
-          <button type="submit" disabled={busy || !text.trim()} aria-label="Post" className="rf-key flex h-8 min-h-0 w-8 min-w-0 shrink-0 items-center justify-center rounded-lg disabled:opacity-50">
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="h-[15px] w-[15px]" aria-hidden="true" />}
-          </button>
-        </form>
-      )}
-      {error && (
-        <p role="alert" className="text-sm font-semibold text-red-700">
-          {error}
-        </p>
-      )}
-    </section>
-  );
-}
-
 /** A pet that came home in the last two days: said once, at the top. */
 function HomeNews({ pet, small = false, className = '', onOpen }) {
   const face = small ? 'h-11 w-11' : 'h-16 w-16';
@@ -673,7 +514,7 @@ function HomeNews({ pet, small = false, className = '', onOpen }) {
         <span className={`block truncate font-bold tracking-tight text-midnight-900 ${small ? 'text-[17px] leading-6' : 'text-[21px] leading-7'}`}>{pet.name} is home</span>
         <span className={`block font-medium text-midnight-600 ${small ? 'truncate text-[13px] leading-[19px]' : 'text-sm leading-5'}`}>{pet.name} is back with the family.</span>
       </span>
-      <SaramaPose pose="cheer" size={small ? 40 : 60} />
+      <SaramaFace size={small ? 40 : 56} />
     </Link>
   );
 }
@@ -905,9 +746,10 @@ export default function PetsTab({ justCreated = false, today }) {
     <>
       <GoalCard goal={today.ground.goal} hours={today.freshHours} prints={today.prints} />
       <NextCard rows={today.next} onOpen={openPet} />
-      <NeedsCard needs={today.needs} more={today.needsMore} />
+      {/* What is needed and the discussion are the two tabs beside Pets, and are said there alone (founder,
+          2026-12-27: "at the top I see needs and discussion", and 2026-12-29: "I still see needs, discussion").
+          A search party has a day and an hour, so it stays in front. */}
       {today.party && <PartyCard party={today.party} />}
-      <TalkCard posts={today.posts} />
       <AroundRow around={today.around} className="lg:hidden" />
       <p className="px-1 text-center text-[13px] leading-[19px] text-midnight-600 lg:rounded-xl lg:bg-white/90 lg:px-3 lg:py-2">Inside the yellow line: {force.name}&apos;s area.</p>
     </>

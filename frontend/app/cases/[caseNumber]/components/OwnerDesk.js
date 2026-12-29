@@ -48,7 +48,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronRight, Copy, ExternalLink, ImageDown, MessageSquare, Navigation, Phone, Printer, Send, X } from 'lucide-react';
 import AskSarama from '@/app/components/AskSarama';
-import { SaramaPose } from '@/app/mission-control/components/Sarama';
+import SaramaFace from '@/app/components/SaramaFace';
 import { adviceFor } from '@/app/lib/adviceFor';
 import { timeAgo } from '@/app/lib/caseLabels';
 import { CHECK_EVERY_HOURS, KEPT_KINDS, dueCheck } from '@/app/lib/searchPlan';
@@ -231,7 +231,7 @@ function Tip({ tip, team, busy, picking, onAct, shown = null }) {
 function SaramaHead({ tip, at, count, onNext, onClose = null }) {
   return (
     <div className="flex items-center gap-2.5">
-      <SaramaPose pose={tip?.pose || 'sit'} size={36} />
+      <SaramaFace size={36} />
       <div className="min-w-0 flex-1">
         <h2 className="text-[15px] font-bold leading-5 text-midnight-900">Sarama</h2>
         <p className="text-[12.5px] font-medium leading-[17px] text-midnight-500">What I would do next</p>
@@ -783,7 +783,7 @@ export default function OwnerDesk({ desk, flow, name, caseNumber, onShare, updat
           <div ref={lineBox} className={`${ON_SCREEN} flex flex-col rounded-2xl bg-midnight-50 ring-1 ring-midnight-200`}>
             <div className="flex items-center gap-1.5">
               <button type="button" onClick={() => setGuide(true)} aria-expanded={false} className="flex min-h-[48px] min-w-0 flex-1 items-center gap-2.5 rounded-2xl py-1.5 pl-2 pr-2.5 text-left">
-                <SaramaPose pose={tip?.pose || 'sit'} size={36} still />
+                <SaramaFace size={36} />
                 <span ref={newsShown ? newsBox : null} className="min-w-0 flex-1 text-sm font-semibold leading-5 text-midnight-900">
                   {tip?.short || 'What I would do next'}
                 </span>

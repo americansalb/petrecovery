@@ -237,6 +237,37 @@ Enforced by `frontend/__tests__/lib/force-around.test.js`,
 `frontend/__tests__/lib/force-ground.test.js` and
 `frontend/__tests__/force-today.test.js`.
 
+Each thing is said once on these pages. Founder, 2026-12-27: "there's
+also some redundancy ... at the top I see needs and discussion", and on
+2026-12-29, of the live page after the search view was built: "I still see
+needs, disccusionm cuttered page, lots of overlap seems unfocused, the
+photo is not centeerd , Sarama is not same as logo seems like another dog
+... idont see any cahngess". He was looking at a laptop, where the cards
+left a strip of map and a pet's slide lay under the first screen. So:
+
+- What is needed and the discussion are the two tabs beside Pets and are
+  said there alone. Their cards are off the Pets tab; a search party,
+  which has a day and an hour, stays on it.
+- "Where to search next" is one line that opens in place. The card the
+  page leads with already names the first of those areas.
+- The card the page leads with says how a search stands once: where
+  Sarama speaks under it she says it, and the count is on the pet's row
+  of the list below. A pet's card leaves the count of areas to "The
+  search for Max" beside the map.
+- A pet's photo is shown whole, in the middle of its room, over the same
+  photo out of focus: a photo cut to fill the room lost a dog's head. On
+  a window under 800 pixels tall the photo gives up height, so the slide
+  is on a laptop's first screen. Check these pages at a laptop's size
+  (about 1366 by 660), not only at 1440 by 900.
+- Sarama is the dog in the logo (below).
+
+Shown to him as before and after pictures of the built page: what he
+thinks of it was not known when this was written. Still his to see first:
+the pet's page's right side ("How you can help" and what is under it) and
+the first screen of a helper's phone. Enforced by
+`frontend/__tests__/force-today.test.js` and
+`frontend/__tests__/said-once.test.js`.
+
 Searching happens on the pet's page, never on another screen. Founder,
 2026-12-27, having tapped "Help search" on the live site: "It feels too
 much like I'm going onto a different platform when I begin searching for a
@@ -725,9 +756,16 @@ can redraw her using claude design and make dynamic images"): sitting when
 she talks, head tilted when she asks, a paw lifted when she sends someone
 somewhere, nose down when she says where to look, paws up when something is
 done. A new pose is added there and to the canvas "Sarama, redrawn", with
-the same vest and headlamp. The brand picture on the rest of the site is
+the same vest and headlamp. Those poses are the search screen's. On a
+Rescue Force's page, a pet's page and the box to ask her she is the logo's
+own picture (`frontend/app/components/SaramaFace.js`, the file the top bar
+shows), because he said of the posed drawing there, on 2026-12-29: "Sarama
+is not same as logo seems like another dog". Never draw a second dog for
+her on those pages; a pose that is wanted there is drawn from the logo's
+dog and shown to him first. The brand picture on the rest of the site is
 still `frontend/public/brand/sarama-480.png`. Enforced by
-`frontend/__tests__/lib/trail.test.js`.
+`frontend/__tests__/lib/trail.test.js` and
+`frontend/__tests__/said-once.test.js`.
 
 ### Sarama answers questions on Haiku, inside a limit each person is given
 

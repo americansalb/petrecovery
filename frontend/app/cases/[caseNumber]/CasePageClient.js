@@ -228,6 +228,10 @@ function takenWords(area) {
 
 /* ------------------------------- Page states ------------------------------ */
 
+// The photo's room on a computer. A laptop's window is short, and the card's slide has to be on its first screen
+// (2026-12-29: at 660 pixels of height the slide lay under the fold), so there the photo gives up the height.
+const PHOTO_ROOM = 'h-[196px] [@media(max-height:800px)]:h-[140px]';
+
 /** While the pet loads: its name and photo where the force's page already has them, and room held for the rest. */
 function Skeleton({ brief }) {
   return (
@@ -236,9 +240,9 @@ function Skeleton({ brief }) {
       <div className="flex flex-col gap-3 rounded-2xl bg-midnight-900 p-4">
         {brief?.photo ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={brief.photo} alt="" className="hidden h-[196px] w-full rounded-xl object-cover lg:block" />
+          <img src={brief.photo} alt="" className={`hidden w-full rounded-xl bg-midnight-800 object-contain lg:block ${PHOTO_ROOM}`} />
         ) : (
-          <div className="hidden h-[196px] animate-pulse rounded-xl bg-midnight-800 lg:block" />
+          <div className={`hidden animate-pulse rounded-xl bg-midnight-800 lg:block ${PHOTO_ROOM}`} />
         )}
         {brief?.name ? <h1 className="truncate text-[27px] font-bold leading-8 tracking-tight text-white">{brief.name}</h1> : <div className="h-8 w-1/2 animate-pulse rounded-lg bg-midnight-800" />}
         <div className="h-4 w-2/3 animate-pulse rounded bg-midnight-800" />
@@ -272,16 +276,21 @@ function Photo({ c, alt, statusKey, short = false, chip = '' }) {
   const src = c.petPhotoUrl;
   const stamp = statusKey === 'lost' ? 'LOST' : statusKey === 'found' ? 'FOUND' : statusKey === 'home' ? 'HOME' : '';
   return (
-    <div className={`relative shrink-0 overflow-hidden rounded-xl bg-midnight-800 ${short ? 'h-[132px]' : 'h-[196px]'}`}>
+    <div className={`relative shrink-0 overflow-hidden rounded-xl bg-midnight-800 ${short ? 'h-[132px]' : PHOTO_ROOM}`}>
       {src && !failed ? (
-        <a href={src} target="_blank" rel="noopener noreferrer" aria-label="Open the full-size photo" className="block h-full w-full">
+        <a href={src} target="_blank" rel="noopener noreferrer" aria-label="Open the full-size photo" className="relative block h-full w-full">
+          {/* The whole photo, in the middle of its room (founder, 2026-12-29: "the photo is not centeerd"). A
+              photo cut to fill the room lost a dog's head on the live page. What the photo leaves of the room
+              is the same photo, out of focus. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={src} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-60 blur-xl" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={src}
             alt={alt}
             fetchPriority="high"
             onError={() => setFailed(true)}
-            className="h-full w-full object-cover"
+            className="relative h-full w-full object-contain"
           />
         </a>
       ) : (
@@ -1832,7 +1841,8 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
             )}
             {open && seenLine && <p className={`text-[15px] font-bold leading-[21px] ${latest && seenFresh ? 'text-orange-300' : 'text-white'}`}>{seenLine}</p>}
             {ownSearch && descriptor && <p className="truncate text-[13px] font-medium leading-[19px] text-midnight-200">{descriptor}</p>}
-            {status.key === 'lost' && !ownSearch && groundWords(search) && <p className="text-[13px] font-medium leading-[19px] text-midnight-200">{groundWords(search)}</p>}
+            {/* How many areas are taken and searched is said once, by "The search for Max" on the other side
+                of the map (founder, 2026-12-29: "lots of overlap seems unfocused"). */}
           </div>
           <div id={ACTIONS_ID} className={`flex flex-col gap-2 ${ownSearch ? 'border-t border-white/10 pt-3' : ''}`}>
             {actions}

@@ -1131,7 +1131,7 @@
    the list moved under the pointer and the click landed on another pet (seen on the live page, 2026-12-27). */
 @media (min-width: 1024px) {
   .rf-hero-slot {
-    height: 442px;
+    height: 404px;
     flex: none;
     /* Where the column scrolls, the browser must not take a line inside the card as the thing to hold still:
        when the card's words change it would scroll the list by the difference. */
