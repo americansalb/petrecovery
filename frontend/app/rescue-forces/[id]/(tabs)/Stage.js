@@ -19,7 +19,6 @@ import { useEffect, useRef } from 'react';
  * names what the panels are showing: when it changes they slide in afresh.
  *
  * `alone`: a pet no force has yet, with no force's row above the stage.
- * `night`: a phone's sheet is midnight, for the page of an animal someone saw.
  *
  * `screen`: someone is out on an area of this pet's search, and the search
  * has the whole screen: the address is the pet's search view, which
@@ -34,7 +33,7 @@ import { useEffect, useRef } from 'react';
  * new panels take the keyboard's place on the page, so someone using a
  * screen reader or the Tab key lands in what just opened.
  */
-export default function Stage({ map, over = null, left, right = null, scene = 'force', alone = false, night = false, scrollLeft = false, leftClass = '', screen = false }) {
+export default function Stage({ map, over = null, left, right = null, scene = 'force', alone = false, scrollLeft = false, leftClass = '', screen = false }) {
   const panels = useRef(null);
   const first = useRef(null);
   const was = useRef(scene);
@@ -60,7 +59,7 @@ export default function Stage({ map, over = null, left, right = null, scene = 'f
         className={
           screen
             ? `rf-quiet-scroll absolute inset-x-0 bottom-0 z-10 overflow-y-auto overscroll-contain rounded-t-[20px] bg-white shadow-[0_-6px_20px_rgba(15,23,42,0.16)] lg:inset-x-auto lg:bottom-auto lg:left-4 lg:top-4 lg:max-h-[calc(100dvh-32px)] lg:w-[384px] lg:rounded-2xl lg:bg-transparent lg:shadow-none ${screen === 'low' ? 'max-h-[52dvh]' : 'max-h-[72dvh]'}`
-            : `relative z-10 -mt-4 rounded-t-[20px] ${night ? 'bg-midnight-900' : 'bg-white'} pb-28 shadow-[0_-6px_20px_rgba(15,23,42,0.16)] lg:absolute lg:bottom-4 lg:left-4 lg:top-4 lg:mt-0 lg:flex lg:w-[384px] lg:flex-col lg:gap-3 lg:overflow-y-auto lg:rounded-none lg:bg-transparent lg:pb-0 lg:shadow-none xl:static xl:contents`
+            : `relative z-10 -mt-4 rounded-t-[20px] bg-white pb-28 shadow-[0_-6px_20px_rgba(15,23,42,0.16)] lg:absolute lg:bottom-4 lg:left-4 lg:top-4 lg:mt-0 lg:flex lg:w-[384px] lg:flex-col lg:gap-3 lg:overflow-y-auto lg:rounded-none lg:bg-transparent lg:pb-0 lg:shadow-none xl:static xl:contents`
         }
       >
         <div

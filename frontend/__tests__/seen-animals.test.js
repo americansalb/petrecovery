@@ -210,20 +210,21 @@ describe('the words', () => {
     expect(read('app/components/ReportChooser.js')).toMatch(/I have a pet I found[\s\S]*It is with me\.[\s\S]*I saw one, it got away/);
   });
 
-  test('its screens are midnight and flash yellow, as the home page is', () => {
+  test('its screens are midnight and flash yellow on white', () => {
     // "i am saying that is not in our theme of midghtnight blue and flashlight yelllow" (founder, 2026-12-29), of
-    // these screens when they were white with orange tags and orange slides.
+    // these screens when they had orange tags and orange slides. Then, of the ones built on a midnight ground: "make
+    // the background white not blue".
     const form = read('app/report/seen/page.js');
     const post = read('app/seen/[id]/SeenAnimalClient.js');
     const menu = read('app/components/ReportChooser.js');
-    expect(form).toMatch(/<div className="relative flex h-full flex-col bg-midnight-950 text-white">/);
-    expect(post).toMatch(/<div className="seen-night min-h-screen bg-midnight-900">/);
-    expect(menu).toMatch(/rounded-t-3xl bg-midnight-950 /);
-    for (const screen of [form, post, menu]) expect(screen).not.toMatch(/(bg|text|border|ring)-(orange|red|sky)-\d/);
+    expect(form).toMatch(/<div className="relative flex h-full flex-col bg-white text-midnight-900">/);
+    expect(post).toMatch(/<div className="seen-page min-h-screen bg-white">/);
+    expect(menu).toMatch(/rounded-t-3xl bg-white /);
+    for (const screen of [form, post, menu]) expect(screen).not.toMatch(/(bg|border|ring)-(orange|red|sky)-\d|text-(orange|sky)-\d/); // red words are an error's
     // The bar has the logo's dog and not another drawing of it.
     expect(form).toMatch(/src=\{SARAMA_AVATAR_LARGE\}/);
     // The slide of a search keeps its map colors: only this page's is yellow.
-    expect(read('app/rescue-forces/[id]/(tabs)/force.css')).toMatch(/\.seen-night \.rf-slide\.is-orange \{\s*--c0: #facc15;/);
+    expect(read('app/rescue-forces/[id]/(tabs)/force.css')).toMatch(/\.seen-page \.rf-slide\.is-orange \{\s*--c0: #facc15;/);
     // On a map or a list with lost and found pets an animal someone saw is still orange, which is what tells it from them.
     expect(read('app/lib/petColors.js')).toMatch(/seen: '#ea580c'/);
   });
@@ -232,17 +233,17 @@ describe('the words', () => {
     // "The different buttons should be diffenettiated in some way" (founder, 2026-12-29).
     const menu = read('app/components/ReportChooser.js');
     const cards = [...menu.matchAll(/ card: '([^']+)'/g)].map((m) => m[1]);
-    expect(cards).toEqual(['bg-flash-400 text-midnight-900', 'bg-midnight-800 text-white', 'border-2 border-dashed border-flash-400 text-white']);
+    expect(cards).toEqual(['bg-flash-400 text-midnight-900', 'bg-midnight-900 text-white', 'border-2 border-dashed border-midnight-900 bg-white text-midnight-900']);
     // Solid yellow is the one button that acts. An answer that was picked has an edge and a check.
     const form = read('app/report/seen/page.js');
-    expect(form).toMatch(/const PICKED = 'bg-flash-400\/15 text-white ring-2 ring-inset ring-flash-400';/);
+    expect(form).toMatch(/const PICKED = 'bg-flash-100 text-midnight-900 ring-2 ring-inset ring-flash-400';/);
     expect(form.match(/<Tick className=/g)).toHaveLength(2);
     expect(form.match(/from-flash-300 to-flash-400/g)).toHaveLength(1);
-    // On the post: a slide, an outline, and white for the one who knows the animal.
+    // On the post: a slide, an outline, and solid midnight for the one who knows the animal.
     const post = read('app/seen/[id]/SeenAnimalClient.js');
     expect(post).toMatch(/<Slide idle="Slide if you saw it here too"/);
-    expect(post).toMatch(/tint="plain" icon=\{<MapPin [^\n]*\n\s*I saw it somewhere else/);
-    expect(post).toMatch(/tint="plain" dark=\{false\} icon=\{<PawPrint [^\n]*\n\s*This is my/);
+    expect(post).toMatch(/tint="plain" dark=\{false\} icon=\{<MapPin [^\n]*\n\s*I saw it somewhere else/);
+    expect(post).toMatch(/tone="ink" size="md" icon=\{<PawPrint [^\n]*\n\s*This is my/);
   });
 
   test('on the force\'s page it is a filter only while there is one, and it opens its own page', () => {

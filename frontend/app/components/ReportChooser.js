@@ -26,8 +26,8 @@ import { ArrowRight, Eye, PawPrint, Search, X } from 'lucide-react';
  */
 const WAYS = [
   { href: '/report/new', icon: Search, title: 'My pet is lost', body: 'Post the alert and get the flyer.', card: 'bg-flash-400 text-midnight-900', tile: 'bg-midnight-900 text-white', go: 'bg-midnight-900 text-white' },
-  { href: '/report/found', icon: PawPrint, title: 'I have a pet I found', body: 'It is with me.', card: 'bg-midnight-800 text-white', tile: 'bg-flash-400 text-midnight-900', go: 'bg-white text-midnight-900' },
-  { href: '/report/seen', icon: Eye, title: 'I saw one, it got away', body: 'Where and when. No name or number.', card: 'border-2 border-dashed border-flash-400 text-white', tile: 'border-2 border-flash-400 text-flash-400', go: 'border-2 border-flash-400 text-flash-400' },
+  { href: '/report/found', icon: PawPrint, title: 'I have a pet I found', body: 'It is with me.', card: 'bg-midnight-900 text-white', tile: 'bg-flash-400 text-midnight-900', go: 'bg-white text-midnight-900' },
+  { href: '/report/seen', icon: Eye, title: 'I saw one, it got away', body: 'Where and when. No name or number.', card: 'border-2 border-dashed border-midnight-900 bg-white text-midnight-900', tile: 'bg-flash-400 text-midnight-900', go: 'border-2 border-midnight-900 text-midnight-900' },
 ];
 
 export default function ReportChooser({ open, onClose }) {
@@ -48,12 +48,12 @@ export default function ReportChooser({ open, onClose }) {
   return (
     <div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-labelledby="report-chooser-title">
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-midnight-950/60" />
-      <div className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-midnight-950 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 text-white shadow-2xl ring-1 ring-white/10">
+      <div className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 text-midnight-900 shadow-2xl">
         <div className="flex items-center justify-between">
           <h2 id="report-chooser-title" className="text-xl font-extrabold tracking-tight">
             Which one happened?
           </h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-xl bg-midnight-800 text-white hover:bg-midnight-700">
+          <button type="button" onClick={onClose} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-xl bg-midnight-100 text-midnight-900 hover:bg-midnight-200">
             <X size={20} />
           </button>
         </div>

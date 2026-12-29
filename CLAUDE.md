@@ -639,22 +639,24 @@ He picked the drawing (four phone screens) with "Build Seen". So:
   "Seen" filter there while there is one, and a tab in Lost & Found. It
   comes off the map three days after it was last seen.
 
-Its screens are midnight blue and flash yellow. Founder, the same day, of
-the first ones (white, with orange tags and slides): "why you changing the
-deisgn from whats on the gome page", "i am saying that is not in our theme
-of midghtnight blue and flashlight yelllow". He picked the redrawn ones with
-"Build midnight look", then: "The different buttons should be
-diffenettiated in some way". So:
+Its screens are midnight blue and flash yellow on white. Founder, the same
+day, of the first ones (white, with orange tags and slides): "why you
+changing the deisgn from whats on the gome page", "i am saying that is not
+in our theme of midghtnight blue and flashlight yelllow". He picked ones
+drawn on a midnight ground with "Build midnight look", then: "The different
+buttons should be diffenettiated in some way", and once they were live:
+"make the background white not blue". So:
 
-- A new screen of the pet site is drawn in those two colors with white
-  words, and held beside the home page before he is shown it.
+- A new screen of the pet site has a white ground, the site's midnight bar,
+  midnight words, and yellow and midnight for what is tapped. It is held
+  beside the home page before he is shown it.
 - Buttons on one screen differ by kind, not by words alone. On the phone's
   Report sheet lost is solid yellow, found solid midnight (the home page's
-  two doors) and seen has a broken yellow line, as its pin has. On the form
-  solid yellow is only the button that posts: an answer that was picked has
-  a yellow edge and a check, and the kinds are cards, the colors round
+  two doors) and seen has a broken line, as its pin has. On the form solid
+  yellow is only the button that posts: an answer that was picked has a
+  yellow edge and a check, and the kinds are cards, the colors round
   swatches, the times one bar. On the post the three things to do are a
-  slide, an outline and a white button.
+  slide, an outline and a solid midnight button.
 - Where lost, found and seen are on one map or in one list, each keeps its
   color (`frontend/app/lib/petColors.js`): red, blue and orange are how they
   are told apart. An animal's own page has nothing to tell it from, so its
@@ -1054,6 +1056,12 @@ its own built-in domain in `app/lib/geo/meta.js`. Enforced by
   512 MB. A new way to store a person's photo calls it too. Enforced by
   `frontend/__tests__/lib/photo-metadata.test.js` and
   `frontend/__tests__/api/upload-photo.test.js`.
+- An admin deletes a report for good at `/admin/missions`, one or several
+  (`frontend/app/lib/deleteReports.js`; founder, 2026-12-29: "AS THE DEV i
+  AM TRYING TO DELETE TEST ONES AND i AM UNABLE TO"). A new table that
+  writes a report's id down is added to one of the lists in that file:
+  gone with the report, unlinked, or kept. `WaiverAcceptance` is kept.
+  Enforced by `frontend/__tests__/delete-reports.test.js`.
 - Tests: `cd frontend && npm test` (Jest, node env). CI runs on `pet_main`.
 - Merge policy (founder instruction, 2026-08-31: "always merge"): when a
   branch's work is complete and CI is green, merge its pull request into

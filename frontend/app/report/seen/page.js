@@ -11,8 +11,9 @@
  * `?again=<id>`: the same animal seen somewhere else. Only where and when.
  *
  * The report layout covers the screen, so the way out is at the top. It is
- * midnight and flash yellow, as the home page is (founder, 2026-12-29:
- * "our theme of midghtnight blue and flashlight yelllow").
+ * midnight blue and flash yellow on white (founder, 2026-12-29: "our theme
+ * of midghtnight blue and flashlight yelllow", then "make the background
+ * white not blue").
  */
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -30,36 +31,20 @@ const FAILED = 'That did not post. Check your connection and try again.';
 // Solid yellow is the one button that posts. What someone picked has a yellow edge and a check instead, and each
 // question has its own kind of control: cards, round swatches, one bar (founder, 2026-12-29: "The different
 // buttons should be diffenettiated in some way").
-const PICKED = 'bg-flash-400/15 text-white ring-2 ring-inset ring-flash-400';
-const OPEN = 'bg-midnight-800 text-white ring-1 ring-inset ring-white/15 hover:ring-white/40';
+const PICKED = 'bg-flash-100 text-midnight-900 ring-2 ring-inset ring-flash-400';
+const OPEN = 'bg-white text-midnight-900 ring-1 ring-inset ring-midnight-300 hover:ring-midnight-500';
 const Tick = ({ className }) => (
-  <span className={`flex h-5 w-5 items-center justify-center rounded-full bg-flash-400 text-midnight-900 ${className}`} aria-hidden="true">
+  <span className={`flex h-5 w-5 items-center justify-center rounded-full bg-midnight-900 text-flash-400 ${className}`} aria-hidden="true">
     <Check size={13} strokeWidth={3.5} />
   </span>
 );
-const HEAD = 'text-[1.7rem] font-extrabold leading-tight tracking-tight text-white lg:text-[2.2rem]';
-const LIT = 'shadow-[inset_0_-0.22em_0_#facc15]'; // the home page's yellow line under a word, on midnight
-
-/** The home page's streets at night, with its dotted trail and its ring of light. */
-function Night() {
-  return (
-    <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 390 760" preserveAspectRatio="none" aria-hidden="true">
-      <g stroke="#1e293b" strokeLinecap="round" fill="none" strokeOpacity="0.45">
-        <path d="M-20 92 L410 66" strokeWidth="8" vectorEffect="non-scaling-stroke" />
-        <path d="M-20 300 L410 282" strokeWidth="8" vectorEffect="non-scaling-stroke" />
-        <path d="M-20 530 L410 518" strokeWidth="6" vectorEffect="non-scaling-stroke" />
-        <path d="M62 -20 L50 780" strokeWidth="8" vectorEffect="non-scaling-stroke" />
-        <path d="M180 -20 L172 780" strokeWidth="6" vectorEffect="non-scaling-stroke" />
-        <path d="M300 -20 L322 780" strokeWidth="10" vectorEffect="non-scaling-stroke" />
-      </g>
-    </svg>
-  );
-}
+const HEAD = 'text-[1.7rem] font-extrabold leading-tight tracking-tight text-midnight-900 lg:text-[2.2rem]';
+const LIT = 'shadow-[inset_0_-0.22em_0_#facc15]'; // the home page's yellow line under a word
 
 function Shell({ closeHref = '/', foot, children }) {
   return (
-    <div className="relative flex h-full flex-col bg-midnight-950 text-white">
-      <header className="relative z-10 shrink-0 border-b border-white/10 bg-midnight-900 pt-[env(safe-area-inset-top)]">
+    <div className="relative flex h-full flex-col bg-white text-midnight-900">
+      <header className="relative z-10 shrink-0 bg-midnight-900 pt-[env(safe-area-inset-top)] text-white">
         <div className="mx-auto flex h-16 max-w-5xl items-center gap-2.5 px-4 lg:px-8">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={SARAMA_AVATAR_LARGE} alt="" className="h-12 w-12 object-contain" />
@@ -72,12 +57,11 @@ function Shell({ closeHref = '/', foot, children }) {
         </div>
       </header>
       <div className="relative min-h-0 flex-1">
-        <Night />
         <div className="relative h-full overflow-y-auto overscroll-contain">
           <div className="mx-auto flex min-h-full max-w-lg flex-col px-5 pb-6 pt-5 lg:max-w-5xl lg:px-8 lg:pt-7">{children}</div>
         </div>
       </div>
-      <footer className="relative z-10 shrink-0 border-t border-white/10 bg-midnight-900 px-5 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3">
+      <footer className="relative z-10 shrink-0 border-t border-midnight-200 bg-white px-5 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3">
         <div className="mx-auto max-w-lg">{foot}</div>
       </footer>
     </div>
@@ -85,14 +69,14 @@ function Shell({ closeHref = '/', foot, children }) {
 }
 
 const Yellow = ({ children, off = false, busy = '', ...rest }) => (
-  <button type="button" disabled={off || Boolean(busy)} className={`flex min-h-[54px] flex-1 items-center justify-center gap-2 rounded-2xl text-[17px] font-extrabold transition-all active:scale-[0.985] ${off ? 'bg-midnight-800 text-midnight-400' : 'bg-gradient-to-b from-flash-300 to-flash-400 text-midnight-900 hover:from-flash-400 hover:to-flash-500'}`} {...rest}>
+  <button type="button" disabled={off || Boolean(busy)} className={`flex min-h-[54px] flex-1 items-center justify-center gap-2 rounded-2xl text-[17px] font-extrabold transition-all active:scale-[0.985] ${off ? 'bg-midnight-100 text-midnight-500' : 'bg-gradient-to-b from-flash-300 to-flash-400 text-midnight-900 hover:from-flash-400 hover:to-flash-500'}`} {...rest}>
     {busy ? <Loader2 size={19} className="animate-spin" aria-hidden="true" /> : null}
     {busy || children}
     {!busy && !off && <ArrowRight size={19} aria-hidden="true" />}
   </button>
 );
 const Quiet = ({ children, ...rest }) => (
-  <button type="button" className="min-h-[54px] shrink-0 rounded-2xl px-4 text-[15px] font-bold text-white ring-2 ring-inset ring-white/25 hover:ring-white/60" {...rest}>
+  <button type="button" className="min-h-[54px] shrink-0 rounded-2xl px-4 text-[15px] font-bold text-midnight-900 ring-2 ring-inset ring-midnight-300 hover:ring-midnight-900" {...rest}>
     {children}
   </button>
 );
@@ -135,7 +119,7 @@ function PhotoTile({ photo, setPhoto, setProblem }) {
   return (
     <>
       <input ref={input} type="file" accept="image/*" onChange={pick} className="sr-only" tabIndex={-1} aria-hidden="true" />
-      <button type="button" onClick={() => input.current?.click()} disabled={busy} className={`relative flex h-[190px] w-full items-center justify-center overflow-hidden rounded-[22px] text-white transition-all lg:h-[210px] lg:[@media(max-height:800px)]:h-[150px] ${photo ? 'ring-2 ring-inset ring-flash-400' : 'border-2 border-dashed border-midnight-600 bg-midnight-900 hover:border-flash-400'}`}>
+      <button type="button" onClick={() => input.current?.click()} disabled={busy} className={`relative flex h-[190px] w-full items-center justify-center overflow-hidden rounded-[22px] text-midnight-900 transition-all lg:h-[210px] lg:[@media(max-height:800px)]:h-[150px] ${photo ? 'ring-2 ring-inset ring-flash-400' : 'border-2 border-dashed border-midnight-300 bg-white hover:border-midnight-900'}`}>
         {photo ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -150,7 +134,7 @@ function PhotoTile({ photo, setPhoto, setProblem }) {
               {busy ? <Loader2 className="h-7 w-7 animate-spin" aria-hidden="true" /> : <Camera className="h-7 w-7" aria-hidden="true" />}
             </span>
             <span className="text-lg font-bold leading-6">{busy ? 'Uploading' : 'Tap to add a photo'}</span>
-            {!busy && <span className="mt-1 text-[15px] text-midnight-300">If you have one</span>}
+            {!busy && <span className="mt-1 text-[15px] text-midnight-600">If you have one</span>}
           </span>
         )}
       </button>
@@ -177,14 +161,14 @@ function Posted({ id, look, photo, told, matches }) {
   };
   const NoPhoto = SPECIES_ICONS[look.species.toLowerCase()] || SPECIES_ICONS.other;
   const note = (
-    <div className="flex items-center gap-3 rounded-2xl bg-midnight-900 p-3 ring-1 ring-inset ring-white/10">
+    <div className="flex items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-inset ring-midnight-200">
       {photo && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={photo} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" />
       )}
       <span className="min-w-0">
         <span className="block text-[16px] font-extrabold leading-6">{seenTitle(look)}, posted</span>
-        <span className="block text-[15px] leading-[21px] text-midnight-300">
+        <span className="block text-[15px] leading-[21px] text-midnight-600">
           On the map for {SEEN_DAYS} days. {toldWords(told)}
         </span>
       </span>
@@ -195,15 +179,15 @@ function Posted({ id, look, photo, told, matches }) {
       <Shell closeHref={page} foot={<div className="flex gap-2.5"><Quiet onClick={() => { setProblem(''); setAt(at + 1); }}>Not this one</Quiet><Yellow onClick={itIs} busy={sending ? 'Telling the owner' : ''}>Yes, it is {pet.name}</Yellow></div>}>
         <div className="flex flex-col gap-4 lg:mx-auto lg:w-full lg:max-w-lg">
           <h1 className={HEAD}>Is it <span className={LIT}>this one?</span></h1>
-          <div className="overflow-hidden rounded-[22px] bg-midnight-900 ring-1 ring-inset ring-white/10">
-            <div className={`relative flex items-center justify-center bg-midnight-800 text-[15px] font-semibold text-midnight-300 ${pet.photo ? 'h-[250px]' : 'h-[180px]'}`}>
+          <div className="overflow-hidden rounded-[22px] bg-white ring-1 ring-midnight-200">
+            <div className={`relative flex items-center justify-center bg-midnight-100 text-[15px] font-semibold text-midnight-600 ${pet.photo ? 'h-[250px]' : 'h-[180px]'}`}>
               {pet.photo ? (
                 // The whole photo, never cut: it is what tells one animal from another.
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={pet.photo} alt={pet.name} className="h-full w-full object-contain" />
               ) : (
                 <span className="flex flex-col items-center gap-2">
-                  <NoPhoto size={44} className="text-flash-400" aria-hidden="true" />
+                  <NoPhoto size={44} className="text-midnight-900" aria-hidden="true" />
                   No photo of this pet
                 </span>
               )}
@@ -211,10 +195,10 @@ function Posted({ id, look, photo, told, matches }) {
             </div>
             <div className="p-4">
               <p className="text-xl font-extrabold leading-7 tracking-tight">{pet.name}</p>
-              <p className="text-[15px] leading-[22px] text-midnight-300">{[pet.color, pet.lost && `lost ${pet.lost}`, pet.away && `${pet.away} from where you saw it`].filter(Boolean).join(', ')}.</p>
+              <p className="text-[15px] leading-[22px] text-midnight-600">{[pet.color, pet.lost && `lost ${pet.lost}`, pet.away && `${pet.away} from where you saw it`].filter(Boolean).join(', ')}.</p>
             </div>
           </div>
-          {problem && <p role="alert" className="text-[15px] font-semibold text-flash-300">{problem}</p>}
+          {problem && <p role="alert" className="text-[15px] font-semibold text-red-700">{problem}</p>}
           {note}
         </div>
       </Shell>
@@ -223,7 +207,7 @@ function Posted({ id, look, photo, told, matches }) {
     <Shell closeHref={page} foot={<div className="flex gap-2.5">{sent && <Quiet onClick={() => router.push(`/cases/${encodeURIComponent(sent.caseNumber)}`)}>{sent.name}&apos;s page</Quiet>}<Yellow onClick={() => router.push(page)}>See your post</Yellow></div>}>
       <div className="my-auto flex flex-col gap-4 lg:mx-auto lg:w-full lg:max-w-lg">
         <h1 className={HEAD}>{sent ? `Sent to ${sent.name}'s owner` : 'It is posted'}</h1>
-        <p className="text-[16px] leading-relaxed text-midnight-200">{sent ? 'They have the place, the time and the photo. Not your name or a number.' : matches.length ? 'Thank you for looking. Anyone missing a pet can find this post on the map.' : 'No lost pet reported near there looks like it. Anyone who loses one can find this post on the map.'}</p>
+        <p className="text-[16px] leading-relaxed text-midnight-700">{sent ? 'They have the place, the time and the photo. Not your name or a number.' : matches.length ? 'Thank you for looking. Anyone missing a pet can find this post on the map.' : 'No lost pet reported near there looks like it. Anyone who loses one can find this post on the map.'}</p>
         {note}
       </div>
     </Shell>
@@ -284,11 +268,11 @@ function SeenReport() {
       closeHref={again ? `/seen/${encodeURIComponent(again)}` : '/'}
       foot={
         <>
-          {problem && <p role="alert" className="mb-2.5 text-[15px] font-semibold leading-5 text-flash-300">{problem}</p>}
+          {problem && <p role="alert" className="mb-2.5 text-[15px] font-semibold leading-5 text-red-700">{problem}</p>}
           <div className="flex">
             <Yellow onClick={submit} off={!ready} busy={sending ? 'Posting' : ''}>{again ? 'Add it' : 'Post it'}</Yellow>
           </div>
-          <p className="mt-2 text-center text-[14px] leading-snug text-midnight-300">{missing || (again ? 'It adds the street and the time. It does not show your name or a number.' : WHAT_SHOWS)}</p>
+          <p className="mt-2 text-center text-[14px] leading-snug text-midnight-600">{missing || (again ? 'It adds the street and the time. It does not show your name or a number.' : WHAT_SHOWS)}</p>
         </>
       }
     >
@@ -304,7 +288,7 @@ function SeenReport() {
                 return (
                   <button key={k.id} type="button" role="radio" aria-checked={on} onClick={() => setSpecies(k.id)} className={`relative flex min-h-[84px] flex-col items-center justify-center gap-1.5 rounded-[18px] text-[17px] font-extrabold transition-all active:scale-[0.98] ${on ? PICKED : OPEN}`}>
                     {on && <Tick className="absolute right-2 top-2" />}
-                    <Icon size={28} className="text-flash-400" aria-hidden="true" />
+                    <Icon size={28} aria-hidden="true" />
                     {k.label}
                   </button>
                 );
@@ -315,10 +299,10 @@ function SeenReport() {
                 const on = colors.includes(c.id);
                 return (
                   <button key={c.id} type="button" aria-pressed={on} onClick={() => toggle(c.id)} className="group flex min-h-[72px] !min-w-0 flex-col items-center gap-1.5 rounded-xl !px-0 pt-1">
-                    <span className={`relative h-9 w-9 rounded-full transition-all min-[360px]:h-10 min-[360px]:w-10 group-active:scale-95 ${on ? 'ring-[3px] ring-flash-400 ring-offset-[3px] ring-offset-midnight-950' : 'ring-1 ring-white/40 group-hover:ring-white/80'}`} style={{ background: c.hex }} aria-hidden="true">
+                    <span className={`relative h-9 w-9 rounded-full transition-all min-[360px]:h-10 min-[360px]:w-10 group-active:scale-95 ${on ? 'ring-[3px] ring-flash-400 ring-offset-[3px] ring-offset-white' : 'ring-1 ring-midnight-300 group-hover:ring-midnight-500'}`} style={{ background: c.hex }} aria-hidden="true">
                       {on && <Tick className="absolute -right-2 -top-2" />}
                     </span>
-                    <span className={`text-[12px] leading-4 min-[360px]:text-[13px] ${on ? 'font-extrabold text-white' : 'font-semibold text-midnight-300'}`}>{c.id}</span>
+                    <span className={`text-[12px] leading-4 min-[360px]:text-[13px] ${on ? 'font-extrabold text-midnight-900' : 'font-semibold text-midnight-600'}`}>{c.id}</span>
                   </button>
                 );
               })}
@@ -329,25 +313,25 @@ function SeenReport() {
           <Heading className={HEAD}>{again && animal ? `Where did you see the ${animal.title.toLowerCase()}?` : <>Where did you <span className={LIT}>see it?</span></>}</Heading>
           <div className={`flex flex-col ${where ? 'h-[400px]' : 'h-[340px] lg:h-[312px]'}`}>
             {again && !animal ? (
-              <div className="flex-1 animate-pulse rounded-2xl bg-midnight-800" />
+              <div className="flex-1 animate-pulse rounded-2xl bg-midnight-100" />
             ) : (
               <LocationPicker variant="seen" value={where} onChange={setWhere} onLocated={setWhere} controlRef={locate} near={animal ? { lat: animal.lat, lng: animal.lng } : null} />
             )}
           </div>
-          <div role="radiogroup" aria-label="When" className="grid grid-cols-2 gap-1 min-[360px]:grid-cols-4 rounded-2xl bg-midnight-800 p-1 ring-1 ring-inset ring-white/15">
+          <div role="radiogroup" aria-label="When" className="grid grid-cols-2 gap-1 min-[360px]:grid-cols-4 rounded-2xl bg-midnight-100 p-1">
             {WHEN.map((w) => {
               const on = minutes === w.minutes;
               return (
-                <button key={w.minutes} type="button" role="radio" aria-checked={on} onClick={() => setMinutes(w.minutes)} className={`min-h-[44px] whitespace-nowrap rounded-xl text-[14px] font-bold transition-all sm:text-[15px] ${on ? PICKED : 'text-midnight-200 hover:text-white'}`}>
+                <button key={w.minutes} type="button" role="radio" aria-checked={on} onClick={() => setMinutes(w.minutes)} className={`min-h-[44px] whitespace-nowrap rounded-xl text-[14px] font-bold transition-all sm:text-[15px] ${on ? PICKED : 'text-midnight-700 hover:text-midnight-900'}`}>
                   {w.label}
                 </button>
               );
             })}
           </div>
           {!again && (
-            <p className="text-center text-[15px] leading-[23px] text-midnight-300">
+            <p className="text-center text-[15px] leading-[23px] text-midnight-600">
               Is it with you now?{' '}
-              <Link href="/report/found" className="font-bold text-flash-400 underline underline-offset-4">
+              <Link href="/report/found" className="font-bold text-midnight-900 underline decoration-flash-400 decoration-2 underline-offset-4">
                 Report a found pet
               </Link>
             </p>

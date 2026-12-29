@@ -169,6 +169,10 @@ export default function AdminMissionsPage() {
     }
   };
 
+  // A row opens the pet's own page. The editor at /admin/missions/[missionId] reads a report its route no longer sends
+  // that way, and shows an error.
+  const openReport = (caseItem) => router.push('/cases/' + encodeURIComponent(caseItem.missionNumber));
+
   // Single mission delete handler
   const handleSingleDelete = async (id) => {
     if (!id) return;
@@ -635,7 +639,7 @@ export default function AdminMissionsPage() {
           background: 'white',
           borderRadius: '12px',
           border: '1px solid #e5e7eb',
-          overflow: 'hidden'
+          overflowX: 'auto' // on a phone the table is wider than the screen; Delete stays in view at its right edge
         }}>
           {cases.length === 0 ? (
             <div style={{
@@ -705,12 +709,12 @@ export default function AdminMissionsPage() {
                           style={{ width: '18px', height: '18px', cursor: 'pointer' }}
                         />
                       </td>
-                      <td style={cellStyle} onClick={() => router.push('/admin/missions/' + caseItem.id)}>
+                      <td style={cellStyle} onClick={() => openReport(caseItem)}>
                         <span style={{ fontWeight: '600', color: '#111827' }}>
                           {caseItem.missionNumber}
                         </span>
                       </td>
-                      <td style={cellStyle} onClick={() => router.push('/admin/missions/' + caseItem.id)}>
+                      <td style={cellStyle} onClick={() => openReport(caseItem)}>
                         <div>
                           <div style={{ fontWeight: '600', color: '#111827' }}>
                             {caseItem.petName || 'Unknown'}
@@ -720,10 +724,10 @@ export default function AdminMissionsPage() {
                           </div>
                         </div>
                       </td>
-                      <td style={cellStyle} onClick={() => router.push('/admin/missions/' + caseItem.id)}>
+                      <td style={cellStyle} onClick={() => openReport(caseItem)}>
                         {caseItem.lastSeenAddress || '-'}
                       </td>
-                      <td style={cellStyle} onClick={() => router.push('/admin/missions/' + caseItem.id)}>
+                      <td style={cellStyle} onClick={() => openReport(caseItem)}>
                         <span style={{
                           padding: '0.25rem 0.75rem',
                           background: statusColor.bg,
@@ -735,12 +739,12 @@ export default function AdminMissionsPage() {
                           {caseItem.status.replace('_', ' ')}
                         </span>
                       </td>
-                      <td style={cellStyle} onClick={() => router.push('/admin/missions/' + caseItem.id)}>
+                      <td style={cellStyle} onClick={() => openReport(caseItem)}>
                         {caseItem.coordinator
                           ? `${caseItem.coordinator.firstName} ${caseItem.coordinator.lastName || ''}`.trim()
                           : '-'}
                       </td>
-                      <td style={cellStyle} onClick={() => router.push('/admin/missions/' + caseItem.id)}>
+                      <td style={cellStyle} onClick={() => openReport(caseItem)}>
                         {caseItem.assignedSquad ? (
                           <span style={{
                             padding: '0.25rem 0.5rem',
@@ -755,13 +759,13 @@ export default function AdminMissionsPage() {
                           <span style={{ color: '#ef4444', fontWeight: '500' }}>Unassigned</span>
                         )}
                       </td>
-                      <td style={cellStyle} onClick={() => router.push('/admin/missions/' + caseItem.id)}>
+                      <td style={cellStyle} onClick={() => openReport(caseItem)}>
                         {new Date(caseItem.createdAt).toLocaleDateString()}
                       </td>
-                      <td style={cellStyle} onClick={() => router.push('/admin/missions/' + caseItem.id)}>
+                      <td style={cellStyle} onClick={() => openReport(caseItem)}>
                         {caseItem.updatesCount || 0}
                       </td>
-                      <td style={{ ...cellStyle, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
+                      <td style={{ ...cellStyle, textAlign: 'center', position: 'sticky', right: 0, background: 'white', padding: '1rem 0.75rem' }} onClick={(e) => e.stopPropagation()}>
                         <button
                           onClick={() => {
                             if (window.confirm(`Are you sure you want to delete mission ${caseItem.missionNumber}? This cannot be undone.`)) {

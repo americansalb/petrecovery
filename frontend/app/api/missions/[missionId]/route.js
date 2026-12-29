@@ -19,6 +19,7 @@ import { normalizeDetails, needsMedication, healthUrgency, petFieldsFromDetails,
 import { verifyDetailsToken, DETAILS_TOKEN_HEADER } from '@/app/lib/detailsToken';
 import { scheduleKitRedraw } from '@/app/lib/cascade/redrawLater';
 import { ownerByKey } from '@/app/lib/ownerKey';
+import { deleteReports } from '@/app/lib/deleteReports';
 
 // Force dynamic rendering
 export const dynamic = 'force-dynamic';
@@ -270,69 +271,10 @@ export async function DELETE(request, { params }) {
       return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
     }
 
-    // Check if case exists and get associated pet
-    const existingCase = await prisma.case.findUnique({
-      where: { id: params.missionId },
-      select: { id: true, caseNumber: true, petName: true, petId: true }
-    });
-
-    if (!existingCase) {
+    const [deleted] = await deleteReports([params.missionId]);
+    if (!deleted) {
       return NextResponse.json({ error: 'Mission not found' }, { status: 404 });
     }
-
-    // Delete related records first (cascade doesn't always work)
-    await prisma.$transaction(async (tx) => {
-      // Delete case participants
-      await tx.caseParticipant.deleteMany({
-        where: { assignment: { missionId: params.missionId } }
-      });
-
-      // Delete case assignments
-      await tx.caseAssignment.deleteMany({
-        where: { missionId: params.missionId }
-      });
-
-      // Delete case updates
-      await tx.caseUpdate.deleteMany({
-        where: { missionId: params.missionId }
-      });
-
-      // Delete sightings
-      await tx.caseSighting.deleteMany({
-        where: { missionId: params.missionId }
-      });
-
-      // Delete alerts
-      await tx.alert.deleteMany({
-        where: { missionId: params.missionId }
-      });
-
-      // Finally delete the case
-      await tx.case.delete({
-        where: { id: params.missionId }
-      });
-
-      // Soft-delete associated pet if it has no other active cases
-      if (existingCase.petId) {
-        const otherActiveCases = await tx.case.count({
-          where: {
-            petId: existingCase.petId,
-            id: { not: params.missionId },
-            status: { in: ['ACTIVE', 'IN_PROGRESS', 'SIGHTING_REPORTED'] }
-          }
-        });
-
-        if (otherActiveCases === 0) {
-          await tx.pet.update({
-            where: { id: existingCase.petId },
-            data: {
-              isDeleted: true,
-              deletedAt: new Date()
-            }
-          });
-        }
-      }
-    });
 
     await logEvent({
       event_type: 'case.deleted',
@@ -343,12 +285,12 @@ export async function DELETE(request, { params }) {
       actor_user_id: session.user.id,
       actor_role: 'ADMIN',
       metadata: {
-        missionNumber: existingCase.caseNumber,
-        petName: existingCase.petName
+        missionNumber: deleted.caseNumber,
+        petName: deleted.petName
       }
     });
 
-    return NextResponse.json({ success: true, deleted: existingCase.caseNumber });
+    return NextResponse.json({ success: true, deleted: deleted.caseNumber });
 
   } catch (error) {
     console.error('Error deleting case:', error);
