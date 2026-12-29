@@ -147,6 +147,17 @@ export function slideLabelShort(area) {
   return words ? `Slide to ${words.charAt(0).toLowerCase()}${words.slice(1)}` : '';
 }
 
+/**
+ * What the card says when a slide, a tap or a link named an area the search no longer has. Nothing was taken:
+ * the card that opened is the area to search next ("Search next" is over its name), with its own slide. The
+ * circle round a sighting leaves a search when newer sightings take its place, when the sighting is three days
+ * old, or when the person who sent it takes it back; the card does not guess which. One short line, so that
+ * on a phone the slide under it stays on the screen. `key` is the area's key as it was asked for.
+ */
+export function goneLine(key = '') {
+  return /^seen-/.test(String(key || '')) ? 'That sighting is no longer part of this search.' : 'That area is no longer part of this search.';
+}
+
 /** What that slide says once the area is theirs: "You have the south side", and for the circle round a sighting "The sighting is yours". */
 export function heldLabel(area) {
   if (!area) return '';

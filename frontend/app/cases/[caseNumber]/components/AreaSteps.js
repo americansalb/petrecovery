@@ -287,7 +287,18 @@ function AreaStep({ flow, t, dark, lines, own, searchHref }) {
         </div>
         <Back onClick={flow.close} t={t} />
       </div>
-      <p className={`text-[15px] font-bold leading-[21px] ${t.head}`}>{state}.</p>
+      <div className="flex flex-col gap-1">
+        {/* The area they slid for, tapped or were sent is not on this search any more, so this card is the one
+            to search next. Said first, under the name: it is why this card is not the one they asked for, and
+            under the slide a phone's tab bar lay across it. One small line, close to the next, so the slide
+            keeps its place on a phone's first screen as nearly as it can. */}
+        {flow.gone && (
+          <p role="status" className={`text-[13px] font-semibold leading-[18px] ${t.body}`}>
+            {flow.gone}
+          </p>
+        )}
+        <p className={`text-[15px] font-bold leading-[21px] ${t.head}`}>{state}.</p>
+      </div>
       <Asked flow={flow} area={area} t={t} />
       <Caution lines={caution} t={t} />
       {canTake(area) ? (

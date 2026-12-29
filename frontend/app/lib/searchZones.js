@@ -41,6 +41,37 @@ import { cut } from '@/app/lib/searchText';
 
 /** How many fresh sightings get a circle of their own: the newest few. */
 export const SEEN_CIRCLES_MAX = 3;
+/** How many of a search's fresh sightings are read: the newest. */
+export const FRESH_SIGHTINGS_MAX = 20;
+
+/**
+ * Which sightings a search follows, and which of them have a circle on its
+ * board. The board asks these two, and so does the ground a Rescue Force's
+ * page draws (app/lib/forceGround.js). Before 2026-12-29 that page kept a
+ * circle for every fresh sighting, so with a fourth sighting, or a far one,
+ * its slide said "Slide to go to the sighting" of a circle the board did
+ * not have, and the pet's page then gave the person another area.
+ *
+ * `freshOf`: rows of a pet's sightings, newest first, as the search takes
+ * them: the newest of the last three days, and of those the ones with a
+ * place ({ id, lat, lng, at, ownerGoingAt }).
+ */
+export function freshOf(rows, now = Date.now()) {
+  return (rows || [])
+    .filter((r) => now - new Date(r.sightedAt).getTime() <= SIGHTING_PRIORITY_WINDOW_MS)
+    .slice(0, FRESH_SIGHTINGS_MAX)
+    .filter((r) => typeof r.latitude === 'number' && typeof r.longitude === 'number')
+    .map((r) => ({ id: r.id, lat: r.latitude, lng: r.longitude, at: r.sightedAt, ownerGoingAt: r.ownerGoingAt || null }));
+}
+
+/**
+ * `circleSightings`: of those, the newest few that are near the search.
+ * A sighting further off than SEEN_CIRCLE_REACH_METERS is on the map, and
+ * is not ground anyone is sent to.
+ */
+export function circleSightings(sightings, center) {
+  return (sightings || []).filter((s) => distanceMeters(center, s) <= SEEN_CIRCLE_REACH_METERS).slice(0, SEEN_CIRCLES_MAX);
+}
 /** An ask nobody started in this long is over: the person is no longer shown as asked. */
 export const ASK_STALE_MS = 12 * 60 * 60 * 1000;
 // LATE_MS, how long after the site stops counting someone as on an area they can still say what happened there,
@@ -191,13 +222,11 @@ export async function freshSightings(caseId, now = Date.now()) {
     .findMany({
       where: { missionId: caseId, sightedAt: { gte: new Date(now - SIGHTING_PRIORITY_WINDOW_MS) }, OR: [{ witnessState: null }, { witnessState: { not: 'NOT_THE_PET' } }] },
       orderBy: { sightedAt: 'desc' },
-      take: 20,
+      take: FRESH_SIGHTINGS_MAX,
       select: { id: true, latitude: true, longitude: true, sightedAt: true, ownerGoingAt: true },
     })
     .catch(() => []);
-  return (rows || [])
-    .filter((r) => typeof r.latitude === 'number' && typeof r.longitude === 'number')
-    .map((r) => ({ id: r.id, lat: r.latitude, lng: r.longitude, at: r.sightedAt, ownerGoingAt: r.ownerGoingAt || null }));
+  return freshOf(rows, now);
 }
 
 /** The board's streets as names and lines, for naming what runs through an area. */
@@ -337,7 +366,7 @@ export async function ensureZones(caseId, { now = Date.now() } = {}) {
     if (!have.has(area.key)) missing.push(rowFor(area, center, circle, caseId));
   }
   const seenNear = sightings.filter((s) => distanceMeters(center, s) <= SEEN_CIRCLE_REACH_METERS);
-  for (const s of seenNear.slice(0, SEEN_CIRCLES_MAX)) {
+  for (const s of circleSightings(sightings, center)) {
     const area = seenArea(s.id, circle, name);
     if (!have.has(area.key)) missing.push({ ...rowFor(area, { lat: s.lat, lng: s.lng }, circle, caseId), sightingId: s.id });
   }
@@ -644,7 +673,7 @@ export async function readZones(caseId, { viewer = null, withNames = false, owne
     history.set(visit.zoneId, list);
   }
   const ctx = { viewer, withNames, ownerId, ownerName, caseId, name: made.name, sightings: made.sightings, origin: made.center, now, history };
-  const fresh = new Set(made.seenNear.slice(0, SEEN_CIRCLES_MAX).map((s) => s.id));
+  const fresh = new Set(circleSightings(made.sightings, made.center).map((s) => s.id));
   // A sighting's circle is on the board while the sighting is fresh and near the search, or while someone is still
   // there. One made before the board left out far sightings drops off it with nobody on it.
   const shown = (row) => row.ring !== RING.SEEN || fresh.has(row.sightingId) || row.visits.some(onIt);

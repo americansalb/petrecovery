@@ -35,7 +35,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { deviceKey, readVolunteer, saveVolunteer, volunteerHeaders } from '@/app/mission-control/lib/identity';
-import { areaByKey, canTake, heldArea, nextArea } from '@/app/lib/areaSearch';
+import { areaByKey, canTake, goneLine, heldArea, nextArea } from '@/app/lib/areaSearch';
 import { isShortSearch } from '@/app/lib/searchCircle';
 
 const NO_SIGNAL = 'No connection just now. Check your signal and try again.';
@@ -59,6 +59,8 @@ async function readJson(res) {
     return {};
   }
 }
+/** The areas of a board, where the search has them. */
+const areasOf = (board) => (board?.unit === 'area' ? board.areas || [] : []);
 
 /**
  * `on`: the pet is lost and has a place. `onChanged`: the page reads its
@@ -81,6 +83,10 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
   const [going, setGoing] = useState(false);
   const [problem, setProblem] = useState('');
   const [unwarned, setUnwarned] = useState(null);
+  // The area asked for that the search does not have, said only by a board read after it was asked for: { ref, key }.
+  const [missing, setMissing] = useState(null);
+  // The area being asked about now, so that the page opening the same card again does not ask twice.
+  const asking = useRef(null);
   const [waiver, setWaiver] = useState(null);
   // What the people running the search wrote to this person, and what they wrote back.
   const [said, setSaid] = useState({ ref: null, words: [] });
@@ -126,12 +132,23 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
     reading.current = run;
     return run;
   }, [read]);
+  /** The board as the search has it now, for a question the board in hand may be too old to answer. */
+  const readNow = useCallback(async () => {
+    let data = await load();
+    // A newer read took this one's place (the page came back to the front, someone signed in): its answer.
+    if (!data && reading.current) data = await reading.current;
+    return data;
+  }, [load]);
+  const inHand = useRef(null);
+  inHand.current = board;
 
   // A pet's search starts clean from the pet before it.
   useEffect(() => {
     setStage('look');
     setPickedKey(null);
     setUnwarned(null);
+    setMissing(null);
+    asking.current = null;
     setJust(null);
     setProblem('');
     setBusy(false);
@@ -163,11 +180,17 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
     return () => document.removeEventListener('visibilitychange', again);
   }, [on, caseId, load]);
 
-  const areas = board?.unit === 'area' ? board.areas || [] : [];
+  const areas = areasOf(board);
   const viewer = board?.viewer || null;
   const held = heldArea(areas);
   const next = nextArea(areas);
-  const picked = areaByKey(areas, pickedKey) || next;
+  const named = areaByKey(areas, pickedKey);
+  const picked = named || next;
+  // The area asked for, by a slide, a tap on the map or a link, is not on this search's board (the circle round
+  // a sighting leaves it). The card is then the area to search next, and says so. Only a board read after the
+  // area was asked for says it (`missing`): a page that has been open a while has an older board, and a
+  // sighting sent since is not on it yet. The page opening the same card again does not lose it.
+  const gone = board && picked && !named && missing && missing.ref === caseId && missing.key === pickedKey ? goneLine(pickedKey) : '';
   // There is ground to give: the search is open and has its areas.
   const has = Boolean(board?.open && areas.length > 0);
   const step = just ? 'debrief' : held ? 'taken' : stage;
@@ -186,20 +209,35 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
     [url, headers, load]
   );
 
-  /** Open an area's card: the one the map or the list named, or the one to search next. */
+  /**
+   * Open an area's card: the one the map, the list or a link named, or the one to search next. It takes
+   * nothing. An area the board in hand does not have is asked of the search again before the card says it is
+   * gone: the board may be older than whatever named the area.
+   */
   const open = useCallback(
     (key = null) => {
+      const asked = typeof key === 'string' ? key : null;
       setProblem('');
-      setPickedKey(typeof key === 'string' ? key : null);
+      setPickedKey(asked);
       setStage('area');
-      // A search nobody had opened: this read sets out its areas, and the page reads its ground again to draw them.
-      if (!readAt.current) {
-        load().then((data) => {
-          if (data) changed.current?.();
-        });
-      }
+      const first = !readAt.current;
+      const have = inHand.current;
+      if (!first && (!asked || asking.current === asked || areaByKey(areasOf(have), asked))) return;
+      if (asked) asking.current = asked;
+      (async () => {
+        // No board in hand yet: the read on its way is as new as the ask.
+        let data = !first && !have && reading.current ? await reading.current : null;
+        if (!data) data = await readNow();
+        if (asked && asking.current === asked) asking.current = null;
+        if (!data) return;
+        const there = asked ? areaByKey(areasOf(data), asked) : null;
+        // A search nobody had opened: this read set out its areas, and the page reads its ground again to draw
+        // them. So it does for an area that was sent since the page last read.
+        if (first || (there && have)) changed.current?.();
+        if (asked && !there) setMissing({ ref: caseId, key: asked });
+      })();
     },
-    [load]
+    [caseId, readNow]
   );
   const close = useCallback(() => {
     setProblem('');
@@ -238,7 +276,9 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
    * to search next where none is named). Someone who has not agreed is shown the tick, and someone who agreed
    * without "Before you go out" (on joining the patrol, or before it was shown) is shown that: each ends by
    * giving them this area. The page stays as it is while this runs, and it answers `true` once the area is
-   * theirs. Where it cannot be taken, the area's own card says why.
+   * theirs. Where it cannot be taken, the area's own card says why. Where the area named is not on the board
+   * at all, nothing is taken: the card of the area to search next opens and says so (`gone`). A slide gives
+   * the area it names, or none.
    *
    * `unwarned`: the slide was on a card that does not say what the map shows in the area (the force's own
    * card, which keeps one height). The card that then says the area is theirs says it, in the open.
@@ -250,17 +290,46 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
       setGoing(true);
       try {
         let data = board;
+        const fresh = !data;
         if (!data) {
-          data = await load();
-          // A newer read took this one's place (the page came back to the front, someone signed in): its answer.
-          if (!data && reading.current) data = await reading.current;
+          data = await readNow();
           // A search nobody had opened: this read set out its areas, and the page reads its ground again to draw them.
           if (data) changed.current?.();
         }
-        const list = data?.unit === 'area' ? data.areas || [] : [];
-        const area = (typeof key === 'string' && areaByKey(list, key)) || nextArea(list);
+        const asked = typeof key === 'string' ? key : null;
+        let found = asked ? areaByKey(areasOf(data), asked) : null;
+        // The area the slide named is not on the board in hand. That board may be older than the page that
+        // named the area (the force's page, read since, with a sighting this page has not read), so the search
+        // is asked again: the circle of a sighting sent since is then found, and taken.
+        if (asked && !found && !fresh) {
+          const now = await readNow();
+          if (!now) {
+            // No answer: nothing is known and nothing is taken. The card that opens says so under its slide.
+            setPickedKey(asked);
+            setUnwarned(null);
+            setProblem(NO_SIGNAL);
+            setStage('area');
+            return false;
+          }
+          data = now;
+          found = areaByKey(areasOf(data), asked);
+          if (found) changed.current?.();
+        }
+        // It is not on the board as the search has it now (the circle round a sighting, once newer sightings
+        // have taken its place or the sighting was taken back). Nothing is taken in its place: a slide that
+        // said one area must never give another. The card of the area to search next opens, with its own
+        // slide and what the map shows in it, and says why (`gone`, above: the key stays the one asked for).
+        if (asked && !found && data) {
+          setPickedKey(asked);
+          setMissing({ ref: caseId, key: asked });
+          setUnwarned(null);
+          setStage('area');
+          return false;
+        }
+        // An area that was named and found, or the one to search next where none was named.
+        const area = found || (asked ? null : nextArea(areasOf(data)));
         // The area stays the one they asked for through the steps before it, whatever is searched meanwhile.
-        setPickedKey(area?.key || (typeof key === 'string' ? key : null));
+        setPickedKey(area?.key || null);
         setUnwarned(quiet && area ? area.key : null);
         if (!data?.open || !area || !canTake(area)) {
           setStage('area');
@@ -292,7 +361,7 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
         setGoing(false);
       }
     },
-    [busy, going, board, load, readTrained, change]
+    [busy, going, board, caseId, readNow, readTrained, change]
   );
 
   /** The slide on an area's own card: that area. */
@@ -493,6 +562,8 @@ export default function useAreaSearch({ caseId = null, caseNumber = '', on = fal
     busy,
     going,
     problem,
+    // What the card says when the area asked for is not on the board: the card is the area to search next.
+    gone,
     waiver,
     open,
     close,
