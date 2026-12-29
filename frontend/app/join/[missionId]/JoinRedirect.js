@@ -1,22 +1,18 @@
 'use client';
 
 /**
- * Sends someone who opened a pet's share link on to its search screen,
- * keeping `?action=sighting` when the link carried it. The screen takes
- * the whole window, so this page shows only a moment of waiting under the
- * site's bar, with a link in case the redirect does not run.
+ * Sends someone who opened a pet's share link on to where its search is
+ * run. The address is decided by the server page (page.js), from the
+ * report. This page shows only a moment of waiting under the site's bar,
+ * with a link in case the redirect does not run.
  */
 import { useEffect } from 'react';
-import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
 
-export default function JoinRedirect() {
-  const { missionId } = useParams();
+export default function JoinRedirect({ href }) {
   const router = useRouter();
-  const search = useSearchParams();
-  const action = search.get('action');
-  const href = `/mission-control?mission=${encodeURIComponent(missionId)}${action ? `&action=${encodeURIComponent(action)}` : ''}`;
 
   useEffect(() => {
     router.replace(href);

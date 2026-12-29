@@ -42,7 +42,7 @@ describe('every way into the search screen asks it for something it does', () =>
 
   test('there are links to check', () => {
     expect(links.length).toBeGreaterThan(5);
-    expect(links.map((l) => l.file)).toEqual(expect.arrayContaining(['app/cases/[caseNumber]/CasePageClient.js', 'app/join/[missionId]/JoinRedirect.js', 'app/lib/searchHome.js']));
+    expect(links.map((l) => l.file)).toEqual(expect.arrayContaining(['app/cases/[caseNumber]/CasePageClient.js', 'app/lib/searchHome.js']));
     // What is sent to a person about a search (a sighting's bell and email among them) asks app/lib/searchHome.js
     // where that search is run, and for an open lost pet it is the pet's own page (founder, 2026-12-28: "Pet page
     // links"). So the notice of a sighting is no longer a way into this screen: lib/search-home.test.js names the
@@ -52,15 +52,14 @@ describe('every way into the search screen asks it for something it does', () =>
 
   test('the only action a link asks for is one the screen has: the sighting form, or the join card', () => {
     const asked = links.flatMap(({ file, line, text }) => [...text.matchAll(/[?&]action=([a-zA-Z$({}]+)/g)].map((m) => ({ file, line, action: m[1] })));
-    // JoinRedirect passes on whatever the share link carried; the screen ignores anything it does not know.
     const literal = asked.filter((a) => !a.action.startsWith('$'));
-    // The third "sighting" is the older report page (/sightings/report), which now opens the screen's form.
-    // There was a fourth, "I've seen {name}" on a Rescue Force's page: since 2026-12-27 that opens the pet in
-    // place with the sighting's card on the pet's own page (sighting-in-page.test.js), and the force's page has
-    // no link to the search screen left.
-    expect(literal.map((a) => a.action).sort()).toEqual(['sighting', 'sighting', 'sighting', 'walk']);
-    expect(literal.map((a) => a.file)).not.toContain('app/rescue-forces/[id]/(tabs)/PetsTab.js');
-    expect(literal.map((a) => a.file)).toContain('app/sightings/report/route.js');
+    // On the pet's page, for a report with no ground of its own: the sheet's form, and "on foot" in the job
+    // picker. The older report page (/sightings/report) and a force's post asked for the form here too, until
+    // 2026-12-29 ("make it 100%"): a sighting is sent from the pet's page (app/lib/searchHome.js).
+    expect(literal.map((a) => a.action).sort()).toEqual(['sighting', 'walk']);
+    for (const file of ['app/rescue-forces/[id]/(tabs)/PetsTab.js', 'app/rescue-forces/[id]/(tabs)/discussion/DiscussionPost.js', 'app/sightings/report/route.js']) {
+      expect(literal.map((a) => a.file)).not.toContain(file);
+    }
     expect(read('app/mission-control/SearchScreen.js')).toMatch(/if \(action === 'sighting'\) openSeen\(\);\s*else if \(action === 'walk' && /);
   });
 

@@ -115,19 +115,22 @@ describe('where the link goes is decided by the report, never by the key', () =>
     ['a pet marked home while its status is still open', { resolution: 'REUNITED' }],
     ['a search that was closed', { status: 'CLOSED_OTHER' }],
     ['a report with no place on the map', { lastSeenLatitude: null, lastSeenLongitude: null }],
-  ])('%s opens the search screen, as before: the pet\'s page does not run it', async (_what, over) => {
+  ])('%s opens the pet\'s page, except an old report with no place, which opens the search screen', async (_what, over) => {
     prisma.case.findFirst.mockResolvedValue({ ...PET, ...over });
     const res = await open(mine.key);
     expect(res.status).toBe(303);
-    expect(res.headers.get('location')).toBe(SEARCH_SCREEN);
+    // Until 2026-12-29 ("make it 100%") all of these opened the search screen, whose one card for a found pet or a
+    // search that is over led to the pet's page.
+    expect(res.headers.get('location')).toBe('lastSeenLatitude' in over ? SEARCH_SCREEN : PET_PAGE);
     // The key still makes them the owner there.
     expect(res.headers.get('set-cookie')).toMatch(new RegExp(`^rp_owner_case-1=${mine.key};`));
   });
 
   test.each([
     ['a lost pet still being searched for', {}, PET_PAGE],
-    ['a found pet\'s report', { reportType: 'FOUND' }, SEARCH_SCREEN],
-    ['a search that was closed', { status: 'CLOSED_OTHER' }, SEARCH_SCREEN],
+    ['a found pet\'s report', { reportType: 'FOUND' }, PET_PAGE],
+    ['a search that was closed', { status: 'CLOSED_OTHER' }, PET_PAGE],
+    ['a report with no place on the map', { lastSeenLatitude: null, lastSeenLongitude: null }, SEARCH_SCREEN],
   ])('%s: a wrong key, an old one and none at all land where the right one does', async (_what, over, where) => {
     prisma.case.findFirst.mockResolvedValue({ ...PET, ...over });
     expect((await open(mine.key)).headers.get('location')).toBe(where);
@@ -215,10 +218,10 @@ describe('the owner\'s link from a later email (?t=)', () => {
     expect((await openLink(good)).headers.get('set-cookie')).toBeNull();
   });
 
-  test('a found pet\'s reporter is taken to the search screen by it, as before', async () => {
+  test('a found pet\'s reporter is taken to the pet\'s page by it, as its reporter', async () => {
     prisma.case.findFirst.mockResolvedValue({ ...PET, reportType: 'FOUND' });
     const res = await openLink(link());
-    expect(res.headers.get('location')).toBe(SEARCH_SCREEN);
+    expect(res.headers.get('location')).toBe(PET_PAGE);
     expect(res.headers.get('set-cookie')).toMatch(/^rp_owner_case-1=l1\./);
   });
 

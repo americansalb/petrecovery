@@ -129,8 +129,8 @@ All `/pets/[id]/*` share the client shell `app/pets/[id]/layout.js` (breadcrumb 
 | `/report/found` | Found-pet report wizard, same shell as the lost one (the report drawn as a FOUND card so far); after posting, the link, the lost pets reported nearby (MatchCard) first, then keep them calm, get the chip scanned, share the report | client | none (prefills from session if present) | — |
 | `/reports/[id]` | Legacy report permalink; OG tags then client resolves id → `/cases/[caseNumber]` | server wrapper + redirect client | none | `Case.id` (cuid) or `Case.caseNumber` |
 | `/p/[code]` | The short link printed on the flyers (2026-11): `reunitepets.org/p/HF27J2` is the domain and the case number's six-character suffix (`app/lib/caseShortLink.js`). A route handler, no page: 302 to `/cases/[caseNumber]` (the open case first when two share a suffix, then the newest), or to `/lost-and-found` for a code nobody has. The QR code beside it on the flyer carries the full case URL | route handler (redirect) | none | suffix of `Case.caseNumber` |
-| `/join/[missionId]` | The pet's share link (what the flyer's QR code and "Text the link to neighbors" send). It serves the pet's own link preview and then opens the search screen: `/mission-control?mission=…` (`JoinRedirect.js`), keeping `?action=sighting`. The stranger's two jobs that used to live here (report a sighting, join the search) are the search screen's steps now | server `page.js` with `generateMetadata` + client redirect | none | `Case.id` or `Case.caseNumber` |
-| `/sightings/report` | Report a sighting for a case | client | logged-in (redirect) | `?alertId=` = `Case.id` |
+| `/join/[missionId]` | The pet's share link (what the flyer's QR code and "Text the link to neighbors" send). It serves the pet's own link preview and then opens the pet's page, where the search is run (`searchHome` in `app/lib/searchHome.js`, `JoinRedirect.js`); `?action=sighting` opens it on the sighting's card (`?seen=1`). The stranger's two jobs that used to live here (report a sighting, join the search) are done on that page | server `page.js` with `generateMetadata` + client redirect | none | `Case.id` or `Case.caseNumber` |
+| `/sightings/report` | The flyer's and the alert page's "I saw this pet": a redirect to the pet's page with the sighting's card open (`/cases/<caseNumber>?seen=1`), or to Lost & Found where it names no pet | server route | - | `?alertId=` = `Case.id` or the case number |
 | `/database` | Legacy database browser — **unreachable**: 301 → `/lost-and-found` | client | none | — |
 | `/found` | Server `redirect('/report/found')` | server | n/a | — |
 
@@ -434,7 +434,7 @@ All: middleware requires JWT + `role === 'ADMIN'` (non-admin gets raw 403 JSON);
 
 | Route | Methods | Purpose | Auth | Models |
 |---|---|---|---|---|
-| `sightings/route.js` | POST | The older sighting route, switched off (410). Its first write named a field the Sighting table does not have, so it failed every time. `/sightings/report` now opens the working form (`/mission-control?mission=...&action=sighting`) | - | - |
+| `sightings/route.js` | POST | The older sighting route, switched off (410). Its first write named a field the Sighting table does not have, so it failed every time. `/sightings/report` now opens the working card on the pet's page (`/cases/<caseNumber>?seen=1`) | - | - |
 | `relay/[token]/route.js` | POST, GET | **Anonymous finder↔owner relay thread**; hard privacy contract — no phone/email/exact coords below MUTUAL_OPTIN | capability token, rate-limited | matchConnection |
 | `relay/[token]/messages/route.js` | POST | Send relay message | token, rate-limited | matchConnection, relayMessage |
 | `location/nearby-cases/route.js` | GET | Nearby cases (geofence lib) | session | (lib) |

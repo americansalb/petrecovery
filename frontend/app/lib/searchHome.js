@@ -9,14 +9,19 @@
  * owner's emailed link and the strip under the bar should open the pet's
  * page instead of the search screen, he answered "Pet page links".
  *
- * So a link that is sent to someone about a search, or that takes an owner
- * back to their own, is built here and nowhere else:
+ * On 2026-12-29, told that the share link, the flyer's link, the report
+ * form's last screen and a force's post still opened the search screen, he
+ * answered "make it 100%". So every link to a search is built here and
+ * nowhere else:
  *
- *   an open lost pet      the pet's page, /cases/<caseNumber>
- *   any other report      the search screen, as before: a found pet's
- *                         report and a search that has ended are not run
- *                         from the pet's page, and sending their owner
- *                         there would add a tap to the screen they had
+ *   an open lost pet      the pet's page, /cases/<caseNumber>, where its
+ *                         search is run
+ *   a found pet, or a     the pet's page too. There is no search to run:
+ *   search that is over   the search screen had one card for these, and
+ *                         its button was the way to this page
+ *   an open lost pet      the search screen: the pet's page has no ground
+ *   with no place on      to give. New reports always have a place, so
+ *   the map               this is an old report
  *
  * The rule reads the report and nothing about the person, so a link
  * answers the same whoever opens it. Pure: every answer is tested
@@ -51,8 +56,8 @@ export function runsOnPetPage(pet) {
 
 /**
  * The address a link to this search opens. A link is about something, and
- * on the pet's page it opens on that thing, so nobody is sent to a page to
- * go and find what they were told of:
+ * where the pet's page runs the search it opens on that thing, so nobody is
+ * sent to a page to go and find what they were told of:
  *
  *   `area`  the key of one area of the search. The pet's page opens that
  *           area's card and takes nothing (a link that is copied and
@@ -60,13 +65,18 @@ export function runsOnPetPage(pet) {
  *   `talk`  the link is about a word someone wrote. The pet's page brings
  *           what was written in front of its reader (`talkAsked` below).
  *           On a phone it is otherwise a scroll below the first screen.
+ *   `seen`  the link is for someone who saw the pet. It opens on the card
+ *           that sends a sighting.
  *
- * The search screen has no such addresses, so there both are left off.
+ * The search screen has an address for a sighting's form and none for the
+ * other two, so there those are left off.
  */
-export function searchHome(pet, { area = '', talk = false } = {}) {
+export function searchHome(pet, { area = '', talk = false, seen = false } = {}) {
   const number = pet?.caseNumber ? String(pet.caseNumber) : '';
-  if (!number || !runsOnPetPage(pet)) return searchScreen(number || pet?.id || '');
-  const about = area ? `?search=${encodeURIComponent(String(area))}` : talk ? '?talk=1' : '';
+  const noGround = !pet || (caseStatus(pet).key === 'lost' && !runsOnPetPage(pet));
+  if (!number || noGround) return `${searchScreen(number || pet?.id || '')}${seen ? '&action=sighting' : ''}`;
+  if (!runsOnPetPage(pet)) return petPage(number);
+  const about = seen ? '?seen=1' : area ? `?search=${encodeURIComponent(String(area))}` : talk ? '?talk=1' : '';
   return `${petPage(number)}${about}`;
 }
 

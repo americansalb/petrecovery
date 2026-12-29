@@ -1194,7 +1194,6 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
         onKit={screen ? toKit : null}
         onSeen={isOwner ? null : openSeen}
         place={myDot}
-        searchHref={missionHref}
       />
     );
   // The page as it stands, with no card of the search or of a sighting in front of it.

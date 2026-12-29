@@ -28,6 +28,7 @@ import { getEmailBaseUrl } from '@/app/lib/config';
 import { placeName } from '@/app/lib/needOptions';
 import { feedPost, forcesOf, postToForces } from '@/app/lib/forceFeed';
 import { wakeForces, WAKE_KINDS } from '@/app/lib/wake';
+import { searchHome } from '@/app/lib/searchHome';
 import { mayKnowThePeople } from '@/app/lib/missionControl/guard';
 import { withRateLimitAsync, rateLimitResponse, RateLimitPresets } from '@/app/lib/rateLimit';
 
@@ -156,6 +157,10 @@ export async function POST(request, { params }) {
         id: true,
         caseNumber: true,
         status: true,
+        // With the status, type and place, what says where the search is run (app/lib/searchHome.js).
+        resolution: true,
+        lastSeenLatitude: true,
+        lastSeenLongitude: true,
         petName: true,
         petSpecies: true,
         reportType: true,
@@ -276,7 +281,7 @@ export async function POST(request, { params }) {
 
     // Send notifications (non-blocking)
     const baseUrl = getEmailBaseUrl();
-    const missionUrl = `${baseUrl}/mission-control?mission=${missionData.id}`;
+    const missionUrl = `${baseUrl}${searchHome(missionData)}`;
     const confidenceLabel = confidence === 'HIGH' ? 'high confidence' : confidence === 'MEDIUM' ? 'medium confidence' : 'possible';
 
     // Notify case owner

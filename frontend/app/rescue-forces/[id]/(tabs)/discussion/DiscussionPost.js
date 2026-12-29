@@ -187,8 +187,10 @@ const LIGHT = 'inline-flex h-11 items-center justify-center gap-2 rounded-xl bor
 function PetCard({ kind, post }) {
   const pet = post.pet;
   const ref = encodeURIComponent(pet.caseNumber);
-  const map = `/mission-control?mission=${ref}`;
   const page = `/cases/${ref}`;
+  // Where the search is run, decided by the server from the report (app/lib/searchHome.js): for an open lost pet
+  // its own page, on the area to search next, on the sighting's card, or on the map.
+  const to = pet.links || { map: page, search: page, seen: page };
   const when = pet.since ? timeAgo(pet.since) : '';
   const stillLost = pet.status === 'lost';
   const pageLink = [page, `${pet.name}'s page`, LIGHT];
@@ -200,7 +202,7 @@ function PetCard({ kind, post }) {
       : pet.status === 'home'
         ? `${pet.line}. Back home now.`
         : `${pet.line}.`;
-    actions = stillLost ? [[map, 'Help search', DARK, MapIcon], [`${map}&action=sighting`, `I've seen ${pet.name}`, LIGHT, Eye]] : [pageLink];
+    actions = stillLost ? [[to.search, 'Help search', DARK, MapIcon], [to.seen, `I've seen ${pet.name}`, LIGHT, Eye]] : [pageLink];
   } else if (kind === 'FOUND') {
     line = `${pet.line}. Found${pet.near ? ` near ${pet.near}` : ''}${when ? `, ${when}` : ''}.${
       pet.status === 'found' ? ' Is it one of the pets we are looking for?' : ''
@@ -208,7 +210,7 @@ function PetCard({ kind, post }) {
     actions = [[page, 'See the report', DARK]];
   } else if (kind === 'SIGHTING') {
     line = post.content || '';
-    actions = stillLost ? [[map, 'See on the map', DARK, MapIcon]] : [pageLink];
+    actions = stillLost ? [[to.map, 'See on the map', DARK, MapIcon]] : [pageLink];
   } else {
     line = `Back with the family${pet.home ? `, ${timeAgo(pet.home)}` : ''}.`;
     actions = [pageLink];

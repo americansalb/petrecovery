@@ -236,7 +236,7 @@ export function AreaButton({ flow, name, fallbackHref, size = 'lg', dark = true,
 }
 
 /** One area: its name, how it stands, what the map shows in it, and the slide that takes it. Where it is and how to look are folded under. */
-function AreaStep({ flow, t, dark, lines, own, searchHref }) {
+function AreaStep({ flow, t, dark, lines, own }) {
   if (!flow.ready) {
     return (
       <section aria-label="The search" className="flex flex-col gap-2.5">
@@ -250,9 +250,6 @@ function AreaStep({ flow, t, dark, lines, own, searchHref }) {
             <Lit onClick={flow.reload} size="md" tone={dark ? 'pale' : 'ink'}>
               Try again
             </Lit>
-            <a href={searchHref} className={`inline-flex min-h-[44px] items-center justify-center text-sm font-bold underline underline-offset-4 ${t.link}`}>
-              Open the search screen
-            </a>
           </>
         ) : (
           <p role="status" className={`text-[15px] font-medium leading-[21px] ${t.soft}`}>
@@ -648,7 +645,7 @@ function DebriefStep({ flow, t, dark, name, own }) {
  * flyers' own link would go nowhere: the Flyer row then asks the caller to
  * bring the page back opened on them.
  */
-export function AreaCard({ flow, name, seenName = name, pet, dark = false, own = false, ownerName = 'The owner', hasForce = false, phone = null, callWho = 'the owner', kitReady = false, onKit = null, onSeen = null, place = null, searchHref, className = '' }) {
+export function AreaCard({ flow, name, seenName = name, pet, dark = false, own = false, ownerName = 'The owner', hasForce = false, phone = null, callWho = 'the owner', kitReady = false, onKit = null, onSeen = null, place = null, className = '' }) {
   if (!flow.on || flow.step === 'look') return null;
   const t = TONES[dark ? 'dark' : 'light'];
   const lines = briefFor({ way: 'foot', pet });
@@ -657,7 +654,7 @@ export function AreaCard({ flow, name, seenName = name, pet, dark = false, own =
   else if (flow.step === 'taken') body = <TakenStep flow={flow} t={t} dark={dark} seenName={seenName} lines={lines} own={own} ownerName={ownerName} phone={own ? null : phone} callWho={callWho} kitReady={kitReady} onKit={onKit} onSeen={onSeen} place={place} />;
   else if (flow.step === 'join') body = <JoinStep flow={flow} t={t} dark={dark} name={name} ownerName={ownerName} hasForce={hasForce} />;
   else if (flow.step === 'before') body = <BeforeStep flow={flow} t={t} dark={dark} name={name} />;
-  else body = <AreaStep key={flow.pickedKey || 'area'} flow={flow} t={t} dark={dark} lines={lines} own={own} searchHref={searchHref} />;
+  else body = <AreaStep key={flow.pickedKey || 'area'} flow={flow} t={t} dark={dark} lines={lines} own={own} />;
   return (
     <div id="rf-area-card" className={className}>
       {body}

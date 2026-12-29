@@ -994,6 +994,8 @@ export async function POST(request) {
       success: true,
       reportId: report.id,
       caseNumber: report.caseNumber,
+      // Where the search is run, for the last screen's button (app/lib/searchHome.js).
+      searchUrl: searchHome(report),
       petName: report.petName,
       petSpecies: report.petSpecies,
       petBreed: report.petBreed,
