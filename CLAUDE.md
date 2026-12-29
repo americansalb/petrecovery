@@ -1061,7 +1061,10 @@ its own built-in domain in `app/lib/geo/meta.js`. Enforced by
   AM TRYING TO DELETE TEST ONES AND i AM UNABLE TO"). A new table that
   writes a report's id down is added to one of the lists in that file:
   gone with the report, unlinked, or kept. `WaiverAcceptance` is kept.
-  Enforced by `frontend/__tests__/delete-reports.test.js`.
+  A filter on that page never takes the page away while it is typed (the
+  same day: "i cxant use filterws"). Enforced by
+  `frontend/__tests__/delete-reports.test.js` and
+  `frontend/__tests__/admin-missions.test.js`.
 - Tests: `cd frontend && npm test` (Jest, node env). CI runs on `pet_main`.
 - Merge policy (founder instruction, 2026-08-31: "always merge"): when a
   branch's work is complete and CI is green, merge its pull request into

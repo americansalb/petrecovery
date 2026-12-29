@@ -99,10 +99,3 @@ describe('who can, and what the page is told', () => {
     expect(calls).toHaveLength(0);
   });
 });
-
-test('a row of the admin\'s list opens the pet\'s page, so a report is looked at before it is deleted', () => {
-  const page = require('fs').readFileSync(require('path').join(__dirname, '..', 'app/admin/missions/page.js'), 'utf8');
-  expect(page).toMatch(/const openReport = \(caseItem\) => router\.push\('\/cases\/' \+ encodeURIComponent\(caseItem\.missionNumber\)\);/);
-  // Delete is not such a row, and on a phone it stays on the screen.
-  expect(page).toMatch(/position: 'sticky', right: 0, [^\n]*onClick=\{\(e\) => e\.stopPropagation\(\)\}>/);
-});

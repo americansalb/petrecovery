@@ -14,6 +14,7 @@ import prisma from '@/app/lib/prisma';
 import { logEvent } from '@/lib/logging';
 import { normalizePhotoUrl } from '@/app/lib/utils';
 import { isAdmin } from '@/app/lib/authz';
+import { placeWhere } from '@/app/lib/reportPlace';
 
 // Force dynamic rendering
 export const dynamic = 'force-dynamic';
@@ -39,7 +40,7 @@ export async function GET(request) {
     const status = searchParams.get('status');
     const reportType = searchParams.get('reportType'); // LOST or FOUND
     const species = searchParams.get('species');
-    const search = searchParams.get('search');
+    const search = (searchParams.get('search') || '').trim();
     // Every row carries its owner's name and email address, so the whole list is staff's (read from the
     // database, not from the session). Anyone else is given their own reports, whatever the request asks for.
     const staff = await isAdmin(session.user.id);
@@ -77,6 +78,10 @@ export async function GET(request) {
     if (squadId) {
       where.assignments = { some: { rescueSquadId: squadId } };
     }
+
+    // Where it was lost or found: a city, a state or a street (app/lib/reportPlace.js).
+    const place = ['place', 'city', 'state'].flatMap((name) => placeWhere(searchParams.get(name)));
+    if (place.length) where.AND = place;
 
     // Text search
     if (search) {

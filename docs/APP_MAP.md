@@ -262,7 +262,7 @@ All: middleware requires JWT + `role === 'ADMIN'` (non-admin gets raw 403 JSON);
 | `/admin/communities` / `/admin/communities/create` | Legacy `Community` management / creation | — |
 | `/admin/divisions` / `/admin/divisions/create` / `/admin/divisions/requests` | Division management, creation (leaflet-draw polygon editor), request review | — |
 | `/admin/health` | Platform health/observability dashboard (`page.jsx`) | — |
-| `/admin/missions` / `/admin/missions/new` / `/admin/missions/[missionId]` | Case admin list (delete one or several: `app/lib/deleteReports.js`; a row opens `/cases/[caseNumber]`) / create / detail editor, which shows an error: it reads `data.case` and names its route no longer sends | `Case.id` (NB: client reads `params.id` though the folder is `[missionId]`) |
+| `/admin/missions` / `/admin/missions/new` / `/admin/missions/[missionId]` | Case admin list (filters kept in the address, a place read by `app/lib/reportPlace.js`; delete or change the status of several: `app/lib/deleteReports.js`; a row opens `/cases/[caseNumber]`) / create / detail editor, which shows an error: it reads `data.case` and names its route no longer sends | `Case.id` (NB: client reads `params.id` though the folder is `[missionId]`) |
 | `/admin/pets` / `/admin/pets/[id]` | Pet admin list / detail | `Pet.id` |
 | `/admin/prisma` | Regenerate Prisma client button | — |
 | `/admin/qa` | QA harness: smoke tests + test-data generation | — |
