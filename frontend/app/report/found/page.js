@@ -451,6 +451,7 @@ export default function ReportFoundPet() {
             }}
           />
           <SwitchReportLink to="lost" />
+          <SwitchReportLink to="seen" />
         </StepScreen>
       )}
 

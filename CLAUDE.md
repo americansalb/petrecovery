@@ -603,6 +603,47 @@ draw it (`screen`). Enforced by `frontend/__tests__/search-view.test.js`,
 `frontend/__tests__/pet-in-force.test.js` and
 `frontend/__tests__/owner-search-strip.test.js`.
 
+### "Seen" is the third report, and it asks nothing about the person
+
+Founder, 2026-12-29, with a gray cat on the porch: "I just found a cat
+running around and I could not catch it, how do I post about it? Should
+there be a third category of "seen" but IDk whos cat it is it would not be
+approproate to make a full report and have people call me". The cat had
+been posted as Lost, with a phone number on it, because nothing else fit.
+He picked the drawing (four phone screens) with "Build Seen". So:
+
+- Report offers three things: Lost, Found ("It is with me") and Seen ("I
+  saw one, it got away"), in the phone's sheet, the top bar's menu, the
+  phone's menu and the footer.
+- `/report/seen` is one screen: a photo, the kind and colors, where, when,
+  and one slide. Never add a name, a number, an email or a note to it. The
+  photo is drawn again in the browser before it is sent (`redraw` in
+  `frontend/app/components/report/PhotoStep.js`), because a phone's file
+  can carry the exact spot it was taken.
+- People post from their own porch. The public is given the street without
+  its house number and a point rounded to about a block (`publicPoint` in
+  `frontend/app/lib/seenAnimals.js`), drawn with a ring. The exact spot
+  goes only to the owner of the pet it turns out to be.
+- Whoever posted it is known by their browser alone (a key in a cookie,
+  its hash kept) or the account they posted from, and is never shown. They
+  can take it down and say which lost pet it is. The pet's owner can say
+  that too. Nobody else can. It becomes a sighting on that pet's search
+  (`frontend/app/lib/witness.js`), with the photo and with no name.
+- After posting, up to three lost pets nearby of the same kind and a like
+  color are shown, one at a time: "Is it this one?". Owners of a pet like
+  it close by are told to look at the photo, never that it is theirs, and
+  the members of the Rescue Force are told. "Posted" says who was told, as
+  it happened, and nothing where nobody was.
+- It is nobody's case: no owner, no search, no flyer. It has its own page
+  (`/seen/[id]`), an orange pin with a broken line on the force's map, a
+  "Seen" filter there while there is one, and a tab in Lost & Found. It
+  comes off the map three days after it was last seen.
+
+Built past the drawing, and said in the pull request: the slide on its page
+adds a sight at the same place, just now ("Slide if you saw it here too"),
+and "I saw it somewhere else" is the posting screen with only where and
+when. Enforced by `frontend/__tests__/seen-animals.test.js`.
+
 ### Nobody is said to be somewhere unless the site is tracking them
 
 Founder, 2026-12-26, on a Rescue Force page drawn with "Dana is here now"

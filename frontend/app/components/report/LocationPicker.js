@@ -180,7 +180,7 @@ export default function LocationPicker({
   onLocateOffer, // (offered) whenever whether "Use my location" can be offered changes, for the screen's own button
   onQuery, // (text) what is typed in the search box; '' once a place is picked or the pin is put another way
 }) {
-  const mapHex = variant === 'found' ? '#10b981' : '#ef4444';
+  const mapHex = variant === 'found' ? '#10b981' : variant === 'seen' ? '#ea580c' : '#ef4444';
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);

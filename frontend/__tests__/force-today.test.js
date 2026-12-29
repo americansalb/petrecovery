@@ -201,8 +201,10 @@ describe('where to search next and the forces around, on the page', () => {
     expect(chip).toMatch(/if \(!e\.metaKey && !e\.ctrlKey && !e\.shiftKey && !e\.altKey\) e\.preventDefault\(\);/);
     expect(map).toMatch(/marker\.on\('click', \(\) => toForceRef\.current\?\.\(n\.id\)\);/);
     expect(tab).toMatch(/const toForce = \(id\) => router\.push\(`\/rescue-forces\/\$\{encodeURIComponent\(id\)\}`\);/);
-    // A pet still opens in place: the only address the page pushes to is another force's.
-    expect(tab.match(/router\.push\(/g)).toHaveLength(1);
+    // A pet still opens in place: the page pushes to another force's address, and to a post of an animal someone
+    // saw and nobody has, which is a page of its own and no pet of the force.
+    expect(tab.match(/router\.push\(/g)).toHaveLength(2);
+    expect(tab).toMatch(/onUrl=\{\(url\) => router\.push\(url\)\}/);
   });
 
   test('the names keep to the room the panels leave, and go while a pet is open or the map is in close', () => {
@@ -471,8 +473,9 @@ describe('nothing the page had is gone', () => {
   test('a pet opens in one tap, in place: a row, a pin and the card, and a member\'s lost pet is still one tap from its search', () => {
     // A row is a link to the pet's own address (a new tab still works), and a plain tap opens the pet here.
     const row = tab.slice(tab.indexOf('function PetRow('), tab.indexOf('/** The shared goal'));
-    expect(row).toMatch(/href=\{petPath\(pet\.caseNumber\)\}/);
-    expect(row).toMatch(/if \(plainClick\(e\)\) \{\s*e\.preventDefault\(\);\s*onOpen\(pet\.caseNumber\);/);
+    // An animal someone saw and nobody has (`url`) is a page of its own, and its row is a plain link to it.
+    expect(row).toMatch(/href=\{pet\.url \|\| petPath\(pet\.caseNumber\)\}/);
+    expect(row).toMatch(/if \(!pet\.url && plainClick\(e\)\) \{\s*e\.preventDefault\(\);\s*onOpen\(pet\.caseNumber\);/);
     // Before 2026-12-27 a member's row went straight to the search. The row opens the pet now, so the way to
     // the search rides on the row: founder, 2026-12-26, "You're trying to add friction?". It is still one tap,
     // and the search it opens is on the pet's page here, not on another screen.
@@ -485,7 +488,7 @@ describe('nothing the page had is gone', () => {
     expect(tab).toMatch(/<Slide href=\{`\$\{petPath\(pet\.caseNumber\)\}\?search=\$\{encodeURIComponent\(next\.key\)\}`\} idle=\{compact \? slideLabelShort\(next\) : slideLabel\(next\)\} size=\{compact \? 'md' : 'lg'\} onDone=\{take\} \/>/);
     expect(tab).toMatch(/onOpen=\{openPet\}/);
     // A pin opens its pet; a pin that holds several pets lists them, and a row opens the pet (pin-stacks.test.js).
-    expect(read(`${TABS}/ForceMap.js`)).toMatch(/marker\.on\('click', \(\) => openRef\.current\(head\.caseNumber\)\)/);
+    expect(read(`${TABS}/ForceMap.js`)).toMatch(/marker\.on\('click', \(\) => openPin\(head\)\)/);
   });
 
   test('the filters, the report link, the new force\'s welcome and the things needed are all still here', () => {

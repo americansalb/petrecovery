@@ -2362,6 +2362,55 @@ model ShelterMatch {
 // SIGHTING MODEL (Used by analytics)
 // ============================================================================
 
+/// An animal someone saw and does not have: "Seen", the third kind of report
+/// (founder, 2026-12-29). It is nobody's case: no owner, no search, and no name
+/// or number of whoever posted it. app/lib/seenAnimals.js reads and writes it.
+model SeenAnimal {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  species  String // CAT | DOG | OTHER
+  colors   String  @default("") // "Gray, White"
+  photoUrl String?
+
+  // Where and when it was seen last, which every new sight moves. The exact
+  // spot is kept for the owner it turns out to belong to; what the public is
+  // given is rounded (publicPoint).
+  latitude   Float
+  longitude  Float
+  place      String   @default("") // the street, never a house number
+  lastSeenAt DateTime
+  endsAt     DateTime // off the map after this
+
+  status      String  @default("ACTIVE") // ACTIVE | REMOVED
+  // Whoever posted it, known by their browser alone: the hash of a key kept in
+  // a cookie, and the account if they were signed in. Neither is ever shown.
+  posterKeyHash String?
+  postedById    String?
+  // The lost pet someone said it is. Not proof.
+  caseId String?
+
+  sights SeenAnimalSight[]
+
+  @@index([status, endsAt])
+  @@index([latitude, longitude])
+  @@index([caseId])
+}
+
+/// One time a SeenAnimal was seen.
+model SeenAnimalSight {
+  id        String     @id @default(cuid())
+  createdAt DateTime   @default(now())
+  animalId  String
+  animal    SeenAnimal @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  latitude  Float
+  longitude Float
+  place     String     @default("")
+  seenAt    DateTime
+
+  @@index([animalId, seenAt])
+}
+
 model Sighting {
   id          String   @id @default(cuid())
   createdAt   DateTime @default(now())

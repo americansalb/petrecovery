@@ -22,6 +22,7 @@ import { SUPPORT_EMAIL } from '@/app/lib/brand';
 const DO_LINKS = [
   { href: '/report/new', label: 'Report a lost pet' },
   { href: '/report/found', label: 'Report a found pet' },
+  { href: '/report/seen', label: 'Post an animal you saw' },
   { href: '/lost-and-found', label: 'Browse Lost & Found' },
   { href: '/rescue-forces', label: 'Find your Rescue Force' },
 ];

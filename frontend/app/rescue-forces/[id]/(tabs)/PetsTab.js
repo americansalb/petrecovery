@@ -11,7 +11,8 @@
  *    in one sentence and one thing to do, a slide that takes the area to
  *    search next (app/lib/forceToday.js chooses the pet; ./kit.js has why
  *    it is a slide and no longer a button).
- *  - Every pet, with the Lost, Found and Reunited filters the map follows.
+ *  - Every pet, with the Lost, Found and Reunited filters the map follows, and Seen while there is one: animals
+ *    someone saw and nobody has (app/lib/seenAnimals.js).
  *  - What is needed, the next search party and the latest from the
  *    discussion, each with its one action, so nothing waits behind a tab.
  *  - The duty switch, on the map: on duty, the area lights up.
@@ -73,6 +74,7 @@ const ForceMap = nextDynamic(() => import('./ForceMap'), {
 const CHIPS = [
   { key: 'lost', label: 'Lost', on: 'border-red-600 bg-red-100', halo: '0 0 0 3px rgba(220,38,38,0.18), 0 0 8px #dc2626' },
   { key: 'found', label: 'Found', on: 'border-sky-600 bg-sky-100', halo: '0 0 0 3px rgba(2,132,199,0.18), 0 0 8px #0284c7' },
+  { key: 'seen', label: 'Seen', on: 'border-orange-600 bg-orange-100', halo: '0 0 0 3px rgba(234,88,12,0.18), 0 0 8px #ea580c' },
   { key: 'home', label: 'Reunited', on: 'border-emerald-600 bg-emerald-100', halo: '0 0 0 3px rgba(5,150,105,0.18), 0 0 8px #059669' },
 ];
 const CARD = 'rounded-2xl bg-white shadow-[0_10px_15px_-3px_rgba(15,23,42,0.16),0_4px_6px_-4px_rgba(15,23,42,0.1)]';
@@ -250,10 +252,11 @@ function PetRow({ pet, card, toMap, on, onPoint, onOpen }) {
   return (
     <li className={`mx-1 flex items-center gap-1 rounded-xl pr-2 transition hover:bg-midnight-100 ${on ? 'bg-midnight-100' : ''}`}>
       <Link
-        href={petPath(pet.caseNumber)}
+        href={pet.url || petPath(pet.caseNumber)}
         prefetch={false}
         onClick={(e) => {
-          if (plainClick(e)) {
+          // An animal someone saw has a page of its own: the link goes there.
+          if (!pet.url && plainClick(e)) {
             e.preventDefault();
             onOpen(pet.caseNumber);
           }
@@ -520,7 +523,7 @@ function HomeNews({ pet, small = false, className = '', onOpen }) {
 }
 
 export default function PetsTab({ justCreated = false, today }) {
-  const { force, pets, shown, toggle, viewer, wide, duty, share, pet: opened } = useForce();
+  const { force, pets, seen, shown, toggle, viewer, wide, duty, share, pet: opened } = useForce();
   const router = useRouter();
   const live = pets.filter((p) => p.status !== 'home');
   const homes = pets.filter((p) => p.status === 'home');
@@ -583,11 +586,13 @@ export default function PetsTab({ justCreated = false, today }) {
   // A neighbouring force's label on the map opens that force's page.
   const toForce = (id) => router.push(`/rescue-forces/${encodeURIComponent(id)}`);
 
-  const counts = { lost: 0, found: 0, home: 0 };
+  // The map draws both. An opened pet has the map to itself and its neighbors, as before.
+  const onMap = useMemo(() => (seen.length ? [...pets, ...seen] : pets), [pets, seen]);
+  const counts = { lost: 0, found: 0, home: 0, seen: seen.length };
   pets.forEach((p) => {
     if (counts[p.status] != null) counts[p.status] += 1;
   });
-  const list = pets.filter((p) => shown.has(p.status));
+  const list = onMap.filter((p) => shown.has(p.status));
   const picked = pets.find((p) => p.id === sel) || lead;
   const searchOf = (pet) => today.ground.searches.find((s) => s.caseId === pet.id);
   const show = (pet) => () => {
@@ -706,7 +711,7 @@ export default function PetsTab({ justCreated = false, today }) {
       {/* Every pet, with the filters the map follows. */}
       <section aria-label="Pets" className="rf-pets flex min-h-0 flex-col lg:rounded-2xl lg:bg-white lg:pt-3 lg:shadow-[0_10px_15px_-3px_rgba(15,23,42,0.16),0_4px_6px_-4px_rgba(15,23,42,0.1)] xl:flex-1">
         <div className="flex flex-wrap gap-2 pb-2 lg:px-3">
-          {CHIPS.map((c) => {
+          {CHIPS.filter((c) => c.key !== 'seen' || seen.length > 0).map((c) => {
             const on = shown.has(c.key);
             return (
               <button
@@ -722,14 +727,14 @@ export default function PetsTab({ justCreated = false, today }) {
             );
           })}
         </div>
-        {pets.length === 0 ? (
+        {onMap.length === 0 ? (
           <p className="px-1 py-4 text-sm text-midnight-600 lg:px-4">No pets are reported lost or found in this area right now.</p>
         ) : list.length === 0 ? (
-          <p className="px-1 py-4 text-sm text-midnight-600 lg:px-4">Nothing to show. Tap Lost or Found above.</p>
+          <p className="px-1 py-4 text-sm text-midnight-600 lg:px-4">Nothing to show. Tap one of the filters above.</p>
         ) : (
           <ul className="-mx-1 min-h-0 flex-1 lg:mx-0 lg:overflow-y-auto">
             {list.map((pet) => (
-              <PetRow key={pet.id} pet={pet} card={today.cards[pet.id]} toMap={Boolean(viewer.isMember) && pet.status === 'lost'} on={wide === true && pet.id === sel} onPoint={wide ? () => setSel(pet.id) : undefined} onOpen={openPet} />
+              <PetRow key={pet.id} pet={pet} card={today.cards[pet.id]} toMap={Boolean(viewer.isMember) && pet.status === 'lost'} on={wide === true && pet.id === sel} onPoint={wide && !pet.url ? () => setSel(pet.id) : undefined} onOpen={openPet} />
             ))}
           </ul>
         )}
@@ -767,7 +772,7 @@ export default function PetsTab({ justCreated = false, today }) {
           wide !== null && (
             <ForceMap
               force={force}
-              pets={pets}
+              pets={onMap}
               shown={shown}
               wide={wide}
               stage
@@ -785,6 +790,7 @@ export default function PetsTab({ justCreated = false, today }) {
               onOpen={openPet}
               around={today.around}
               onForce={toForce}
+              onUrl={(url) => router.push(url)}
             />
           )
         }

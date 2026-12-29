@@ -20,6 +20,7 @@ export const WAKE_KINDS = {
   BLOCK_FREE: 'FORCE_BLOCK_FREE',
   NEED: 'FORCE_NEED',
   PARTY: 'FORCE_PARTY',
+  SEEN: 'FORCE_SEEN', // an animal someone saw and does not have (app/lib/seenAnimals.js)
 };
 
 /**

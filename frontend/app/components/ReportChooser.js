@@ -1,13 +1,17 @@
 'use client';
 
 /**
- * ReportChooser - the two ways to report, asked before either wizard opens.
+ * ReportChooser - the ways to report, asked before any of them opens.
  *
  * The tab bar's yellow "+" used to open the lost-pet wizard straight away,
  * and people who had FOUND an animal landed on "What kind of pet is
  * missing?", backed out, and hunted for the other path. Now the "+" asks
  * the one question that matters first. Same sheet for every person on every
  * route; nothing in it depends on who is signed in.
+ *
+ * "Seen" is the third since 2026-12-29 (founder: "Should there be a third
+ * category of "seen""): an animal that got away, posted with no name or
+ * number. So Found says what sets it apart: the pet is with you.
  */
 
 import { useEffect, useRef } from 'react';
@@ -66,8 +70,19 @@ export default function ReportChooser({ open, onClose }) {
           >
             <span className="rounded-md bg-sky-600 px-2.5 py-1 text-xs font-black uppercase tracking-[0.18em] text-white">Found</span>
             <span className="min-w-0">
-              <span className="block text-lg font-extrabold leading-tight text-midnight-900">I found a pet</span>
-              <span className="block text-sm text-midnight-500">A photo and where you found them.</span>
+              <span className="block text-lg font-extrabold leading-tight text-midnight-900">I have a pet I found</span>
+              <span className="block text-sm text-midnight-500">It is with me. A photo and where I found it.</span>
+            </span>
+          </Link>
+          <Link
+            href="/report/seen"
+            onClick={onClose}
+            className="flex min-h-[72px] items-center gap-4 rounded-2xl border-2 border-midnight-200 bg-white px-5 py-4 no-underline hover:border-midnight-400"
+          >
+            <span className="rounded-md bg-orange-600 px-2.5 py-1 text-xs font-black uppercase tracking-[0.18em] text-white">Seen</span>
+            <span className="min-w-0">
+              <span className="block text-lg font-extrabold leading-tight text-midnight-900">I saw one, it got away</span>
+              <span className="block text-sm text-midnight-500">Where and when. No name or number.</span>
             </span>
           </Link>
         </div>

@@ -53,6 +53,7 @@ import {
   UserPlus,
   Megaphone,
   Heart,
+  Eye,
 } from 'lucide-react';
 import { Button } from '@/components/ui';
 import BrandLogo from './BrandLogo';
@@ -212,6 +213,15 @@ export default function Navigation() {
                       <div>
                         <div className="font-semibold text-sky-700">Report Found Pet</div>
                         <div className="text-xs text-midnight-500">Help reunite a pet</div>
+                      </div>
+                    </Link>
+                    <Link href="/report/seen" className="flex items-center gap-3 px-4 py-3 hover:bg-orange-50 transition">
+                      <div className="w-10 h-10 rounded-xl bg-orange-100 flex items-center justify-center">
+                        <Eye className="w-5 h-5 text-orange-700" />
+                      </div>
+                      <div>
+                        <div className="font-semibold text-orange-700">Report Seen Pet</div>
+                        <div className="text-xs text-midnight-500">You saw it, it got away</div>
                       </div>
                     </Link>
                   </div>
@@ -381,7 +391,7 @@ export default function Navigation() {
 
         {/* Mobile Quick Actions - Always visible */}
         <div className="p-4 bg-midnight-50 border-b border-midnight-200">
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <Link
               href="/report/new"
               onClick={() => setMobileMenuOpen(false)}
@@ -397,6 +407,14 @@ export default function Navigation() {
             >
               <HandHeart className="w-5 h-5" />
               <span className="text-xs font-semibold">Found Pet</span>
+            </Link>
+            <Link
+              href="/report/seen"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex flex-col items-center gap-2 p-3 bg-orange-700 text-white rounded-xl"
+            >
+              <Eye className="w-5 h-5" />
+              <span className="text-xs font-semibold">Seen Pet</span>
             </Link>
           </div>
         </div>

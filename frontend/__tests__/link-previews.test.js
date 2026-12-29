@@ -37,6 +37,7 @@ const ENTITY_PAGES = [
   'hub/u/[id]/page.js',
   'lost-pet/[location]/page.js',
   'shelters/[id]/page.js',
+  'seen/[id]/page.js',
 ];
 
 /** Public segments that carry a static card via layout.js. */

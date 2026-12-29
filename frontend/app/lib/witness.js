@@ -207,7 +207,9 @@ export async function recordWitnessSighting(caseParam, value, { userId = null, n
       address: place || '',
       description,
       certaintyLevel: SURE[value.sure],
-      photoUrls: '[]',
+      // A photo comes only with a "Seen" post that turned out to be this pet (app/lib/seenAnimals.js), never from the
+      // form: what a witness types is a place and a time.
+      photoUrls: JSON.stringify(value.photos || []),
       isVerified: false,
       direction: value.direction || null,
     },
