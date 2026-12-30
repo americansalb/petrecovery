@@ -145,7 +145,7 @@ export function LatestSighting({ s, mapHref = '#pet-map' }) {
   );
 }
 
-export default function PhoneTop({ c, title, alt, badge, statusKey, looks, lines, sighting, actionsId, children, compact = false, bare = false, chip = '', seen = null }) {
+export default function PhoneTop({ c, title, alt, badge, statusKey, looks, lines, sighting, actionsId, children, compact = false, bare = false, chip = '', seen = null, figures = null }) {
   if (compact) {
     return (
       <header>
@@ -158,6 +158,7 @@ export default function PhoneTop({ c, title, alt, badge, statusKey, looks, lines
               {chip && <span className="shrink-0 whitespace-nowrap rounded-full bg-midnight-900 px-2.5 py-0.5 text-xs font-bold leading-[18px] text-white">{chip}</span>}
             </div>
             {looks && <p className="truncate text-sm leading-5 text-midnight-600">{looks}</p>}
+            {figures}
             {/* The newest sighting in one line, for the person running the search: their sheet keeps its room for
                 the slide and their team, so it has no box of its own. Orange while the search still follows it. */}
             {seen && <p className={`line-clamp-2 text-sm font-bold leading-5 ${seen.fresh ? 'text-orange-700' : 'text-midnight-800'}`}>{seen.href ? <a href={seen.href} aria-label={`${seen.text}. Show it on the map`} className="min-h-0">{seen.text}</a> : seen.text}</p>}

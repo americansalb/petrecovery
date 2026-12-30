@@ -40,6 +40,7 @@
  * who came from one is here too: directions to the place, which also tell
  * the person who saw the pet that the owner is coming.
  */
+import { ageShort, areaShort, placeShort } from './glance';
 import { RING, distanceWords, inWords, needsSearch, unitsForZone } from '@/app/lib/searchCircle';
 import { timeAgo } from '@/app/lib/caseLabels';
 import { clockWords, directionsTo } from '@/app/lib/sightingWords';
@@ -326,6 +327,8 @@ export function deskTips({ name = 'the pet', next = null, areas = [], people = n
       say,
       // A phone's line has the way there beside it, and the pet's own line above it says when and where.
       short: `${capital(name)} was seen.`,
+      icon: 'seen',
+      few: [ageShort(news.at, now), placeShort(news.place)].filter(Boolean).join(' · '),
       // What came with the sighting: what the person who saw the pet wrote, or where they wrote nothing, the
       // site's own line for who sent it ("Seen by Jo."). The page's card for a recent sighting says it, and for
       // whoever runs the search this is that card.
@@ -353,6 +356,8 @@ export function deskTips({ name = 'the pet', next = null, areas = [], people = n
         pose: 'point',
         say: `${first} ${who.name} has no area. I would ask ${who.name}.`,
         short: isSeen(next) ? `Next I would ask ${who.name} to go to the sighting.` : `Next I would ask ${who.name} to search ${area}.`,
+        icon: 'ask',
+        few: `${who.name} → ${areaShort(next)}`,
         acts: [{ do: 'ask', handle: who.handle, name: who.name, area: next }, ...(others ? [{ do: 'pick', area: next }] : [])],
       });
     } else if (team) {
@@ -363,6 +368,8 @@ export function deskTips({ name = 'the pet', next = null, areas = [], people = n
           ? `${first} Nobody on your team is free to ask. I would share ${name}'s page: people join from its link.`
           : `${first} Nobody has joined ${name}'s search on the site yet. I would share ${name}'s page: people join from its link.`,
         short: `Next I would share ${name}'s page.`,
+        icon: 'share',
+        few: 'Share',
         acts: [{ do: 'share' }],
       });
     }
@@ -377,6 +384,8 @@ export function deskTips({ name = 'the pet', next = null, areas = [], people = n
       pose: 'ask',
       say: `${word.name} wrote to you ${timeAgo(word.at, now)}. I would answer.`,
       short: `${word.name} wrote to you ${timeAgo(word.at, now)}.`,
+      icon: 'word',
+      few: `${word.name} · ${ageShort(word.at, now)}`,
       acts: [{ do: 'answer', handle: word.handle, name: word.name }],
     });
   }
@@ -391,6 +400,8 @@ export function deskTips({ name = 'the pet', next = null, areas = [], people = n
         pose: 'sniff',
         say: `The ${lower(title)} is due a look. It is looked at every ${CHECK_EVERY_HOURS[due.kind]} hours.`,
         short: `The ${lower(title)} is due a look.`,
+        icon: due.kind,
+        few: `Check the ${lower(title)}`,
         acts: [{ do: 'checked', task: due }],
       });
     }
@@ -402,6 +413,8 @@ export function deskTips({ name = 'the pet', next = null, areas = [], people = n
         pose: 'sit',
         say: `Next in the plan: ${lower(step.title)}.`,
         short: `Next in the plan: ${lower(step.title)}.`,
+        icon: step.kind,
+        few: step.title,
         more: step.what,
         acts: [{ do: 'setup', kind: step.kind }],
       });
@@ -417,6 +430,8 @@ export function deskTips({ name = 'the pet', next = null, areas = [], people = n
         pose: 'sit',
         say: `${goal.fresh} of ${goal.total} areas were searched in the last ${FRESH_HOURS} hours or are taken. A second look at an area still counts.`,
         short: `${goal.fresh} of ${goal.total} areas searched in the last ${FRESH_HOURS} hours or taken.`,
+        icon: 'goal',
+        few: `${goal.fresh}/${goal.total}`,
         acts: [{ do: 'share' }],
       });
     }

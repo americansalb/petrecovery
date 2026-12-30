@@ -23,6 +23,7 @@
  * say is that screen's own words: they are read from its lib and nothing
  * there is changed. The words of the controls are in app/lib/searchDesk.js.
  */
+import { BookOpen, ChevronDown, Maximize2, RotateCcw } from 'lucide-react';
 import { areaActs, widerWords } from '@/app/lib/searchDesk';
 import { searchLog } from '@/app/mission-control/lib/ground';
 import { researchFor, sightingLines } from '@/app/mission-control/lib/insight';
@@ -68,17 +69,26 @@ export function Wider({ flow, desk, name, species }) {
   return (
     <div className="mt-2 flex flex-col gap-2 border-t border-midnight-200 px-2 pb-1 pt-3">
       {wider && (
-        <>
-          <p className="text-sm font-bold leading-5 text-midnight-900">Further out</p>
+        <details className="group rounded-xl bg-midnight-50">
+          <summary title={wider.line} className="flex min-h-[44px] cursor-pointer list-none items-center gap-2 px-3 text-[14px] font-bold text-midnight-900 [&::-webkit-details-marker]:hidden">
+            <Maximize2 className="h-[18px] w-[18px] text-midnight-500" aria-hidden="true" />
+            Wider
+            <ChevronDown className="ml-auto h-4 w-4 text-midnight-500 transition-transform group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <div className="flex flex-col gap-2 px-3 pb-3">
           <p className={LINE}>{wider.line}</p>
           <button type="button" disabled={busy} onClick={() => desk.steer('widen')} className={`${OUTLINE} self-start border-midnight-300 bg-white text-midnight-900 hover:border-midnight-900`}>
             {desk.busy === 'ground-widen' ? 'One moment' : wider.label}
           </button>
-        </>
+          </div>
+        </details>
       )}
       {searched > 1 && (
-        <button type="button" disabled={busy} onClick={() => desk.steer('againAll')} className="min-h-[44px] self-start text-left text-[13px] font-bold leading-5 text-midnight-800 underline underline-offset-4 disabled:opacity-60">
-          Ask for another look at every area searched
+        <button type="button" disabled={busy} onClick={() => desk.steer('againAll')} className="min-h-[44px] self-start px-3 text-left text-[14px] font-bold leading-5 text-midnight-900 disabled:opacity-60">
+          <span className="inline-flex items-center gap-2">
+            <RotateCcw className="h-[18px] w-[18px] text-midnight-500" aria-hidden="true" />
+            Search all again
+          </span>
         </button>
       )}
       {desk.problem && (
@@ -87,12 +97,19 @@ export function Wider({ flow, desk, name, species }) {
         </p>
       )}
       {study && (
-        <p className={LINE}>
-          {study.line}{' '}
-          <a href={study.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-midnight-800 underline underline-offset-2">
-            {study.source}
-          </a>
-        </p>
+        <details className="group rounded-xl bg-midnight-50">
+          <summary title={study.line} className="flex min-h-[44px] cursor-pointer list-none items-center gap-2 px-3 text-[14px] font-bold text-midnight-900 [&::-webkit-details-marker]:hidden">
+            <BookOpen className="h-[18px] w-[18px] text-midnight-500" aria-hidden="true" />
+            Study
+            <ChevronDown className="ml-auto h-4 w-4 text-midnight-500 transition-transform group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <p className={`${LINE} px-3 pb-3`}>
+            {study.line}{' '}
+            <a href={study.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-midnight-800 underline underline-offset-2">
+              {study.source}
+            </a>
+          </p>
+        </details>
       )}
     </div>
   );

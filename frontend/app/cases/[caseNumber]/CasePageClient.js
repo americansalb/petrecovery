@@ -82,7 +82,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   ChevronDown, ChevronLeft, ChevronRight, MapPin, Clock, Eye, Phone, Share2, Printer, Building2,
-  PawPrint, ExternalLink, MessageCircle, Map as MapIcon, Bell, Users, Footprints, HeartHandshake, Shield, LocateFixed, Image as ImageIcon, HandHeart, MoreHorizontal,
+  PawPrint, ExternalLink, MessageCircle, Map as MapIcon, Bell, Users, Footprints, HeartHandshake, Shield, LocateFixed, Image as ImageIcon, HandHeart, MoreHorizontal, Navigation, House,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui';
@@ -116,6 +116,9 @@ import ShareSheet from './components/ShareSheet';
 import SightingSheet from './components/SightingSheet';
 import Rail from './components/Rail';
 import StickyActions from './components/StickyActions';
+import { ageShort, areaShort, behaveShort, farShort, placeShort, wayFrom } from '@/app/lib/glance';
+import { answerOf } from '@/app/lib/lastSeenAnswer';
+import { ColorKey, NotThis } from './components/Glance';
 import FinderGuide, { IfYouSee } from './components/FinderGuide';
 import PhoneTop, { OwnerTop, OWNER_TILE } from './components/PhoneTop';
 import { AreaButton, AreaCard, SAID_ID } from './components/AreaSteps';
@@ -314,6 +317,26 @@ function Photo({ c, alt, statusKey, short = false, chip = '' }) {
   );
 }
 
+/** How long the pet has been missing (red) and when and where it was last seen (orange), by symbol and figure. */
+function PetFigures({ when, seen, dark = false }) {
+  return (
+    <ul className="flex min-w-0 flex-col gap-1 text-[17px] font-bold leading-6">
+      <li title={when.say} className={`flex min-w-0 items-center gap-2 ${dark ? 'text-white' : 'text-midnight-900'}`}>
+        <Clock className={`h-[19px] w-[19px] shrink-0 ${dark ? 'text-red-400' : 'text-red-600'}`} strokeWidth={2.4} aria-hidden="true" />
+        <span className="sr-only">{when.say}</span>
+        <span aria-hidden="true">{when.few}</span>
+      </li>
+      {seen && (
+        <li title={seen.text} className={`flex min-w-0 items-center gap-2 ${dark ? 'text-white' : 'text-midnight-900'}`}>
+          <Eye className={`h-[19px] w-[19px] shrink-0 ${dark ? 'text-orange-400' : 'text-orange-600'}`} strokeWidth={2.4} aria-hidden="true" />
+          <span className="sr-only">{seen.text}</span>
+          <span aria-hidden="true" className="min-w-0 truncate">{seen.few}</span>
+        </li>
+      )}
+    </ul>
+  );
+}
+
 /**
  * Who is lost, at the top of the search's card: the photo in its own shape, the name, how long, and the newest
  * sighting. The photo stands beside the words, because across the card a tall phone photo was a strip with a
@@ -348,8 +371,7 @@ function PetHead({ c, title, alt, when, seen, chip = '' }) {
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         {chip && <p className="text-[13px] font-semibold leading-[18px] text-midnight-400">{chip}</p>}
         <h1 className="min-w-0 break-words text-[30px] font-bold leading-[34px] tracking-tight text-white">{title}</h1>
-        <p className="text-[15px] font-medium leading-[21px] text-midnight-200">{when}</p>
-        {seen && <p className={`text-[15px] font-bold leading-[21px] ${seen.fresh ? 'text-orange-300' : 'text-white'}`}>{seen.text}</p>}
+        <PetFigures when={when} seen={seen} dark />
       </div>
     </div>
   );
@@ -494,8 +516,11 @@ function SearchCard({ search, name, onPick = null, trail = null, bare = false })
               ) : (
                 <span className="h-3 w-3 shrink-0 rounded-full border-[1.5px] border-midnight-300" aria-hidden="true" />
               )}
-              <span className="min-w-0 flex-1 truncate text-sm font-bold leading-5 text-midnight-900">{area.name}</span>
-              <span className={`shrink-0 text-[13px] font-semibold leading-[19px] ${area.taken ? 'text-teal-800' : area.strength > 0 ? 'text-emerald-800' : 'text-midnight-600'}`}>{state}</span>
+              <span className="sr-only">
+                {area.name}: {state}
+              </span>
+              <span aria-hidden="true" className="min-w-0 flex-1 truncate text-[15px] font-bold leading-5 text-midnight-900">{bare ? areaShort(area) : area.name}</span>
+              <span aria-hidden="true" title={state} className={`shrink-0 text-[14px] font-bold leading-[19px] tabular-nums ${area.taken ? 'text-teal-700' : area.strength > 0 ? 'text-emerald-700' : 'text-midnight-500'}`}>{bare ? (area.taken ? ageShort(area.since) : ageShort(area.searchedAt) || 'New') : state}</span>
             </>
           );
           return (
@@ -883,7 +908,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
                     </Link>
                   ))}
                 </span>
-                <span className="whitespace-nowrap text-sm font-bold leading-5 text-midnight-900">{rest.length === 1 ? '1 more pet' : `${rest.length} more pets`}</span>
+                {rest.length > 4 && <span className="whitespace-nowrap text-sm font-bold leading-5 tabular-nums text-midnight-900">+{rest.length - 4}</span>}
               </>
             )}
           </div>
@@ -1305,6 +1330,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
       marks={marks}
       emptyText={open ? 'No sightings reported yet.' : 'No sightings were reported.'}
       bare={ownSearch || folded}
+      glance={canSearch}
     />
   );
   // The game is for the people helping: to whoever runs the search nothing cheers (CLAUDE.md, "Sarama guides").
@@ -1359,7 +1385,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
     quietRow(dark, [
       { key: 'share', icon: Share2, label: 'Share', onClick: share },
       kitReady && { key: 'flyer', icon: Printer, label: 'Flyer', href: '#share-kit', onClick: showKit },
-      { key: 'home', icon: HeartHandshake, label: shortName ? `${shortName} is home` : 'Mark as home', onClick: () => setSheet('home') },
+      { key: 'home', icon: House, label: shortName ? `${shortName} home` : 'Pet home', onClick: () => setSheet('home') },
     ]);
   const alertedCount = Number(c.neighborsAlerted) || 0;
   const alertedWords = alertedCount > 0 ? `${alertedCount} ${alertedCount === 1 ? 'neighbor was' : 'neighbors were'} alerted` : '';
@@ -1408,15 +1434,38 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
   );
   // Everything else the page has, each under one word. Whoever runs the search has the plan and the team before
   // these (OwnerDesk.js); someone helping has the ways to help.
-  const areasTab = { id: 'areas', label: 'Areas', icon: MapIcon, title: `The search for ${name}`, sub: groundWords(search) || 'No area has been searched yet', body: (
+  const own5 = search?.started ? (search.areas || []).filter((a) => a.ring !== RING.SEEN).length : 0;
+  const areasTab = { id: 'areas', label: 'Areas', icon: MapIcon, tint: search?.searched > 0 ? 'text-emerald-600' : '', count: own5 ? `${search.searched}/${own5}` : '', title: 'Areas', body: (
     <div className="-mx-2">
+      <div className="px-2 pb-2.5">
+        <ColorKey />
+      </div>
       {searchCard}
       {ownSearch && <Wider flow={flow} desk={desk} name={name} species={c.petSpecies} />}
     </div>
   ) };
-  const newsTab = { id: 'news', label: 'Sightings', icon: Eye, title: 'What happened', sub: [seenCount, alertedWords].filter(Boolean).join(' · '), body: (
+  const newsTab = { id: 'news', label: 'Seen', icon: Eye, tint: 'text-orange-600', count: sightings.length || '', title: 'Seen', body: (
     <div className="-mx-2">
-      {ownSearch && <Shows desk={desk} last={hasCoords ? { lat, lng } : null} name={name} />}
+      {/* Where the newest sighting is from where the pet was lost: which way, and how far. */}
+      {latest && hasCoords && latest.latitude != null && (
+        <div className="mx-2 mb-4 flex items-center gap-3 rounded-2xl bg-orange-50 px-3.5 py-3">
+          <Navigation className="h-7 w-7 shrink-0 text-orange-600" style={{ transform: `rotate(${Math.round(wayFrom({ lat, lng }, { lat: Number(latest.latitude), lng: Number(latest.longitude) })) - 45}deg)` }} strokeWidth={2.2} aria-hidden="true" />
+          <p className="text-[19px] font-bold leading-6 text-midnight-900">
+            {farShort(distanceMeters({ lat, lng }, { lat: Number(latest.latitude), lng: Number(latest.longitude) }))}
+            <span className="sr-only"> from where {name} was lost</span>
+          </p>
+          <span aria-hidden="true" className="ml-auto text-[13px] font-semibold text-midnight-600">from lost spot</span>
+        </div>
+      )}
+      {ownSearch && (
+        <details className="group mx-2 mb-3 rounded-xl bg-midnight-50">
+          <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-2 px-3 text-[13px] font-bold text-midnight-900 [&::-webkit-details-marker]:hidden">
+            Pattern
+            <ChevronDown className="ml-auto h-4 w-4 text-midnight-500 transition-transform group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <Shows desk={desk} last={hasCoords ? { lat, lng } : null} name={name} />
+        </details>
+      )}
       {activity}
     </div>
   ) };
@@ -1434,7 +1483,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
       {foot}
     </div>
   ) };
-  const helpTab = { id: 'help', label: 'Help', icon: HandHeart, news: needed ? `${needed} needed` : '', title: 'Other ways to help', sub: [needed ? `${needed} needed` : '', room?.party ? 'A search party' : ''].filter(Boolean).join(' · ') || 'By car, from home, with gear', body: (
+  const helpTab = { id: 'help', label: 'Help', icon: HandHeart, tint: needed ? 'text-orange-600' : '', count: needed || '', title: 'Help', body: (
     <div className="flex flex-col gap-3">
       {joinRow}
       {open && status.key === 'lost' && <AskSarama caseNumber={caseRefNumber} name={name} />}
@@ -1442,8 +1491,9 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
     </div>
   ) };
   const guideText = c.finderGuide?.approach || '';
-  // Under the name: what someone looking for the pet needs to know it by, and how long. Its owner knows it.
-  const looksLine = isOwner || !caseDescriptor(c) ? caseTimeline(c) : `${caseDescriptor(c)} · ${caseTimeline(c)}`;
+  // "More than a week" has no one figure: a week, and more.
+  const whenFew = { say: caseTimeline(c), few: `${ageShort(c.lastSeenAt || c.createdAt)}${answerOf(c)?.atLeast ? '+' : ''}` };
+  const seenFew = latest ? { text: seenLine, few: [ageShort(latest.sightedAt), placeShort(seenSpot)].filter(Boolean).join(' · ') } : null;
   const rail = canSearch ? (
     ownSearch ? (
       <OwnerDesk desk={desk} flow={flow} name={name} caseNumber={caseRefNumber} onShare={share} updates={updates} narrow={narrow} talk={talk} tab={tab} onTab={setTab} rest={[areasTab, newsTab, moreTab]} />
@@ -1457,8 +1507,13 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
           guideText || c.hasReward
             ? {
                 id: 'guide',
-                face: <Eye className="ml-1 h-6 w-6 shrink-0 text-orange-600" aria-hidden="true" />,
-                text: guideText ? `If you see ${name}: ${guideText.split(/(?<=[.!?])\s/)[0]}` : `If you see ${name}`,
+                face: <Eye className="ml-1 h-6 w-6 shrink-0 text-orange-600" strokeWidth={2.2} aria-hidden="true" />,
+                text: (
+                  <span title={guideText} className="flex min-w-0 items-center gap-3.5">
+                    <span className="sr-only">If you see {name}: {guideText}</span>
+                    {behaveShort(guideText).length ? behaveShort(guideText).map((w) => <NotThis key={w}>{w}</NotThis>) : <span>If you see {shortName || seenName}</span>}
+                  </span>
+                ),
                 title: `If you see ${name}`,
                 body: <FinderGuide name={name} guide={c.finderGuide} hasReward={c.hasReward} rewardAmount={c.rewardAmount} />,
               }
@@ -1628,10 +1683,10 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
           alt={`Photo of ${title}`}
           badge={caseBadge(c)}
           statusKey={status.key}
-          looks={looksLine}
+          looks=""
           lines={[]}
           sighting={null}
-          seen={seenLine ? { text: seenLine, fresh: Boolean(latest && seenFresh), href: latest ? '#pet-map' : '' } : null}
+          figures={<PetFigures when={whenFew} seen={seenFew} />}
           actionsId={ACTIONS_ID}
           compact
           bare
@@ -1640,7 +1695,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
             {!seeing.open && <AreaButton id={SEARCH_ID} flow={flow} name={seenName} fallbackHref={missionHref} size="md" head={false} dark={false} ownerName={callWho} />}
             {plainPage && !isOwner && (
               <Ghost onClick={openSeen} tint="seen" dark={false} icon={<Eye className="h-[18px] w-[18px] text-orange-600" aria-hidden="true" />}>
-                <span className="truncate">I&apos;ve seen {seenName}</span>
+                <span className="truncate">Seen {seenName}</span>
               </Ghost>
             )}
             {isOwner && rail}
@@ -1912,7 +1967,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
         {plainPage && (
           <>
             <Ghost onClick={openSeen} tint="seen" icon={<Eye className="h-[18px] w-[18px] text-orange-400" aria-hidden="true" />}>
-              <span className="truncate">I&apos;ve seen {name}</span>
+              <span className="truncate">{canSearch ? `Seen ${name}` : `I've seen ${name}`}</span>
             </Ghost>
             {/* The number itself is the label: eight of ten people in the 2026-11-09 walks looked for the digits on
                 the first screen and found an icon, or small grey text that phones did not show. */}
@@ -1938,7 +1993,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
       ...shown,
       left: (
         <article className="flex shrink-0 flex-col gap-4 rounded-2xl bg-midnight-900 p-4 shadow-[0_10px_15px_-3px_rgba(15,23,42,0.25)]">
-          <PetHead key={c.id} c={c} title={title} alt={`Photo of ${title}`} when={looksLine} seen={seenLine ? { text: seenLine, fresh: Boolean(latest && seenFresh) } : null} />
+          <PetHead key={c.id} c={c} title={title} alt={`Photo of ${title}`} when={whenFew} seen={seenFew} />
           <div id={ACTIONS_ID} className="flex flex-col gap-2.5">
             {actions}
           </div>

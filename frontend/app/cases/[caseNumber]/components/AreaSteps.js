@@ -44,14 +44,16 @@
  * it. `flow` is useAreaSearch's.
  */
 import { useState } from 'react';
-import { ChevronDown, Eye, LocateFixed, PawPrint, Phone, Printer, Send, TriangleAlert } from 'lucide-react';
+import { ChevronDown, Eye, History, LocateFixed, PawPrint, Phone, Printer, Send, Timer, TriangleAlert } from 'lucide-react';
 import ReadSheet from '@/app/mission-control/components/ReadSheet';
 import { SAFETY_RULES, SAFETY_AGREEMENT, searchTraining } from '@/app/lib/safetyRules';
 import { briefFor } from '@/app/lib/brief';
 import { inWords } from '@/app/lib/searchCircle';
-import { COVER_CHOICES, SEARCHED_DONE, SEARCHED_SLIDE, areaLine, askedLine, canTake, cautionLines, fullLine, heldLabel, inOrder, mineLine, minutesLine, pawsLeft, slideLabel, whereLine, wordHead } from '@/app/lib/areaSearch';
+import { COVER_CHOICES, SEARCHED_DONE, SEARCHED_SLIDE, areaLine, askedLine, canTake, cautionLines, fullLine, heldLabel, inOrder, mineLine, minutesLine, pawsLeft, searchLabelShort, slideLabel, whereLine, wordHead } from '@/app/lib/areaSearch';
 import { Ghost, Lit, Slide } from '@/app/rescue-forces/[id]/(tabs)/kit';
 import { EYEBROW, TITLE, FIELD, TONES, capital, Problem, Back } from './stepKit';
+import { ageShort, areaShort } from '@/app/lib/glance';
+import { Dial, Hazards } from './Glance';
 import useShown from './useShown';
 import { AreaControls, areaRecord } from './SearchControls';
 import { areaActs, recordTitle } from '@/app/lib/searchDesk';
@@ -219,17 +221,34 @@ export function AreaButton({ flow, name, fallbackHref, size = 'lg', dark = true,
     );
   }
   const note = [areaLine(next), minutesLine(next)].filter(Boolean).join('. ');
+  const age = ageShort(next.searchedAt);
   return (
     <>
-      {head && (
+      {/* The area to search next: where in the circle, how long since anyone did, and how long it takes. */}
+      <div className="flex items-center gap-3.5">
+        <Dial areas={flow.areas} next={next.key} size={head ? 64 : 56} dark={dark} />
         <div className="min-w-0">
-          <p className={`text-[15px] font-bold leading-[21px] ${t.head}`}>Next: {inWords(next.name)}</p>
-          {note && <p className={`text-[13px] font-medium leading-[19px] ${t.soft}`}>{note}.</p>}
+          <p className={`text-[22px] font-bold leading-7 ${t.head}`}>
+            <span className="sr-only">Next: {inWords(next.name)}. {note}.</span>
+            <span aria-hidden="true">{areaShort(next)}</span>
+          </p>
+          <p aria-hidden="true" className={`flex items-center gap-4 text-[15px] font-semibold leading-5 ${t.soft}`}>
+            <span title={areaLine(next)} className="inline-flex items-center gap-1.5">
+              <History className="h-[17px] w-[17px]" strokeWidth={2.2} />
+              {age || 'New'}
+            </span>
+            {Number(next.minutes) > 0 && (
+              <span title={minutesLine(next)} className="inline-flex items-center gap-1.5">
+                <Timer className="h-[17px] w-[17px]" strokeWidth={2.2} />
+                {next.minutes}m
+              </span>
+            )}
+          </p>
         </div>
-      )}
+      </div>
       <Asked flow={flow} area={next} t={t} />
-      <Caution lines={cautionLines(next)} t={t} />
-      <Slide id={id} idle={slideLabel(next)} done={heldLabel(next)} tone="teal" dark={dark} size={size} onDone={() => flow.go(next.key)} busy={flow.going} />
+      <Hazards area={next} dark={dark} />
+      <Slide id={id} idle={capital(searchLabelShort(next))} done={heldLabel(next)} tone="teal" dark={dark} size={size} onDone={() => flow.go(next.key)} busy={flow.going} />
       <Problem t={t}>{flow.problem}</Problem>
       <Said flow={flow} t={t} who={ownerName} />
     </>
@@ -485,10 +504,19 @@ function TakenStep({ flow, t, dark, seenName, lines, own, ownerName, phone, call
   return (
     <section aria-label="Your area" className="flex flex-col gap-2.5">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className={`${EYEBROW} ${t.soft}`}>Your area</p>
-          <h2 className={`${TITLE} ${t.head}`}>{area.name}</h2>
-          {mineLine(area) && <p className={`text-[13px] font-medium leading-[19px] ${t.soft}`}>{mineLine(area)}</p>}
+        <div className="flex min-w-0 items-center gap-3.5">
+          <Dial areas={flow.areas} held={area.key} size={56} dark={dark} />
+          <div className="min-w-0">
+            <h2 className={`text-[22px] font-bold leading-7 ${t.head}`}>
+              <span className="sr-only">Your area: {area.name}. {mineLine(area)}</span>
+              <span aria-hidden="true">{areaShort(area)}</span>
+            </h2>
+            <p aria-hidden="true" title={mineLine(area)} className={`inline-flex items-center gap-1.5 text-[15px] font-semibold leading-5 ${dark ? 'text-teal-300' : 'text-teal-700'}`}>
+              <Timer className="h-[17px] w-[17px]" strokeWidth={2.2} />
+              {ageShort(area.claimedAt) || 'now'}
+              {Number(area.minutes) > 0 && ` / ${area.minutes}m`}
+            </p>
+          </div>
         </div>
         <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more} aria-controls="rf-area-more" className={`flex h-9 min-h-0 min-w-0 shrink-0 items-center gap-1 rounded-lg border pl-3 pr-2 text-[13px] font-bold ${t.quiet}`}>
           {more ? 'Less' : 'More'}
@@ -496,10 +524,10 @@ function TakenStep({ flow, t, dark, seenName, lines, own, ownerName, phone, call
         </button>
       </div>
       {told && <Caution lines={caution} t={t} />}
-      <Slide idle={SEARCHED_SLIDE} done={SEARCHED_DONE} tone="green" dark={dark} size="md" onDone={flow.searched} disabled={flow.busy} />
+      <Slide idle="Searched" done="Searched" aria-label={SEARCHED_SLIDE} tone="green" dark={dark} size="md" onDone={flow.searched} disabled={flow.busy} />
       {onSeen && (
         <Ghost onClick={onSeen} tint="seen" dark={dark} icon={<Eye className={`h-[18px] w-[18px] ${dark ? 'text-orange-400' : 'text-orange-600'}`} aria-hidden="true" />}>
-          <span className="truncate">I&apos;ve seen {seenName}</span>
+          <span className="truncate">Seen {seenName}</span>
         </Ghost>
       )}
       <Problem t={t}>{flow.problem}</Problem>

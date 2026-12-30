@@ -40,7 +40,7 @@ export default function Rail({ lead = null, tabs, open, onOpen, narrow = false, 
           <div className="flex items-center gap-1.5">
             <button type="button" onClick={() => toggle(lead.id)} aria-expanded={open === lead.id} aria-controls={`rail-${lead.id}`} className="flex min-h-[56px] min-w-0 flex-1 items-center gap-2.5 py-2 pl-3 pr-3 text-left">
               {lead.face}
-              <span ref={lead.lookRef || null} className="line-clamp-2 min-w-0 flex-1 text-[15px] font-semibold leading-5 text-midnight-900">{open === lead.id ? lead.title : lead.text}</span>
+              <span ref={lead.lookRef || null} className="flex min-w-0 flex-1 items-center gap-2 text-[16px] font-bold leading-5 text-midnight-900">{open === lead.id ? lead.title : lead.text}</span>
               <ChevronRight className={`h-[18px] w-[18px] shrink-0 text-midnight-400 transition-transform ${open === lead.id ? 'rotate-90' : ''}`} aria-hidden="true" />
             </button>
             {lead.aside}
@@ -56,11 +56,13 @@ export default function Rail({ lead = null, tabs, open, onOpen, narrow = false, 
             onClick={() => toggle(t.id)}
             aria-expanded={open === t.id}
             aria-controls={`rail-${t.id}`}
-            className={`relative flex h-14 min-h-0 min-w-0 flex-col items-center justify-center gap-1 text-[12px] font-semibold leading-4 transition-colors ${open === t.id ? 'text-midnight-900' : 'text-midnight-500 hover:text-midnight-900'}`}
+            className={`relative flex h-[62px] min-h-0 min-w-0 flex-col items-center justify-center gap-1 text-[12px] font-semibold leading-4 transition-colors ${open === t.id ? 'text-midnight-900' : 'text-midnight-500 hover:text-midnight-900'}`}
           >
-            <span className="relative">
-              <t.icon className="h-5 w-5" strokeWidth={open === t.id ? 2.4 : 2} aria-hidden="true" />
-              {t.news && <span className="absolute -right-1.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-orange-500 ring-2 ring-white" />}
+            <span className="relative flex items-center gap-1">
+              <t.icon className={`h-[22px] w-[22px] ${t.tint || 'text-midnight-700'}`} strokeWidth={2.1} aria-hidden="true" />
+              {/* How much is in it: a count anyone can check by opening it. */}
+              {t.count ? <span className="text-[15px] font-bold leading-5 tabular-nums text-midnight-900">{t.count}</span> : null}
+              {t.news && <span className="absolute -left-1 -top-1 h-2.5 w-2.5 rounded-full bg-orange-500 ring-2 ring-white" />}
             </span>
             {t.label}
             {t.news && <span className="sr-only">, {t.news}</span>}

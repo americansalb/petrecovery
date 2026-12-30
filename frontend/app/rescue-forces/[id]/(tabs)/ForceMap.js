@@ -71,6 +71,7 @@
  * string it is given as HTML). The dial is numbers only.
  */
 
+import { ageShort } from '@/app/lib/glance';
 import { SATELLITE_ATTRIBUTION, SATELLITE_LABELS_URL, SATELLITE_URL, TILE_MAX_ZOOM, TILE_URL, tileLayerOptions } from '@/app/lib/maps/tiles';
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
@@ -132,6 +133,7 @@ function lineIcon(d, size, width, className) {
 }
 const SHIELD = 'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z';
 const CHEVRON = 'm9 18 6-6-6-6';
+const EYE = 'M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6';
 
 /**
  * How many neighbouring forces the map names. On a phone it names none: the map there is a few fingers tall and
@@ -394,12 +396,14 @@ function groundFor(search, group, named = false, { mark = null, tap = null } = {
     group.addLayer(shape);
     // With the search on the whole screen, words are only on their own area: colour says the rest (founder,
     // 2026-12-28: "there are stil la lot of distrcting text"). On the page every area is named, as before.
-    if (named && !seen && area.ring !== RING.MIDDLE && (mine || picked || next)) {
+    if (named && !seen && area.ring !== RING.MIDDLE && (!screen || mine || picked)) {
       // The middle is under the pet's own pin; the panel beside the map says when it was searched.
       const heart = heartOf(area, center);
-      const label = node('span', `rf-ground-label is-area ${area.taken || mine ? 'is-held' : area.strength > 0 ? 'is-green' : ''}`);
-      label.appendChild(node('b', '', area.name));
-      label.appendChild(node('span', '', areaState(area, mine)));
+      // In as few letters as it takes, on the color of how it stands (founder, 2026-12-30: "I need to be able to
+      // glance and know"). The whole of it is on the pointer's hover and in the list of areas.
+      const label = node('span', `rf-ground-label is-area is-age ${area.taken || mine ? 'is-held' : next ? 'is-next' : area.strength > 0 ? 'is-green' : ''}`);
+      label.title = `${area.name}: ${areaState(area, mine)}`;
+      label.appendChild(node('span', '', (area.taken || mine ? ageShort(area.since) : ageShort(area.searchedAt)) || 'New'));
       // Over a neighbour's pin, never under it: two pets lost from one home stand a few steps apart, and a pin
       // across the words left "ot searched" (seen on the live page, 2026-12-27). The open pet's own pin is
       // kept clear of by where the words are placed.
@@ -419,7 +423,11 @@ function groundFor(search, group, named = false, { mark = null, tap = null } = {
   if (search.seen?.fresh) {
     const wrap = node('div', 'rf-ground-seen');
     wrap.appendChild(node('span', 'rf-seen-dot'));
-    wrap.appendChild(node('span', 'rf-ground-label is-seen', `Seen ${timeAgo(search.seen.at)}`));
+    const words = node('span', 'rf-ground-label is-seen');
+    words.title = `Seen ${timeAgo(search.seen.at)}`;
+    words.appendChild(lineIcon(EYE, 16, 2.4, 'rf-seen-eye'));
+    words.appendChild(node('span', '', ageShort(search.seen.at)));
+    wrap.appendChild(words);
     // Over other pets' pins, like the words on the sides: a pin across it left "Seen 1 ... ago".
     group.addLayer(L.marker([search.seen.lat, search.seen.lng], { icon: L.divIcon({ className: '', html: wrap, iconSize: [0, 0] }), interactive: false, keyboard: false, zIndexOffset: LABEL_RISE }));
     // The words on the side it is in keep clear of it (placeLabels).

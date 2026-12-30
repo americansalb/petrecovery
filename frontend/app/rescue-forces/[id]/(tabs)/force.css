@@ -1061,10 +1061,43 @@
   .rf-ground-label.is-area span::first-letter {
     text-transform: uppercase;
   }
-  /* The newest sighting is a line of the sheet there; on the map it is the dot. */
-  .force-map.is-pet .rf-ground-seen .rf-ground-label {
-    display: none;
-  }
+}
+/* How long since an area was searched, on the color of how it stands: yellow next, teal taken, green lately. */
+.force-map .rf-ground-label.is-age {
+  width: auto;
+  min-width: 34px;
+  padding: 3px 9px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
+  color: #475569;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 18px;
+  text-shadow: none;
+}
+.force-map .rf-ground-label.is-age.is-next {
+  border-color: #facc15;
+  background: #facc15;
+  color: #0f172a;
+}
+.force-map .rf-ground-label.is-age.is-held {
+  border-color: #0d9488;
+  background: #0d9488;
+  color: #ffffff;
+}
+.force-map .rf-ground-label.is-age.is-green {
+  border-color: #10b981;
+  background: #d1fae5;
+  color: #065f46;
+}
+.rf-ground-seen .rf-ground-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 800;
 }
 /* A place the pet was seen before the newest sighting: a small dot that says when on a tap. */
 .rf-seen-dot.is-past {

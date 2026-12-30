@@ -46,15 +46,16 @@
  * in place: the plan is under Sarama's.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, ChevronRight, Copy, ExternalLink, ImageDown, ListChecks, MessageSquare, Navigation, Phone, Printer, Send, Users } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Copy, ExternalLink, ImageDown, Info, ListChecks, MessageSquare, Navigation, Phone, Printer, Send, Users } from 'lucide-react';
 import AskSarama from '@/app/components/AskSarama';
 import SaramaFace from '@/app/components/SaramaFace';
 import { adviceFor } from '@/app/lib/adviceFor';
 import { timeAgo } from '@/app/lib/caseLabels';
 import { CHECK_EVERY_HOURS, KEPT_KINDS, dueCheck } from '@/app/lib/searchPlan';
-import { actLabel, askedWords, canAsk, deskTips, myLine, newsSighting, personLine, planLine, planSteps, planTitle, talkLines, teamLine, teamOf, unanswered } from '@/app/lib/searchDesk';
+import { actLabel, askedWords, canAsk, deskTips, myLine, newsSighting, personLine, planSteps, talkLines, teamOf, unanswered } from '@/app/lib/searchDesk';
 import { Key } from '@/app/rescue-forces/[id]/(tabs)/kit';
 import Rail from './Rail';
+import { TASK_ICON, TASK_WORD, TIP_ICON } from './Glance';
 import useShown from './useShown';
 
 const CARD = 'rounded-2xl bg-white p-4 shadow-[0_10px_15px_-3px_rgba(15,23,42,0.16),0_4px_6px_-4px_rgba(15,23,42,0.1)]';
@@ -410,13 +411,46 @@ function PlanBody({ data, steps, desk, stepOpen, setStepOpen, form, setForm, now
   const hasOther = steps.some((s) => s.kind === 'OTHER');
   return (
     <div className="flex flex-col gap-2">
-      {data.plan?.about && <p className={SOFT}>{data.plan.about}</p>}
-      <ol className="flex flex-col">
-        {steps.map((step) => (
-          <Step key={step.kind} step={step} open={stepOpen === step.kind} onToggle={() => setStepOpen(stepOpen === step.kind ? null : step.kind)} form={form} setForm={setForm} desk={desk} now={now} />
-        ))}
+      {/* Every task as a symbol, colored by how it stands. One that is tapped opens under them. */}
+      <ol className="grid grid-cols-4 gap-2">
+        {steps.map((step) => {
+          const Icon = TASK_ICON[step.kind] || TASK_ICON.OTHER;
+          const on = stepOpen === step.kind;
+          const look = step.due
+            ? 'bg-orange-100 text-orange-700 ring-orange-400'
+            : { done: 'bg-emerald-500 text-white ring-emerald-500', part: 'bg-emerald-100 text-emerald-800 ring-emerald-400', next: 'bg-flash-400 text-midnight-900 ring-flash-400' }[step.state] || 'bg-midnight-50 text-midnight-500 ring-midnight-200';
+          return (
+            <li key={step.kind}>
+              <button type="button" onClick={() => setStepOpen(on ? null : step.kind)} aria-expanded={on} aria-label={`${step.title}. ${step.due ? 'Due a look' : TAG[step.state] || 'Not on the list yet'}`} title={step.title} className="flex w-full min-w-0 flex-col items-center gap-1">
+                <span className={`relative flex h-14 w-full items-center justify-center rounded-2xl ring-1 transition ${look} ${on ? '!ring-[3px] !ring-midnight-900' : ''}`}>
+                  <Icon className="h-6 w-6" strokeWidth={2.1} aria-hidden="true" />
+                  {step.state === 'done' && <Check className="absolute right-1 top-1 h-4 w-4" strokeWidth={3.2} aria-hidden="true" />}
+                </span>
+                <span aria-hidden="true" className="text-[12px] font-semibold leading-4 text-midnight-800">{TASK_WORD[step.kind] || step.title}</span>
+              </button>
+            </li>
+          );
+        })}
       </ol>
-      {data.plan?.footNote && <p className={SOFT}>{data.plan.footNote}</p>}
+      {steps.filter((st) => st.kind === stepOpen).map((step) => (
+        <ol key={step.kind} className="rounded-2xl bg-midnight-50 px-3">
+          <Step step={step} open onToggle={() => setStepOpen(null)} form={form} setForm={setForm} desk={desk} now={now} />
+        </ol>
+      ))}
+      {/* Why the plan is in this order for this animal, for whoever wants to read it. */}
+      {(data.plan?.about || data.plan?.footNote) && (
+        <details className="group rounded-xl bg-midnight-50">
+          <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-2 px-3 text-[13px] font-bold leading-[18px] text-midnight-900 [&::-webkit-details-marker]:hidden">
+            <Info className="h-[18px] w-[18px] shrink-0 text-midnight-500" aria-hidden="true" />
+            Why this order
+            <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-midnight-500 transition-transform group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <div className={`${SOFT} flex flex-col gap-1.5 px-3 pb-3`}>
+            {data.plan?.about && <p>{data.plan.about}</p>}
+            {data.plan?.footNote && <p>{data.plan.footNote}</p>}
+          </div>
+        </details>
+      )}
       {/* The advice engine's steps for this pet at this stage, word for word, under the line that says whose they are. */}
       {advice?.steps.length > 0 && (
         <details className="group rounded-xl bg-midnight-50">
@@ -568,7 +602,7 @@ function TeamBody({ team, held, next, lines, desk, now, name, writeTo, setWriteT
       )}
 
       <div ref={talkRef} className={`${ON_SCREEN} flex flex-col gap-2 border-t border-midnight-200 pt-3`}>
-        <p className={EYEBROW}>Team talk</p>
+        <p className="flex items-center gap-1.5"><MessageSquare className="h-[18px] w-[18px] text-midnight-500" aria-hidden="true" /><span className="sr-only">Team talk</span></p>
         {talk.length > 0 ? (
           <ul className="flex flex-col gap-1.5">
             {talk.map((m) => (
@@ -590,10 +624,16 @@ function TeamBody({ team, held, next, lines, desk, now, name, writeTo, setWriteT
           </button>
         )}
         {/* A word to everyone is the owner's update: it is on the pet's page, for anyone who opens it. Said under the box. */}
-        <WriteBox label="Tell everyone helping" placeholder="Tell everyone helping" busy={busy} max={500} onSend={desk.tell} note={`Shown on ${name}'s page, to anyone who opens it.`} />
+        <WriteBox label="Tell everyone helping" placeholder="Everyone" busy={busy} max={500} onSend={desk.tell} note="Public" />
       </div>
     </div>
   );
+}
+
+/** "1/8": how many of the plan's tasks are on the list or done. */
+function setUpCount(steps) {
+  const own = steps.filter((s) => s.kind !== 'OTHER');
+  return own.length ? `${own.filter((s) => s.state === 'done' || s.state === 'part').length}/${own.length}` : '';
 }
 
 /* ----------------------------------- The whole ----------------------------------- */
@@ -654,7 +694,8 @@ export default function OwnerDesk({ desk, flow, name, caseNumber, onShare, updat
   const waiting = useMemo(() => unanswered(desk.talk || []).length, [desk.talk]);
   // What she said first may be done by now: the list is shorter, and she is on what is first.
   const tipAt = tips.length ? Math.min(at, tips.length - 1) : 0;
-  const tip = tips[tipAt] || null;
+  // The count of areas is what is left when nothing else is: not said for the moment the plan is still being read.
+  const tip = (desk.plan || tips[tipAt]?.key !== 'goal' ? tips[tipAt] : null) || null;
   // "Has seen it" is said to the person who sent the sighting, so it is said once her sentence about it was on this
   // screen: in her card, or on a phone in her line of the sheet. Named with where it is drawn, so the look moves with it.
   const newsShown = Boolean(news && !news.ownerSeenAt && tip?.key === `seen-${news.id}`);
@@ -740,7 +781,18 @@ export default function OwnerDesk({ desk, flow, name, caseNumber, onShare, updat
         lead={{
           id: 'sarama',
           face: <SaramaFace size={36} />,
-          text: tip?.short || 'What I would do next',
+          text: tip ? (
+            <>
+              {(() => {
+                const Icon = TIP_ICON[tip.icon] || TASK_ICON[tip.icon] || TIP_ICON.goal;
+                return <Icon className={`h-[22px] w-[22px] shrink-0 ${tip.icon === 'seen' ? 'text-orange-600' : 'text-midnight-700'}`} strokeWidth={2.1} aria-hidden="true" />;
+              })()}
+              <span className="sr-only">{tip.short}</span>
+              <span aria-hidden="true" className="min-w-0 truncate">{tip.few}</span>
+            </>
+          ) : (
+            'Next'
+          ),
           lookRef: newsShown && !guide ? newsBox : null,
           // The pet was seen: the way there is on her line itself, one tap away. A link cannot sit inside a button.
           aside: way && !guide && (
@@ -751,7 +803,7 @@ export default function OwnerDesk({ desk, flow, name, caseNumber, onShare, updat
           ),
           // What the way there also does, said where it is pressed.
           note: way && !guide && tip.note ? <p className={`${SOFT} pb-2.5 pl-[58px] pr-3`}>{tip.note}</p> : null,
-          title: 'Sarama: what I would do next',
+          title: 'Next',
           body: (
             <div ref={guideBox} className="flex flex-col gap-3">
               {tipPart}
@@ -765,8 +817,8 @@ export default function OwnerDesk({ desk, flow, name, caseNumber, onShare, updat
           ),
         }}
         tabs={[
-          { id: 'plan', label: 'Plan', icon: ListChecks, title: desk.plan ? planTitle(desk.plan.plan) : 'The plan', sub: steps.length ? planLine(steps) : '', body: planPart || <p className={SOFT}>Reading the plan.</p> },
-          { id: 'team', label: 'Team', icon: Users, news: waiting > 0 ? `${waiting} new` : '', title: 'Your team', sub: people ? teamLine(team, Boolean(flow.held)) : '', body: <div ref={teamBox}>{teamPart}</div> },
+          { id: 'plan', label: 'Plan', icon: ListChecks, count: setUpCount(steps), title: 'Plan', sub: '', body: planPart || <p className={SOFT}>Reading the plan.</p> },
+          { id: 'team', label: 'Team', icon: Users, tint: team.out.length || flow.held ? 'text-teal-600' : '', count: people ? team.count : 0, news: waiting > 0 ? `${waiting} new` : '', title: 'Team', sub: '', body: <div ref={teamBox}>{teamPart}</div> },
           ...rest,
         ]}
       />

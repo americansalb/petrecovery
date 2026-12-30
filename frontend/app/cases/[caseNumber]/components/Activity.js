@@ -14,6 +14,7 @@ import { useState } from 'react';
 import { Eye, MessageSquare, Camera, Check, Megaphone, MapPin } from 'lucide-react';
 import { timeAgo, shortDate } from '@/app/lib/caseLabels';
 import { isNoPlace } from '@/app/lib/maps/reverseLabel';
+import { ageShort, placeShort } from '@/app/lib/glance';
 
 const SHOWN_AT_FIRST = 3;
 
@@ -78,6 +79,42 @@ function Update({ u }) {
   );
 }
 
+/** How sure the person was, as bars: five for "Very sure". */
+function Sure({ level }) {
+  if (!CERTAINTY[level]) return null;
+  return (
+    <span title={CERTAINTY[level]} className="inline-flex items-end gap-[2px]">
+      <span className="sr-only">{CERTAINTY[level]}</span>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <span key={n} aria-hidden="true" className={`w-[4px] rounded-sm ${n <= level ? 'bg-orange-500' : 'bg-midnight-200'}`} style={{ height: 4 + n * 2 }} />
+      ))}
+    </span>
+  );
+}
+
+/** The same lines for a page read at a glance: a symbol, how long ago, where. What a person wrote is their own words. */
+function Glance({ icon: Icon, tint, at, place = '', say, sure = 0, photos = 0, text = '' }) {
+  return (
+    <div className="flex gap-3">
+      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${tint}`}>
+        <Icon size={18} strokeWidth={2.2} aria-hidden="true" />
+      </span>
+      <div className="min-w-0 flex-1 self-center">
+        <p title={say} className="flex items-center gap-2 text-[15px] font-bold leading-5 text-midnight-900">
+          <span className="sr-only">{say}</span>
+          <span aria-hidden="true" className="w-9 shrink-0 tabular-nums">{ageShort(at)}</span>
+          <span aria-hidden="true" className="min-w-0 truncate">{place}</span>
+          <span className="ml-auto flex shrink-0 items-center gap-2">
+            {photos > 0 && <Camera size={16} className="text-midnight-500" aria-label={photos === 1 ? 'Photo attached' : `${photos} photos attached`} />}
+            <Sure level={sure} />
+          </span>
+        </p>
+        {text && <p className="mt-0.5 line-clamp-2 break-words pl-11 text-[13px] font-medium leading-[18px] text-midnight-600">{text}</p>}
+      </div>
+    </div>
+  );
+}
+
 /** A line with an icon: a need done, or where the story starts or ends. */
 function Event({ icon: Icon, tint, text, at }) {
   return (
@@ -104,20 +141,20 @@ const MARK = {
  * `done` is the force's finished needs for this pet ({ id, text, at });
  * `marks` the story's ends ({ kind: 'lost' | 'found' | 'home', text, at }).
  */
-export default function Activity({ sightings = [], updates = [], done = [], marks = [], emptyText, bare = false }) {
+export default function Activity({ sightings = [], updates = [], done = [], marks = [], emptyText, bare = false, glance = false }) {
   const [showAll, setShowAll] = useState(false);
 
   const items = [
-    ...sightings.map((s) => ({ key: `s-${s.id}`, at: s.sightedAt, node: <Sighting s={s} /> })),
-    ...updates.map((u) => ({ key: `u-${u.id}`, at: u.createdAt, node: <Update u={u} /> })),
+    ...sightings.map((s) => ({ key: `s-${s.id}`, at: s.sightedAt, node: glance ? <Glance icon={Eye} tint="bg-orange-100 text-orange-700" at={s.sightedAt} place={placeShort(nearWhat(s.address)) || 'Seen'} say={`Sighting${nearWhat(s.address) ? ` near ${nearWhat(s.address)}` : ''}, ${timeAgo(s.sightedAt)}`} sure={s.certaintyLevel} photos={photoCount(s.photoUrls)} text={/^Seen by /.test(s.description || '') ? '' : s.description} /> : <Sighting s={s} /> })),
+    ...updates.map((u) => ({ key: `u-${u.id}`, at: u.createdAt, node: glance ? <Glance icon={MessageSquare} tint="bg-midnight-100 text-midnight-700" at={u.createdAt} say={`Update, ${timeAgo(u.createdAt)}`} text={u.content} /> : <Update u={u} /> })),
     ...done.map((d) => ({
       key: `d-${d.id}`,
       at: d.at,
-      node: <Event icon={Check} tint="bg-midnight-100 text-midnight-700" text={d.text} at={d.at} />,
+      node: glance ? <Glance icon={Check} tint="bg-emerald-100 text-emerald-700" at={d.at} say={`${d.text}, ${timeAgo(d.at)}`} text={d.text} /> : <Event icon={Check} tint="bg-midnight-100 text-midnight-700" text={d.text} at={d.at} />,
     })),
     ...marks
       .filter((m) => m.at)
-      .map((m) => ({ key: `m-${m.kind}`, at: m.at, node: <Event {...MARK[m.kind]} text={m.text} at={m.at} /> })),
+      .map((m) => ({ key: `m-${m.kind}`, at: m.at, node: glance ? <Glance {...MARK[m.kind]} at={m.at} place={{ lost: 'Lost', found: 'Found', home: 'Home' }[m.kind]} say={`${m.text}, ${timeAgo(m.at)}`} /> : <Event {...MARK[m.kind]} text={m.text} at={m.at} /> })),
   ].sort((a, b) => new Date(b.at) - new Date(a.at));
   const shown = showAll ? items : items.slice(0, SHOWN_AT_FIRST);
 
@@ -145,7 +182,7 @@ export default function Activity({ sightings = [], updates = [], done = [], mark
           onClick={() => setShowAll((v) => !v)}
           className="mt-4 text-sm font-semibold text-midnight-700 underline-offset-4 hover:text-midnight-900 hover:underline"
         >
-          {showAll ? 'Show fewer' : `Show all ${items.length}`}
+          {glance ? (showAll ? 'Fewer' : `All ${items.length}`) : showAll ? 'Show fewer' : `Show all ${items.length}`}
         </button>
       )}
     </section>
