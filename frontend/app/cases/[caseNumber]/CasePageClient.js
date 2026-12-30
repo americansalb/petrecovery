@@ -82,7 +82,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   ChevronDown, ChevronLeft, ChevronRight, MapPin, Clock, Eye, Phone, Share2, Printer, Building2,
-  PawPrint, ExternalLink, MessageCircle, Map as MapIcon, Bell, Users, Footprints, HeartHandshake, Shield, LocateFixed, Image as ImageIcon,
+  PawPrint, ExternalLink, MessageCircle, Map as MapIcon, Bell, Users, Footprints, HeartHandshake, Shield, LocateFixed, Image as ImageIcon, HandHeart, MoreHorizontal,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui';
@@ -114,6 +114,7 @@ import Activity from './components/Activity';
 import OtherPets from './components/OtherPets';
 import ShareSheet from './components/ShareSheet';
 import SightingSheet from './components/SightingSheet';
+import Rail from './components/Rail';
 import StickyActions from './components/StickyActions';
 import FinderGuide, { IfYouSee } from './components/FinderGuide';
 import PhoneTop, { OwnerTop, OWNER_TILE } from './components/PhoneTop';
@@ -309,6 +310,47 @@ function Photo({ c, alt, statusKey, short = false, chip = '' }) {
         </span>
       )}
       {chip && <span className="pointer-events-none absolute right-2 top-2 rounded-full bg-midnight-900/85 px-2.5 py-0.5 text-xs font-bold leading-[18px] text-white">{chip}</span>}
+    </div>
+  );
+}
+
+/**
+ * Who is lost, at the top of the search's card: the photo in its own shape, the name, how long, and the newest
+ * sighting. The photo stands beside the words, because across the card a tall phone photo was a strip with a
+ * small dog in the middle of it (founder, 2026-12-29: "the photo is not centeerd"). It is cut only past a shape
+ * a card has no room for, and then from its foot, so a head is never lost.
+ */
+function PetHead({ c, title, alt, when, seen, chip = '' }) {
+  const [shape, setShape] = useState(0.82);
+  const [failed, setFailed] = useState(false);
+  const src = failed ? '' : c.petPhotoUrl;
+  const fit = Math.min(1.33, Math.max(0.82, shape));
+  return (
+    <div className="flex items-center gap-4">
+      {src ? (
+        <a href={src} target="_blank" rel="noopener noreferrer" aria-label="Open the full-size photo" className="relative block shrink-0 overflow-hidden rounded-2xl bg-midnight-800" style={fit < 1 ? { width: Math.round(148 * fit), height: 148 } : { width: 148, height: Math.round(148 / fit) }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={src}
+            alt={alt}
+            fetchPriority="high"
+            ref={(el) => el?.complete && el.naturalWidth > 0 && Math.abs(el.naturalWidth / el.naturalHeight - shape) > 0.01 && setShape(el.naturalWidth / el.naturalHeight)}
+            onLoad={(e) => setShape(e.currentTarget.naturalWidth / Math.max(1, e.currentTarget.naturalHeight))}
+            onError={() => setFailed(true)}
+            className="h-full w-full object-cover object-[50%_25%]"
+          />
+        </a>
+      ) : (
+        <span className="flex h-[96px] w-[96px] shrink-0 items-center justify-center rounded-2xl bg-midnight-800 text-midnight-400">
+          <SpeciesIcon species={String(c.petSpecies || '').toUpperCase()} size={44} />
+        </span>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        {chip && <p className="text-[13px] font-semibold leading-[18px] text-midnight-400">{chip}</p>}
+        <h1 className="min-w-0 break-words text-[30px] font-bold leading-[34px] tracking-tight text-white">{title}</h1>
+        <p className="text-[15px] font-medium leading-[21px] text-midnight-200">{when}</p>
+        {seen && <p className={`text-[15px] font-bold leading-[21px] ${seen.fresh ? 'text-orange-300' : 'text-white'}`}>{seen.text}</p>}
+      </div>
     </div>
   );
 }
@@ -521,6 +563,8 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
   const [roomOf, setRoomOf] = useState({ ref: null, room: null }); // the force's part; null until it loads
   const [sheet, setSheet] = useState(null); // 'share' | 'sighting' | 'home' | 'join'
   const [kitReady, setKitReady] = useState(false);
+  // Which part of the page is open beside the search (./components/Rail.js): none, until it is asked for.
+  const [tab, setTab] = useState('');
   const [savingHome, setSavingHome] = useState(false);
   const [homeError, setHomeError] = useState(null);
   const afterJoin = useRef(null);
@@ -535,6 +579,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
     let cancelled = false;
     setState('loading');
     setSheet(null);
+    setTab('');
     setKitReady(false);
     (async () => {
       try {
@@ -825,13 +870,10 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
           </button>
         </div>
       )}
-      {around && (
+      {/* The way back out is the force's name above the map; here are its other pets. */}
+      {around && rest.length > 0 && (
         <div className="pointer-events-none absolute bottom-4 left-[416px] right-4 z-[1000] hidden justify-center lg:flex xl:right-[372px]">
           <div className={`${CARD} pointer-events-auto flex items-center gap-3 !rounded-full py-1.5 pl-1.5 pr-4`}>
-            <Link href={`/rescue-forces/${around.force.id}`} prefetch={false} onClick={backInPlace} className="rf-line flex h-10 min-h-0 items-center gap-1.5 !rounded-full border border-midnight-300 pl-2.5 pr-3.5 text-sm">
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              The whole area
-            </Link>
             {rest.length > 0 && (
               <>
                 <span className="flex">
@@ -1271,36 +1313,54 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
 
   /* ----------------------- The page of someone running the search ----------------------- */
 
+  // A part of the page that is under a name in the rail: the name is opened, then the part is brought on screen.
+  const showPart = (id, part) => {
+    setTab(id);
+    setTimeout(() => {
+      const el = document.getElementById(part);
+      if (!el) return;
+      if (el.tagName === 'DETAILS') el.open = true;
+      el.querySelector?.('details')?.setAttribute('open', '');
+      el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }, 60);
+  };
+  const showKit = (e) => {
+    e?.preventDefault?.();
+    showPart('more', 'share-kit');
+  };
   // "Change" on the card that says what a finder reads: their report, opened where it stands.
   const openReport = () => {
-    const el = document.getElementById(REPORT_ID);
-    if (!el) return;
-    el.open = true;
-    el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    showPart('more', REPORT_ID);
   };
   // Beside the slide, quiet: share the page, the flyers, and the day the pet is home.
-  const ownerLinks = (dark) => {
-    const cls = dark ? QUIET : QUIET_LIGHT;
-    const icon = dark ? 'h-[15px] w-[15px] shrink-0' : 'h-[18px] w-[18px] shrink-0 max-[359px]:hidden';
-    return (
-      <div className="flex gap-2">
-        <button type="button" onClick={share} className={cls}>
-          <Share2 className={icon} aria-hidden="true" />
-          Share
-        </button>
-        {kitReady && (
-          <a href="#share-kit" className={cls}>
-            <Printer className={icon} aria-hidden="true" />
-            Flyer
+  const quietRow = (dark, items) => (
+    <div className="flex items-center">
+      {items.filter(Boolean).map((it, n) => {
+        const cls = `flex h-10 min-h-0 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-1 text-[14px] font-semibold ${n ? (dark ? 'border-l border-white/10' : 'border-l border-midnight-200') : ''} ${dark ? 'text-midnight-200 hover:text-white' : 'text-midnight-700 hover:text-midnight-900'}`;
+        const inside = (
+          <>
+            <it.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">{it.label}</span>
+          </>
+        );
+        return it.href ? (
+          <a key={it.key} href={it.href} onClick={it.onClick} aria-label={it.aria} className={cls}>
+            {inside}
           </a>
-        )}
-        <button type="button" onClick={() => setSheet('home')} className={`${cls} ${dark ? '' : '!flex-[1.8]'}`}>
-          {dark && <HeartHandshake className={icon} aria-hidden="true" />}
-          <span className="truncate">{shortName ? `${shortName} is home` : 'Mark as reunited'}</span>
-        </button>
-      </div>
-    );
-  };
+        ) : (
+          <button key={it.key} type="button" onClick={it.onClick} className={cls}>
+            {inside}
+          </button>
+        );
+      })}
+    </div>
+  );
+  const ownerLinks = (dark) =>
+    quietRow(dark, [
+      { key: 'share', icon: Share2, label: 'Share', onClick: share },
+      kitReady && { key: 'flyer', icon: Printer, label: 'Flyer', href: '#share-kit', onClick: showKit },
+      { key: 'home', icon: HeartHandshake, label: shortName ? `${shortName} is home` : 'Mark as home', onClick: () => setSheet('home') },
+    ]);
   const alertedCount = Number(c.neighborsAlerted) || 0;
   const alertedWords = alertedCount > 0 ? `${alertedCount} ${alertedCount === 1 ? 'neighbor was' : 'neighbors were'} alerted` : '';
   // Everything else the owner's page had, one line each, opening in place.
@@ -1310,42 +1370,102 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
       <OwnerPanel {...ownerPanelProps} reunitedButton={false} bare tell={false} />
     </Fold>
   ) : null;
-  const ownerFolds = ownSearch ? (
+  // The pet in the report's own words: under its own heading for anyone, under one line for whoever runs the search.
+  const about = (
     <>
-      <Fold label="The search, area by area" note={groundWords(search) || 'No area has been searched yet'}>
-        {searchCard}
-        <Wider flow={flow} desk={desk} name={name} species={c.petSpecies} />
-      </Fold>
-      <Fold label="What happened" note={[sightings.length ? `${sightings.length} ${sightings.length === 1 ? 'sighting' : 'sightings'} reported` : 'No sightings reported yet', alertedWords].filter(Boolean).join(' · ')}>
-        {/* How many neighbors were told comes with the page's data for the owner alone. */}
-        {alertedWords && <p className="px-2 pb-3 text-sm font-semibold leading-5 text-midnight-800">{alertedWords}.</p>}
-        <Shows desk={desk} last={hasCoords ? { lat, lng } : null} name={name} />
-        {activity}
-      </Fold>
-      <Fold label="How people can help" note={force ? `${force.name} is looking for ${name}` : 'Share the page, check shelters, print a flyer'}>
-        {help}
-      </Fold>
+      {description && <p className="mt-2 whitespace-pre-line break-words text-[15px] leading-[23px] text-midnight-800">{description}</p>}
+      <ul className="mt-2 flex flex-col gap-1.5">
+        {facts.map((f) => (
+          <li key={f.text} className="flex items-start gap-2 text-sm leading-5 text-midnight-700">
+            <f.icon size={16} className="mt-0.5 shrink-0 text-midnight-400" aria-hidden="true" />
+            <span className="min-w-0 break-words">{f.text}</span>
+          </li>
+        ))}
+      </ul>
+      {open && c.lastSeenAddress && !looksLikeCoordinates(c.lastSeenAddress) && <p className="mt-2 break-words text-sm leading-5 text-midnight-600">{c.lastSeenAddress}</p>}
+      {postedBy && <p className="mt-2 text-sm text-midnight-500">{postedBy}</p>}
+      {directionsHref && open && (
+        <a href={directionsHref} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-0 items-center gap-1 text-sm font-semibold text-midnight-700 hover:text-midnight-900">
+          Open the spot in Google Maps
+          <ExternalLink size={14} aria-hidden="true" />
+        </a>
+      )}
     </>
-  ) : null;
-  // The same two for someone helping. The line says what is in it: what the force needs first, since a person is
-  // waiting on that, then the ways that need no walking.
+  );
+
   const seenCount = sightings.length ? `${sightings.length} ${sightings.length === 1 ? 'sighting' : 'sightings'} reported` : 'No sightings reported yet';
   const needed = room?.needs?.length || 0;
-  const helpFold = folded ? (
-    <Fold label="Other ways to help" note={[needed ? `${needed} needed` : '', room?.party ? 'A search party' : ''].filter(Boolean).join(' · ') || 'By car, from home, with gear'}>
-      {help}
+  const aboutFold = (
+    <Fold label={`About ${name}`} note={descriptor || whereText}>
+      <div className="px-2 pb-2">{about}</div>
     </Fold>
-  ) : (
-    help
   );
-  const happenedFold = folded ? (
-    <Fold label="What happened" note={seenCount}>
+  const foot = (
+    <>
+      {narrow && others}
+      <p className="pt-1 text-center text-[13px] text-midnight-500">Case {caseRefNumber}</p>
+    </>
+  );
+  // Everything else the page has, each under one word. Whoever runs the search has the plan and the team before
+  // these (OwnerDesk.js); someone helping has the ways to help.
+  const areasTab = { id: 'areas', label: 'Areas', icon: MapIcon, title: `The search for ${name}`, sub: groundWords(search) || 'No area has been searched yet', body: (
+    <div className="-mx-2">
+      {searchCard}
+      {ownSearch && <Wider flow={flow} desk={desk} name={name} species={c.petSpecies} />}
+    </div>
+  ) };
+  const newsTab = { id: 'news', label: 'Sightings', icon: Eye, title: 'What happened', sub: [seenCount, alertedWords].filter(Boolean).join(' · '), body: (
+    <div className="-mx-2">
+      {ownSearch && <Shows desk={desk} last={hasCoords ? { lat, lng } : null} name={name} />}
       {activity}
-    </Fold>
-  ) : (
-    activity
-  );
-  const ownerDesk = (isNarrow) => <OwnerDesk desk={desk} flow={flow} name={name} caseNumber={caseRefNumber} onShare={share} updates={updates} narrow={isNarrow} talk={talk} />;
+    </div>
+  ) };
+  const moreTab = { id: 'more', label: 'More', icon: MoreHorizontal, title: 'More', body: (
+    <div className="flex flex-col gap-2">
+      {ownerSees}
+      {ownerReport}
+      {ownSearch && (
+        <Fold label="How people can help" note={force ? `${force.name} is looking for ${name}` : 'Share the page, check shelters, print a flyer'}>
+          {help}
+        </Fold>
+      )}
+      {aboutFold}
+      {kit}
+      {foot}
+    </div>
+  ) };
+  const helpTab = { id: 'help', label: 'Help', icon: HandHeart, news: '', title: 'Other ways to help', sub: [needed ? `${needed} needed` : '', room?.party ? 'A search party' : ''].filter(Boolean).join(' · ') || 'By car, from home, with gear', body: (
+    <div className="flex flex-col gap-3">
+      {joinRow}
+      {open && status.key === 'lost' && <AskSarama caseNumber={caseRefNumber} name={name} />}
+      <div className="-mx-2">{help}</div>
+    </div>
+  ) };
+  const guideText = c.finderGuide?.approach || '';
+  const rail = canSearch ? (
+    ownSearch ? (
+      <OwnerDesk desk={desk} flow={flow} name={name} caseNumber={caseRefNumber} onShare={share} updates={updates} narrow={narrow} talk={talk} tab={tab} onTab={setTab} rest={[areasTab, newsTab, moreTab]} />
+    ) : (
+      <Rail
+        label={`More about the search for ${name}`}
+        narrow={narrow}
+        open={tab}
+        onOpen={setTab}
+        lead={
+          guideText || c.hasReward
+            ? {
+                id: 'guide',
+                face: <Eye className="ml-1 h-6 w-6 shrink-0 text-orange-600" aria-hidden="true" />,
+                text: guideText ? `If you see ${name}: ${guideText.split(/(?<=[.!?])\s/)[0]}` : `If you see ${name}`,
+                title: `If you see ${name}`,
+                body: <FinderGuide name={name} guide={c.finderGuide} hasReward={c.hasReward} rewardAmount={c.rewardAmount} />,
+              }
+            : null
+        }
+        tabs={[areasTab, newsTab, helpTab, moreTab]}
+      />
+    )
+  ) : null;
 
   const sheets = (
     <>
@@ -1402,16 +1522,14 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
       aria-pressed={aerial === c.id}
       aria-label="The photo from above"
       title={aerial === c.id ? 'Show the map' : 'Show the photo from above'}
-      className={`${PILL} absolute right-2.5 z-[1000] w-10 justify-center gap-1.5 lg:right-4 lg:w-auto lg:pl-3 lg:pr-3.5 ${flow.step === 'taken' ? 'top-[110px] lg:top-[64px]' : 'top-[60px] lg:top-4'} ${screen ? '' : 'xl:right-[372px]'}`}
+      className={`${PILL} absolute right-2.5 z-[1000] w-10 justify-center lg:right-4 ${flow.step === 'taken' ? 'top-[110px] lg:top-[64px]' : 'top-2.5 lg:top-4'} ${screen ? '' : 'xl:right-[372px]'}`}
     >
       {aerial === c.id ? <MapIcon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" /> : <ImageIcon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />}
-      {/* A phone's map has no room for the words beside the round of the search. */}
-      <span className="hidden lg:inline">{aerial === c.id ? 'Map' : 'From above'}</span>
     </button>
   );
   const over = (
     <>
-      {overFor({ share, backHref, backLabel: 'Lost & Found', locate: flow.step === 'taken' ? myDot : null })}
+      {overFor({ share: canSearch ? null : share, backHref, backLabel: 'Lost & Found', locate: flow.step === 'taken' ? myDot : null })}
       {fromAbove}
       {out && !atView && (
         // Out on an area, with the pet's page asked for: the way back to the map and their controls alone.
@@ -1499,9 +1617,8 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
     ].filter(Boolean);
 
     let top;
-    if (ownSearch) {
-      // Their own pet, searched from here like anyone's: the slide, then what Sarama would do next and their team,
-      // each one line that opens in place (./components/OwnerDesk.js), then the quiet links.
+    if (canSearch) {
+      // The search in one sheet: who, the slide, and everything else under five names (./components/Rail.js).
       top = (
         <PhoneTop
           c={c}
@@ -1509,18 +1626,31 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
           alt={`Photo of ${title}`}
           badge={caseBadge(c)}
           statusKey={status.key}
-          looks={whenText}
+          looks={caseTimeline(c)}
           lines={[]}
           sighting={null}
           seen={seenLine ? { text: seenLine, fresh: Boolean(latest && seenFresh) } : null}
           actionsId={ACTIONS_ID}
           compact
-          chip="Your pet"
+          bare
         >
-          <div className="flex flex-col gap-2">
-            <AreaButton id={SEARCH_ID} flow={flow} name={seenName} fallbackHref={missionHref} size="md" head={false} dark={false} />
-            {ownerDesk(true)}
-            {ownerLinks(false)}
+          <div className="flex flex-col gap-2.5">
+            {!seeing.open && <AreaButton id={SEARCH_ID} flow={flow} name={seenName} fallbackHref={missionHref} size="md" head={false} dark={false} ownerName={callWho} />}
+            {plainPage && !isOwner && (
+              <Ghost onClick={openSeen} tint="seen" dark={false} icon={<Eye className="h-[18px] w-[18px] text-orange-600" aria-hidden="true" />}>
+                <span className="truncate">I&apos;ve seen {seenName}</span>
+              </Ghost>
+            )}
+            {isOwner && rail}
+            {plainPage &&
+              (isOwner
+                ? ownerLinks(false)
+                : quietRow(false, [
+                    // The whole number, always: people who have the pet in front of them want the digits.
+                    phone && { key: 'call', icon: Phone, label: phone.display, aria: `Call ${callWho}, ${phone.display}`, href: `tel:${phone.tel}` },
+                    { key: 'share', icon: Share2, label: 'Share', onClick: share },
+                    kitReady && { key: 'flyer', icon: Printer, label: 'Flyer', href: '#share-kit', onClick: showKit },
+                  ]))}
           </div>
         </PhoneTop>
       );
@@ -1697,51 +1827,41 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
           {stepCard(false)}
           {top}
           {/* For someone running the search the box to ask Sarama is in her own line above (OwnerDesk). */}
-          {open && status.key === 'lost' && !ownSearch && <AskSarama caseNumber={caseRefNumber} name={name} />}
+          {open && status.key === 'lost' && !canSearch && <AskSarama caseNumber={caseRefNumber} name={name} />}
 
-          {ownSearch ? (
+          {/* Outside the block above, whose height the pinned bar goes by. */}
+          {canSearch && !isOwner && rail}
+          {!canSearch && (
             <>
-              {ownerSees}
-              {ownerReport}
-              {ownerFolds}
+              {isOwner && open && <OwnerPanel {...ownerPanelProps} reunitedButton={false} />}
+              {!ownerView && (
+                <IfYouSee
+                  name={name}
+                  Name={Name}
+                  guide={status.key === 'lost' ? c.finderGuide : null}
+                  hasReward={status.key === 'lost' && c.hasReward}
+                  rewardAmount={c.rewardAmount}
+                  description={description}
+                  looks={descriptor}
+                  postedBy={postedBy}
+                />
+              )}
+              {searchCard}
+              {/* The job picker, the search party and the force's needs: for people signed in. A visitor's ways
+                  to help are at the top. */}
+              {signedIn && !isOwner && help}
+              {activity}
+              {kit}
+              {directionsHref && open && (
+                <a href={directionsHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center justify-center gap-1.5 text-sm font-semibold text-midnight-700">
+                  Open the spot in Google Maps
+                  <ExternalLink size={14} aria-hidden="true" />
+                </a>
+              )}
+              {!ownerView && others}
+              <p className="pt-2 text-center text-sm text-midnight-500">Case {caseRefNumber}</p>
             </>
-          ) : (
-            isOwner && open && <OwnerPanel {...ownerPanelProps} reunitedButton={false} />
           )}
-
-          {!ownerView && (
-            <IfYouSee
-              name={name}
-              Name={Name}
-              guide={status.key === 'lost' ? c.finderGuide : null}
-              hasReward={status.key === 'lost' && c.hasReward}
-              rewardAmount={c.rewardAmount}
-              description={description}
-              looks={descriptor}
-              postedBy={postedBy}
-            />
-          )}
-
-          {!ownSearch && searchCard}
-
-          {/* The job picker, the search party and the force's needs: for people signed in. A visitor's ways
-              to help are at the top. */}
-          {signedIn && !isOwner && helpFold}
-
-          {!ownSearch && happenedFold}
-          {kit}
-          {directionsHref && open && (
-            <a href={directionsHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center justify-center gap-1.5 text-sm font-semibold text-midnight-700">
-              Open the spot in Google Maps
-              <ExternalLink size={14} aria-hidden="true" />
-            </a>
-          )}
-          {/* The force's other pets, for the owner of a search too: someone out looking for their own pet can
-              come on another (founder, 2026-12-27: "what if I'm searching for Tiffany, let's say, and I find
-              monkey?"). */}
-          {(!ownerView || ownSearch) && others}
-
-          <p className="pt-2 text-center text-sm text-midnight-500">Case {caseRefNumber}</p>
         </div>
       ),
       outside: (
@@ -1754,29 +1874,6 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
   }
 
   /* --------------------------------- Computers --------------------------------- */
-
-  // The pet in the report's own words: under its own heading for anyone, under one line for whoever runs the search.
-  const about = (
-    <>
-      {description && <p className="mt-2 whitespace-pre-line break-words text-[15px] leading-[23px] text-midnight-800">{description}</p>}
-      <ul className="mt-2 flex flex-col gap-1.5">
-        {facts.map((f) => (
-          <li key={f.text} className="flex items-start gap-2 text-sm leading-5 text-midnight-700">
-            <f.icon size={16} className="mt-0.5 shrink-0 text-midnight-400" aria-hidden="true" />
-            <span className="min-w-0 break-words">{f.text}</span>
-          </li>
-        ))}
-      </ul>
-      {open && c.lastSeenAddress && !looksLikeCoordinates(c.lastSeenAddress) && <p className="mt-2 break-words text-sm leading-5 text-midnight-600">{c.lastSeenAddress}</p>}
-      {postedBy && <p className="mt-2 text-sm text-midnight-500">{postedBy}</p>}
-      {directionsHref && open && (
-        <a href={directionsHref} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-0 items-center gap-1 text-sm font-semibold text-midnight-700 hover:text-midnight-900">
-          Open the spot in Google Maps
-          <ExternalLink size={14} aria-hidden="true" />
-        </a>
-      )}
-    </>
-  );
 
   // The pet's card: who it is, where and when, the newest sighting, how the search stands, and what to do.
   let actions;
@@ -1815,27 +1912,13 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
             <Ghost onClick={openSeen} tint="seen" icon={<Eye className="h-[18px] w-[18px] text-orange-400" aria-hidden="true" />}>
               <span className="truncate">I&apos;ve seen {name}</span>
             </Ghost>
-            <div className="flex gap-2">
-              <button type="button" onClick={share} className={QUIET}>
-                <Share2 className="h-[15px] w-[15px] shrink-0" aria-hidden="true" />
-                Share
-              </button>
-              {phone && (
-                // The number itself is the label: eight of ten people in the
-                // 2026-11-09 walks looked for the digits on the first screen and
-                // found an icon, or small grey text that phones did not show.
-                <a href={`tel:${phone.tel}`} aria-label={`Call the owner, ${phone.display}`} className={`${QUIET} tabular-nums`}>
-                  <Phone className="h-[15px] w-[15px] shrink-0" aria-hidden="true" />
-                  <span className="truncate">{phone.display}</span>
-                </a>
-              )}
-              {kitReady && (
-                <a href="#share-kit" className={QUIET}>
-                  <Printer className="h-[15px] w-[15px] shrink-0" aria-hidden="true" />
-                  Flyer
-                </a>
-              )}
-            </div>
+            {/* The number itself is the label: eight of ten people in the 2026-11-09 walks looked for the digits on
+                the first screen and found an icon, or small grey text that phones did not show. */}
+            {quietRow(true, [
+              phone && { key: 'call', icon: Phone, label: phone.display, aria: `Call the owner, ${phone.display}`, href: `tel:${phone.tel}` },
+              { key: 'share', icon: Share2, label: 'Share', onClick: share },
+              kitReady && { key: 'flyer', icon: Printer, label: 'Flyer', href: '#share-kit', onClick: canSearch ? showKit : undefined },
+            ])}
           </>
         )}
       </>
@@ -1844,6 +1927,29 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
     actions = foundActions(true);
   } else {
     actions = endedActions(true);
+  }
+
+  if (canSearch) {
+    // The search: one card with the pet and the one thing to do, one card with everything else under five names,
+    // and the map between them.
+    return {
+      ...shown,
+      left: (
+        <article className="flex shrink-0 flex-col gap-4 rounded-2xl bg-midnight-900 p-4 shadow-[0_10px_15px_-3px_rgba(15,23,42,0.25)]">
+          <PetHead key={c.id} c={c} title={title} alt={`Photo of ${title}`} when={caseTimeline(c)} seen={seenLine ? { text: seenLine, fresh: Boolean(latest && seenFresh) } : null} />
+          <div id={ACTIONS_ID} className="flex flex-col gap-2.5">
+            {actions}
+          </div>
+        </article>
+      ),
+      right: (
+        <div className="flex flex-col gap-3">
+          {hot && deskNews?.id !== hot.id && <HotSighting s={hot} />}
+          {rail}
+        </div>
+      ),
+      outside: sheets,
+    };
   }
 
   return {
@@ -1914,23 +2020,12 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
         </div>
       </>
     ),
-    right: ownSearch ? (
-      // Running the search: what Sarama would do next, the plan and the team, then the rest one line each.
-      <div className="rf-over-map flex flex-col gap-3">
-        {/* A recent sighting is the first thing Sarama's card says to whoever runs the search, with the way there
-            (app/lib/searchDesk.js). It is not said in a second card above hers: that card is here only until
-            the search's own picture is read, and when the two disagree about which sighting is the newest. */}
-        {hot && deskNews?.id !== hot.id && <HotSighting s={hot} />}
-        {ownerDesk(false)}
-        {ownerFolds}
-        <p className="rounded-xl bg-white/90 px-3 py-2 text-center text-[13px] leading-[19px] text-midnight-600">Case {caseRefNumber}</p>
-      </div>
-    ) : (
+    right: (
       <div className="rf-over-map flex flex-col gap-3">
         {hot && <HotSighting s={hot} />}
         {searchCard}
-        {helpFold}
-        {happenedFold}
+        {help}
+        {activity}
         <p className="rounded-xl bg-white/90 px-3 py-2 text-center text-[13px] leading-[19px] text-midnight-600">Case {caseRefNumber}</p>
       </div>
     ),

@@ -387,12 +387,15 @@ export default function ForceShell({ data, children }) {
           ) : (
             <h1 className="min-w-0 truncate text-[21px] font-bold leading-7 tracking-tight text-midnight-900">{force.name}</h1>
           )}
-          <span className={`ml-2 min-w-0 ${petRef ? 'hidden xl:block' : ''}`}>
-            <MembersLink withLeader />
-          </span>
+          {/* The force's own page says who is in it. With a pet open the row is the way back and the tabs. */}
+          {!petRef && (
+            <span className="ml-2 min-w-0">
+              <MembersLink withLeader />
+            </span>
+          )}
           {!force.isActive && <span className="shrink-0 rounded-full bg-midnight-100 px-3 py-1 text-sm font-medium text-midnight-700">Waiting to be activated</span>}
           <ForceTabs className="ml-auto shrink-0 self-stretch pl-3" />
-          <div className="ml-auto flex shrink-0 items-center gap-2">
+          <div className={`ml-auto shrink-0 items-center gap-2 ${petRef ? 'hidden' : 'flex'}`}>
             {/* On the Pets tab the duty switch is on the map; on the other tabs it is here. */}
             {viewer.isMember && !onPets && <DutyInline />}
             {viewer.isMember ? (

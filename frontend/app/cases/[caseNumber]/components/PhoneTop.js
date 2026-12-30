@@ -70,15 +70,17 @@ function Photo({ src, alt, species, badge, statusKey }) {
 }
 
 /** The photo beside the name, 64px, with LOST or FOUND stamped on it; a tap opens it full size. */
-function Small({ src, alt, species, statusKey }) {
+function Small({ src, alt, species, statusKey, bare = false }) {
   const [failed, setFailed] = useState(false);
-  const stamp = statusKey === 'lost' ? 'LOST' : statusKey === 'found' ? 'FOUND' : '';
+  // `bare`: the words beside it say "Missing 5 days", and a stamp on a photo this small covers the face.
+  const stamp = bare ? '' : statusKey === 'lost' ? 'LOST' : statusKey === 'found' ? 'FOUND' : '';
   const shown = src && !failed;
+  const size = bare ? 'h-20 w-20' : 'h-16 w-16';
   const face = shown ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt={alt} fetchPriority="high" onError={() => setFailed(true)} className="h-16 w-16 rounded-xl bg-midnight-100 object-cover" />
+    <img src={src} alt={alt} fetchPriority="high" onError={() => setFailed(true)} className={`${size} rounded-xl bg-midnight-100 object-cover object-[50%_20%]`} />
   ) : (
-    <span className="flex h-16 w-16 items-center justify-center rounded-xl bg-midnight-100 text-midnight-400">
+    <span className={`flex ${size} items-center justify-center rounded-xl bg-midnight-100 text-midnight-400`}>
       <SpeciesIcon species={String(species || '').toUpperCase()} size={30} />
     </span>
   );
@@ -90,12 +92,12 @@ function Small({ src, alt, species, statusKey }) {
     </span>
   );
   return shown ? (
-    <a href={src} target="_blank" rel="noopener noreferrer" aria-label="Open the full-size photo" className="relative block h-16 min-h-0 w-16 min-w-0 shrink-0">
+    <a href={src} target="_blank" rel="noopener noreferrer" aria-label="Open the full-size photo" className={`relative block min-h-0 min-w-0 shrink-0 ${size}`}>
       {face}
       {mark}
     </a>
   ) : (
-    <span className="relative block h-16 w-16 shrink-0">
+    <span className={`relative block shrink-0 ${size}`}>
       {face}
       {mark}
     </span>
@@ -143,12 +145,12 @@ export function LatestSighting({ s, mapHref = '#pet-map' }) {
   );
 }
 
-export default function PhoneTop({ c, title, alt, badge, statusKey, looks, lines, sighting, actionsId, children, compact = false, chip = '', seen = null }) {
+export default function PhoneTop({ c, title, alt, badge, statusKey, looks, lines, sighting, actionsId, children, compact = false, bare = false, chip = '', seen = null }) {
   if (compact) {
     return (
       <header>
         <div className="flex items-center gap-3">
-          <Small src={c.petPhotoUrl} alt={alt} species={c.petSpecies} statusKey={statusKey} />
+          <Small src={c.petPhotoUrl} alt={alt} species={c.petSpecies} statusKey={statusKey} bare={bare} />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <h1 className="min-w-0 truncate text-[22px] font-bold leading-7 tracking-tight text-midnight-900">{title}</h1>
@@ -158,7 +160,7 @@ export default function PhoneTop({ c, title, alt, badge, statusKey, looks, lines
             {looks && <p className="truncate text-sm leading-5 text-midnight-600">{looks}</p>}
             {/* The newest sighting in one line, for the person running the search: their sheet keeps its room for
                 the slide and their team, so it has no box of its own. Orange while the search still follows it. */}
-            {seen && <p className={`truncate text-sm font-bold leading-5 ${seen.fresh ? 'text-orange-700' : 'text-midnight-800'}`}>{seen.text}</p>}
+            {seen && <p className={`line-clamp-2 text-sm font-bold leading-5 ${seen.fresh ? 'text-orange-700' : 'text-midnight-800'}`}>{seen.text}</p>}
             {/* The status in words where the photo carries no stamp: a pet home, a search closed. */}
             {statusKey !== 'lost' && statusKey !== 'found' && (
               <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-midnight-700">

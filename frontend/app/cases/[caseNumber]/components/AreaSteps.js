@@ -60,9 +60,9 @@ import { areaActs, recordTitle } from '@/app/lib/searchDesk';
 export function Caution({ lines, t }) {
   if (!lines.length) return null;
   return (
-    <div className={`flex items-start gap-2 rounded-xl px-3 py-2 ring-1 ${t.warn}`}>
+    <div className="flex items-start gap-2">
       <TriangleAlert className={`mt-0.5 h-4 w-4 shrink-0 ${t.warnIcon}`} aria-hidden="true" />
-      <div className="min-w-0 text-[13px] font-semibold leading-[19px]">
+      <div className={`min-w-0 text-[13px] font-semibold leading-[18px] ${t.warnText}`}>
         {lines.map((line) => (
           <p key={line}>{line}</p>
         ))}
@@ -230,7 +230,6 @@ export function AreaButton({ flow, name, fallbackHref, size = 'lg', dark = true,
       <Asked flow={flow} area={next} t={t} />
       <Caution lines={cautionLines(next)} t={t} />
       <Slide id={id} idle={slideLabel(next)} done={heldLabel(next)} tone="teal" dark={dark} size={size} onDone={() => flow.go(next.key)} busy={flow.going} />
-      {!head && note && <p className={`-mt-0.5 text-[13px] font-medium leading-[19px] ${t.soft}`}>{note}.</p>}
       <Problem t={t}>{flow.problem}</Problem>
       <Said flow={flow} t={t} who={ownerName} />
     </>

@@ -1066,13 +1066,28 @@
     display: none;
   }
 }
-/* A place the pet was seen before the newest sighting: smaller, and it says when on a tap. */
+/* A place the pet was seen before the newest sighting: a small dot that says when on a tap. */
 .rf-seen-dot.is-past {
   display: block;
-  width: 14px;
-  height: 14px;
-  border-width: 2.5px;
-  opacity: 0.85;
+  width: 10px;
+  height: 10px;
+  margin: 2px;
+  border-width: 1.5px;
+  opacity: 0.7;
+}
+/* The drawn map is the ground under the search and not what the page is about: its colors, its church crosses and
+   its road signs are turned down until the search is the only color on it (founder, 2026-12-30: "cluttered"). */
+.force-map .map-tiles-calm {
+  filter: grayscale(0.85) contrast(0.5) brightness(1.36);
+}
+.force-map {
+  background: #f8fafc;
+}
+/* Fingers zoom a phone's map. */
+@media (max-width: 1023px) {
+  .force-map.is-pet .leaflet-control-zoom {
+    display: none;
+  }
 }
 .rf-ground-seen {
   position: relative;

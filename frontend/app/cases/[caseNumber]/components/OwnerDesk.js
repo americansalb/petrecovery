@@ -46,14 +46,15 @@
  * in place: the plan is under Sarama's.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, ChevronRight, Copy, ExternalLink, ImageDown, MessageSquare, Navigation, Phone, Printer, Send, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Copy, ExternalLink, ImageDown, ListChecks, MessageSquare, Navigation, Phone, Printer, Send, Users } from 'lucide-react';
 import AskSarama from '@/app/components/AskSarama';
 import SaramaFace from '@/app/components/SaramaFace';
 import { adviceFor } from '@/app/lib/adviceFor';
 import { timeAgo } from '@/app/lib/caseLabels';
 import { CHECK_EVERY_HOURS, KEPT_KINDS, dueCheck } from '@/app/lib/searchPlan';
-import { actLabel, askedWords, canAsk, deskTips, myLine, newsSighting, personLine, planLine, planSteps, planTitle, talkLines, teamLine, teamOf, teamShort, unanswered } from '@/app/lib/searchDesk';
+import { actLabel, askedWords, canAsk, deskTips, myLine, newsSighting, personLine, planLine, planSteps, planTitle, talkLines, teamLine, teamOf, unanswered } from '@/app/lib/searchDesk';
 import { Key } from '@/app/rescue-forces/[id]/(tabs)/kit';
+import Rail from './Rail';
 import useShown from './useShown';
 
 const CARD = 'rounded-2xl bg-white p-4 shadow-[0_10px_15px_-3px_rgba(15,23,42,0.16),0_4px_6px_-4px_rgba(15,23,42,0.1)]';
@@ -222,30 +223,6 @@ function Tip({ tip, team, busy, picking, onAct, shown = null }) {
             </li>
           ))}
         </ul>
-      )}
-    </div>
-  );
-}
-
-/** Her head: who is speaking, and the step to the next thing she would do. */
-function SaramaHead({ tip, at, count, onNext, onClose = null }) {
-  return (
-    <div className="flex items-center gap-2.5">
-      <SaramaFace size={36} />
-      <div className="min-w-0 flex-1">
-        <h2 className="text-[15px] font-bold leading-5 text-midnight-900">Sarama</h2>
-        <p className="text-[12.5px] font-medium leading-[17px] text-midnight-500">What I would do next</p>
-      </div>
-      {count > 1 && (
-        <button type="button" onClick={onNext} aria-label="The next thing Sarama would do" className={`${SMALL} gap-0.5 !pr-1.5 tabular-nums`}>
-          {at + 1} of {count}
-          <ChevronRight className="h-4 w-4" aria-hidden="true" />
-        </button>
-      )}
-      {onClose && (
-        <button type="button" onClick={onClose} aria-label="Close" className={ICON}>
-          <X className="h-4 w-4" aria-hidden="true" />
-        </button>
       )}
     </div>
   );
@@ -479,28 +456,6 @@ function PlanBody({ data, steps, desk, stepOpen, setStepOpen, form, setForm, now
   );
 }
 
-/** The plan in one line: what it is for, how far along, and a pip a step. */
-function PlanLine({ data, steps, open, onToggle, className = '' }) {
-  return (
-    <button type="button" onClick={onToggle} aria-expanded={open} aria-controls="rf-desk-plan" className={`flex min-h-[52px] w-full items-center gap-3 text-left ${className}`}>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-bold leading-5 text-midnight-900">{planTitle(data.plan)}</span>
-        <span className="mt-0.5 flex items-center gap-2.5">
-          <span className="whitespace-nowrap text-[12.5px] font-medium leading-[17px] text-midnight-500">{planLine(steps)}</span>
-          <span aria-hidden="true" className="flex min-w-0 gap-[3px]">
-            {steps
-              .filter((s) => s.kind !== 'OTHER')
-              .map((s) => (
-                <span key={s.kind} className={`h-[5px] w-3.5 rounded-full ${PIP[s.state] || PIP.todo}`} />
-              ))}
-          </span>
-        </span>
-      </span>
-      <ChevronDown className={`h-[18px] w-[18px] shrink-0 text-midnight-500 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
-    </button>
-  );
-}
-
 /* ------------------------------------ The team ------------------------------------ */
 
 /** One person: what the search knows of them, the ask, and a word to them. */
@@ -650,36 +605,34 @@ function TeamBody({ team, held, next, lines, desk, now, name, writeTo, setWriteT
  * pet's page. `narrow`: a phone's sheet. `talk`: the page was opened from
  * the notice of a word (`?talk=1`: app/lib/searchHome.js).
  */
-export default function OwnerDesk({ desk, flow, name, caseNumber, onShare, updates = null, narrow = false, talk = false }) {
+export default function OwnerDesk({ desk, flow, name, caseNumber, onShare, updates = null, narrow = false, talk = false, tab = '', onTab, rest = [] }) {
   const now = useNow();
   const [at, setAt] = useState(0);
   const [picking, setPicking] = useState(false);
-  const [planOpen, setPlanOpen] = useState(false);
   const [stepOpen, setStepOpen] = useState(null);
   const [form, setForm] = useState(null);
   const [writeTo, setWriteTo] = useState(null);
   const [all, setAll] = useState(false);
   const [said, setSaid] = useState('');
-  // A phone's two lines, each opening in place.
-  const [guide, setGuide] = useState(false);
-  const [teamOpen, setTeamOpen] = useState(false);
+  // Which part is open is the page's to know: a link and a button elsewhere on it open one too (Rail.js).
+  const guide = tab === 'sarama';
+  const teamOpen = tab === 'team';
   // Opened from the notice of a word: the team is open, and what is brought onto the screen is what was written,
   // at the foot of the team, not the top of a long list of people. Closing the team ends it: opened again by
   // hand, the team is brought on from its top as it always is.
   const [toTalk, setToTalk] = useState(false);
   useEffect(() => {
     if (!talk) return;
-    setGuide(false);
-    setTeamOpen(true);
+    onTab('team');
     setToTalk(true);
-  }, [talk]);
-  const closeTeam = () => {
-    setTeamOpen(false);
-    setToTalk(false);
+  }, [talk, onTab]);
+  const openTab = (id) => {
+    if (id !== 'team') setToTalk(false);
+    onTab(id);
   };
-  const guideBox = useBrought(narrow && guide);
-  const teamBox = useBrought(narrow && teamOpen && !toTalk);
-  const talkBox = useBrought(toTalk && Boolean(flow.people) && (teamOpen || !narrow));
+  const guideBox = useRef(null);
+  const teamBox = useRef(null);
+  const talkBox = useBrought(toTalk && Boolean(flow.people) && teamOpen);
 
   const people = flow.people;
   const next = flow.next;
@@ -706,7 +659,7 @@ export default function OwnerDesk({ desk, flow, name, caseNumber, onShare, updat
   // screen: in her card, or on a phone in her line of the sheet. Named with where it is drawn, so the look moves with it.
   const newsShown = Boolean(news && !news.ownerSeenAt && tip?.key === `seen-${news.id}`);
   const sawNews = desk.saw;
-  const newsBox = useShown(newsShown ? `${news.id}:${narrow ? (guide ? 'card' : 'line') : 'wide'}` : '', () => sawNews(news.id));
+  const newsBox = useShown(newsShown ? `${news.id}:${guide ? 'card' : 'line'}` : '', () => sawNews(news.id));
 
   const askPerson = async (person, area) => {
     setSaid('');
@@ -729,14 +682,11 @@ export default function OwnerDesk({ desk, flow, name, caseNumber, onShare, updat
     if (act.do === 'pick') return setPicking((p) => !p);
     if (act.do === 'answer') {
       setWriteTo(act.handle);
-      setTeamOpen(true);
-      setGuide(false);
-      // The team is under her card on a computer: it is brought to where the person is looking.
-      return setTimeout(() => document.getElementById('rf-desk-team')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60);
+      return onTab('team');
     }
     if (act.do === 'checked') return desk.keep(act.task.id, 'checked');
     if (act.do === 'setup') {
-      setPlanOpen(true);
+      onTab('plan');
       setStepOpen(act.kind);
       return setForm(act.kind);
     }
@@ -778,114 +728,48 @@ export default function OwnerDesk({ desk, flow, name, caseNumber, onShare, updat
       Reading who is on the search.
     </p>
   );
-  const ask = <AskSarama caseNumber={caseNumber} name={name} inside className="border-t border-midnight-200 pt-3" />;
-
-  if (narrow) {
-    return (
-      <div className="flex flex-col gap-2">
-        {guide ? (
-          <section ref={guideBox} aria-label="Sarama" className={`${ON_SCREEN} flex flex-col gap-3 rounded-2xl bg-midnight-50 p-3 ring-1 ring-midnight-200`}>
-            <SaramaHead tip={tip} at={tipAt} count={tips.length} onNext={nextTip} onClose={() => setGuide(false)} />
-            {tipPart}
-            {desk.plan && (
-              <div className="flex flex-col gap-1 border-t border-midnight-200 pt-1">
-                <PlanLine data={desk.plan} steps={steps} open={planOpen} onToggle={() => setPlanOpen((o) => !o)} />
-                {planOpen && <div id="rf-desk-plan">{planPart}</div>}
-              </div>
-            )}
-            {ask}
-          </section>
-        ) : (
-          <div ref={lineBox} className={`${ON_SCREEN} flex flex-col rounded-2xl bg-midnight-50 ring-1 ring-midnight-200`}>
-            <div className="flex items-center gap-1.5">
-              <button type="button" onClick={() => setGuide(true)} aria-expanded={false} className="flex min-h-[48px] min-w-0 flex-1 items-center gap-2.5 rounded-2xl py-1.5 pl-2 pr-2.5 text-left">
-                <SaramaFace size={36} />
-                <span ref={newsShown ? newsBox : null} className="min-w-0 flex-1 text-sm font-semibold leading-5 text-midnight-900">
-                  {tip?.short || 'What I would do next'}
-                </span>
-                <ChevronRight className="h-[18px] w-[18px] shrink-0 text-midnight-500" aria-hidden="true" />
-              </button>
-              {/* The pet was seen: the way there is on her line itself, on a phone's first screen and one tap away,
-                  as it was on the search screen's card. A link cannot sit inside a button, so it is beside it. */}
-              {way && (
-                <a href={way.href} target="_blank" rel="noopener noreferrer" onClick={() => run(way)} className="rf-key mr-2 h-10 shrink-0 px-3.5 text-sm">
-                  <Navigation className="h-4 w-4" aria-hidden="true" />
-                  {actLabel(way)}
-                </a>
-              )}
-            </div>
-            {/* What the way there also does, said where it is pressed. Everything else she would do is in her card. */}
-            {way && tip.note && <p className={`${SOFT} pb-2.5 pl-[54px] pr-2.5`}>{tip.note}</p>}
-          </div>
-        )}
-        {teamOpen ? (
-          <section ref={teamBox} id="rf-desk-team" aria-label="Your team" className={`${ON_SCREEN} flex flex-col gap-3 rounded-2xl bg-white p-3 ring-1 ring-midnight-200`}>
-            <div className="flex items-center gap-2">
-              <div className="min-w-0 flex-1">
-                <h2 className="text-[17px] font-bold leading-6 text-midnight-900">Your team</h2>
-                {people && <p className={SOFT}>{teamLine(team, Boolean(flow.held))}</p>}
-              </div>
-              <button type="button" onClick={closeTeam} aria-label="Close" className={ICON}>
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-            {teamPart}
-          </section>
-        ) : (
-          <button type="button" onClick={() => setTeamOpen(true)} aria-expanded={false} className="flex min-h-[48px] w-full items-center gap-2.5 rounded-2xl bg-white py-1.5 pl-2.5 pr-2.5 text-left ring-1 ring-midnight-200">
-            {team.count > 0 && (
-              <span className="flex shrink-0" aria-hidden="true">
-                {(team.out.length ? team.out : team.rest).slice(0, 2).map((p, i) => (
-                  <Avatar key={p.handle} name={p.name} small className={i ? '-ml-2' : ''} />
-                ))}
-              </span>
-            )}
-            <span className="min-w-0 flex-1 text-sm font-semibold leading-5 text-midnight-900">{people ? teamShort(team, Boolean(flow.held)) : 'Your team'}</span>
-            {waiting > 0 && (
-              <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-[13px] font-bold text-orange-700">
-                <span className="h-2 w-2 rounded-full bg-orange-500" aria-hidden="true" />
-                {waiting} new
-              </span>
-            )}
-            <ChevronRight className="h-[18px] w-[18px] shrink-0 text-midnight-500" aria-hidden="true" />
-          </button>
-        )}
-      </div>
-    );
-  }
+  const ask = <AskSarama caseNumber={caseNumber} name={name} inside className="mt-3 border-t border-midnight-200 pt-3" />;
 
   return (
-    <>
-      <section aria-label="Sarama" className={`${CARD} flex flex-col gap-3`}>
-        <SaramaHead tip={tip} at={tipAt} count={tips.length} onNext={nextTip} />
-        {tipPart}
-        {ask}
-      </section>
-      {desk.plan && (
-        <section aria-label="The plan" className={`${CARD} flex flex-col gap-2 !py-2`}>
-          <PlanLine data={desk.plan} steps={steps} open={planOpen} onToggle={() => setPlanOpen((o) => !o)} />
-          {planOpen && (
-            <div id="rf-desk-plan" className="pb-2">
-              {planPart}
+    <div ref={lineBox} className={narrow ? 'scroll-mb-24' : ''}>
+      <Rail
+        label="Running the search"
+        narrow={narrow}
+        open={tab}
+        onOpen={openTab}
+        lead={{
+          id: 'sarama',
+          face: <SaramaFace size={36} />,
+          text: tip?.short || 'What I would do next',
+          lookRef: newsShown && !guide ? newsBox : null,
+          // The pet was seen: the way there is on her line itself, one tap away. A link cannot sit inside a button.
+          aside: way && !guide && (
+            <a href={way.href} target="_blank" rel="noopener noreferrer" onClick={() => run(way)} className="rf-key mr-3 h-10 shrink-0 px-3.5 text-sm">
+              <Navigation className="h-4 w-4" aria-hidden="true" />
+              {actLabel(way)}
+            </a>
+          ),
+          // What the way there also does, said where it is pressed.
+          note: way && !guide && tip.note ? <p className={`${SOFT} pb-2.5 pl-[58px] pr-3`}>{tip.note}</p> : null,
+          title: 'Sarama: what I would do next',
+          body: (
+            <div ref={guideBox} className="flex flex-col gap-3">
+              {tipPart}
+              {tips.length > 1 && (
+                <button type="button" onClick={nextTip} className={`${SMALL} self-start`}>
+                  What else? {tipAt + 1} of {tips.length}
+                </button>
+              )}
+              {ask}
             </div>
-          )}
-        </section>
-      )}
-      <section id="rf-desk-team" aria-label="Your team" className={`${CARD} flex flex-col gap-3`}>
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-[17px] font-bold leading-6 text-midnight-900">Your team</h2>
-            {people && <p className={SOFT}>{teamLine(team, Boolean(flow.held))}</p>}
-          </div>
-          {/* The row of faces under this opens the whole list. Once it is open, this closes it. */}
-          {all && team.others.length > 0 && (
-            <button type="button" onClick={() => setAll(false)} className={SMALL}>
-              Fewer
-            </button>
-          )}
-        </div>
-        {teamPart}
-      </section>
-    </>
+          ),
+        }}
+        tabs={[
+          { id: 'plan', label: 'Plan', icon: ListChecks, title: desk.plan ? planTitle(desk.plan.plan) : 'The plan', sub: steps.length ? planLine(steps) : '', body: planPart || <p className={SOFT}>Reading the plan.</p> },
+          { id: 'team', label: 'Team', icon: Users, news: waiting > 0 ? `${waiting} new` : '', title: 'Your team', sub: people ? teamLine(team, Boolean(flow.held)) : '', body: <div ref={teamBox}>{teamPart}</div> },
+          ...rest,
+        ]}
+      />
+    </div>
   );
 }

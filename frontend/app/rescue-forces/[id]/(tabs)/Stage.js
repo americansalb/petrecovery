@@ -44,9 +44,9 @@ export default function Stage({ map, over = null, left, right = null, scene = 'f
     first.current?.focus({ preventScroll: true });
   }, [scene]);
   return (
-    <div className={screen ? 'fixed inset-0 z-40 overflow-hidden bg-midnight-100' : `lg:relative lg:min-h-[600px] lg:overflow-hidden ${alone ? 'lg:h-[calc(100vh-65px)]' : 'lg:h-[calc(100vh-121px)]'}`}>
+    <div className={screen ? 'fixed inset-0 z-40 overflow-hidden bg-midnight-100' : `lg:relative lg:min-h-[500px] lg:overflow-hidden ${alone ? 'lg:h-[calc(100vh-65px)]' : 'lg:h-[calc(100vh-121px)]'}`}>
       {/* The map: the whole stage on a computer, held under the navbar on a phone while the sheet rides over it. */}
-      <div id="pet-map" className={screen ? 'absolute inset-0 isolate bg-midnight-100' : 'sticky top-16 isolate h-[40vh] min-h-[290px] bg-midnight-100 lg:absolute lg:inset-0 lg:top-0 lg:h-auto lg:min-h-0'}>
+      <div id="pet-map" className={screen ? 'absolute inset-0 isolate bg-midnight-100' : `sticky top-16 isolate bg-midnight-100 ${scene.startsWith('pet-') ? 'h-[37vh] min-h-[240px]' : 'h-[40vh] min-h-[290px]'} lg:absolute lg:inset-0 lg:top-0 lg:h-auto lg:min-h-0`}>
         {map}
         {over}
       </div>

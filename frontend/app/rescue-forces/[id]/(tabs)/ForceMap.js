@@ -373,7 +373,7 @@ function groundFor(search, group, named = false, { mark = null, tap = null } = {
             : next
               ? { color: NEXT, opacity: 1, weight: 3, ...(fill || { fillColor: '#facc15', fillOpacity: 0.22 }), className: 'rf-next' }
               : seen
-                ? { color: PET_COLOR.seen, opacity: 0.9, weight: 1.5, fillColor: PET_COLOR.seen, fillOpacity: 0.14 }
+                ? { color: PET_COLOR.seen, opacity: 0, weight: 1, fillColor: PET_COLOR.seen, fillOpacity: 0.05 }
                 : { color: '#0f172a', opacity: named ? 0.6 : 0.4, weight: named ? 1.5 : 1, ...(fill || { fillColor: '#ffffff', fillOpacity: 0.5 }) };
     const shape = L.polygon(outlineOf(area, center), { ...style, lineJoin: 'round' });
     // As a node of text, never a string: Leaflet reads a string as HTML, and the circle round a sighting is
@@ -394,7 +394,7 @@ function groundFor(search, group, named = false, { mark = null, tap = null } = {
     group.addLayer(shape);
     // With the search on the whole screen, words are only on their own area: colour says the rest (founder,
     // 2026-12-28: "there are stil la lot of distrcting text"). On the page every area is named, as before.
-    if (named && !seen && area.ring !== RING.MIDDLE && (!screen || mine || picked)) {
+    if (named && !seen && area.ring !== RING.MIDDLE && (mine || picked || next)) {
       // The middle is under the pet's own pin; the panel beside the map says when it was searched.
       const heart = heartOf(area, center);
       const label = node('span', `rf-ground-label is-area ${area.taken || mine ? 'is-held' : area.strength > 0 ? 'is-green' : ''}`);
