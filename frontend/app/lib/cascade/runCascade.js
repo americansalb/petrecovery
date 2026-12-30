@@ -16,6 +16,7 @@ import { ACTION_RUNNERS } from './actions/index.js';
 import { upsertStep, upsertAsset, rollupSummary } from './store';
 import { caseUrl, qrDataUrl } from './render/qr.js';
 import { loadPetPhoto } from './render/photo.js';
+import { isNoPlace, reverseGeocodeLabel } from '@/app/lib/maps/reverseLabel';
 import { buildFlyerMapSpec, zoomForSpecies } from './render/staticMap.js';
 import { broadcastActivation } from '../sse/cascadeStream';
 import { piggybackDrain } from './followups';
@@ -67,18 +68,26 @@ export function makeGetShared(caseData) {
         petPhotos = [];
       }
       const urls = [...new Set([caseData.petPhotoUrl, ...petPhotos].filter(Boolean))].slice(0, 3);
-      const photos = (await Promise.all(urls.map((u) => loadPetPhoto(u)))).filter(Boolean);
+      // One photo is drawn, so one is held in memory: the main one, or the next that loads.
+      const photos = [];
+      for (const u of urls) {
+        const photo = photos.length ? null : await loadPetPhoto(u);
+        if (photo) photos.push(photo);
+      }
       const dataUrls = photos.map((p) => p.dataUrl);
-      // Voyager tiles + z15 match the poster design system. Best-effort: null
-      // on any failure and the layouts render mapless.
+      // The handout's small map. Best-effort: null on any failure and it is drawn without one.
       const map = await buildFlyerMapSpec(caseData.lastSeenLatitude, caseData.lastSeenLongitude, {
-        // Large enough for the story's map; the flyers crop it around the pin.
-        width: 680,
-        height: 480,
+        // Wide enough for a handout with no photo; the sheet crops it around the pin.
+        width: 480,
+        height: 240,
         // A lost cat's world is a few houses; a dog's is a mile.
         zoom: zoomForSpecies(caseData.petSpecies),
         style: 'voyager',
       }).catch(() => null);
+      // A report made from a phone's position may hold two numbers for an address. The sheet names the street.
+      const placeLabel = isNoPlace(caseData.lastSeenAddress)
+        ? await reverseGeocodeLabel(caseData.lastSeenLatitude, caseData.lastSeenLongitude, { street: true })
+        : null;
       return {
         caseUrl: url,
         qrDataUrl: await qrDataUrl(url),
@@ -86,6 +95,7 @@ export function makeGetShared(caseData) {
         photoDataUrls: dataUrls,
         photoDataUrl: dataUrls[0] || null,
         map,
+        placeLabel: placeLabel || '',
       };
     })();
     return promise;

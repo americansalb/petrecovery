@@ -89,12 +89,17 @@ segment default.
   `missionShareMetadata` uses it once it is ready, the pet's photo until
   then. The kit redraws it when the report changes, and its URL carries the
   content hash, so a stale card is never served.
+- **The words say what, where, what it looks like and when.** A lost pet's
+  title is "Lost dog in Carpentersville: Tiffany" and its line "Brown and
+  white, tiny. Last seen July 6 near Sleepy Hollow Road.", from the same
+  sentences the flyers print (`flyerFacts`). The picture is the pet's photo
+  over one bar, because a chat shows it small (founder, 2026-12-30: "the link
+  preview is terrible").
 - **A pet that is home is not shared as a pet to look for.** Once a pet is
   back home, or its search has closed, `missionShareMetadata` says so
   ("Max is back home in Austin, TX", "The search for Max in Austin, TX has
   closed") on every mission-shaped route, the `join` variant included, and
-  the picture is the pet's photo: the kit's card says LOST and carries the
-  family's phone number. Why a search closed is never said. Before
+  the picture is the pet's photo: the kit's card says LOST. Why a search closed is never said. Before
   2026-12-27 a link pasted weeks after a pet came home still read "Help
   Find Biscuit".
 - **Raster only — never an SVG.** Facebook, Slack, iMessage, WhatsApp, X and

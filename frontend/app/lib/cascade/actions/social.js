@@ -10,6 +10,8 @@ import { uploadBufferToCdn } from '@/app/lib/cdnUpload';
 
 // Which renderer drew the row. refresh.js redraws cases whose stamp is older.
 const stamp = { rendererVersion: RENDERER_VERSION };
+// And the street looked up for a report that has only a point, for the words under the link (app/lib/shareMetadata.js).
+const stampAt = (place) => (place ? { ...stamp, place } : stamp);
 
 /**
  * Free what the last image left behind before the next is drawn. Each
@@ -26,14 +28,8 @@ export async function freeMemory() {
 
 export async function runSocial(ctx) {
   const shared = await ctx.getShared();
-  const cardShared = {
-    qrDataUrl: shared.qrDataUrl,
-    photos: shared.photos,
-    photoDataUrl: shared.photoDataUrl,
-    headline: ctx.results.ai_copy?.headline,
-    plea: ctx.results.ai_copy?.plea,
-    map: shared.map,
-  };
+  const { photos, placeLabel } = shared;
+  const cardShared = { photos, placeLabel };
 
   let ready = 0;
   for (const [kind, spec] of Object.entries(SOCIAL_SIZES)) {
@@ -52,7 +48,7 @@ export async function runSocial(ctx) {
         width,
         height,
         sizeBytes,
-        meta: stamp,
+        meta: stampAt(placeLabel),
       });
       ready += 1;
     } catch (err) {

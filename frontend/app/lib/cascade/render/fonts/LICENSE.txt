@@ -6,6 +6,8 @@ fonts without any runtime network fetch. Full license: https://openfontlicense.o
 
 ---
 
-Unbounded-900.ttf (Unbounded Project Authors) is licensed under the SIL Open
-Font License 1.1, downloaded from Google Fonts on 2026-11-05 as the static
-TrueType instance Google serves to a browser that cannot read variable fonts.
+Anton-Regular.ttf (Copyright 2020 The Anton Project Authors,
+https://github.com/googlefonts/AntonFont.git) is licensed under the SIL Open
+Font License 1.1, taken from the Google Fonts repository (ofl/anton) on
+2026-12-30. The report forms' preview uses a Latin cut of the same file
+(app/fonts/files/anton-latin-400.woff2). Full license: https://openfontlicense.org

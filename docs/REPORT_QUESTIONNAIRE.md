@@ -298,29 +298,19 @@ microchip, how they got out), each with a "not sure" chip; the other
 five skip with one tap. The review's checklist and the success screen's
 hub reopen any of them.
 
-On paper (renderers in `frontend/app/lib/cascade/render/`): the head is
-LOST on its red band with the name beside it and, under the name, "Needs
-medication" (red) and the reward (cream) as pills. Nothing is ever drawn
-over the photo. The photo is a tall print beside the facts column (where
-and when, the map, what to look for, what the pet comes to), as wide as
-the photo's own shape asks; then "If you see {name}" on a cream note card
-with the health line in red. The sheet is planned on the words
-(`render/flyers/plan.js`): every text is measured into lines, the card is
-as tall as its words, the map takes what the column's words leave (or,
-without a map on record, a QR card for the map and updates at the link
-does), and what is still spare goes to the band, the card's type, the
-contact panel and the gaps, never to one empty area. A thin report (a
-name, a photo, where and when, nothing else) is laid out as thin: the
-photo is cut toward a square and the print widens, the column's type
-grows together, the QR card is a scannable size, and the row gives
-height to the band, the card and the panel. The sample seed has one of
-each: `AUS-2026-0001` (Max, every answer) and `AUS-2026-0004` (Pip,
-nothing but the basics). Long answers are cut
-with an ellipsis rather than pushed into the contact panel. A report made
-before the questionnaire gets the species' general "don't chase" line.
-The sheet under it all is the brand's yellow lit from behind the photo,
-with sun rays, caution stripes and grain (`render/ground.js`). The design
-canvas "Lost Pet Flyers, the sticker" shows all six sizes.
+On paper (`frontend/app/lib/cascade/render/flyers/`, redesigned
+2026-12-30): `facts.js` writes the answers as sentences, in the order a
+stranger can use them: the breed, color and size, then the collar, the
+leash and the marks, then sex, age and the chip, then what the pet comes
+to. Each sheet keeps as many whole sentences as it has room for, from the
+front (`fitText` in `measure.js`), so a thin report is set large and a full
+one loses its last facts first. "Needs medication" is a label of its own
+and the health line stands under the look. How to behave ("Don't chase")
+is one short line beside the number on a flyer, and in full on the
+handout, which is read in the hand. The sample seed has one of each:
+`AUS-2026-0001` (Max, every answer) and `AUS-2026-0004` (Pip, nothing but
+the basics). A report made before the questionnaire gets the species'
+general "don't chase" line.
 
 ## 6. Storage
 

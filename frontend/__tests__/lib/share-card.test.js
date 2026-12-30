@@ -24,7 +24,7 @@ const CARD = 'https://petrescue.b-cdn.net/cases/abc/social_og.jpg?v=f8ad58aa';
 describe('the mission share card image', () => {
   test('the select brings only the ready link-preview image, one at most', () => {
     expect(missionShareSelect.activation).toEqual({
-      select: { assets: { where: { kind: 'SOCIAL_OG', status: 'ready' }, select: { url: true }, take: 1 } },
+      select: { assets: { where: { kind: 'SOCIAL_OG', status: 'ready' }, select: { url: true, meta: true }, take: 1 } },
     });
   });
 
@@ -44,6 +44,34 @@ describe('the mission share card image', () => {
       expect(m.openGraph.images[0].alt).toBe('Max - Lost dog');
     }
     expect(missionShareCard({})).toBeNull();
+  });
+
+  // Founder, 2026-12-30: "the link preview is terrible". It read "LOST: Tiffany" over "brown, white DOG. Last seen
+  // 176 days ago. Help bring Tiffany home!".
+  test('the words under the picture say what, where, what it looks like and when', () => {
+    const tiffany = {
+      ...MISSION, petName: 'Tiffany', petBreed: 'Unknown', petColor: 'brown, white', petSize: 'TINY', petDescription: 'brown, white DOG',
+      lastSeenAddress: '700, Sleepy Hollow Road, Carpentersville, Kane County, Illinois, 60110, United States',
+      lastSeenLatitude: 42.1297, lastSeenLongitude: -88.3244, lastSeenAt: new Date('2026-07-06T18:00:00Z'), createdAt: new Date('2026-07-06T18:31:00Z'),
+    };
+    const m = missionShareMetadata(tiffany, {});
+    expect(m.openGraph.title).toBe('Lost dog in Carpentersville: Tiffany');
+    expect(m.openGraph.description).toBe('Brown and white, tiny. Last seen July 6 near Sleepy Hollow Road.');
+    expect(m.twitter.title).toBe(m.openGraph.title);
+    expect(m.twitter.description).toBe(m.openGraph.description);
+    // A report that has only a point: two numbers are never the place, and the kit's lookup is, once it has drawn.
+    const point = { ...tiffany, lastSeenAddress: '42.1297, -88.3244' };
+    expect(missionShareMetadata(point, {}).openGraph).toMatchObject({ title: 'Lost dog: Tiffany', description: 'Brown and white, tiny. Last seen July 6.' });
+    const drawn = { ...point, activation: { assets: [{ url: CARD, meta: { place: 'Sleepy Hollow Road, Carpentersville, Illinois' } }] } };
+    expect(missionShareMetadata(drawn, {}).openGraph).toMatchObject({ title: m.openGraph.title, description: m.openGraph.description });
+    // The street, never the house number.
+    expect(JSON.stringify(m)).not.toContain('700');
+    // A long report keeps whole sentences.
+    const long = missionShareMetadata({ ...tiffany, details: { collar: 'COLLAR', collarColor: 'red', tag: 'PHONE', leash: true, marks: ['white_chest', 'one_ear_up'], marksNote: 'A scar over the left eye and one white back foot, and a very long tail', sex: 'MALE' } }, {});
+    expect(long.openGraph.description.length).toBeLessThan(220);
+    expect(long.openGraph.description).toMatch(/^Brown and white, tiny\. .*\. Last seen July 6 near Sleepy Hollow Road\.$/);
+    // What the words need is asked of the database.
+    for (const field of ['petColor', 'petSize', 'details', 'createdAt', 'lastSeenLatitude', 'lastSeenLongitude']) expect(missionShareSelect[field]).toBe(true);
   });
 
   test('the words are the same with or without the card', () => {
@@ -119,7 +147,7 @@ describe('the place and the kind of animal in the words', () => {
   test('a report made with "Use my location" names the town, never the postcode', () => {
     const mia = { ...MISSION, petName: 'Mia', petSpecies: 'CAT', petBreed: 'Unknown', lastSeenAddress: FROM_MY_LOCATION };
     const lost = missionShareMetadata(mia, {});
-    expect(lost.openGraph.title).toBe('LOST: Mia - Austin, TX');
+    expect(lost.openGraph.title).toBe('Lost cat in Austin: Mia');
     const join = missionShareMetadata(mia, { variant: 'join' });
     expect(join.title).toBe('Join the search for Mia in Austin, TX | ReunitePets');
     for (const m of [lost, join]) expect(all(m)).not.toMatch(/78701/);
@@ -128,7 +156,8 @@ describe('the place and the kind of animal in the words', () => {
   test('outside the US the card names the city the address ends in, and no postcode or street is a place', () => {
     const m = missionShareMetadata({ ...MISSION, petBreed: 'Unknown', lastSeenAddress: MEXICO }, {});
     expect(m.title).toBe('Help Find Max - Lost dog in Ciudad de México');
-    expect(all(m)).not.toMatch(/06700|Durango/);
+    expect(all(m)).not.toMatch(/06700|Durango 200/);
+    expect(m.openGraph.title).toBe('Lost dog in Ciudad de México: Max');
     // Apple's shape for the same city, with no country: the city, not the street before it.
     const typed = 'Jardín Centenario, Calle Felipe Carrillo Puerto, Mexico City, Mexico City';
     expect(missionShareMetadata({ ...MISSION, petBreed: 'Unknown', lastSeenAddress: typed }, {}).title).toBe('Help Find Max - Lost dog in Mexico City');
@@ -149,7 +178,7 @@ describe('the place and the kind of animal in the words', () => {
       }
     }
     const cat = missionShareMetadata({ ...MISSION, petSpecies: 'CAT', petBreed: 'Unknown', petDescription: null }, {});
-    expect(cat.description).toMatch(/^Max is a lost cat last seen/);
+    expect(cat.description).toMatch(/^Last seen [A-Z][a-z]+ \d+ near Oak St\.$/);
   });
 
   test('a breed the report names is kept', () => {
@@ -159,7 +188,7 @@ describe('the place and the kind of animal in the words', () => {
   test('an address that names no town gives a card with no place, not a guess', () => {
     for (const lastSeenAddress of ['30.2672, -97.7431', '78701', '', null]) {
       const m = missionShareMetadata({ ...MISSION, lastSeenAddress }, {});
-      expect(m.openGraph.title).toBe('LOST: Max');
+      expect(m.openGraph.title).toBe('Lost dog: Max');
       expect(m.title).toBe('Help Find Max - Lost Golden Retriever dog');
       expect(all(m)).not.toMatch(/Unknown Location| in \.|\d{5}/);
     }

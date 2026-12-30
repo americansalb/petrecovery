@@ -57,9 +57,10 @@ import SpotMap from '../../components/report/lost/SpotMap';
 import BehaviourStep from '../../components/report/lost/BehaviourStep';
 import { lostScreenOrder } from '../../components/report/lost/screens';
 import {
-  TEMPERAMENT_OPTIONS, normalizeDetails, speciesKey, approachLine, factsBits,
+  TEMPERAMENT_OPTIONS, normalizeDetails, speciesKey, factsBits,
 } from '@/app/lib/caseDetails';
 import { coatColorName } from '@/app/lib/coatColors';
+import { lastSeenFromAnswer } from '@/app/lib/lastSeenAnswer';
 import DraftPrompt from '../../components/report/DraftPrompt';
 import SwitchReportLink from '../../components/report/SwitchReportLink';
 import useWizardHistory from '../../components/report/useWizardHistory';
@@ -459,7 +460,7 @@ export default function ReportLostPet() {
   // ── The flyer, drawn from the answers (shown on the review screen only) ──
   const flyer = useMemo(() => {
     const sp = speciesToApi(species);
-    const who = petName || 'our pet';
+    const answeredAt = new Date();
     const colorLine = color ? `${color.split(',').map((c) => c.trim()).filter(Boolean).join(', ')} coat.` : '';
     // Only a size the report was told: a saved pet's.
     const sizeWord =
@@ -471,12 +472,19 @@ export default function ReportLostPet() {
       petName,
       breed,
       photoUrl: photos[displayIndex] || photos[0] || '',
-      pills: [],
       when: LOST_TIME_OPTIONS.find((o) => o.value === timeElapsed)?.label || '',
       where: location ? location.city || (looksLikeCoordinates(location.address) ? 'the pinned spot' : location.address) : '',
       lookFor: [colorLine, facts.length ? `${facts.join(', ')}.` : ''].filter(Boolean).join(' '),
-      urgent: '',
-      approach: details.temperament || details.approachNote ? approachLine(details, { name: who, species: sp }) : '',
+      // The same answers under the names the report keeps them by: the preview prints them as the flyer does.
+      report: {
+        petColor: color,
+        petSize: species === 'dog' && selectedPet?.size ? selectedPet.size : undefined,
+        details: normalizeDetails(details),
+        lastSeenAddress: location?.address || '',
+        createdAt: answeredAt,
+        lastSeenAt: timeElapsed ? lastSeenFromAnswer(timeElapsed, answeredAt) : null,
+      },
+      placeLabel: location?.city || '',
       phone: isLoggedIn || contact.method === 'phone' ? contact.phone : '',
       email: isLoggedIn ? session?.user?.email || '' : contact.method === 'phone' ? '' : contact.email,
     };

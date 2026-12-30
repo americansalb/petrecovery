@@ -19,6 +19,7 @@
  * flyer is drawn again once after the answers.
  */
 
+import { flyerFacts } from '@/app/lib/cascade/render/flyers/facts';
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
@@ -165,8 +166,9 @@ describe('asked right after posting', () => {
     expect(knownSize({ petSize: 'MEDIUM', details: { sizeUnknown: true } })).toBe('');
     expect(knownSize({ petSize: 'LARGE', details: normalizeDetails({ size: 'LARGE' }) })).toBe('LARGE');
     expect(knownSize({ petSize: 'GIANT', details: null })).toBe('GIANT');
-    const flyer = read('lib/cascade/render/flyers/normalize.js');
-    expect(flyer.match(/const sizeWord = knownSize\(caseData\)\.toLowerCase\(\);/g)).toHaveLength(2);
+    const flyer = (report) => flyerFacts({ petSpecies: 'DOG', petColor: 'Brown', ...report }).look;
+    expect(flyer({ petSize: 'MEDIUM', details: { sizeUnknown: true } })).toBe('Brown dog.');
+    expect(flyer({ petSize: 'LARGE', details: normalizeDetails({ size: 'LARGE' }) })).toBe('Brown, large.');
     expect(read('lib/cascade/aiCopy.js')).toMatch(/size: knownSize\(caseData\) \|\| null/);
   });
 

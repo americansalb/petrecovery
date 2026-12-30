@@ -14,4 +14,4 @@
  * Bump this whenever the output of render/flyers or render/social changes
  * in a way a person would notice. Nothing else reads it.
  */
-export const RENDERER_VERSION = '2026-11-14.1';
+export const RENDERER_VERSION = '2026-12-30.1';

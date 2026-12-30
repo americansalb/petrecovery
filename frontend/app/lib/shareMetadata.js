@@ -14,8 +14,9 @@
 import { normalizePhotoUrl } from '@/app/lib/utils';
 import { getBaseUrl } from '@/app/lib/config';
 import { wholeDays } from '@/app/lib/elapsed';
-import { parsePlace } from '@/app/lib/placeLabel';
-import { looksLikeCoordinates } from '@/app/lib/maps/reverseLabel';
+import { missionPlace } from '@/app/lib/placeLabel';
+import { zoneFor } from '@/app/lib/caseZone';
+import { flyerFacts } from '@/app/lib/cascade/render/flyers/facts';
 import { known, caseStatus } from '@/app/lib/caseLabels';
 import { speciesLabel } from '@/app/lib/species';
 
@@ -143,16 +144,22 @@ export const missionShareSelect = {
   petBreed: true,
   petPhotoUrl: true,
   petDescription: true,
+  petColor: true,
+  petSize: true,
+  details: true,
   lastSeenAddress: true,
+  lastSeenLatitude: true,
+  lastSeenLongitude: true,
   lastSeenAt: true,
+  createdAt: true,
   status: true,
   // With `status`, whether the pet is home: a search can be closed with "came home" as its reason.
   resolution: true,
-  // The kit's link-preview image (SOCIAL_OG, 1200×630: the photo, LOST, where and
-  // when, what to do, the phone), once the cascade has drawn it.
+  // The kit's link-preview image (SOCIAL_OG, 1200×630: the photo, LOST DOG and the
+  // name), once the cascade has drawn it.
   activation: {
     select: {
-      assets: { where: { kind: 'SOCIAL_OG', status: 'ready' }, select: { url: true }, take: 1 },
+      assets: { where: { kind: 'SOCIAL_OG', status: 'ready' }, select: { url: true, meta: true }, take: 1 },
     },
   },
 };
@@ -163,34 +170,8 @@ export function missionShareCard(mission) {
   return asset ? asset.url : null;
 }
 
-const US_COUNTRY = /^(united states( of america)?|usa|u\.?s\.?a?\.?)$/i;
-
-/**
- * Where the pet was lost or found, as a card names it: a town or a city,
- * never a postcode or a street number. This used to take the second-to-last
- * comma part of the address, which for a "Use my location" report is the
- * postcode ("LOST: Mia - 78701").
- *
- * A US address is read the way the pet's page reads it (parsePlace,
- * app/lib/placeLabel.js): "Austin, TX". Elsewhere there is no state to find,
- * so the card names the city or region the address ends in, before the
- * country: "Ciudad de México" from Nominatim's "Calle de Durango 200, Roma
- * Norte, Cuauhtémoc, Ciudad de México, 06700, México". A part with a digit
- * in it is a postcode or a house number and is never the place. Empty when
- * nothing is left: the card then names no place rather than a guess.
- */
-export function missionPlace(address) {
-  if (typeof address !== 'string' || !address.trim() || looksLikeCoordinates(address)) return '';
-  const parsed = parsePlace(address);
-  if (parsed?.country === 'US') return parsed.label;
-  const all = address.split(',').map((p) => p.trim()).filter(Boolean);
-  // A US address with no state in it: the town is the last plain name before the country.
-  const us = all.length > 1 && US_COUNTRY.test(all[all.length - 1]);
-  const parts = (us ? all.slice(0, -1) : all).filter((p) => !/\d/.test(p) && !(us && /\bcounty\b/i.test(p)));
-  if (!parts.length) return '';
-  if (us || parts.length < 3) return parts[parts.length - 1];
-  return parts[parts.length - 2];
-}
+// Where it was, as a card names it (./placeLabel.js).
+export { missionPlace };
 
 /**
  * The kind of animal, as a card says it: "Golden Retriever dog", or "cat"
@@ -221,6 +202,17 @@ const clip = (text) => {
   return /[.!?)]$/.test(cut) ? cut : `${cut}.`;
 };
 
+/** As many whole sentences as fit in `room` letters; a first one longer than that is cut. */
+function firstSentences(text, room) {
+  let out = '';
+  for (const part of String(text || '').match(/[^.!?]+[.!?]+/g) || []) {
+    const next = `${out} ${part.trim()}`.trim();
+    if (next.length > room) break;
+    out = next;
+  }
+  return out || (text ? clip(text) : '');
+}
+
 /**
  * Mission share card. variant:
  *  - 'lost'/'found' picked from reportType automatically
@@ -240,8 +232,6 @@ export function missionShareMetadata(mission, { canonicalPath, index, variant } 
   let title;
   let description;
   let ogTitle;
-  let twitterTitle;
-  let twitterDescription;
   // A pet that is home, or a search that has closed, is not shared as a pet to look for. Until 2026-12-27 the
   // link of a pet that had been home for weeks still read "Help Find Biscuit" in a chat, over the card that
   // carries the family's phone number: people who see that go out looking, and call.
@@ -268,34 +258,31 @@ export function missionShareMetadata(mission, { canonicalPath, index, variant } 
       ? `${clip(petDescription)}${found ? ` Found ${found}.` : ''} Is this your pet?`
       : `${anOrA(kind) === 'an' ? 'An' : 'A'} ${kind} was found${found ? ` ${found}` : ''}. Is this your pet?`;
   } else {
-    // Same copy the public case page has always served: descriptive page
-    // <title> for search, urgent short og:title for chat cards
-    const who = name || `this ${species}`;
-    title = `Help Find ${who} - Lost ${kind}${inPlace}`;
-    ogTitle = `LOST: ${who}${place ? ` - ${place}` : ''}`;
-    twitterTitle = `Help Find ${who}!`;
-    twitterDescription = `Lost ${kind}${inPlace}.${timeMissing ? ` Last seen ${timeMissing}.` : ''} Please share!`;
-    description = petDescription
-      ? `${clip(petDescription)}${timeMissing ? ` Last seen ${timeMissing}.` : ''} Help bring ${who} home!`
-      : `${name ? `${name} is a` : 'A'} lost ${kind}${timeMissing ? ` last seen ${timeMissing}` : ''}${inPlace}. Help reunite them with their family!`;
+    // The words a chat sets under the picture: what and where in the title, and what the pet looks like and
+    // when and where it was last seen in the line below. The page's own title stays as it was, for search.
+    // Founder, 2026-12-30: "the link preview is terrible". It read "LOST: Tiffany" and "brown, white DOG. Last
+    // seen 176 days ago. Help bring Tiffany home!".
+    // A report that has only a point was given its street when the kit was drawn (cascade/actions/social.js).
+    const placeLabel = mission.activation?.assets?.[0]?.meta?.place || '';
+    const f = flyerFacts(mission, { zone: zoneFor(mission), placeLabel });
+    title = `Help Find ${name || `this ${species}`} - Lost ${kind}${inPlace}`;
+    ogTitle = `Lost ${f.word}${f.town ? ` in ${f.town}` : ''}${name ? `: ${name}` : ''}`;
+    const seen = [f.dayWord, f.day, f.street && `near ${f.street}`].filter(Boolean).join(' ');
+    description = [firstSentences(f.look, 140), seen && `Last seen ${seen}.`].filter(Boolean).join(' ') || `${name || `This ${species}`} is lost. Open the page to help.`;
   }
 
   // The kit's link-preview image when there is one (it is drawn for exactly this,
   // at the size messengers show); the pet's photo until the kit has drawn it.
-  // The kit's card says LOST, where and when, and the family's phone: it is for a pet still being looked for.
+  // The kit's card says LOST: it is for a pet still being looked for.
   const card = over ? null : missionShareCard(mission);
   return buildShareMetadata({
     title,
     description,
     ogTitle,
-    twitterTitle,
-    twitterDescription,
     image: card || shareImage(mission.petPhotoUrl),
-    imageAlt: card
-      ? `${isFound ? 'Found' : 'Lost'}: ${name || `a ${species}`}, with where and when and how to reach the family`
-      : over
-        ? [name, speciesLabel(mission.petSpecies)].filter(Boolean).join(' - ')
-        : [name, `${isFound ? 'Found' : 'Lost'} ${species}`].filter(Boolean).join(' - '),
+    imageAlt: over
+      ? [name, speciesLabel(mission.petSpecies)].filter(Boolean).join(' - ')
+      : [name, `${isFound ? 'Found' : 'Lost'} ${species}`].filter(Boolean).join(' - '),
     canonical: canonicalPath,
     // Only the canonical case page should rank, and only while active
     index: index ?? false,

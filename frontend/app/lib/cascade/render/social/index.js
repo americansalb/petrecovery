@@ -1,19 +1,17 @@
 /**
  * generateSocialCard(caseData, kind, shared) -> { buffer, width, height }
  *
- * satori (JSX -> SVG) + @resvg/resvg-js (SVG -> PNG). Both are dynamic-imported
- * inside the fn so webpack never tries to bundle the resvg native `.node`
- * (which it can't parse). Node runtime only. Callers isolate a resvg load
- * failure and simply omit the social asset - the flyers (pure JS) still work.
- *
- * The photo is cut to its frame's shape around the pet first (render/photo.js,
- * SOCIAL_FRAMES in ../flyers/plan.js): satori has no object-position.
+ * The share pictures: laid out by ../flyers/sheets.js like the flyers,
+ * written as an SVG (../flyers/svg.js) and drawn by @resvg/resvg-js, which
+ * is dynamic-imported inside the fn so webpack never tries to bundle its
+ * native `.node`. Node runtime only. Callers isolate a resvg load failure
+ * and simply omit the picture - the flyers (pure JS) still work.
  */
 
 import { normalizeFlyerData } from '../flyers/normalize';
-import { planSocial, printInner } from '../flyers/plan';
-import { cropPhoto, getSharp } from '../photo';
-import { groundOverlayDataUrl } from '../ground';
+import { layout } from '../flyers/sheets';
+import { toSvg } from '../flyers/svg';
+import { framePhoto, getSharp } from '../photo';
 
 const JPEG_QUALITY = 86;
 // The link preview is drawn at one and a half times the board (1800 by 945),
@@ -38,52 +36,27 @@ export const SOCIAL_SIZES = {
  * @returns {Promise<{buffer:Buffer, width:number, height:number, mimeType:string, ext:string}>}
  */
 export async function generateSocialCard(caseData, kind, shared = {}) {
-  const [{ default: satori }, { Resvg }, { SocialCard }, fonts] = await Promise.all([
-    import('satori'),
-    import('@resvg/resvg-js'),
-    import('./Card.jsx'),
-    import('../fonts/index.js'),
-  ]);
-
+  const [{ Resvg }, fonts] = await Promise.all([import('@resvg/resvg-js'), import('../fonts/index.js')]);
   const spec = SOCIAL_SIZES[kind] || SOCIAL_SIZES.SOCIAL_OG;
-  const scale = SCALE[spec.size] || 2;
+  const scale = SCALE[spec.size];
   const data = normalizeFlyerData(caseData, shared);
-  const photo = data.photos[0] || null;
-  const plan = planSocial(spec.size, photo?.aspect, data);
-  const frame = plan.frame;
-  const inner = printInner(frame.w, frame.h, 1.5);
-  const [photoSrc, groundSrc] = await Promise.all([
-    photo ? cropPhoto(photo, inner.w / inner.h, { maxW: Math.round(frame.w * scale), focalAt: frame.focalAt }) : null,
-    // The ground's rays and stripes, lit from behind the print (../ground.js); drawn once per size.
-    groundOverlayDataUrl({ w: spec.width, h: spec.height, cx: frame.x + frame.w / 2, cy: frame.y + frame.h / 2, band: frame.band }),
-  ]);
+  const s = layout(spec.size, data.facts);
+  const box = s.boxes.find((b) => b.kind === 'photo');
+  const photo = box ? await framePhoto(data.photos[0], box.w / box.h, { maxW: Math.round(box.w * scale), least: box.least }) : null;
+  const png = new Resvg(toSvg(s, { photo }, scale), { fitTo: { mode: 'original' }, font: fonts.RESVG_FONT }).render().asPng();
+  const width = Math.round(spec.width * scale);
+  const height = Math.round(spec.height * scale);
 
-  const svg = await satori(<SocialCard data={data} size={spec.size} photoSrc={photoSrc} groundSrc={groundSrc} plan={plan} />, {
-    width: spec.width,
-    height: spec.height,
-    fonts: fonts.SATORI_FONTS,
-  });
-
-  // resvg-js 2.6 ignores fitTo once font buffers are given, so the SVG's own
-  // size is doubled instead; its viewBox stays, and everything scales with it.
-  const scaled = svg.replace(/^<svg width="(\d+)" height="(\d+)"/, (m, w, h) => `<svg width="${Math.round(Number(w) * scale)}" height="${Math.round(Number(h) * scale)}"`);
-  const resvg = new Resvg(scaled, {
-    fitTo: { mode: 'original' },
-    font: fonts.RESVG_FONT,
-  });
-  const png = resvg.render().asPng();
-
-  // A photo on a grained sheet is a JPEG's job: the same image is a fifth
-  // of the PNG, and a link preview loads in a moment on a phone. PNG only
-  // when sharp is not there to convert.
+  // A photo is a JPEG's job: the same image is a fifth of the PNG, and a link
+  // preview loads in a moment on a phone. PNG only when sharp is not there.
   const sharp = await getSharp();
   if (sharp) {
     try {
       const jpeg = await sharp(png).jpeg({ quality: JPEG_QUALITY, progressive: true, mozjpeg: true }).toBuffer();
-      return { buffer: jpeg, width: Math.round(spec.width * scale), height: Math.round(spec.height * scale), mimeType: 'image/jpeg', ext: 'jpg' };
+      return { buffer: jpeg, width, height, mimeType: 'image/jpeg', ext: 'jpg' };
     } catch {
       /* the PNG below */
     }
   }
-  return { buffer: png, width: Math.round(spec.width * scale), height: Math.round(spec.height * scale), mimeType: 'image/png', ext: 'png' };
+  return { buffer: png, width, height, mimeType: 'image/png', ext: 'png' };
 }

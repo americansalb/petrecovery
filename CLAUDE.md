@@ -965,19 +965,54 @@ refuses a search for want of it. No wording here has been reviewed by a
 lawyer; do not tell anyone it removes liability. Enforced by
 `frontend/__tests__/lib/waiver-strength.test.js`.
 
+### A flyer is the pet, two words and a number, and the preview is the flyer
+
+Founder, 2026-12-30: "the flyers need much improvement they are TERRIBLE
+need total redisn i would say", "yeah and pet photo is tiny af especially in
+previews", "and the link preview is terrible", and of the redraw "really good
+but what about address?". Shown the head in yellow and in midnight he said
+"i like both idk.. Maube yellow background", so it is midnight letters on
+yellow with the number in yellow on midnight. Both pairs are one constant
+(`COLORS` in `frontend/app/lib/cascade/render/flyers/sheets.js`): to turn the
+set round, swap them there and nowhere else. So:
+
+- Each piece does one job. The flyer goes on a pole (LOST DOG, the pet, the
+  street, the number, tabs to tear off); the poster is read from a car and
+  has nothing small on it; the handout is given at a door and is the only
+  one with what to do and a map; a link in a chat is the photo and one bar
+  ("LOST DOG", the name). Before adding a line to a piece, say which job it
+  does there.
+- The pet's photo is the largest thing on every piece and nothing is drawn
+  over it. A tall photo in a wide picture is not cut to a strip.
+- The street and the town are large on every piece that has room, without
+  the house number, which is often the owner's own home (he was told so and
+  can ask for it). A report that holds only a point has its street looked
+  up; two numbers are never printed as a place.
+- The words come from the report (`facts.js`), the places from `sheets.js`,
+  and the preview in the report form draws the same boxes. Never draw a
+  flyer a second way.
+- The words under a link are what, where, what it looks like and when
+  ("Lost dog in Carpentersville: Tiffany", "Brown and white, tiny. Last seen
+  July 6 near Sleepy Hollow Road."), in `shareMetadata.js`.
+
+Enforced by `frontend/__tests__/lib/flyer-fit.test.js`,
+`frontend/__tests__/lib/flyer-layout.test.js`,
+`frontend/__tests__/lib/flyer-draw.test.js` and
+`frontend/__tests__/lib/share-card.test.js`.
+
 ### On a flyer, a line that has to be read whole always fits its box
 
 Founder, 2026-11-13, holding a flyer whose email ran across the QR code:
 "do I need to individually inspect every PDF this should not even be
 possible". Nobody inspects each PDF, so the layout has to make it
 impossible. A phone number, an email or a link is one word: it cannot wrap
-and must not be cut, so its size has no floor (`wholeInter`,
-`wholeUnbounded`, `wholeLine` and `planContact` in
-`frontend/app/lib/cascade/render/flyers/plan.js`, used by the sheets and
-the share pictures alike). Never give such a line a minimum size, and never
+and must not be cut, so its size has no floor (`whole` in
+`frontend/app/lib/cascade/render/flyers/measure.js`, used by every sheet,
+picture and preview alike). Never give such a line a minimum size, and never
 size one from a guessed letter width: the widths come from the font files.
-Enforced by `frontend/__tests__/lib/flyer-fit.test.js`, which
-measures the real fonts.
+Enforced by `frontend/__tests__/lib/flyer-fit.test.js`, which measures the
+real fonts and looks at every line of every piece for a few thousand awkward
+reports: whole, inside its box, touching nothing else.
 
 ### Flyers are never redrawn all at once
 
