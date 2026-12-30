@@ -82,7 +82,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   ChevronDown, ChevronLeft, ChevronRight, MapPin, Clock, Eye, Phone, Share2, Printer, Building2,
-  PawPrint, ExternalLink, MessageCircle, Map as MapIcon, Bell, Users, Footprints, HeartHandshake, Shield, LocateFixed, Image as ImageIcon, HandHeart, MoreHorizontal, Navigation, House,
+  PawPrint, ExternalLink, MessageCircle, Map as MapIcon, Bell, Users, Footprints, HeartHandshake, Shield, LocateFixed, Image as ImageIcon, HandHeart, MoreHorizontal, Navigation, House, Lightbulb, Satellite,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui';
@@ -116,9 +116,9 @@ import ShareSheet from './components/ShareSheet';
 import SightingSheet from './components/SightingSheet';
 import Rail from './components/Rail';
 import StickyActions from './components/StickyActions';
-import { ageShort, areaShort, behaveShort, farShort, placeShort, wayFrom } from '@/app/lib/glance';
+import { ageShort, agoWords, areaShort, behaveShort, farShort, lostWords, placeShort, wayFrom } from '@/app/lib/glance';
 import { answerOf } from '@/app/lib/lastSeenAnswer';
-import { ColorKey, NotThis } from './components/Glance';
+import { ColorKey, Do, NotThis } from './components/Glance';
 import FinderGuide, { IfYouSee } from './components/FinderGuide';
 import PhoneTop, { OwnerTop, OWNER_TILE } from './components/PhoneTop';
 import { AreaButton, AreaCard, SAID_ID } from './components/AreaSteps';
@@ -317,23 +317,18 @@ function Photo({ c, alt, statusKey, short = false, chip = '' }) {
   );
 }
 
-/** How long the pet has been missing (red) and when and where it was last seen (orange), by symbol and figure. */
+/** How long the pet has been lost and when and where it was last seen, in words that need no key. */
 function PetFigures({ when, seen, dark = false }) {
   return (
-    <ul className="flex min-w-0 flex-col gap-1 text-[17px] font-bold leading-6">
-      <li title={when.say} className={`flex min-w-0 items-center gap-2 ${dark ? 'text-white' : 'text-midnight-900'}`}>
-        <Clock className={`h-[19px] w-[19px] shrink-0 ${dark ? 'text-red-400' : 'text-red-600'}`} strokeWidth={2.4} aria-hidden="true" />
-        <span className="sr-only">{when.say}</span>
-        <span aria-hidden="true">{when.few}</span>
-      </li>
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <p className={`text-[17px] font-bold leading-6 ${dark ? 'text-white' : 'text-midnight-900'}`}>{when}</p>
       {seen && (
-        <li title={seen.text} className={`flex min-w-0 items-center gap-2 ${dark ? 'text-white' : 'text-midnight-900'}`}>
-          <Eye className={`h-[19px] w-[19px] shrink-0 ${dark ? 'text-orange-400' : 'text-orange-600'}`} strokeWidth={2.4} aria-hidden="true" />
-          <span className="sr-only">{seen.text}</span>
-          <span aria-hidden="true" className="min-w-0 truncate">{seen.few}</span>
-        </li>
+        <>
+          <p className={`text-[17px] font-bold leading-6 ${dark ? 'text-orange-300' : 'text-orange-700'}`}>Seen {seen.when}</p>
+          {seen.where && <p className={`truncate text-[15px] font-medium leading-5 ${dark ? 'text-midnight-200' : 'text-midnight-700'}`}>{seen.where}</p>}
+        </>
       )}
-    </ul>
+    </div>
   );
 }
 
@@ -343,7 +338,7 @@ function PetFigures({ when, seen, dark = false }) {
  * small dog in the middle of it (founder, 2026-12-29: "the photo is not centeerd"). It is cut only past a shape
  * a card has no room for, and then from its foot, so a head is never lost.
  */
-function PetHead({ c, title, alt, when, seen, chip = '' }) {
+function PetHead({ c, title, alt, kind, when, seen }) {
   const [shape, setShape] = useState(0.82);
   const [failed, setFailed] = useState(false);
   const src = failed ? '' : c.petPhotoUrl;
@@ -351,7 +346,7 @@ function PetHead({ c, title, alt, when, seen, chip = '' }) {
   return (
     <div className="flex items-center gap-4">
       {src ? (
-        <a href={src} target="_blank" rel="noopener noreferrer" aria-label="Open the full-size photo" className="relative block shrink-0 overflow-hidden rounded-2xl bg-midnight-800" style={fit < 1 ? { width: Math.round(148 * fit), height: 148 } : { width: 148, height: Math.round(148 / fit) }}>
+        <a href={src} target="_blank" rel="noopener noreferrer" aria-label="Open the full-size photo" className="relative block shrink-0 overflow-hidden rounded-2xl bg-midnight-800" style={fit < 1 ? { width: Math.round(120 * fit), height: 120 } : { width: 120, height: Math.round(120 / fit) }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={src}
@@ -369,7 +364,7 @@ function PetHead({ c, title, alt, when, seen, chip = '' }) {
         </span>
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        {chip && <p className="text-[13px] font-semibold leading-[18px] text-midnight-400">{chip}</p>}
+        <p className="text-[15px] font-extrabold uppercase leading-5 tracking-[0.08em] text-red-300">{kind}</p>
         <h1 className="min-w-0 break-words text-[30px] font-bold leading-[34px] tracking-tight text-white">{title}</h1>
         <PetFigures when={when} seen={seen} dark />
       </div>
@@ -590,6 +585,8 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
   const [kitReady, setKitReady] = useState(false);
   // Which part of the page is open beside the search (./components/Rail.js): none, until it is asked for.
   const [tab, setTab] = useState('');
+  // Where the second thing to do stands on the card of whoever runs the search: OwnerDesk.js, which knows it, draws it there.
+  const [stepSlot, setStepSlot] = useState(null);
   const [savingHome, setSavingHome] = useState(false);
   const [homeError, setHomeError] = useState(null);
   const afterJoin = useRef(null);
@@ -908,7 +905,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
                     </Link>
                   ))}
                 </span>
-                {rest.length > 4 && <span className="whitespace-nowrap text-sm font-bold leading-5 tabular-nums text-midnight-900">+{rest.length - 4}</span>}
+                <span className="whitespace-nowrap text-sm font-bold leading-5 text-midnight-900">Other pets</span>
               </>
             )}
           </div>
@@ -1385,7 +1382,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
     quietRow(dark, [
       { key: 'share', icon: Share2, label: 'Share', onClick: share },
       kitReady && { key: 'flyer', icon: Printer, label: 'Flyer', href: '#share-kit', onClick: showKit },
-      { key: 'home', icon: House, label: shortName ? `${shortName} home` : 'Pet home', onClick: () => setSheet('home') },
+      { key: 'home', icon: House, label: shortName ? `${shortName} is home` : 'Pet is home', onClick: () => setSheet('home') },
     ]);
   const alertedCount = Number(c.neighborsAlerted) || 0;
   const alertedWords = alertedCount > 0 ? `${alertedCount} ${alertedCount === 1 ? 'neighbor was' : 'neighbors were'} alerted` : '';
@@ -1434,8 +1431,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
   );
   // Everything else the page has, each under one word. Whoever runs the search has the plan and the team before
   // these (OwnerDesk.js); someone helping has the ways to help.
-  const own5 = search?.started ? (search.areas || []).filter((a) => a.ring !== RING.SEEN).length : 0;
-  const areasTab = { id: 'areas', label: 'Areas', icon: MapIcon, tint: search?.searched > 0 ? 'text-emerald-600' : '', count: own5 ? `${search.searched}/${own5}` : '', title: 'Areas', body: (
+  const areasTab = { id: 'areas', label: 'Areas', icon: MapIcon, tint: search?.searched > 0 ? 'text-emerald-600' : '', title: 'Areas', body: (
     <div className="-mx-2">
       <div className="px-2 pb-2.5">
         <ColorKey />
@@ -1444,7 +1440,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
       {ownSearch && <Wider flow={flow} desk={desk} name={name} species={c.petSpecies} />}
     </div>
   ) };
-  const newsTab = { id: 'news', label: 'Seen', icon: Eye, tint: 'text-orange-600', count: sightings.length || '', title: 'Seen', body: (
+  const newsTab = { id: 'news', label: 'Sightings', icon: Eye, tint: 'text-orange-600', title: `Sightings (${sightings.length})`, body: (
     <div className="-mx-2">
       {/* Where the newest sighting is from where the pet was lost: which way, and how far. */}
       {latest && hasCoords && latest.latitude != null && (
@@ -1471,6 +1467,9 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
   ) };
   const moreTab = { id: 'more', label: 'More', icon: MoreHorizontal, title: 'More', body: (
     <div className="flex flex-col gap-2">
+      <Fold label="Areas" note={groundWords(search) || 'No area has been searched yet'}>
+        {areasTab.body}
+      </Fold>
       {ownerSees}
       {ownerReport}
       {ownSearch && (
@@ -1483,7 +1482,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
       {foot}
     </div>
   ) };
-  const helpTab = { id: 'help', label: 'Help', icon: HandHeart, tint: needed ? 'text-orange-600' : '', count: needed || '', title: 'Help', body: (
+  const helpTab = { id: 'help', label: 'Help', icon: HandHeart, news: needed ? `${needed} needed` : '', title: 'More ways to help', body: (
     <div className="flex flex-col gap-3">
       {joinRow}
       {open && status.key === 'lost' && <AskSarama caseNumber={caseRefNumber} name={name} />}
@@ -1491,35 +1490,39 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
     </div>
   ) };
   const guideText = c.finderGuide?.approach || '';
-  // "More than a week" has no one figure: a week, and more.
-  const whenFew = { say: caseTimeline(c), few: `${ageShort(c.lastSeenAt || c.createdAt)}${answerOf(c)?.atLeast ? '+' : ''}` };
-  const seenFew = latest ? { text: seenLine, few: [ageShort(latest.sightedAt), placeShort(seenSpot)].filter(Boolean).join(' · ') } : null;
+  // "More than a week" is not a week.
+  const whenFew = `Missing ${answerOf(c)?.atLeast ? 'over ' : ''}${lostWords(c.lastSeenAt || c.createdAt)}`;
+  const seenFew = latest ? { when: agoWords(latest.sightedAt), where: placeShort(seenSpot) } : null;
+  const guideTab = guideText || c.hasReward ? { id: 'guide', label: 'Tips', icon: Lightbulb, title: `If you see ${name}`, body: <FinderGuide name={name} guide={c.finderGuide} hasReward={c.hasReward} rewardAmount={c.rewardAmount} /> } : null;
+  // The second thing to do, for someone helping: say that they see the pet. With what its owner says not to do.
+  const dont = behaveShort(guideText);
+  const sawStep = (dark) => (
+    <Do n={2} title={`See ${shortName || seenName}?`} dark={dark}>
+      {dont.length > 0 && (
+        <p className="flex items-center gap-4">
+          {dont.map((w) => (
+            <NotThis key={w} dark={dark}>
+              {w}
+            </NotThis>
+          ))}
+          <span className="sr-only">{guideText}</span>
+        </p>
+      )}
+      <Ghost onClick={openSeen} tint="seen" dark={dark} icon={<Eye className={`h-5 w-5 ${dark ? 'text-orange-400' : 'text-orange-600'}`} aria-hidden="true" />}>
+        <span className="truncate">I see {shortName || seenName}!</span>
+      </Ghost>
+    </Do>
+  );
   const rail = canSearch ? (
     ownSearch ? (
-      <OwnerDesk desk={desk} flow={flow} name={name} caseNumber={caseRefNumber} onShare={share} updates={updates} narrow={narrow} talk={talk} tab={tab} onTab={setTab} rest={[areasTab, newsTab, moreTab]} />
+      <OwnerDesk desk={desk} flow={flow} name={name} caseNumber={caseRefNumber} onShare={share} updates={updates} narrow={narrow} talk={talk} tab={tab} onTab={setTab} rest={[newsTab, moreTab]} slot={stepSlot} />
     ) : (
       <Rail
         label={`More about the search for ${name}`}
         narrow={narrow}
         open={tab}
         onOpen={setTab}
-        lead={
-          guideText || c.hasReward
-            ? {
-                id: 'guide',
-                face: <Eye className="ml-1 h-6 w-6 shrink-0 text-orange-600" strokeWidth={2.2} aria-hidden="true" />,
-                text: (
-                  <span title={guideText} className="flex min-w-0 items-center gap-3.5">
-                    <span className="sr-only">If you see {name}: {guideText}</span>
-                    {behaveShort(guideText).length ? behaveShort(guideText).map((w) => <NotThis key={w}>{w}</NotThis>) : <span>If you see {shortName || seenName}</span>}
-                  </span>
-                ),
-                title: `If you see ${name}`,
-                body: <FinderGuide name={name} guide={c.finderGuide} hasReward={c.hasReward} rewardAmount={c.rewardAmount} />,
-              }
-            : null
-        }
-        tabs={[areasTab, newsTab, helpTab, moreTab]}
+        tabs={[helpTab, newsTab, guideTab, moreTab].filter(Boolean)}
       />
     )
   ) : null;
@@ -1558,8 +1561,10 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
         lat,
         lng,
         near: open,
-        sightings: open ? sightings.map((s) => ({ id: s.id, at: s.sightedAt, lat: s.latitude, lng: s.longitude, address: placeOnly(s.address) })) : [],
+        // Every place it was seen, while the sightings are what the reader has open. Otherwise the newest alone.
+        sightings: open && (!canSearch || tab === 'news') ? sightings.map((s) => ({ id: s.id, at: s.sightedAt, lat: s.latitude, lng: s.longitude, address: placeOnly(s.address) })) : [],
         mark,
+        plain: canSearch && tab !== 'news',
         // Their own place, read by their own browser and drawn for them (useMyPlace.js). It goes to the map and nowhere else.
         me: flow.step === 'taken' ? myPlace.place : null,
         placing,
@@ -1579,9 +1584,10 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
       aria-pressed={aerial === c.id}
       aria-label="The photo from above"
       title={aerial === c.id ? 'Show the map' : 'Show the photo from above'}
-      className={`${PILL} absolute right-2.5 z-[1000] w-10 justify-center lg:right-4 ${flow.step === 'taken' ? 'top-[110px] lg:top-[64px]' : 'top-2.5 lg:top-4'} ${screen ? '' : 'xl:right-[372px]'}`}
+      className={`${PILL} absolute right-2.5 z-[1000] gap-1.5 pl-3 pr-3.5 lg:right-4 ${flow.step === 'taken' ? 'top-[110px] lg:top-[64px]' : 'top-2.5 lg:top-4'} ${screen ? '' : 'xl:right-[372px]'}`}
     >
-      {aerial === c.id ? <MapIcon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" /> : <ImageIcon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />}
+      {aerial === c.id ? <MapIcon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" /> : <Satellite className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />}
+      {aerial === c.id ? 'Map' : 'Satellite'}
     </button>
   );
   const over = (
@@ -1684,6 +1690,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
           badge={caseBadge(c)}
           statusKey={status.key}
           looks=""
+          kind={`Lost ${species}`}
           lines={[]}
           sighting={null}
           figures={<PetFigures when={whenFew} seen={seenFew} />}
@@ -1691,13 +1698,10 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
           compact
           bare
         >
-          <div className="flex flex-col gap-2.5">
-            {!seeing.open && <AreaButton id={SEARCH_ID} flow={flow} name={seenName} fallbackHref={missionHref} size="md" head={false} dark={false} ownerName={callWho} />}
-            {plainPage && !isOwner && (
-              <Ghost onClick={openSeen} tint="seen" dark={false} icon={<Eye className="h-[18px] w-[18px] text-orange-600" aria-hidden="true" />}>
-                <span className="truncate">Seen {seenName}</span>
-              </Ghost>
-            )}
+          <div className="flex flex-col gap-4">
+            {!seeing.open && <AreaButton id={SEARCH_ID} flow={flow} name={seenName} fallbackHref={missionHref} size="md" dark={false} ownerName={callWho} />}
+            {plainPage && !isOwner && sawStep(false)}
+            {plainPage && isOwner && <div ref={setStepSlot} />}
             {isOwner && rail}
             {plainPage &&
               (isOwner
@@ -1739,7 +1743,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
             <div className="flex flex-col gap-2">
               {/* The one thing to do: the area to search next, opened here. Then the sighting, the owner's number
                   and the rest. */}
-              {!seeing.open && <AreaButton id={SEARCH_ID} flow={flow} name={seenName} fallbackHref={missionHref} size="md" head={false} dark={false} ownerName={callWho} />}
+              {!seeing.open && <AreaButton id={SEARCH_ID} flow={flow} name={seenName} fallbackHref={missionHref} size="md" dark={false} ownerName={callWho} />}
               <Ghost onClick={openSeen} tint="seen" dark={false} icon={<Eye className="h-[18px] w-[18px] text-orange-600" aria-hidden="true" />}>
                 <span className="truncate">I&apos;ve seen {seenName}</span>
               </Ghost>
@@ -1791,18 +1795,18 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
               {/* The card's own slide is on the screen, just above: the bar does not say it twice. */}
               {!partSeen && (
                 <button type="button" onClick={() => openArea()} className={BAR_SEARCH}>
-                  <span className={BAR_WORDS}>{flow.held ? 'Your area' : flow.next ? searchLabelShort(flow.next) : `Help search for ${barSeen}`}</span>
+                  <span className={BAR_WORDS}>{flow.held ? 'Your area' : canSearch && flow.next ? 'Start' : flow.next ? searchLabelShort(flow.next) : `Help search for ${barSeen}`}</span>
                 </button>
               )}
               {partSeen ? (
                 <button type="button" onClick={openSeen} className={BAR_SEEN_WIDE}>
                   <Eye className="h-5 w-5 shrink-0 text-orange-600" aria-hidden="true" />
-                  <span className="truncate">I&apos;ve seen {seenName}</span>
+                  <span className="truncate">I see {seenName}!</span>
                 </button>
               ) : (
                 <button type="button" onClick={openSeen} aria-label={`I've seen ${name}`} className={BAR_SEEN}>
                   <Eye className="h-[18px] w-[18px] shrink-0 text-orange-600" aria-hidden="true" />
-                  <span className={BAR_SMALL}>I&apos;ve seen {barSeen}</span>
+                  <span className={BAR_SMALL}>I see {barSeen}!</span>
                 </button>
               )}
               {phone ? (
@@ -1941,7 +1945,12 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
       <>
         <AreaButton flow={flow} name={name} fallbackHref={missionHref} />
         {stepCard(true)}
-        {plainPage && ownerLinks(true)}
+        {plainPage && (
+          <>
+            <div ref={setStepSlot} />
+            {ownerLinks(true)}
+          </>
+        )}
       </>
     );
   } else if (open && isOwner) {
@@ -1966,9 +1975,13 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
         {stepCard(true)}
         {plainPage && (
           <>
-            <Ghost onClick={openSeen} tint="seen" icon={<Eye className="h-[18px] w-[18px] text-orange-400" aria-hidden="true" />}>
-              <span className="truncate">{canSearch ? `Seen ${name}` : `I've seen ${name}`}</span>
-            </Ghost>
+            {canSearch ? (
+              sawStep(true)
+            ) : (
+              <Ghost onClick={openSeen} tint="seen" icon={<Eye className="h-[18px] w-[18px] text-orange-400" aria-hidden="true" />}>
+                <span className="truncate">I&apos;ve seen {name}</span>
+              </Ghost>
+            )}
             {/* The number itself is the label: eight of ten people in the 2026-11-09 walks looked for the digits on
                 the first screen and found an icon, or small grey text that phones did not show. */}
             {quietRow(true, [
@@ -1992,9 +2005,9 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
     return {
       ...shown,
       left: (
-        <article className="flex shrink-0 flex-col gap-4 rounded-2xl bg-midnight-900 p-4 shadow-[0_10px_15px_-3px_rgba(15,23,42,0.25)]">
-          <PetHead key={c.id} c={c} title={title} alt={`Photo of ${title}`} when={whenFew} seen={seenFew} />
-          <div id={ACTIONS_ID} className="flex flex-col gap-2.5">
+        <article className="flex shrink-0 flex-col gap-4 rounded-2xl bg-midnight-900 p-4 pb-2.5 shadow-[0_10px_15px_-3px_rgba(15,23,42,0.25)] !gap-3.5">
+          <PetHead key={c.id} c={c} title={title} alt={`Photo of ${title}`} kind={`Lost ${species}`} when={whenFew} seen={seenFew} />
+          <div id={ACTIONS_ID} className="flex flex-col gap-3.5 border-t border-white/10 pt-3">
             {actions}
           </div>
         </article>

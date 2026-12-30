@@ -44,16 +44,16 @@
  * it. `flow` is useAreaSearch's.
  */
 import { useState } from 'react';
-import { ChevronDown, Eye, History, LocateFixed, PawPrint, Phone, Printer, Send, Timer, TriangleAlert } from 'lucide-react';
+import { ChevronDown, Eye, LocateFixed, PawPrint, Phone, Printer, Send, Timer, TriangleAlert } from 'lucide-react';
 import ReadSheet from '@/app/mission-control/components/ReadSheet';
 import { SAFETY_RULES, SAFETY_AGREEMENT, searchTraining } from '@/app/lib/safetyRules';
 import { briefFor } from '@/app/lib/brief';
 import { inWords } from '@/app/lib/searchCircle';
-import { COVER_CHOICES, SEARCHED_DONE, SEARCHED_SLIDE, areaLine, askedLine, canTake, cautionLines, fullLine, heldLabel, inOrder, mineLine, minutesLine, pawsLeft, searchLabelShort, slideLabel, whereLine, wordHead } from '@/app/lib/areaSearch';
+import { COVER_CHOICES, SEARCHED_DONE, SEARCHED_SLIDE, areaLine, askedLine, canTake, cautionLines, fullLine, heldLabel, inOrder, mineLine, minutesLine, pawsLeft, slideLabel, whereLine, wordHead } from '@/app/lib/areaSearch';
 import { Ghost, Lit, Slide } from '@/app/rescue-forces/[id]/(tabs)/kit';
 import { EYEBROW, TITLE, FIELD, TONES, capital, Problem, Back } from './stepKit';
-import { ageShort, areaShort } from '@/app/lib/glance';
-import { Dial, Hazards } from './Glance';
+import { agoWords } from '@/app/lib/glance';
+import { Dial, Do, Hazards, HowItGoes } from './Glance';
 import useShown from './useShown';
 import { AreaControls, areaRecord } from './SearchControls';
 import { areaActs, recordTitle } from '@/app/lib/searchDesk';
@@ -193,7 +193,7 @@ function Fold({ label, t, children }) {
  * a computer). A phone's sheet has the slide alone, with how the area
  * stands under it.
  */
-export function AreaButton({ flow, name, fallbackHref, size = 'lg', dark = true, id = undefined, head = true, ownerName = 'the owner' }) {
+export function AreaButton({ flow, name, fallbackHref, size = 'lg', dark = true, id = undefined, n = 1, ownerName = 'the owner' }) {
   if (flow.on && flow.step !== 'look') return null;
   const t = TONES[dark ? 'dark' : 'light'];
   if (!flow.on || (flow.ready && !flow.has)) {
@@ -220,38 +220,19 @@ export function AreaButton({ flow, name, fallbackHref, size = 'lg', dark = true,
       </Ghost>
     );
   }
-  const note = [areaLine(next), minutesLine(next)].filter(Boolean).join('. ');
-  const age = ageShort(next.searchedAt);
+  const note = [`${next.name}. ${areaLine(next)}`, minutesLine(next)].filter(Boolean).join('. ');
+  // The map shows it in yellow, with "Search here" on it: that is its name here too. "The middle" and "the north
+  // side" are how the search keeps count, and told nobody where to go.
+  const title = /^seen-/.test(next.key) ? `Go where ${name} was seen` : 'Search the yellow area';
   return (
-    <>
-      {/* The area to search next: where in the circle, how long since anyone did, and how long it takes. */}
-      <div className="flex items-center gap-3.5">
-        <Dial areas={flow.areas} next={next.key} size={head ? 64 : 56} dark={dark} />
-        <div className="min-w-0">
-          <p className={`text-[22px] font-bold leading-7 ${t.head}`}>
-            <span className="sr-only">Next: {inWords(next.name)}. {note}.</span>
-            <span aria-hidden="true">{areaShort(next)}</span>
-          </p>
-          <p aria-hidden="true" className={`flex items-center gap-4 text-[15px] font-semibold leading-5 ${t.soft}`}>
-            <span title={areaLine(next)} className="inline-flex items-center gap-1.5">
-              <History className="h-[17px] w-[17px]" strokeWidth={2.2} />
-              {age || 'New'}
-            </span>
-            {Number(next.minutes) > 0 && (
-              <span title={minutesLine(next)} className="inline-flex items-center gap-1.5">
-                <Timer className="h-[17px] w-[17px]" strokeWidth={2.2} />
-                {next.minutes}m
-              </span>
-            )}
-          </p>
-        </div>
-      </div>
+    <Do n={n} title={title} say={note} side={Number(next.minutes) > 0 ? `${next.minutes} min` : ''} dark={dark}>
       <Asked flow={flow} area={next} t={t} />
       <Hazards area={next} dark={dark} />
-      <Slide id={id} idle={capital(searchLabelShort(next))} done={heldLabel(next)} tone="teal" dark={dark} size={size} onDone={() => flow.go(next.key)} busy={flow.going} />
+      <Slide id={id} idle="Start searching" aria-label={slideLabel(next)} done={heldLabel(next)} tone="teal" dark={dark} size={size} onDone={() => flow.go(next.key)} busy={flow.going} />
+      <HowItGoes dark={dark} />
       <Problem t={t}>{flow.problem}</Problem>
       <Said flow={flow} t={t} who={ownerName} />
-    </>
+    </Do>
   );
 }
 
@@ -505,16 +486,15 @@ function TakenStep({ flow, t, dark, seenName, lines, own, ownerName, phone, call
     <section aria-label="Your area" className="flex flex-col gap-2.5">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3.5">
-          <Dial areas={flow.areas} held={area.key} size={56} dark={dark} />
+          <Dial areas={flow.areas} next={area.key} size={56} dark={dark} />
           <div className="min-w-0">
             <h2 className={`text-[22px] font-bold leading-7 ${t.head}`}>
               <span className="sr-only">Your area: {area.name}. {mineLine(area)}</span>
-              <span aria-hidden="true">{areaShort(area)}</span>
+              <span aria-hidden="true">Look in the yellow area</span>
             </h2>
-            <p aria-hidden="true" title={mineLine(area)} className={`inline-flex items-center gap-1.5 text-[15px] font-semibold leading-5 ${dark ? 'text-teal-300' : 'text-teal-700'}`}>
+            <p aria-hidden="true" title={mineLine(area)} className={`inline-flex items-center gap-1.5 text-[15px] font-semibold leading-5 ${t.soft}`}>
               <Timer className="h-[17px] w-[17px]" strokeWidth={2.2} />
-              {ageShort(area.claimedAt) || 'now'}
-              {Number(area.minutes) > 0 && ` / ${area.minutes}m`}
+              {Number(area.minutes) > 0 ? `About ${area.minutes} min` : agoWords(area.claimedAt)}
             </p>
           </div>
         </div>
@@ -524,10 +504,10 @@ function TakenStep({ flow, t, dark, seenName, lines, own, ownerName, phone, call
         </button>
       </div>
       {told && <Caution lines={caution} t={t} />}
-      <Slide idle="Searched" done="Searched" aria-label={SEARCHED_SLIDE} tone="green" dark={dark} size="md" onDone={flow.searched} disabled={flow.busy} />
+      <Slide idle="Done searching" done="Done" aria-label={SEARCHED_SLIDE} tone="green" dark={dark} size="md" onDone={flow.searched} disabled={flow.busy} />
       {onSeen && (
         <Ghost onClick={onSeen} tint="seen" dark={dark} icon={<Eye className={`h-[18px] w-[18px] ${dark ? 'text-orange-400' : 'text-orange-600'}`} aria-hidden="true" />}>
-          <span className="truncate">Seen {seenName}</span>
+          <span className="truncate">I see {seenName}!</span>
         </Ghost>
       )}
       <Problem t={t}>{flow.problem}</Problem>

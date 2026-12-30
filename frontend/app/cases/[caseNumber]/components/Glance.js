@@ -10,7 +10,7 @@
  * A symbol is only quicker for someone who knows it, so each has a word or
  * a figure beside it and its sentence for a screen reader and on hover.
  */
-import { Ban, Camera, Car, Clock, DoorOpen, Eye, FileText, Hospital, Megaphone, MessageSquare, Navigation, Share2, Shirt, Soup, TrainFront, UserPlus, Waves, Box, Plus, Map as MapIcon } from 'lucide-react';
+import { Ban, Camera, Car, ChevronRight, CircleCheck, Clock, DoorOpen, Eye, FileText, Footprints, Hospital, Megaphone, MessageSquare, Navigation, Share2, Shirt, Soup, TrainFront, UserPlus, Waves, Box, Plus, Map as MapIcon } from 'lucide-react';
 import { RING } from '@/app/lib/searchCircle';
 import { hazardsShort } from '@/app/lib/glance';
 import { cautionLines } from '@/app/lib/areaSearch';
@@ -42,7 +42,7 @@ export function Dial({ areas = [], next = '', held = '', size = 60, dark = true,
   const own = areas.filter((x) => x.ring === RING.MIDDLE || x.ring === RING.SIDE);
   const edge = dark ? '#0f172a' : '#ffffff';
   const bare = dark ? '#475569' : '#cbd5e1';
-  const paint = (x) => (x.key === held || x.taken || x.on > 0 ? { fill: TEAL } : x.key === next ? { fill: YELLOW } : x.strength > 0 ? { fill: GREEN, fillOpacity: 0.35 + 0.65 * x.strength } : { fill: bare });
+  const paint = (x) => (x.key === next ? { fill: YELLOW } : x.key === held || x.taken || x.on > 0 ? { fill: TEAL } : x.strength > 0 ? { fill: GREEN, fillOpacity: 0.35 + 0.65 * x.strength } : { fill: bare });
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" className="shrink-0" role={label ? 'img' : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : true}>
       {[...own].sort((x, y) => y.ring - x.ring).map((x) => (
@@ -71,6 +71,49 @@ export function Fact({ icon: Icon, children, say = '', className = '', iconClass
   );
 }
 
+/**
+ * One thing to do, numbered: what it is in the largest words on the page, and its one control under it.
+ *
+ * Founder, 2026-12-30, of the page in symbols alone: "im still confused can you take the nextstep and make it
+ * CLEAR peopel are dumber thanme". Symbols and figures ("Middle", "3d", "0/5") were quick only for someone who
+ * already knew them. So the page answers one question, what do I do now, and says it as a person would.
+ */
+export function Do({ n, title, say = '', side = '', dark = true, children }) {
+  return (
+    <section className="flex flex-col gap-2.5">
+      <div className="flex items-center gap-3">
+        <span aria-hidden="true" className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[18px] font-extrabold ${n === 1 ? 'bg-flash-400 text-midnight-900' : dark ? 'bg-white/15 text-white' : 'bg-midnight-100 text-midnight-900'}`}>{n}</span>
+        <h2 className={`min-w-0 flex-1 text-[19px] font-bold leading-6 ${dark ? 'text-white' : 'text-midnight-900'}`}>
+          {title}
+          {say && <span className="sr-only">. {say}</span>}
+        </h2>
+        {side && <span aria-hidden="true" className={`shrink-0 text-[15px] font-semibold ${dark ? 'text-midnight-300' : 'text-midnight-600'}`}>{side}</span>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** What "Start" leads to, as three pictures: walk there, look, say you are done. */
+export function HowItGoes({ dark = true }) {
+  const steps = [
+    [Footprints, 'Walk there'],
+    [Eye, 'Look'],
+    [CircleCheck, 'Tap Done'],
+  ];
+  return (
+    <ol className={`flex items-center justify-between text-[14px] font-semibold leading-5 ${dark ? 'text-midnight-200' : 'text-midnight-700'}`}>
+      {steps.map(([Icon, word], i) => (
+        <li key={word} className="flex items-center gap-1.5 whitespace-nowrap">
+          {i > 0 && <ChevronRight className="-ml-1 mr-0.5 h-4 w-4 opacity-50" aria-hidden="true" />}
+          <Icon className={`h-5 w-5 ${dark ? 'text-flash-400' : 'text-midnight-900'}`} strokeWidth={2.2} aria-hidden="true" />
+          {word}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 const HAZARD_ICON = { road: Car, rail: TrainFront, water: Waves };
 
 /**
@@ -90,8 +133,10 @@ export function Hazards({ area, dark = true }) {
           return (
             <span key={h.kind} className="flex min-w-0 items-center gap-2 text-[14px] font-bold leading-5">
               <Icon className="h-5 w-5 shrink-0" strokeWidth={2.2} aria-hidden="true" />
-              <span className="min-w-0 truncate">{h.names}</span>
-              <span className="ml-auto shrink-0 text-[13px] font-semibold opacity-90">{h.act}</span>
+              <span className="min-w-0">
+                <span className="block truncate">{h.what}</span>
+                <span className="block text-[13px] font-semibold leading-[17px] opacity-90">{h.act}</span>
+              </span>
             </span>
           );
         })}
@@ -106,11 +151,10 @@ export function Hazards({ area, dark = true }) {
 }
 
 /** "No chasing": the thing itself, struck out. */
-export function NotThis({ children }) {
+export function NotThis({ children, dark = false }) {
   return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[15px] font-bold text-red-700">
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-[15px] font-bold ${dark ? 'text-red-300' : 'text-red-700'}`}>
       <Ban className="h-[18px] w-[18px]" strokeWidth={2.6} aria-hidden="true" />
-      <span className="sr-only">Do not: </span>
       {children}
     </span>
   );

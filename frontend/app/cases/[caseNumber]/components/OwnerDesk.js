@@ -46,6 +46,7 @@
  * in place: the plan is under Sarama's.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronDown, ChevronRight, Copy, ExternalLink, ImageDown, Info, ListChecks, MessageSquare, Navigation, Phone, Printer, Send, Users } from 'lucide-react';
 import AskSarama from '@/app/components/AskSarama';
 import SaramaFace from '@/app/components/SaramaFace';
@@ -55,7 +56,7 @@ import { CHECK_EVERY_HOURS, KEPT_KINDS, dueCheck } from '@/app/lib/searchPlan';
 import { actLabel, askedWords, canAsk, deskTips, myLine, newsSighting, personLine, planSteps, talkLines, teamOf, unanswered } from '@/app/lib/searchDesk';
 import { Key } from '@/app/rescue-forces/[id]/(tabs)/kit';
 import Rail from './Rail';
-import { TASK_ICON, TASK_WORD, TIP_ICON } from './Glance';
+import { Do, TASK_ICON, TASK_WORD, TIP_ICON } from './Glance';
 import useShown from './useShown';
 
 const CARD = 'rounded-2xl bg-white p-4 shadow-[0_10px_15px_-3px_rgba(15,23,42,0.16),0_4px_6px_-4px_rgba(15,23,42,0.1)]';
@@ -630,11 +631,8 @@ function TeamBody({ team, held, next, lines, desk, now, name, writeTo, setWriteT
   );
 }
 
-/** "1/8": how many of the plan's tasks are on the list or done. */
-function setUpCount(steps) {
-  const own = steps.filter((s) => s.kind !== 'OTHER');
-  return own.length ? `${own.filter((s) => s.state === 'done' || s.state === 'part').length}/${own.length}` : '';
-}
+/** The button of the card's second step: plain, white on navy and navy on white, so the slide above it stays the one thing lit. */
+const stepButton = (dark) => `flex h-12 min-h-0 w-full items-center justify-center gap-2.5 rounded-2xl text-[17px] font-bold transition disabled:opacity-60 ${dark ? 'bg-white text-midnight-900 hover:bg-midnight-100' : 'bg-midnight-900 text-white hover:bg-midnight-800'}`;
 
 /* ----------------------------------- The whole ----------------------------------- */
 
@@ -645,7 +643,7 @@ function setUpCount(steps) {
  * pet's page. `narrow`: a phone's sheet. `talk`: the page was opened from
  * the notice of a word (`?talk=1`: app/lib/searchHome.js).
  */
-export default function OwnerDesk({ desk, flow, name, caseNumber, onShare, updates = null, narrow = false, talk = false, tab = '', onTab, rest = [] }) {
+export default function OwnerDesk({ desk, flow, name, caseNumber, onShare, updates = null, narrow = false, talk = false, tab = '', onTab, rest = [], slot = null }) {
   const now = useNow();
   const [at, setAt] = useState(0);
   const [picking, setPicking] = useState(false);
@@ -771,55 +769,60 @@ export default function OwnerDesk({ desk, flow, name, caseNumber, onShare, updat
   );
   const ask = <AskSarama caseNumber={caseNumber} name={name} inside className="mt-3 border-t border-midnight-200 pt-3" />;
 
+  // What she would do next is the second thing to do on the pet's own card, under the search (CasePageClient.js holds
+  // its place there). One thing, in the words of someone telling a friend, with one button.
+  const act = tip?.acts[0] || null;
+  const Icon = tip ? TIP_ICON[tip.icon] || TASK_ICON[tip.icon] || TIP_ICON.goal : null;
+  const step2 =
+    tip && slot ? (
+      <div ref={newsShown ? newsBox : null}>
+        <Do n={2} title={tip.few} say={tip.short} dark={!narrow}>
+          {act.do === 'go' ? (
+            <a href={act.href} target="_blank" rel="noopener noreferrer" onClick={() => run(act)} className={stepButton(!narrow)}>
+              <Navigation className="h-5 w-5" aria-hidden="true" />
+              {actLabel(act)}
+            </a>
+          ) : (
+            <button type="button" disabled={Boolean(desk.busy)} onClick={() => run(act)} className={stepButton(!narrow)}>
+              <Icon className="h-5 w-5" strokeWidth={2.2} aria-hidden="true" />
+              {{ ask: `Ask ${act.name || ''}`.trim(), answer: 'Answer', checked: 'Done', setup: 'Show me how', share: 'Share' }[act.do] || actLabel(act)}
+            </button>
+          )}
+          {tip.note && <p className={`text-[13px] font-medium leading-[18px] ${narrow ? 'text-midnight-600' : 'text-midnight-300'}`}>{tip.note}</p>}
+        </Do>
+      </div>
+    ) : null;
+
   return (
     <div ref={lineBox} className={narrow ? 'scroll-mb-24' : ''}>
+      {slot && createPortal(step2, slot)}
       <Rail
         label="Running the search"
         narrow={narrow}
         open={tab}
         onOpen={openTab}
-        lead={{
-          id: 'sarama',
-          face: <SaramaFace size={36} />,
-          text: tip ? (
-            <>
-              {(() => {
-                const Icon = TIP_ICON[tip.icon] || TASK_ICON[tip.icon] || TIP_ICON.goal;
-                return <Icon className={`h-[22px] w-[22px] shrink-0 ${tip.icon === 'seen' ? 'text-orange-600' : 'text-midnight-700'}`} strokeWidth={2.1} aria-hidden="true" />;
-              })()}
-              <span className="sr-only">{tip.short}</span>
-              <span aria-hidden="true" className="min-w-0 truncate">{tip.few}</span>
-            </>
-          ) : (
-            'Next'
-          ),
-          lookRef: newsShown && !guide ? newsBox : null,
-          // The pet was seen: the way there is on her line itself, one tap away. A link cannot sit inside a button.
-          aside: way && !guide && (
-            <a href={way.href} target="_blank" rel="noopener noreferrer" onClick={() => run(way)} className="rf-key mr-3 h-10 shrink-0 px-3.5 text-sm">
-              <Navigation className="h-4 w-4" aria-hidden="true" />
-              {actLabel(way)}
-            </a>
-          ),
-          // What the way there also does, said where it is pressed.
-          note: way && !guide && tip.note ? <p className={`${SOFT} pb-2.5 pl-[58px] pr-3`}>{tip.note}</p> : null,
-          title: 'Next',
-          body: (
-            <div ref={guideBox} className="flex flex-col gap-3">
-              {tipPart}
-              {tips.length > 1 && (
-                <button type="button" onClick={nextTip} className={`${SMALL} self-start`}>
-                  What else? {tipAt + 1} of {tips.length}
-                </button>
-              )}
-              {ask}
-            </div>
-          ),
-        }}
         tabs={[
-          { id: 'plan', label: 'Plan', icon: ListChecks, count: setUpCount(steps), title: 'Plan', sub: '', body: planPart || <p className={SOFT}>Reading the plan.</p> },
-          { id: 'team', label: 'Team', icon: Users, tint: team.out.length || flow.held ? 'text-teal-600' : '', count: people ? team.count : 0, news: waiting > 0 ? `${waiting} new` : '', title: 'Team', sub: '', body: <div ref={teamBox}>{teamPart}</div> },
-          ...rest,
+          { id: 'plan', label: 'To do', icon: ListChecks, title: 'To do', body: planPart || <p className={SOFT}>Reading the plan.</p> },
+          { id: 'team', label: 'Team', icon: Users, news: waiting > 0 ? `${waiting} new` : '', title: people ? `Team (${team.count})` : 'Team', body: <div ref={teamBox}>{teamPart}</div> },
+          ...rest.slice(0, -1),
+          {
+            id: 'sarama',
+            label: 'Ask',
+            face: <SaramaFace size={26} />,
+            title: 'Ask Sarama',
+            body: (
+              <div ref={guideBox} className="flex flex-col gap-3">
+                {tipPart}
+                {tips.length > 1 && (
+                  <button type="button" onClick={nextTip} className={`${SMALL} self-start`}>
+                    What else?
+                  </button>
+                )}
+                {ask}
+              </div>
+            ),
+          },
+          ...rest.slice(-1),
         ]}
       />
     </div>

@@ -145,7 +145,7 @@ export function LatestSighting({ s, mapHref = '#pet-map' }) {
   );
 }
 
-export default function PhoneTop({ c, title, alt, badge, statusKey, looks, lines, sighting, actionsId, children, compact = false, bare = false, chip = '', seen = null, figures = null }) {
+export default function PhoneTop({ c, title, alt, badge, statusKey, looks, lines, sighting, actionsId, children, compact = false, bare = false, chip = '', seen = null, figures = null, kind = '' }) {
   if (compact) {
     return (
       <header>
@@ -154,6 +154,7 @@ export default function PhoneTop({ c, title, alt, badge, statusKey, looks, lines
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <h1 className="min-w-0 truncate text-[22px] font-bold leading-7 tracking-tight text-midnight-900">{title}</h1>
+              {kind && <span className="shrink-0 whitespace-nowrap rounded-md bg-red-600 px-2 py-0.5 text-[12px] font-extrabold uppercase leading-4 tracking-[0.06em] text-white">{kind}</span>}
               {/* Whose page this is, for the person running the search: "Your pet". */}
               {chip && <span className="shrink-0 whitespace-nowrap rounded-full bg-midnight-900 px-2.5 py-0.5 text-xs font-bold leading-[18px] text-white">{chip}</span>}
             </div>

@@ -1280,3 +1280,60 @@
   --c0: #facc15;
   --c1: #fde047;
 }
+
+/* "Search here", on the top edge of a circle, with a point down into it. */
+.rf-flag {
+  position: absolute;
+  bottom: 6px;
+  left: 0;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 9999px;
+  background: #facc15;
+  color: #0f172a;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 22px;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.28);
+  animation: rf-flag 1.6s ease-in-out infinite;
+}
+.rf-flag::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  margin-left: -7px;
+  margin-top: -1px;
+  border: 7px solid transparent;
+  border-top-color: #facc15;
+  border-bottom: 0;
+}
+@keyframes rf-flag {
+  0%,
+  100% {
+    transform: translate(-50%, 0);
+  }
+  50% {
+    transform: translate(-50%, -5px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rf-flag {
+    animation: none;
+  }
+}
+/* Under the pet's own pin: this is where it was lost. */
+.rf-ground-label.is-lost {
+  top: 30px;
+  left: 0;
+  transform: translateX(-50%);
+  background: #dc2626;
+  color: #ffffff;
+  font-weight: 800;
+}
+/* With a pet open the map is about that pet: how many others share its spot is the force's page's to say. */
+.force-map.is-pet .force-pet-count,
+.force-map.is-pet .force-pet-behind {
+  display: none;
+}

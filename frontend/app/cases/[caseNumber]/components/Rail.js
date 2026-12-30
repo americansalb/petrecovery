@@ -56,10 +56,10 @@ export default function Rail({ lead = null, tabs, open, onOpen, narrow = false, 
             onClick={() => toggle(t.id)}
             aria-expanded={open === t.id}
             aria-controls={`rail-${t.id}`}
-            className={`relative flex h-[62px] min-h-0 min-w-0 flex-col items-center justify-center gap-1 text-[12px] font-semibold leading-4 transition-colors ${open === t.id ? 'text-midnight-900' : 'text-midnight-500 hover:text-midnight-900'}`}
+            className={`relative flex h-[62px] min-h-0 min-w-0 flex-col items-center justify-center gap-1 text-[13px] font-semibold leading-4 transition-colors ${open === t.id ? 'text-midnight-900' : 'text-midnight-500 hover:text-midnight-900'}`}
           >
             <span className="relative flex items-center gap-1">
-              <t.icon className={`h-[22px] w-[22px] ${t.tint || 'text-midnight-700'}`} strokeWidth={2.1} aria-hidden="true" />
+              {t.face || <t.icon className={`h-[23px] w-[23px] ${t.tint || 'text-midnight-700'}`} strokeWidth={2.1} aria-hidden="true" />}
               {/* How much is in it: a count anyone can check by opening it. */}
               {t.count ? <span className="text-[15px] font-bold leading-5 tabular-nums text-midnight-900">{t.count}</span> : null}
               {t.news && <span className="absolute -left-1 -top-1 h-2.5 w-2.5 rounded-full bg-orange-500 ring-2 ring-white" />}
