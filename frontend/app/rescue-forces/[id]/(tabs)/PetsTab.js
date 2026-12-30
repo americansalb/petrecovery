@@ -765,6 +765,8 @@ export default function PetsTab({ justCreated = false, today }) {
     <>
       <Stage
         scene={inPet ? view.scene : 'force'}
+        // With a pet open there is no force's row above the map (ForceShell.js).
+        alone={inPet}
         screen={inPet ? view.screen || false : false}
         scrollLeft={inPet}
         leftClass={inPet ? '' : 'is-force'}

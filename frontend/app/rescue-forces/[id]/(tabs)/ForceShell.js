@@ -349,69 +349,40 @@ export default function ForceShell({ data, children }) {
   return (
     <ForceContext.Provider value={context}>
       <div className="min-h-screen bg-white">
-        {/* Computer: the force, its tabs and its one action in a single row under the navbar. */}
-        <div className="sticky top-16 z-30 hidden h-14 items-center gap-3 border-b border-midnight-200 bg-white px-6 lg:flex">
-          {petRef ? (
-            <Link
-              href={base}
-              prefetch={false}
-              onClick={(e) => plainClick(e) && (e.preventDefault(), closePet())}
-              aria-label={`Back to ${force.name}`}
-              title={`Back to ${force.name}`}
-              className="-ml-2 flex h-9 min-h-0 w-9 min-w-0 shrink-0 items-center justify-center rounded-lg text-midnight-500 hover:bg-midnight-50 hover:text-midnight-900"
-            >
-              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-            </Link>
-          ) : (
+        {/* Computer: the force, its tabs and its one action in a single row under the navbar. Not with a pet open: the
+            row is the force's, and Needs and Discussion beside the pet's own Plan, Team and Areas were two menus for
+            one page (founder, 2026-12-30: "why is there is till the needs discssuinb tab ugh this is so confusong").
+            The way back is the force's name on the map, as on a phone. */}
+        {!petRef && (
+          <div className="sticky top-16 z-30 hidden h-14 items-center gap-3 border-b border-midnight-200 bg-white px-6 lg:flex">
             <Link href="/rescue-forces" aria-label="All Rescue Forces" title="All Rescue Forces" className="-ml-2 flex h-9 min-h-0 w-9 min-w-0 shrink-0 items-center justify-center rounded-lg text-midnight-500 hover:bg-midnight-50 hover:text-midnight-900">
               <ChevronLeft className="h-5 w-5" aria-hidden="true" />
             </Link>
-          )}
-          <ForceBadge force={force} className="h-9 w-9 rounded-[10px]" />
-          {petRef ? (
-            // The pet is inside the force's page: the force's name is the way back, and the pet's name the place.
-            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2">
-              <Link
-                href={base}
-                prefetch={false}
-                onClick={(e) => plainClick(e) && (e.preventDefault(), closePet())}
-                className="min-h-0 min-w-0 truncate text-[21px] font-bold leading-7 tracking-tight text-midnight-500 hover:text-midnight-900"
-              >
-                {force.name}
-              </Link>
-              <ChevronRight className="h-[18px] w-[18px] shrink-0 text-midnight-400" aria-hidden="true" />
-              <span aria-current="page" className="min-w-0 max-w-[14rem] truncate text-[21px] font-bold leading-7 tracking-tight text-midnight-900">
-                {petName}
-              </span>
-            </nav>
-          ) : (
+            <ForceBadge force={force} className="h-9 w-9 rounded-[10px]" />
             <h1 className="min-w-0 truncate text-[21px] font-bold leading-7 tracking-tight text-midnight-900">{force.name}</h1>
-          )}
-          {/* The force's own page says who is in it. With a pet open the row is the way back and the tabs. */}
-          {!petRef && (
             <span className="ml-2 min-w-0">
               <MembersLink withLeader />
             </span>
-          )}
-          {!force.isActive && <span className="shrink-0 rounded-full bg-midnight-100 px-3 py-1 text-sm font-medium text-midnight-700">Waiting to be activated</span>}
-          <ForceTabs className="ml-auto shrink-0 self-stretch pl-3" />
-          <div className={`ml-auto shrink-0 items-center gap-2 ${petRef ? 'hidden' : 'flex'}`}>
-            {/* On the Pets tab the duty switch is on the map; on the other tabs it is here. */}
-            {viewer.isMember && !onPets && <DutyInline />}
-            {viewer.isMember ? (
-              <Line onClick={() => setSheet('member')} strong className="!h-10 !min-h-0 !px-3.5 !text-sm" icon={<Check className="h-4 w-4" strokeWidth={2.6} aria-hidden="true" />}>
-                Member
-              </Line>
-            ) : (
-              <span>
-                <JoinButton size="sm" />
-              </span>
-            )}
-            <button type="button" onClick={share} aria-label={`Share ${force.name}`} className="rf-line flex h-10 min-h-0 w-10 min-w-0 shrink-0 items-center justify-center border-2 border-midnight-200 text-midnight-900">
-              <Share2 className="h-[18px] w-[18px]" aria-hidden="true" />
-            </button>
+            {!force.isActive && <span className="shrink-0 rounded-full bg-midnight-100 px-3 py-1 text-sm font-medium text-midnight-700">Waiting to be activated</span>}
+            <ForceTabs className="ml-auto shrink-0 self-stretch pl-3" />
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              {/* On the Pets tab the duty switch is on the map; on the other tabs it is here. */}
+              {viewer.isMember && !onPets && <DutyInline />}
+              {viewer.isMember ? (
+                <Line onClick={() => setSheet('member')} strong className="!h-10 !min-h-0 !px-3.5 !text-sm" icon={<Check className="h-4 w-4" strokeWidth={2.6} aria-hidden="true" />}>
+                  Member
+                </Line>
+              ) : (
+                <span>
+                  <JoinButton size="sm" />
+                </span>
+              )}
+              <button type="button" onClick={share} aria-label={`Share ${force.name}`} className="rf-line flex h-10 min-h-0 w-10 min-w-0 shrink-0 items-center justify-center border-2 border-midnight-200 text-midnight-900">
+                <Share2 className="h-[18px] w-[18px]" aria-hidden="true" />
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Phone, Needs and Discussion: the map leads, with the way back on it. The Pets tab lays its own out. */}
         {!onPets && (

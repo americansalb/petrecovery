@@ -844,7 +844,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
         </button>
       )}
       {around ? (
-        <Link href={`/rescue-forces/${around.force.id}`} prefetch={false} onClick={backInPlace} className={`${PILL} absolute left-2.5 top-2.5 z-[1000] max-w-[calc(100%-70px)] gap-0.5 pl-2 pr-3.5 lg:hidden`}>
+        <Link href={`/rescue-forces/${around.force.id}`} prefetch={false} onClick={backInPlace} className={`${PILL} absolute left-2.5 top-2.5 z-[1000] max-w-[calc(100%-70px)] gap-0.5 pl-2 pr-3.5 lg:left-[416px] lg:top-4 lg:max-w-[280px]`}>
           <ChevronLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
           <span className="truncate">{around.force.name}</span>
         </Link>
@@ -1434,7 +1434,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
       {foot}
     </div>
   ) };
-  const helpTab = { id: 'help', label: 'Help', icon: HandHeart, news: '', title: 'Other ways to help', sub: [needed ? `${needed} needed` : '', room?.party ? 'A search party' : ''].filter(Boolean).join(' · ') || 'By car, from home, with gear', body: (
+  const helpTab = { id: 'help', label: 'Help', icon: HandHeart, news: needed ? `${needed} needed` : '', title: 'Other ways to help', sub: [needed ? `${needed} needed` : '', room?.party ? 'A search party' : ''].filter(Boolean).join(' · ') || 'By car, from home, with gear', body: (
     <div className="flex flex-col gap-3">
       {joinRow}
       {open && status.key === 'lost' && <AskSarama caseNumber={caseRefNumber} name={name} />}
@@ -1442,6 +1442,8 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
     </div>
   ) };
   const guideText = c.finderGuide?.approach || '';
+  // Under the name: what someone looking for the pet needs to know it by, and how long. Its owner knows it.
+  const looksLine = isOwner || !caseDescriptor(c) ? caseTimeline(c) : `${caseDescriptor(c)} · ${caseTimeline(c)}`;
   const rail = canSearch ? (
     ownSearch ? (
       <OwnerDesk desk={desk} flow={flow} name={name} caseNumber={caseRefNumber} onShare={share} updates={updates} narrow={narrow} talk={talk} tab={tab} onTab={setTab} rest={[areasTab, newsTab, moreTab]} />
@@ -1533,7 +1535,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
       {fromAbove}
       {out && !atView && (
         // Out on an area, with the pet's page asked for: the way back to the map and their controls alone.
-        <button type="button" onClick={enterView} className={`${PILL} absolute left-2.5 top-[60px] z-[1000] gap-1.5 pl-3 pr-3.5 ${around ? 'lg:left-[416px] lg:top-4' : 'lg:left-[416px] lg:top-[68px]'}`}>
+        <button type="button" onClick={enterView} className={`${PILL} absolute left-2.5 top-[60px] z-[1000] gap-1.5 pl-3 pr-3.5 lg:left-[416px] lg:top-[68px]`}>
           <MapIcon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
           Search view
         </button>
@@ -1626,10 +1628,10 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
           alt={`Photo of ${title}`}
           badge={caseBadge(c)}
           statusKey={status.key}
-          looks={caseTimeline(c)}
+          looks={looksLine}
           lines={[]}
           sighting={null}
-          seen={seenLine ? { text: seenLine, fresh: Boolean(latest && seenFresh) } : null}
+          seen={seenLine ? { text: seenLine, fresh: Boolean(latest && seenFresh), href: latest ? '#pet-map' : '' } : null}
           actionsId={ACTIONS_ID}
           compact
           bare
@@ -1936,7 +1938,7 @@ export function usePetView(caseRef, { deck = null, ground = null } = {}) {
       ...shown,
       left: (
         <article className="flex shrink-0 flex-col gap-4 rounded-2xl bg-midnight-900 p-4 shadow-[0_10px_15px_-3px_rgba(15,23,42,0.25)]">
-          <PetHead key={c.id} c={c} title={title} alt={`Photo of ${title}`} when={caseTimeline(c)} seen={seenLine ? { text: seenLine, fresh: Boolean(latest && seenFresh) } : null} />
+          <PetHead key={c.id} c={c} title={title} alt={`Photo of ${title}`} when={looksLine} seen={seenLine ? { text: seenLine, fresh: Boolean(latest && seenFresh) } : null} />
           <div id={ACTIONS_ID} className="flex flex-col gap-2.5">
             {actions}
           </div>
