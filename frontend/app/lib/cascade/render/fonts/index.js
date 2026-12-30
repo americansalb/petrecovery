@@ -28,7 +28,7 @@ export const INTER_MEDIUM = load('Inter-Medium.ttf');
 export const INTER_SEMIBOLD = load('Inter-SemiBold.ttf');
 export const INTER_BOLD = load('Inter-Bold.ttf');
 export const INTER_BLACK = load('Inter-Black.ttf');
-export const UNBOUNDED_900 = load('Unbounded-900.ttf');
+export const ANTON = load('Anton-Regular.ttf');
 
 // satori wants an array of { name, data, weight, style }
 export const SATORI_FONTS = [
@@ -37,12 +37,12 @@ export const SATORI_FONTS = [
   { name: 'Inter', data: INTER_SEMIBOLD, weight: 600, style: 'normal' },
   { name: 'Inter', data: INTER_BOLD, weight: 700, style: 'normal' },
   { name: 'Inter', data: INTER_BLACK, weight: 900, style: 'normal' },
-  { name: 'Unbounded', data: UNBOUNDED_900, weight: 900, style: 'normal' },
 ];
 
 // resvg wants raw font buffers + a default family, and must not touch the system
 export const RESVG_FONT = {
-  fontBuffers: [INTER_REGULAR, INTER_MEDIUM, INTER_SEMIBOLD, INTER_BOLD, INTER_BLACK, UNBOUNDED_900],
+  // By path: the installed resvg-js reads `fontFiles` and ignores font buffers, and then draws in whatever the machine has.
+  fontFiles: ['Inter-Medium.ttf', 'Inter-Bold.ttf', 'Anton-Regular.ttf'].map((file) => join(DIR, file)),
   defaultFontFamily: 'Inter',
   loadSystemFonts: false,
 };

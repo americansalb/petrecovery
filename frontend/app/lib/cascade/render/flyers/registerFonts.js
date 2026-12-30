@@ -23,8 +23,8 @@ export function registerFlyerFonts() {
       { src: join(DIR, 'Inter-Black.ttf'), fontWeight: 900 },
     ],
   });
-  // The word and the number: Unbounded, a wide display face. OFL.
-  Font.register({ family: 'Unbounded', src: join(DIR, 'Unbounded-900.ttf') });
+  // The words and the number: Anton, a tall poster face, so a line is as large as its width allows. OFL.
+  Font.register({ family: 'Anton', src: join(DIR, 'Anton-Regular.ttf') });
   // Don't hyphenate long words (pet names, addresses) mid-line.
   Font.registerHyphenationCallback((word) => [word]);
   registered = true;

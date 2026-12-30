@@ -18,6 +18,7 @@ builds for the same request, so what is served is what was served before:
 
 - `inter-latin-var.woff2`: Inter, latin, variable 100 to 900. Body text (`app/layout.js`).
 - `bricolage-latin-{600,700,800}.woff2`: Bricolage Grotesque, latin. Headlines (`app/lib/fonts.js`).
+- `anton-latin-400.woff2`: Anton, latin and latin-ext and Vietnamese in one file. The picture of a flyer in the report forms (`app/lib/posterFont.js`). Cut on 2026-12-30 with fonttools from `app/lib/cascade/render/fonts/Anton-Regular.ttf`, which the printed flyers use.
 - `overpass-latin-700.woff2`: Overpass, latin and latin-ext and Vietnamese in one file. The words on the game's street signs (`app/geo/fonts.js`). Cut on 2026-12-26 with fonttools from the TTFs in the npm package `@expo-google-fonts/overpass` 0.4.2.
 - `hanken-latin-{400,500,600,700}.woff2`: Hanken Grotesk, latin and latin-ext and Vietnamese in one file, so a name like Želimir is one typeface. Everything else in the game (`app/geo/fonts.js`). Cut on 2026-12-27 with fonttools from the TTFs in the npm package `@expo-google-fonts/hanken-grotesk`; the game's link previews use the same cut as TrueType (`app/lib/geo/server/fonts`).
 - `jetbrains-latin-{500,700}.woff2`: JetBrains Mono, latin. The game's mono face.

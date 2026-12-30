@@ -25,12 +25,12 @@ import prisma from '@/app/lib/prisma';
 import { getServerSession } from 'next-auth';
 import { mintOwnerKey, openSearchesMadeHere } from '@/app/lib/ownerKey';
 import { GET as openSearch } from '@/app/api/owner/open-search/route';
-import FlyerPreview, { fitNameLine, coverLine, NAME_PT } from '@/app/components/report/FlyerPreview';
+import FlyerPreview, { previewFacts } from '@/app/components/report/FlyerPreview';
 import { OwnerPhoneField } from '@/app/components/report/ContactFields';
 import TagDetailsStep, { MARKS_MAX } from '@/app/components/report/found/TagDetailsStep';
 import OpenSearchNotice from '@/app/components/report/OpenSearchNotice';
 import { placeholderEmailForPhone } from '@/app/lib/placeholderEmail';
-import { fitInter } from '@/app/lib/cascade/render/flyers/plan';
+import { layout } from '@/app/lib/cascade/render/flyers/sheets';
 import { lostScreenOrder } from '@/app/components/report/lost/screens';
 
 const APP = path.join(__dirname, '..', 'app');
@@ -67,8 +67,9 @@ describe('a signed-in owner is asked the phone finders call', () => {
 
   test('the flyer with that phone says to call or text, with the number', () => {
     const html = renderToStaticMarkup(<FlyerPreview species="CAT" petName="Mia" phone="5125550100" email="sam@example.com" />);
-    expect(html).toContain('Seen Mia? Call or text, any hour');
-    expect(html).toContain('(512) 555-0100');
+    expect(html).toContain('Call or text, any hour');
+    expect(html).toContain('512-555-0100');
+    expect(html).toContain('or email sam@example.com');
   });
 
   test('the phone field marks a number with fewer than ten digits as not done', () => {
@@ -174,35 +175,37 @@ describe("a guest is told at the start that a search is already open", () => {
   });
 });
 
-describe('the review flyer sets a long name the way the printed sheet does', () => {
-  const LONG = 'Senor Bigotes de la Casa Grande';
+describe('the preview is the printed flyer', () => {
+  const REPORT = {
+    petColor: 'brown, white', petSize: 'TINY', details: { collar: 'COLLAR', collarColor: 'red' },
+    lastSeenAddress: '700 Sleepy Hollow Rd, Carpentersville, IL 60110', createdAt: new Date('2026-07-06T18:30:00Z'), lastSeenAt: new Date('2026-07-06T18:00:00Z'),
+  };
+  const words = (html) => [...html.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1].replace(/&#x27;/g, "'"));
 
-  test('the whole name is there, on up to two lines, never cut to one', () => {
-    const html = renderToStaticMarkup(<FlyerPreview species="CAT" petName={LONG} />);
-    expect(html).toContain(`${LONG}, a cat`);
-    expect(html).not.toMatch(/white-space:\s*nowrap/);
-    expect(html).toMatch(/-webkit-line-clamp:\s*2/);
+  test('it asks the printer\'s own files for the words and for where each goes', () => {
+    const source = read('components/report/FlyerPreview.js');
+    expect(source).toMatch(/import \{ flyerFacts \} from '@\/app\/lib\/cascade\/render\/flyers\/facts'/);
+    expect(source).toMatch(/import \{ layout, SHEETS, NAVY \} from '@\/app\/lib\/cascade\/render\/flyers\/sheets'/);
+    const props = { species: 'DOG', petName: 'Tiffany', phone: '8475550142', report: REPORT };
+    const drawn = words(renderToStaticMarkup(<FlyerPreview {...props} photoUrl="/x.jpg" />));
+    expect(drawn).toEqual(layout('letter', previewFacts(props)).boxes.filter((b) => b.kind === 'text').map((b) => b.t));
+    expect(drawn).toEqual(expect.arrayContaining(['LOST DOG', 'TIFFANY', '847-555-0142', 'Call or text, any hour', 'SLEEPY HOLLOW RD, CARPENTERSVILLE']));
+    expect(drawn.join(' ')).toContain('Brown and white, tiny. Red collar.');
   });
 
-  test('it shrinks by the printed rule: 26pt down to 14pt to fit the box beside LOST', () => {
-    const flyer = read('lib/cascade/render/flyers/Flyer.jsx');
-    // The printed sheet's own numbers, so the preview is told if they change.
-    expect(flyer).toMatch(new RegExp(`CLAMP\\(2\\), \\.\\.\\.NAME\\(fitInter\\(data\\.coverLine, plan\\.nameW, ${NAME_PT.base} \\* k, ${NAME_PT.min} \\* k\\)\\)`));
-    const short = fitNameLine('Max, a dog');
-    expect(short.scale).toBe(1);
-    const long = fitNameLine(`${LONG}, a cat`);
-    expect(long.scale).toBeCloseTo(NAME_PT.min / NAME_PT.base, 5);
-    // The box in the line's own ems is the printed box at the printed size.
-    expect(long.boxEm * NAME_PT.min).toBeGreaterThan(150);
-    expect(fitInter(`${LONG}, a cat`, long.boxEm * NAME_PT.min, NAME_PT.base, NAME_PT.min)).toBe(NAME_PT.min);
+  test('a long name is there whole, on as many lines as it takes', () => {
+    const drawn = words(renderToStaticMarkup(<FlyerPreview species="CAT" petName="Senor Bigotes de la Casa Grande" />)).join(' ');
+    expect(drawn).toContain('SENOR BIGOTES DE LA CASA GRANDE');
+    expect(drawn).toContain('The photo goes here');
   });
 
-  test('the line names the breed when the report has one, and never "Unknown"', () => {
-    expect(coverLine({ petName: 'Milo', breed: 'Tabby', word: 'cat' })).toBe('Milo, a tabby');
-    expect(coverLine({ petName: 'Rex', breed: 'English Setter', word: 'dog' })).toBe('Rex, an english setter');
-    expect(coverLine({ petName: 'Mia', breed: 'Unknown', word: 'cat' })).toBe('Mia, a cat');
-    expect(coverLine({ petName: '', breed: '', word: 'dog' })).toBe('A dog');
-    expect(wizard).toMatch(/petName,\s*breed,\s*photoUrl/);
+  test('the forms hand it the answers under the names a report keeps them by', () => {
+    for (const page of ['report/new/page.js', 'report/found/page.js']) {
+      const source = read(page);
+      expect(source).toMatch(/report: \{\s*petColor: color,/);
+      expect(source).toMatch(/lastSeenAddress: location\?\.address \|\| ''/);
+      expect(source).toMatch(/lastSeenAt: timeElapsed \? lastSeenFromAnswer\(timeElapsed, answeredAt\) : null/);
+    }
   });
 });
 

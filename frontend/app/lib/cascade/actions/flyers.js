@@ -14,16 +14,9 @@ const stamp = { rendererVersion: RENDERER_VERSION };
 export async function runFlyers(ctx) {
   const shared = await ctx.getShared();
 
-  const flyerShared = {
-    qrDataUrl: shared.qrDataUrl,
-    photos: shared.photos,
-    photoDataUrls: shared.photoDataUrls,
-    photoDataUrl: shared.photoDataUrl,
-    headline: ctx.results.ai_copy?.headline,
-    plea: ctx.results.ai_copy?.plea,
-    description: ctx.results.ai_copy?.description,
-    map: shared.map,
-  };
+  // The photo, the QR code, the map and the street looked up for a report that has only a point.
+  const { qrDataUrl, photos, map, placeLabel } = shared;
+  const flyerShared = { qrDataUrl, photos, map, placeLabel };
 
   let ready = 0;
   for (const [kind, spec] of Object.entries(FLYER_VARIANTS)) {

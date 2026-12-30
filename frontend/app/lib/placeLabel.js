@@ -135,3 +135,30 @@ export function placeOnly(address) {
   if (first && (ORDINAL.test(first) || !/^\d/.test(first))) return first;
   return parsePlace(raw)?.label || '';
 }
+
+/**
+ * Where the pet was lost or found, as a card names it: a town or a city,
+ * never a postcode or a street number. This used to take the second-to-last
+ * comma part of the address, which for a "Use my location" report is the
+ * postcode ("LOST: Mia - 78701").
+ *
+ * A US address is read the way the pet's page reads it (parsePlace,
+ * app/lib/placeLabel.js): "Austin, TX". Elsewhere there is no state to find,
+ * so the card names the city or region the address ends in, before the
+ * country: "Ciudad de México" from Nominatim's "Calle de Durango 200, Roma
+ * Norte, Cuauhtémoc, Ciudad de México, 06700, México". A part with a digit
+ * in it is a postcode or a house number and is never the place. Empty when
+ * nothing is left: the card then names no place rather than a guess.
+ */
+export function missionPlace(address) {
+  if (typeof address !== 'string' || !address.trim() || looksLikeCoordinates(address)) return '';
+  const parsed = parsePlace(address);
+  if (parsed?.country === 'US') return parsed.label;
+  const all = address.split(',').map((p) => p.trim()).filter(Boolean);
+  // A US address with no state in it: the town is the last plain name before the country.
+  const us = all.length > 1 && US_COUNTRY.test(all[all.length - 1]);
+  const parts = (us ? all.slice(0, -1) : all).filter((p) => !/\d/.test(p) && !(us && /\bcounty\b/i.test(p)));
+  if (!parts.length) return '';
+  if (us || parts.length < 3) return parts[parts.length - 1];
+  return parts[parts.length - 2];
+}

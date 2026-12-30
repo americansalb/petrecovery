@@ -4,8 +4,7 @@
  * `loadPetPhoto` fetches a photo once and returns it as a JPEG data URL with
  * its size and its focal point: where sharp's attention crop finds the most
  * detail, which on a pet photo is the pet. `cropPhoto` cuts the photo to the
- * shape a frame needs, around that point (app/lib/cascade/render/flyers/plan.js
- * `cropRect`), so a photo always fills its frame and the pet stays in it.
+ * shape a frame needs, around that point (./cropRect.js), so a photo always fills its frame and the pet stays in it.
  *
  * satori cannot fetch remote images and neither renderer decodes WebP, GIF
  * or HEIC or honors EXIF orientation, so every photo goes through sharp:
@@ -15,7 +14,7 @@
  * Returns null on any failure. Node runtime.
  */
 
-import { cropRect } from './flyers/plan';
+import { cropRect } from './cropRect';
 
 const MAX_BYTES = 12 * 1024 * 1024;
 // 1600 px across is 213 dpi on a Letter sheet's 7.5 in frame: a sharp print.
@@ -154,5 +153,38 @@ export async function cropPhoto(photo, aspect, { maxW = CROP_MAX_W, focalAt = 0.
     return url;
   } catch {
     return photo.dataUrl;
+  }
+}
+
+/**
+ * The photo for a wide box. A tall phone photo cut to a wide strip loses the
+ * pet's ears and chin, so it is cut no wider than `least` and stands in the
+ * middle, its sides fading into the same photo out of focus. A photo that is
+ * wide enough fills the box. One JPEG `maxW` wide, as a data URL.
+ */
+export async function framePhoto(photo, aspect, { maxW = CROP_MAX_W, least = 0, focalAt = 0.46 } = {}) {
+  const have = photo?.w > 0 && photo?.h > 0 ? photo.w / photo.h : 0;
+  // A photo taken on its side (4:3) already has the pet across it, and is shown whole.
+  const shape = Math.min(aspect, have >= 1.3 ? have : least);
+  if (!least || !have || shape >= aspect * 0.96) return cropPhoto(photo, aspect, { maxW, focalAt });
+  const sharp = await getSharp();
+  const buf = bufferOf(photo.dataUrl);
+  if (!sharp || !buf) return cropPhoto(photo, aspect, { maxW, focalAt });
+  try {
+    const W = maxW;
+    const H = Math.round(maxW / aspect);
+    const w = Math.round(H * shape);
+    const rect = cropRect(photo.w, photo.h, photo.focal, shape, focalAt) || { left: 0, top: 0, width: photo.w, height: photo.h };
+    const fade = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${H}"><defs><linearGradient id="f"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".14" stop-color="#fff"/><stop offset=".86" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><rect width="${w}" height="${H}" fill="url(#f)"/></svg>`);
+    const pet = await sharp(buf).extract(rect).resize({ width: w, height: H, fit: 'fill' }).ensureAlpha().composite([{ input: fade, blend: 'dest-in' }]).png().toBuffer();
+    // Out of focus: the photo made tiny, then large again.
+    const tiny = await sharp(buf).extract(rect).resize({ width: 24, height: 12, fit: 'fill' }).blur(1.2).modulate({ brightness: 0.8 }).toBuffer();
+    const out = await sharp(await sharp(tiny).resize({ width: W, height: H, fit: 'fill', kernel: 'cubic' }).toBuffer())
+      .composite([{ input: pet, left: Math.round((W - w) / 2), top: 0 }])
+      .jpeg({ quality: JPEG_QUALITY })
+      .toBuffer();
+    return dataUrl(out);
+  } catch {
+    return cropPhoto(photo, aspect, { maxW, focalAt });
   }
 }

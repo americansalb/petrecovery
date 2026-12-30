@@ -28,6 +28,7 @@ import ContactFields, { contactIsValid } from '../../components/report/ContactFi
 import ReviewPosterCard from '../../components/report/ReviewPosterCard';
 import FlyerStrip from '../../components/report/FlyerStrip';
 import FlyerPreview from '../../components/report/FlyerPreview';
+import { lastSeenFromAnswer } from '@/app/lib/lastSeenAnswer';
 import SuccessScreen from '../../components/report/SuccessScreen';
 import { captchaHeaders } from '@/app/lib/captchaClient';
 import TagDetailsStep from '../../components/report/found/TagDetailsStep';
@@ -354,6 +355,7 @@ export default function ReportFoundPet() {
 
   // ── The report as a flyer, drawn from the answers so far ──────────
   const flyer = useMemo(() => {
+    const answeredAt = new Date();
     const colorLine = color ? `${color.split(',').map((c) => c.trim()).filter(Boolean).join(', ')} coat.` : '';
     const sizeWord = details.size ? GENERIC_SIZE_OPTIONS.find((o) => o.value === details.size)?.label || '' : '';
     const facts = [details.breed, sizeWord].filter(Boolean);
@@ -362,7 +364,17 @@ export default function ReportFoundPet() {
       species,
       petName: details.petName || '',
       photoUrl: photos[displayIndex] || photos[0] || '',
-      pills: details.microchipId ? ['Chip scanned'] : [],
+      // The same answers under the names the report keeps them by: the preview prints them as a flyer does.
+      report: {
+        petColor: color,
+        petSize: details.size,
+        petBreed: details.breed,
+        distinctiveMarks: details.marks,
+        lastSeenAddress: location?.address || '',
+        createdAt: answeredAt,
+        lastSeenAt: timeElapsed ? lastSeenFromAnswer(timeElapsed, answeredAt) : null,
+      },
+      placeLabel: location?.city || '',
       when: FOUND_TIME_OPTIONS.find((o) => o.value === timeElapsed)?.label || '',
       where: location ? location.city || (looksLikeCoordinates(location.address) ? 'the pinned spot' : location.address) : '',
       lookFor: [colorLine, facts.length ? `${facts.join(', ')}.` : '', details.marks ? details.marks.trim().replace(/[.]?$/, '.') : ''].filter(Boolean).join(' '),

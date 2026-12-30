@@ -36,9 +36,10 @@ export function isNoPlace(text) {
 
 /**
  * Reverse geocode to a short place label, or null. Fail-soft and bounded:
- * a slow or down geocoder must never block posting a report.
+ * a slow or down geocoder must never block posting a report. `street` names
+ * the nearest street instead of the neighborhood, for a flyer.
  */
-export async function reverseGeocodeLabel(lat, lng, { timeoutMs = 3500 } = {}) {
+export async function reverseGeocodeLabel(lat, lng, { timeoutMs = 3500, street = false } = {}) {
   if (typeof lat !== 'number' || typeof lng !== 'number') return null;
   try {
     const params = new URLSearchParams({
@@ -60,7 +61,7 @@ export async function reverseGeocodeLabel(lat, lng, { timeoutMs = 3500 } = {}) {
     if (!res.ok) return null;
     const data = await res.json();
     const a = data?.address || {};
-    const area = a.suburb || a.neighbourhood || a.quarter || a.hamlet || null;
+    const area = (street && a.road) || a.suburb || a.neighbourhood || a.quarter || a.hamlet || null;
     const city = a.city || a.town || a.village || a.county || null;
     const state = a.state || null;
     const parts = [area, city, state].filter(Boolean);

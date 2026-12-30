@@ -5,9 +5,8 @@
  * dynamic-imported inside the fn so it never lands in another module's webpack
  * trace and to keep cold start light. Node runtime only.
  *
- * The layout is planned first (./plan.js) so the photo can be cut to the
- * exact shape of its frame around the pet (render/photo.js) before the PDF is
- * drawn: the frame is never matted and never a void.
+ * The sheet is laid out first (./sheets.js), the photo is cut to its box
+ * around the pet (../photo.js), and ./Flyer.jsx draws the boxes.
  *
  * The JSX here and in Flyer.jsx is compiled against `h` from ./pdfReact, the
  * React react-pdf itself loads; see that file for why.
@@ -18,6 +17,7 @@
 import { h } from './pdfReact';
 import { registerFlyerFonts } from './registerFonts';
 import { normalizeFlyerData } from './normalize';
+import { layout } from './sheets';
 import { cropPhoto } from '../photo';
 
 export { normalizeFlyerData } from './normalize';
@@ -31,17 +31,17 @@ export const FLYER_VARIANTS = {
 /**
  * @param {object} caseData a Case row (+ pet, + optional reward/contact overrides)
  * @param {'FLYER_LETTER'|'FLYER_HALF'|'FLYER_POSTER'} kind
- * @param {{photos?:Array, photoDataUrl?:string, qrDataUrl?:string, map?:object}} shared
+ * @param {{photos?:Array, photoDataUrl?:string, qrDataUrl?:string, map?:object, placeLabel?:string}} shared
  * @returns {Promise<Buffer>}
  */
 export async function generateFlyerPdf(caseData, kind, shared = {}) {
   const { renderToBuffer } = await import('@react-pdf/renderer');
-  const { FlyerDocument, planFor } = await import('./Flyer.jsx');
+  const { FlyerDocument } = await import('./Flyer.jsx');
   registerFlyerFonts();
   const spec = FLYER_VARIANTS[kind] || FLYER_VARIANTS.FLYER_LETTER;
   const data = normalizeFlyerData(caseData, shared);
-  const plan = planFor(spec.variant, data);
-  const photo = data.photos[0] || null;
-  const photoSrc = photo && plan.frameAspect ? await cropPhoto(photo, plan.frameAspect, { focalAt: plan.focalAt }) : photo?.src || null;
-  return renderToBuffer(<FlyerDocument data={data} variant={spec.variant} plan={plan} photoSrc={photoSrc} />);
+  const s = layout(spec.variant, data.facts);
+  const box = s.boxes.find((b) => b.kind === 'photo');
+  const photo = box ? await cropPhoto(data.photos[0], box.w / box.h, { focalAt: 0.44 }) : null;
+  return renderToBuffer(<FlyerDocument s={s} images={{ photo, qr: data.qrDataUrl }} map={data.map} title={`${data.facts.found ? 'Found' : 'Lost'} ${data.facts.word} ${data.facts.name}`.trim()} />);
 }
