@@ -1,841 +1,338 @@
 'use client';
 
 /**
- * Admin Missions List Page
- * Phase 13-14: Lost Pet Missions MVP (TASK-C03)
+ * Every report on the site, for an admin: find some, look at one, change
+ * the status of several, delete them.
  *
- * List of all lost pet missions with filters and bulk actions
+ * Founder, 2026-12-29: "the pageneeds to be fixed i cxant use filterws".
+ * The page used to be taken away and drawn again for every letter typed, so
+ * a filter lost the cursor after one, and the server did not read the city
+ * or the state. The list stays on the screen now while the next one is
+ * fetched, and a slow answer to an older question is thrown away.
+ *
+ * The filters are in the address, so the browser's Back from a pet's page
+ * comes back to the same list.
  */
 
-import { useState, useEffect } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
-import { useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { ChevronDown, Loader2, Plus, Search, Trash2, X } from 'lucide-react';
+import { SpeciesIcon } from '@/app/components/icons/SpeciesIcons';
+import PetStatusDot from '@/app/components/PetStatusDot';
+import { caseStatus, caseTitle } from '@/app/lib/caseLabels';
 import { isAdmin } from '@/app/lib/permissions';
 
-export default function AdminMissionsPage() {
-  const { data: session, status } = useSession();
-  const router = useRouter();
+const PAGE = 100; // what the route gives at once, and what it deletes at once
+const STATUSES = [
+  ['ACTIVE', 'Active'],
+  ['IN_PROGRESS', 'In progress'],
+  ['SIGHTING_REPORTED', 'Sighting reported'],
+  ['REUNITED', 'Reunited'],
+  ['CLOSED_OTHER', 'Closed'],
+];
+const STATUS_WORD = Object.fromEntries(STATUSES);
+const EMPTY = { search: '', place: '', status: '', reportType: '', unassigned: '' };
+const FIELD = 'h-11 w-full rounded-xl border border-midnight-300 bg-white px-3 text-[15px] text-midnight-900 placeholder:text-midnight-400 focus:border-midnight-900 focus:outline-none focus:ring-2 focus:ring-flash-400';
+const LABEL = 'mb-1 block text-[13px] font-semibold text-midnight-700';
+const plural = (n) => `${n} report${n === 1 ? '' : 's'}`;
 
-  // State
-  const [cases, setCases] = useState([]);
+/** A select with the arrow that says so: the site's stylesheet takes the browser's own away. */
+function Pick({ className = '', children, ...rest }) {
+  return (
+    <span className="relative block">
+      <select {...rest} className={`${FIELD} appearance-none pr-9 ${className}`}>
+        {children}
+      </select>
+      <ChevronDown size={18} className="pointer-events-none absolute right-3 top-3 text-midnight-600" aria-hidden="true" />
+    </span>
+  );
+}
+
+function useSettled(value, ms) {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return settled;
+}
+
+function Missions() {
+  const { data: session, status: signIn } = useSession();
+  const params = useSearchParams();
+  const [filters, setFilters] = useState(() => Object.fromEntries(Object.keys(EMPTY).map((k) => [k, params.get(k) || ''])));
+  const [reports, setReports] = useState(null); // null until the first answer
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [legalError, setLegalError] = useState(null);
+  const [picked, setPicked] = useState(() => new Set());
+  const [asking, setAsking] = useState(null); // the reports a delete is being confirmed for
+  const [working, setWorking] = useState(false);
+  const [nextStatus, setNextStatus] = useState('');
+  const [error, setError] = useState('');
+  const [note, setNote] = useState('');
+  const newest = useRef(0); // the number of the last question asked: only its answer is shown
 
-  // Selection state
-  const [selectedIds, setSelectedIds] = useState(new Set());
-  const [bulkActionLoading, setBulkActionLoading] = useState(false);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [bulkStatusChange, setBulkStatusChange] = useState('');
-  const [deletingId, setDeletingId] = useState(null); // For individual delete
+  const query = new URLSearchParams(Object.entries(filters).filter(([, v]) => v.trim())).toString();
+  const settled = useSettled(query, 300);
+  const filtered = query !== '';
+  const set = (name) => (e) => setFilters((f) => ({ ...f, [name]: e.target.value }));
 
-  // Filters
-  const [statusFilter, setStatusFilter] = useState('');
-  const [cityFilter, setCityFilter] = useState('');
-  const [stateFilter, setStateFilter] = useState('');
-  const [unassignedOnly, setUnassignedOnly] = useState(false);
+  const load = useCallback(
+    async (offset = 0) => {
+      const mine = ++newest.current;
+      setLoading(true);
+      setError('');
+      try {
+        const res = await fetch(`/api/missions?${settled}${settled ? '&' : ''}limit=${PAGE}&offset=${offset}`);
+        const data = await res.json().catch(() => ({}));
+        if (mine !== newest.current) return;
+        if (!res.ok) throw new Error(data.error || 'The list did not load.');
+        setReports((was) => (offset ? [...(was || []), ...data.cases] : data.cases));
+        setTotal(data.total);
+        // Only what is on the screen can be picked: nothing out of sight is ever deleted.
+        if (!offset) setPicked(new Set());
+      } catch (e) {
+        if (mine === newest.current) setError(`${e.message} Check your connection and try again.`);
+      } finally {
+        if (mine === newest.current) setLoading(false);
+      }
+    },
+    [settled]
+  );
 
-  // Redirect if not authenticated or not admin
+  const admin = signIn === 'authenticated' && isAdmin(session);
   useEffect(() => {
-    if (status === 'unauthenticated') {
-      router.push('/login?callbackUrl=/admin/missions');
-    } else if (status === 'authenticated' && !isAdmin(session)) {
-      router.push('/dashboard');
+    if (!admin) return;
+    window.history.replaceState(null, '', settled ? `?${settled}` : window.location.pathname);
+    load();
+  }, [admin, settled, load]);
+
+  const list = reports || [];
+  const chosen = list.filter((r) => picked.has(r.id));
+  const all = list.length > 0 && chosen.length === list.length;
+  const toggle = (id) =>
+    setPicked((was) => {
+      const now = new Set(was);
+      if (!now.delete(id)) now.add(id);
+      return now;
+    });
+
+  /** The route takes a hundred at a time. */
+  const bulk = async (action, ids, more = {}) => {
+    let done = 0;
+    for (let i = 0; i < ids.length; i += PAGE) {
+      const res = await fetch('/api/missions/bulk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ids: ids.slice(i, i + PAGE), ...more }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'That did not work.');
+      done += data.affected;
     }
-  }, [status, session, router]);
-
-  // Fetch missions
-  useEffect(() => {
-    if (status === 'authenticated' && isAdmin(session)) {
-      fetchMissions();
-    }
-  }, [status, session, statusFilter, cityFilter, stateFilter, unassignedOnly]);
-
-  const fetchMissions = async () => {
-    setLoading(true);
-    setError(null);
-    setLegalError(null);
-    setSelectedIds(new Set()); // Clear selection on refetch
-
+    return done;
+  };
+  const run = async (job, said) => {
+    setWorking(true);
+    setError('');
+    setNote('');
     try {
-      const params = new URLSearchParams();
-      if (statusFilter) params.append('status', statusFilter);
-      if (cityFilter) params.append('city', cityFilter);
-      if (stateFilter) params.append('state', stateFilter);
-      if (unassignedOnly) params.append('unassigned', 'true');
-      params.append('limit', '100');
-
-      const response = await fetch('/api/missions?' + params.toString());
-      const data = await response.json();
-
-      if (!response.ok) {
-        // Check for legal error
-        if (response.status === 403 && data.code === 'WAIVER_NOT_ACCEPTED') {
-          setLegalError({
-            message: data.message,
-            redirectTo: data.redirectTo
-          });
-          return;
-        }
-        throw new Error(data.error || 'Failed to fetch missions');
-      }
-
-      setCases(data.cases || []);
-    } catch (err) {
-      setError(err.message);
+      const n = await job();
+      setNote(said(n));
+      await load();
+    } catch (e) {
+      setError(`${e.message} Nothing was changed for the ones still in the list.`);
     } finally {
-      setLoading(false);
+      setWorking(false);
+      setAsking(null);
     }
   };
-
-  // Selection handlers
-  const toggleSelect = (id, e) => {
-    e.stopPropagation();
-    const newSelected = new Set(selectedIds);
-    if (newSelected.has(id)) {
-      newSelected.delete(id);
-    } else {
-      newSelected.add(id);
-    }
-    setSelectedIds(newSelected);
-  };
-
-  const toggleSelectAll = () => {
-    if (selectedIds.size === cases.length) {
-      setSelectedIds(new Set());
-    } else {
-      setSelectedIds(new Set(cases.map(c => c.id)));
-    }
-  };
-
-  // Bulk actions
-  const handleBulkDelete = async () => {
-    if (selectedIds.size === 0) return;
-    setBulkActionLoading(true);
-    setError(null);
-
-    try {
-      const response = await fetch('/api/missions/bulk', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'delete',
-          ids: Array.from(selectedIds)
-        })
-      });
-
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to delete missions');
-      }
-
-      setShowDeleteConfirm(false);
-      fetchMissions(); // Refresh list
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBulkActionLoading(false);
-    }
-  };
-
-  const handleBulkStatusChange = async () => {
-    if (selectedIds.size === 0 || !bulkStatusChange) return;
-    setBulkActionLoading(true);
-    setError(null);
-
-    try {
-      const response = await fetch('/api/missions/bulk', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'updateStatus',
-          ids: Array.from(selectedIds),
-          status: bulkStatusChange
-        })
-      });
-
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to update missions');
-      }
-
-      setBulkStatusChange('');
-      fetchMissions(); // Refresh list
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBulkActionLoading(false);
-    }
-  };
-
-  // A row opens the pet's own page. The editor at /admin/missions/[missionId] reads a report its route no longer sends
-  // that way, and shows an error.
-  const openReport = (caseItem) => router.push('/cases/' + encodeURIComponent(caseItem.missionNumber));
-
-  // Single mission delete handler
-  const handleSingleDelete = async (id) => {
-    if (!id) return;
-    setDeletingId(id);
-    setError(null);
-
-    try {
-      const response = await fetch(`/api/missions/${id}`, {
-        method: 'DELETE',
-      });
-
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to delete mission');
-      }
-
-      fetchMissions(); // Refresh list
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setDeletingId(null);
-    }
-  };
-
-  if (status === 'loading' || loading) {
-    return (
-      <div style={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: '#f9fafb'
-      }}>
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: '2rem', marginBottom: '1rem' }}>📋</div>
-          <div style={{ color: '#64748b' }}>Loading missions...</div>
-        </div>
-      </div>
-    );
-  }
+  const remove = () => run(() => bulk('delete', asking.map((r) => r.id)), (n) => `Deleted ${plural(n)}.`);
+  const restate = () => run(() => bulk('updateStatus', chosen.map((r) => r.id), { status: nextStatus }), (n) => `${plural(n)} set to ${STATUS_WORD[nextStatus]}.`).then(() => setNextStatus(''));
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      background: '#f9fafb',
-      padding: '2rem'
-    }}>
-      {/* Delete Confirmation Modal */}
-      {showDeleteConfirm && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0, 0, 0, 0.5)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 100,
-          padding: '1rem',
-        }}>
-          <div style={{
-            backgroundColor: 'white',
-            borderRadius: '16px',
-            padding: '2rem',
-            maxWidth: '400px',
-            width: '100%',
-            boxShadow: '0 10px 25px rgba(0, 0, 0, 0.2)',
-          }}>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 'bold', marginBottom: '0.75rem', color: '#0f172a' }}>
-              Delete {selectedIds.size} Mission{selectedIds.size !== 1 ? 's' : ''}?
-            </h3>
-            <p style={{ color: '#64748b', marginBottom: '1.5rem' }}>
-              This action cannot be undone. All mission data, updates, and sightings will be permanently deleted.
-            </p>
-            <div style={{ display: 'flex', gap: '0.75rem' }}>
-              <button
-                onClick={() => setShowDeleteConfirm(false)}
-                disabled={bulkActionLoading}
-                style={{
-                  flex: 1,
-                  padding: '0.75rem',
-                  backgroundColor: '#e5e7eb',
-                  color: '#374151',
-                  border: 'none',
-                  borderRadius: '8px',
-                  fontWeight: '600',
-                  cursor: bulkActionLoading ? 'not-allowed' : 'pointer',
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleBulkDelete}
-                disabled={bulkActionLoading}
-                style={{
-                  flex: 1,
-                  padding: '0.75rem',
-                  backgroundColor: '#dc2626',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '8px',
-                  fontWeight: '600',
-                  cursor: bulkActionLoading ? 'not-allowed' : 'pointer',
-                }}
-              >
-                {bulkActionLoading ? 'Deleting...' : 'Yes, Delete All'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Header */}
-      <div style={{
-        maxWidth: '1400px',
-        margin: '0 auto',
-        marginBottom: '2rem'
-      }}>
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: '1rem'
-        }}>
-          <div>
-            <h1 style={{
-              fontSize: '2rem',
-              fontWeight: '700',
-              color: '#111827',
-              marginBottom: '0.5rem'
-            }}>
-              Lost Pet Missions
-              <span style={{
-                fontSize: '0.75rem',
-                padding: '0.125rem 0.5rem',
-                backgroundColor: '#fee2e2',
-                color: '#991b1b',
-                borderRadius: '0.25rem',
-                fontWeight: '600',
-                marginLeft: '0.5rem'
-              }}>
-                ADMIN ONLY
-              </span>
-            </h1>
-            <p style={{ color: '#64748b' }}>
-              Manage and track all lost pet missions
-            </p>
-          </div>
-          <Link
-            href="/admin/missions/new"
-            style={{
-              padding: '0.75rem 1.5rem',
-              background: '#10b981',
-              color: 'white',
-              borderRadius: '8px',
-              textDecoration: 'none',
-              fontWeight: '600',
-              border: 'none',
-              cursor: 'pointer'
-            }}
-          >
-            + Create New Mission
+    <div className="min-h-screen bg-white pb-28 lg:pb-16">
+      <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-[26px] font-extrabold leading-8 tracking-tight text-midnight-900 sm:text-[30px]">Reports</h1>
+          <Link href="/admin/missions/new" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-midnight-900 px-4 text-[15px] font-bold text-white no-underline hover:bg-midnight-800">
+            <Plus size={18} aria-hidden="true" /> New report
           </Link>
         </div>
 
-        {/* Legal Error Banner */}
-        {legalError && (
-          <div style={{
-            padding: '1.5rem',
-            background: '#fef3c7',
-            border: '2px solid #fbbf24',
-            borderRadius: '12px',
-            marginBottom: '2rem'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1rem' }}>
-              <span style={{ fontSize: '1.5rem' }}>Warning</span>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: '700', color: '#92400e', marginBottom: '0.25rem' }}>
-                  Legal Agreement Required
-                </div>
-                <div style={{ color: '#b45309', fontSize: '0.95rem' }}>
-                  {legalError.message}
-                </div>
-              </div>
+        <div role="search" className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-[2fr_1.5fr_1fr_1.2fr]">
+          <div className="col-span-2 lg:col-span-1">
+            <label htmlFor="m-search" className={LABEL}>Pet or number</label>
+            <div className="relative">
+              <Search size={18} className="pointer-events-none absolute left-3 top-3 text-midnight-400" aria-hidden="true" />
+              <input id="m-search" type="text" value={filters.search} onChange={set('search')} placeholder="Name, breed, color or number" autoComplete="off" className={`${FIELD} pl-10`} />
             </div>
-            <button
-              onClick={() => router.push(legalError.redirectTo)}
-              style={{
-                padding: '0.75rem 1.5rem',
-                background: '#10b981',
-                color: 'white',
-                border: 'none',
-                borderRadius: '8px',
-                fontWeight: '700',
-                cursor: 'pointer'
-              }}
-            >
-              Review & Accept Now
-            </button>
           </div>
-        )}
-
-        {/* Error Message */}
-        {error && (
-          <div style={{
-            padding: '1rem',
-            background: '#fee2e2',
-            border: '1px solid #ef4444',
-            borderRadius: '8px',
-            color: '#991b1b',
-            marginBottom: '1rem'
-          }}>
-            Error: {error}
+          <div className="col-span-2 lg:col-span-1">
+            <label htmlFor="m-place" className={LABEL}>City, state or street</label>
+            <input id="m-place" type="text" value={filters.place} onChange={set('place')} placeholder="Austin, TX" autoComplete="off" className={FIELD} />
           </div>
-        )}
-      </div>
-
-      {/* Filters */}
-      <div style={{
-        maxWidth: '1400px',
-        margin: '0 auto',
-        marginBottom: '2rem'
-      }}>
-        <div style={{
-          background: 'white',
-          padding: '1.5rem',
-          borderRadius: '12px',
-          border: '1px solid #e5e7eb'
-        }}>
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-            gap: '1rem'
-          }}>
-            <div>
-              <label style={{
-                display: 'block',
-                fontSize: '0.875rem',
-                fontWeight: '600',
-                color: '#374151',
-                marginBottom: '0.5rem'
-              }}>
-                Status
-              </label>
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '0.5rem',
-                  border: '1px solid #d1d5db',
-                  borderRadius: '6px',
-                  fontSize: '0.875rem'
-                }}
-              >
-                <option value="">All Statuses</option>
-                <option value="ACTIVE">Active</option>
-                <option value="IN_PROGRESS">In Progress</option>
-                <option value="SIGHTING_REPORTED">Sighting Reported</option>
-                <option value="REUNITED">Reunited</option>
-                <option value="CLOSED_OTHER">Closed</option>
-              </select>
-            </div>
-
-            <div>
-              <label style={{
-                display: 'block',
-                fontSize: '0.875rem',
-                fontWeight: '600',
-                color: '#374151',
-                marginBottom: '0.5rem'
-              }}>
-                City
-              </label>
-              <input
-                type="text"
-                value={cityFilter}
-                onChange={(e) => setCityFilter(e.target.value)}
-                placeholder="Filter by city..."
-                style={{
-                  width: '100%',
-                  padding: '0.5rem',
-                  border: '1px solid #d1d5db',
-                  borderRadius: '6px',
-                  fontSize: '0.875rem'
-                }}
-              />
-            </div>
-
-            <div>
-              <label style={{
-                display: 'block',
-                fontSize: '0.875rem',
-                fontWeight: '600',
-                color: '#374151',
-                marginBottom: '0.5rem'
-              }}>
-                State
-              </label>
-              <input
-                type="text"
-                value={stateFilter}
-                onChange={(e) => setStateFilter(e.target.value)}
-                placeholder="Filter by state..."
-                style={{
-                  width: '100%',
-                  padding: '0.5rem',
-                  border: '1px solid #d1d5db',
-                  borderRadius: '6px',
-                  fontSize: '0.875rem'
-                }}
-              />
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'end' }}>
-              <label style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                padding: '0.5rem 1rem',
-                background: unassignedOnly ? '#fef3c7' : '#f3f4f6',
-                border: unassignedOnly ? '2px solid #f59e0b' : '1px solid #d1d5db',
-                borderRadius: '6px',
-                cursor: 'pointer',
-                fontSize: '0.875rem',
-                fontWeight: unassignedOnly ? '600' : '400'
-              }}>
-                <input
-                  type="checkbox"
-                  checked={unassignedOnly}
-                  onChange={(e) => setUnassignedOnly(e.target.checked)}
-                />
-                Unassigned Only
-              </label>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'end' }}>
-              <button
-                onClick={() => {
-                  setStatusFilter('');
-                  setCityFilter('');
-                  setStateFilter('');
-                  setUnassignedOnly(false);
-                }}
-                style={{
-                  padding: '0.5rem 1rem',
-                  background: '#6b7280',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '6px',
-                  fontSize: '0.875rem',
-                  cursor: 'pointer'
-                }}
-              >
-                Clear Filters
-              </button>
-            </div>
+          <div>
+            <label htmlFor="m-type" className={LABEL}>Kind</label>
+            <Pick id="m-type" value={filters.reportType} onChange={set('reportType')}>
+              <option value="">Lost and found</option>
+              <option value="LOST">Lost</option>
+              <option value="FOUND">Found</option>
+            </Pick>
+          </div>
+          <div>
+            <label htmlFor="m-status" className={LABEL}>Status</label>
+            <Pick id="m-status" value={filters.status} onChange={set('status')}>
+              <option value="">Any status</option>
+              {STATUSES.map(([value, word]) => (
+                <option key={value} value={value}>{word}</option>
+              ))}
+            </Pick>
           </div>
         </div>
+
+        <div className="mt-3 flex min-h-[44px] flex-wrap items-center gap-x-5 gap-y-1">
+          <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-[15px] font-medium text-midnight-800">
+            <input type="checkbox" checked={filters.unassigned === 'true'} onChange={(e) => setFilters((f) => ({ ...f, unassigned: e.target.checked ? 'true' : '' }))} className="h-5 w-5 accent-midnight-900" />
+            No Rescue Force
+          </label>
+          {filtered && (
+            <button type="button" onClick={() => setFilters(EMPTY)} className="inline-flex min-h-[44px] items-center gap-1 text-[15px] font-bold text-midnight-900 underline decoration-flash-400 decoration-2 underline-offset-4">
+              Clear filters
+            </button>
+          )}
+          <p role="status" className="ml-auto flex items-center gap-2 text-[15px] text-midnight-600">
+            {loading && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
+            {reports === null ? 'Loading' : total > list.length ? `${list.length} of ${plural(total)}` : plural(total)}
+          </p>
+        </div>
+
+        {(error || note) && (
+          <p role={error ? 'alert' : 'status'} className={`mt-2 rounded-xl px-4 py-3 text-[15px] font-semibold ${error ? 'bg-red-50 text-red-800' : 'bg-flash-100 text-midnight-900'}`}>
+            {error || note}
+          </p>
+        )}
+
+        {list.length > 0 && (
+          <div className="sticky top-16 z-20 -mx-4 mt-2 flex min-h-[56px] flex-wrap items-center gap-x-3 gap-y-2 border-b border-midnight-200 bg-white px-4 py-1.5 sm:-mx-6 sm:px-6">
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-[15px] font-semibold text-midnight-900">
+              <input type="checkbox" checked={all} onChange={() => setPicked(all ? new Set() : new Set(list.map((r) => r.id)))} className="h-5 w-5 accent-midnight-900" />
+              {chosen.length ? `${chosen.length} selected` : 'Select all'}
+            </label>
+            {chosen.length > 0 && (
+              <div className="ml-auto flex flex-wrap items-center gap-2">
+                <Pick aria-label="Change the status of the selected reports" value={nextStatus} onChange={(e) => setNextStatus(e.target.value)} className="!w-auto">
+                  <option value="">Change status to</option>
+                  {STATUSES.map(([value, word]) => (
+                    <option key={value} value={value}>{word}</option>
+                  ))}
+                </Pick>
+                {nextStatus && (
+                  <button type="button" onClick={restate} disabled={working} className="h-11 rounded-xl bg-midnight-900 px-4 text-[15px] font-bold text-white hover:bg-midnight-800 disabled:opacity-60">
+                    Change
+                  </button>
+                )}
+                <button type="button" onClick={() => setAsking(chosen)} disabled={working} className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-red-600 px-4 text-[15px] font-bold text-white hover:bg-red-700 disabled:opacity-60">
+                  <Trash2 size={17} aria-hidden="true" /> Delete {chosen.length}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        <ul className={`divide-y divide-midnight-200 transition-opacity ${loading ? 'opacity-50' : ''}`}>
+          {list.map((r) => {
+            const s = caseStatus(r);
+            const title = caseTitle(r);
+            return (
+              <li key={r.id} className={`flex items-center gap-1 sm:gap-2 ${picked.has(r.id) ? '-mx-4 bg-flash-50 px-4 sm:-mx-6 sm:px-6' : ''}`}>
+                <label className="flex min-h-[44px] min-w-[36px] cursor-pointer items-center self-stretch">
+                  <input type="checkbox" aria-label={`Select ${title}, ${r.missionNumber}`} checked={picked.has(r.id)} onChange={() => toggle(r.id)} className="h-5 w-5 accent-midnight-900" />
+                </label>
+                <Link href={`/cases/${encodeURIComponent(r.missionNumber)}`} className="grid min-w-0 flex-1 grid-cols-[56px_1fr] items-center gap-x-3 gap-y-1 py-3 text-midnight-900 no-underline hover:underline sm:grid-cols-[56px_minmax(0,1.1fr)_minmax(0,1.5fr)_minmax(0,1fr)]">
+                  <span className="row-span-3 flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl bg-midnight-100 text-midnight-400 sm:row-span-1">
+                    {r.petPhotoUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={r.petPhotoUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+                    ) : (
+                      <SpeciesIcon species={r.petSpecies} size={26} />
+                    )}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-2">
+                      <span className="truncate text-[16px] font-bold leading-6">{title}</span>
+                      <span className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-midnight-700">
+                        <PetStatusDot status={s.key} />
+                        {s.label}
+                      </span>
+                    </span>
+                    <span className="block truncate text-[13px] leading-5 text-midnight-600">{r.missionNumber}</span>
+                  </span>
+                  <span className="min-w-0 text-[14px] leading-5 text-midnight-700">
+                    <span className="line-clamp-2">{r.lastSeenAddress || 'No address'}</span>
+                    {r.reporter?.email && <span className="block truncate text-[13px] text-midnight-500">By {r.reporter.email}</span>}
+                  </span>
+                  <span className="min-w-0 text-[13px] leading-5 text-midnight-600">
+                    <span className="block truncate font-semibold text-midnight-800">{r.assignedSquad?.name || 'No Rescue Force'}</span>
+                    {STATUS_WORD[r.status] && STATUS_WORD[r.status] !== s.label ? `${STATUS_WORD[r.status]}, ` : ''}
+                    {new Date(r.createdAt).toLocaleDateString()}
+                    {r.updatesCount ? `, ${r.updatesCount} update${r.updatesCount === 1 ? '' : 's'}` : ''}
+                  </span>
+                </Link>
+                <button type="button" onClick={() => setAsking([r])} disabled={working} aria-label={`Delete ${title}, ${r.missionNumber}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-red-600 hover:bg-red-50 disabled:opacity-60">
+                  <Trash2 size={20} aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+
+        {reports !== null && !list.length && !loading && !error && (
+          <p className="mt-10 text-center text-[16px] text-midnight-600">{filtered ? 'No report matches these filters.' : 'There are no reports.'}</p>
+        )}
+        {total > list.length && list.length > 0 && (
+          <button type="button" onClick={() => load(list.length)} disabled={loading} className="mx-auto mt-5 flex h-11 items-center rounded-xl border border-midnight-300 px-5 text-[15px] font-bold text-midnight-900 hover:border-midnight-900 disabled:opacity-60">
+            Show more
+          </button>
+        )}
       </div>
 
-      {/* Bulk Actions Bar */}
-      {selectedIds.size > 0 && (
-        <div style={{
-          maxWidth: '1400px',
-          margin: '0 auto',
-          marginBottom: '1rem'
-        }}>
-          <div style={{
-            background: '#eef2ff',
-            border: '2px solid #6366f1',
-            padding: '1rem 1.5rem',
-            borderRadius: '12px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '1.5rem',
-            flexWrap: 'wrap'
-          }}>
-            <div style={{ fontWeight: '600', color: '#4338ca' }}>
-              {selectedIds.size} mission{selectedIds.size !== 1 ? 's' : ''} selected
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <select
-                value={bulkStatusChange}
-                onChange={(e) => setBulkStatusChange(e.target.value)}
-                style={{
-                  padding: '0.5rem',
-                  border: '1px solid #c7d2fe',
-                  borderRadius: '6px',
-                  fontSize: '0.875rem',
-                  background: 'white'
-                }}
-              >
-                <option value="">Change status to...</option>
-                <option value="ACTIVE">Active</option>
-                <option value="IN_PROGRESS">In Progress</option>
-                <option value="SIGHTING_REPORTED">Sighting Reported</option>
-                <option value="REUNITED">Reunited</option>
-                <option value="CLOSED_OTHER">Closed</option>
-              </select>
-              <button
-                onClick={handleBulkStatusChange}
-                disabled={!bulkStatusChange || bulkActionLoading}
-                style={{
-                  padding: '0.5rem 1rem',
-                  background: bulkStatusChange ? '#6366f1' : '#c7d2fe',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '6px',
-                  fontSize: '0.875rem',
-                  cursor: bulkStatusChange ? 'pointer' : 'not-allowed',
-                  fontWeight: '600'
-                }}
-              >
-                Apply
+      {asking && (
+        <div role="dialog" aria-modal="true" aria-labelledby="m-delete" className="fixed inset-0 z-[70] flex items-end justify-center bg-midnight-950/60 p-4 sm:items-center">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <h2 id="m-delete" className="text-xl font-extrabold leading-7 tracking-tight text-midnight-900">Delete {asking.length === 1 ? caseTitle(asking[0]) : plural(asking.length)}?</h2>
+              <button type="button" onClick={() => setAsking(null)} disabled={working} aria-label="Close" className="-mr-2 -mt-2 flex h-11 w-11 items-center justify-center rounded-full text-midnight-600 hover:bg-midnight-100">
+                <X size={20} aria-hidden="true" />
               </button>
             </div>
-
-            <button
-              onClick={() => setShowDeleteConfirm(true)}
-              disabled={bulkActionLoading}
-              style={{
-                padding: '0.5rem 1rem',
-                background: '#dc2626',
-                color: 'white',
-                border: 'none',
-                borderRadius: '6px',
-                fontSize: '0.875rem',
-                cursor: 'pointer',
-                fontWeight: '600'
-              }}
-            >
-              Delete Selected
-            </button>
-
-            <button
-              onClick={() => setSelectedIds(new Set())}
-              style={{
-                padding: '0.5rem 1rem',
-                background: 'transparent',
-                color: '#4338ca',
-                border: '1px solid #c7d2fe',
-                borderRadius: '6px',
-                fontSize: '0.875rem',
-                cursor: 'pointer',
-                fontWeight: '600'
-              }}
-            >
-              Clear Selection
-            </button>
+            <ul className="mt-2 max-h-[34vh] overflow-y-auto text-[15px] leading-7 text-midnight-800">
+              {asking.map((r) => (
+                <li key={r.id} className="truncate">
+                  <span className="font-semibold">{caseTitle(r)}</span> <span className="text-midnight-500">{r.missionNumber}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-[15px] leading-[22px] text-midnight-700">The report, its search and its sightings are deleted for good.</p>
+            <div className="mt-5 flex gap-2.5">
+              <button type="button" autoFocus onClick={() => setAsking(null)} disabled={working} className="h-12 flex-1 rounded-xl border-2 border-midnight-300 text-[16px] font-bold text-midnight-900 hover:border-midnight-900">
+                Keep
+              </button>
+              <button type="button" onClick={remove} disabled={working} className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-red-600 text-[16px] font-bold text-white hover:bg-red-700 disabled:opacity-70">
+                {working && <Loader2 size={18} className="animate-spin" aria-hidden="true" />}
+                {working ? 'Deleting' : 'Delete'}
+              </button>
+            </div>
           </div>
         </div>
       )}
-
-      {/* Cases Table */}
-      <div style={{
-        maxWidth: '1400px',
-        margin: '0 auto'
-      }}>
-        <div style={{
-          background: 'white',
-          borderRadius: '12px',
-          border: '1px solid #e5e7eb',
-          overflowX: 'auto' // on a phone the table is wider than the screen; Delete stays in view at its right edge
-        }}>
-          {cases.length === 0 ? (
-            <div style={{
-              padding: '3rem',
-              textAlign: 'center',
-              color: '#6b7280'
-            }}>
-              <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>📋</div>
-              <div style={{ fontSize: '1.25rem', marginBottom: '0.5rem' }}>No missions found</div>
-              <div>Try adjusting your filters or create a new mission</div>
-            </div>
-          ) : (
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead style={{ background: '#f9fafb' }}>
-                <tr>
-                  <th style={{ ...headerStyle, width: '40px' }}>
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.size === cases.length && cases.length > 0}
-                      onChange={toggleSelectAll}
-                      style={{ width: '18px', height: '18px', cursor: 'pointer' }}
-                    />
-                  </th>
-                  <th style={headerStyle}>Mission #</th>
-                  <th style={headerStyle}>Pet</th>
-                  <th style={headerStyle}>Location</th>
-                  <th style={headerStyle}>Status</th>
-                  <th style={headerStyle}>Coordinator</th>
-                  <th style={headerStyle}>Rescue Force</th>
-                  <th style={headerStyle}>Created</th>
-                  <th style={headerStyle}>Notes</th>
-                  <th style={{ ...headerStyle, width: '100px', textAlign: 'center' }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {cases.map((caseItem) => {
-                  const statusColors = {
-                    'ACTIVE': { bg: '#dbeafe', color: '#1e40af' },
-                    'IN_PROGRESS': { bg: '#fef3c7', color: '#92400e' },
-                    'SIGHTING_REPORTED': { bg: '#fce7f3', color: '#9d174d' },
-                    'REUNITED': { bg: '#d1fae5', color: '#065f46' },
-                    'CLOSED_OTHER': { bg: '#e5e7eb', color: '#374151' }
-                  };
-                  const statusColor = statusColors[caseItem.status] || statusColors['ACTIVE'];
-                  const isSelected = selectedIds.has(caseItem.id);
-
-                  return (
-                    <tr
-                      key={caseItem.id}
-                      style={{
-                        cursor: 'pointer',
-                        borderBottom: '1px solid #e5e7eb',
-                        background: isSelected ? '#eef2ff' : 'white'
-                      }}
-                      onMouseEnter={(e) => {
-                        if (!isSelected) e.currentTarget.style.background = '#f9fafb';
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.background = isSelected ? '#eef2ff' : 'white';
-                      }}
-                    >
-                      <td style={cellStyle} onClick={(e) => toggleSelect(caseItem.id, e)}>
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => {}}
-                          style={{ width: '18px', height: '18px', cursor: 'pointer' }}
-                        />
-                      </td>
-                      <td style={cellStyle} onClick={() => openReport(caseItem)}>
-                        <span style={{ fontWeight: '600', color: '#111827' }}>
-                          {caseItem.missionNumber}
-                        </span>
-                      </td>
-                      <td style={cellStyle} onClick={() => openReport(caseItem)}>
-                        <div>
-                          <div style={{ fontWeight: '600', color: '#111827' }}>
-                            {caseItem.petName || 'Unknown'}
-                          </div>
-                          <div style={{ fontSize: '0.875rem', color: '#6b7280' }}>
-                            {caseItem.petSpecies}
-                          </div>
-                        </div>
-                      </td>
-                      <td style={cellStyle} onClick={() => openReport(caseItem)}>
-                        {caseItem.lastSeenAddress || '-'}
-                      </td>
-                      <td style={cellStyle} onClick={() => openReport(caseItem)}>
-                        <span style={{
-                          padding: '0.25rem 0.75rem',
-                          background: statusColor.bg,
-                          color: statusColor.color,
-                          borderRadius: '12px',
-                          fontSize: '0.875rem',
-                          fontWeight: '600'
-                        }}>
-                          {caseItem.status.replace('_', ' ')}
-                        </span>
-                      </td>
-                      <td style={cellStyle} onClick={() => openReport(caseItem)}>
-                        {caseItem.coordinator
-                          ? `${caseItem.coordinator.firstName} ${caseItem.coordinator.lastName || ''}`.trim()
-                          : '-'}
-                      </td>
-                      <td style={cellStyle} onClick={() => openReport(caseItem)}>
-                        {caseItem.assignedSquad ? (
-                          <span style={{
-                            padding: '0.25rem 0.5rem',
-                            background: '#e0f2fe',
-                            color: '#0369a1',
-                            borderRadius: '4px',
-                            fontSize: '0.8rem'
-                          }}>
-                            {caseItem.assignedSquad.name}
-                          </span>
-                        ) : (
-                          <span style={{ color: '#ef4444', fontWeight: '500' }}>Unassigned</span>
-                        )}
-                      </td>
-                      <td style={cellStyle} onClick={() => openReport(caseItem)}>
-                        {new Date(caseItem.createdAt).toLocaleDateString()}
-                      </td>
-                      <td style={cellStyle} onClick={() => openReport(caseItem)}>
-                        {caseItem.updatesCount || 0}
-                      </td>
-                      <td style={{ ...cellStyle, textAlign: 'center', position: 'sticky', right: 0, background: 'white', padding: '1rem 0.75rem' }} onClick={(e) => e.stopPropagation()}>
-                        <button
-                          onClick={() => {
-                            if (window.confirm(`Are you sure you want to delete mission ${caseItem.missionNumber}? This cannot be undone.`)) {
-                              handleSingleDelete(caseItem.id);
-                            }
-                          }}
-                          disabled={deletingId === caseItem.id}
-                          style={{
-                            padding: '0.375rem 0.75rem',
-                            background: deletingId === caseItem.id ? '#fca5a5' : '#fee2e2',
-                            color: '#dc2626',
-                            border: '1px solid #fca5a5',
-                            borderRadius: '6px',
-                            fontSize: '0.75rem',
-                            fontWeight: '600',
-                            cursor: deletingId === caseItem.id ? 'not-allowed' : 'pointer',
-                          }}
-                          onMouseEnter={(e) => {
-                            if (deletingId !== caseItem.id) {
-                              e.currentTarget.style.background = '#dc2626';
-                              e.currentTarget.style.color = 'white';
-                            }
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.background = deletingId === caseItem.id ? '#fca5a5' : '#fee2e2';
-                            e.currentTarget.style.color = '#dc2626';
-                          }}
-                        >
-                          {deletingId === caseItem.id ? 'Deleting...' : 'Delete'}
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-        </div>
-
-        {/* Summary */}
-        {cases.length > 0 && (
-          <div style={{
-            marginTop: '1rem',
-            padding: '1rem',
-            background: 'white',
-            borderRadius: '8px',
-            border: '1px solid #e5e7eb',
-            color: '#6b7280',
-            fontSize: '0.875rem'
-          }}>
-            Showing {cases.length} {cases.length === 1 ? 'mission' : 'missions'}
-          </div>
-        )}
-      </div>
     </div>
   );
 }
 
-const headerStyle = {
-  padding: '1rem',
-  textAlign: 'left',
-  fontSize: '0.75rem',
-  fontWeight: '600',
-  color: '#6b7280',
-  textTransform: 'uppercase',
-  letterSpacing: '0.05em'
-};
-
-const cellStyle = {
-  padding: '1rem',
-  fontSize: '0.875rem',
-  color: '#374151'
-};
+// useSearchParams needs a Suspense boundary above it or the build refuses to prerender the route.
+export default function AdminMissionsPage() {
+  return (
+    <Suspense fallback={null}>
+      <Missions />
+    </Suspense>
+  );
+}
